@@ -3,7 +3,7 @@ title: "TypeScriptの型推論結果で書くQuineのようなもの"
 ogTitle: "TypeScriptの\n型推論結果で書く\nQuineのようなもの"
 date: "2026-11-30T00:15:00+09:00"
 slug: "posts/2026/11/30/type-level-quine"
-description: "評価すると自分自身のソースコードと同じ文字列リテラル型になる、168バイトのTypeScriptの型を紹介します。Quineの基本形の一つである、データ部とロジック部による構成から始めて、型での実現方法と、TypeScriptの型の機能を巡り、4回の評価で元のソースコードに戻る、循環するQuineを説明します。"
+description: "評価すると自分自身のソースコードと同じ文字列リテラル型になる、168バイトのTypeScriptの型を紹介します。Quineの基本形の一つである、データ部とロジック部による構成から始めて、型での実現方法と、型を評価するとJavaScriptになり、それを実行すると元のソースコードに戻る、循環するQuineを説明します。"
 themes: ["typescript"]
 private: false
 ---
@@ -11,36 +11,27 @@ private: false
 import { PartsCode } from '../../components/TypeLevelQuine/PartsCode';
 import { QuineWalkthrough } from '../../components/TypeLevelQuine/QuineWalkthrough';
 import { RelayFigure } from '../../components/TypeLevelQuine/RelayFigure';
+import { RelayPlayground } from '../../components/TypeLevelQuine/RelayPlayground';
 import { jsQuineSegments, typeQuineSegments } from '../../components/TypeLevelQuine/segments';
 import { TypePlayground } from '../../components/TypePlayground/TypePlayground';
 import YouTubeEmbed from '../../components/YouTubeEmbed.astro';
 import jsQuine from './2026-11-30-type-level-quine.quine.js.txt?raw';
 import quine from './2026-11-30-type-level-quine.quine.ts.txt?raw';
-import relay1 from './2026-11-30-type-level-quine.relay-1.quine.ts.txt?raw';
-import relay2 from './2026-11-30-type-level-quine.relay-2.quine.ts.txt?raw';
-import relay3 from './2026-11-30-type-level-quine.relay-3.quine.ts.txt?raw';
-import relay4 from './2026-11-30-type-level-quine.relay-4.quine.ts.txt?raw';
+import relayJs from './2026-11-30-type-level-quine.relay.js.txt?raw';
+import relayTs from './2026-11-30-type-level-quine.relay.ts.txt?raw';
 
 export const relayStages = [
   {
-    label: 'conditional type',
-    description: 'タプルをパターンと照合し、infer で各要素を取得します。',
-    code: relay1,
+    label: 'TypeScriptの型',
+    description: 'conditional typeと infer で、タプルの要素を取得します。評価結果が、2 のプログラムになります。',
+    action: '評価',
+    code: relayTs,
   },
   {
-    label: 'mapped type',
-    description: 'as によるキーの付け替えで値を1つずつ取得し、keyof で結果を取り出します。',
-    code: relay2,
-  },
-  {
-    label: '型引数',
-    description: 'ジェネリックな型 F に、型引数として値を渡します。',
-    code: relay3,
-  },
-  {
-    label: 'タプル型',
-    description: 'タプル型 T から、T[0] のような添字で値を取得します。',
-    code: relay4,
+    label: 'JavaScript',
+    description: '分割代入で、配列の要素を取得します。実行すると、1 のソースコードを出力します。',
+    action: '実行',
+    code: relayJs,
   },
 ];
 
@@ -117,21 +108,21 @@ TypeScript 5.9.3で実行すると `true` が表示されます。tsc 7.0.2で�
 
 ## 循環するQuine
 
-冒頭で触れた、循環するQuineも作成しました。コンセプトは、TypeScriptの型の機能を巡るツアーです。評価するたびに、別の機能で書かれたプログラムになり、4回の評価で最初のプログラムに戻ります。値の取得に使用する機能は、conditional type、mapped type、型引数、タプル型の順に変わります。
+冒頭で触れたQuine Relayは、複数の言語を経由して元のコードに戻ります。同じことを、TypeScriptの型とJavaScriptの2つで行いました。型 `Q` を評価すると、JavaScriptのプログラムになります。そのプログラムを実行すると、元のTypeScriptのソースコードが出力されます。
 
-<RelayFigure stages={relayStages} />
+<RelayFigure title="型と値を往復する2つのプログラム" stages={relayStages} />
 
-4つのプログラムは、同じ4つのデータを保持しています。`S1` から `S4` は、それぞれ1つ目から4つ目のプログラムのロジック部を文字列にしたものです。どのプログラムも、4つすべてをデータとして保持したうえで、末尾に置いた自分のロジック部だけを実行します。図では、データと、次のプログラムを組み立てるtemplate literal typeを畳んで表示しています。
+2つのプログラムは、同じデータを保持しています。`S1` はTypeScriptのロジック部を、`S2` はJavaScriptのロジック部を文字列にしたものです。どちらのプログラムも、二重引用符と2つのデータを `['"',"…","…"]` という同じ並びで保持し、`D`、`S1`、`S2` として取得します。そして、自分のロジック部で、相手のプログラムを組み立てます。図では、データと、相手のプログラムを組み立てる部分を畳んで表示しています。
 
-ロジック部は、次のプログラムを出力します。出力するのは、次の機能での書き方の先頭部分と、4つのデータと、次のロジック部を連結した文字列です。たとえば1つ目のロジック部 `S1` は、`type Q=keyof{[D in'` で始まる2つ目のプログラムを組み立て、末尾に `S2` を連結します。
+型のQuineは、標準出力へ何も出力しないため、Quineのようなものと呼びました。この2つのプログラムは、型の評価結果を実行すると、ソースコードが標準出力へ出力されます。TypeScriptのファイルは314バイトで、JavaScriptのファイルは269バイトです。`console.log` は末尾に改行を付けて出力するため、TypeScriptのファイルは末尾に改行を置いています。
 
-次のプレイグラウンドで「型をソースコードにする」を押すと、評価結果がソースコードに置き換わります。4回押すと、最初のソースコードに戻ります。
+次のプレイグラウンドは、型の評価と、JavaScriptの実行を交互に行います。「結果をソースコードにする」を2回押すと、最初のソースコードに戻ります。
 
-<TypePlayground client:visible code={relay1} typeName="Q" title="relay.ts" applyResult stages={relayStages} maxLines={8} />
+<RelayPlayground client:visible typescript={relayTs} javascript={relayJs} />
 
-## 補足: 使用した型の機能
+## 補足: template literal typeと `infer`
 
-この記事のコードが使用している型の機能を補足します。
+仕組みの説明で前提にした機能を補足します。
 
 template literal typeは、文字列リテラル型を組み合わせて、新しい文字列リテラル型を作る機能です。[TypeScript 4.1で追加されました](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-1.html#template-literal-types)。JavaScriptのテンプレートリテラルと同じ構文を、型の位置で使用します。
 
@@ -151,24 +142,4 @@ type First = Head<[1, 2, 3]>; // 1
 ```ts
 type Wrap<T> = T extends [`${infer D}`] ? `<${D}>` : never;
 type W = Wrap<["x"]>; // "<x>"
-```
-
-循環するQuineは、さらに3つの機能を使用しています。2つ目のプログラムは、mapped typeのキーの付け替えを使用しています（[Key Remapping via as](https://www.typescriptlang.org/docs/handbook/2/mapped-types.html#key-remapping-via-as)）。`[K in T as U]` と記述すると、`T` の各要素を `K` として取得し、キーを `U` に置き換えられます。置き換えたキーは `keyof` で取り出せます。
-
-```ts
-type Rename = keyof { [K in "a" as `${K}!`]: 0 }; // "a!"
-```
-
-3つ目のプログラムは、型引数を使用しています。型エイリアスに型引数を宣言すると、渡された型を型変数として使用できます。
-
-```ts
-type Pair<A extends string, B extends string> = `${A}-${B}`;
-type P = Pair<"a", "b">; // "a-b"
-```
-
-4つ目のプログラムは、タプル型を使用しています。タプル型の要素の型は、添字を指定して取り出せます（[Indexed Access Types](https://www.typescriptlang.org/docs/handbook/2/indexed-access-types.html)）。
-
-```ts
-type T = ["a", "b"];
-type Second = T[1]; // "b"
 ```

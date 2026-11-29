@@ -5,10 +5,13 @@ export interface RelayStage {
   label: string;
   /** この段階が、値をどのように取得するかの説明。 */
   description: string;
+  /** 次のプログラムを得る操作。「評価」「実行」など。 */
+  action: string;
   code: string;
 }
 
 interface RelayFigureProps {
+  title: string;
   /** 評価の順に並べたプログラム。最後のプログラムを評価すると、最初のプログラムに戻る。 */
   stages: RelayStage[];
 }
@@ -29,7 +32,7 @@ const tintClass: Record<string, string> = {
 const pill = 'inline-block rounded-md border px-1.5 font-sans text-[11px] font-bold leading-5 align-baseline';
 
 /** リレーするプログラムを、同じデータと、次のプログラムを組み立てる部分を畳んだ形で並べて表示する。 */
-export function RelayFigure({ stages }: RelayFigureProps) {
+export function RelayFigure({ title, stages }: RelayFigureProps) {
   const parsed = stages.map((stage) => ({ ...stage, segments: relaySegments(stage.code) }));
   if (parsed.some((stage) => stage.segments === null)) {
     return null;
@@ -38,7 +41,7 @@ export function RelayFigure({ stages }: RelayFigureProps) {
   return (
     <div className='my-4 rounded-2xl overflow-hidden border border-[#30363d]'>
       <div className='bg-[#161b22] px-4 py-2 text-xs text-[#8b949e] border-b border-[#30363d] flex flex-wrap items-center justify-between gap-x-4 gap-y-1'>
-        <span>型の機能を巡る{parsed.length}つのプログラム</span>
+        <span>{title}</span>
         <span className='flex items-center gap-1.5'>
           {parsed.map((_, index) => (
             <span key={index} className={`${pill} ${pillClass[`S${index + 1}`]}`}>S{index + 1}</span>
@@ -98,7 +101,9 @@ export function RelayFigure({ stages }: RelayFigureProps) {
                   )
                   : <path d='M8.75 2v9.2l3.2-3.2 1.05 1.05L8 14 3 9.05 4.05 8l3.2 3.2V2h1.5Z' />}
               </svg>
-              {index === parsed.length - 1 ? '評価すると、1 に戻る' : `評価すると、${index + 2} になる`}
+              {index === parsed.length - 1
+                ? `${stage.action}すると、1 に戻る`
+                : `${stage.action}すると、${index + 2} になる`}
             </div>
           </div>
         ))}

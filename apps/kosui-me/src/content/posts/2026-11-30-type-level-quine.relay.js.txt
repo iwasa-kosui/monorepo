@@ -1,0 +1,1 @@
+const[D,S1,S2]=['"',"] extends [`${infer D}`,`${infer S1}`,`${infer S2}`]?`const[D,S1,S2]=['${D}',${D}${S1}${D},${D}${S2}${D}${S2}`:never","];console.log(`type Q=['${D}',${D}${S1}${D},${D}${S2}${D}${S1}`)"];console.log(`type Q=['${D}',${D}${S1}${D},${D}${S2}${D}${S1}`)

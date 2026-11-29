@@ -56,36 +56,32 @@ describe('createTypeEvaluator', () => {
   });
 });
 
-const relay = [1, 2, 3, 4].map((stage) =>
-  readFileSync(join(postsDirectory, `2026-11-30-type-level-quine.relay-${stage}.quine.ts.txt`), 'utf8')
-);
+const relayTypescript = readFileSync(join(postsDirectory, '2026-11-30-type-level-quine.relay.ts.txt'), 'utf8');
+const relayJavascript = readFileSync(join(postsDirectory, '2026-11-30-type-level-quine.relay.js.txt'), 'utf8');
 
-describe('記事の、循環するクワイン', () => {
-  const valueOf = (source: string): string => {
-    const { result, problems } = evaluate(source, 'Q');
-    expect(problems).toEqual([]);
-    if (result.kind !== 'string') {
-      throw new Error('文字列リテラル型ではない');
-    }
-    return result.value;
-  };
-
-  it('4 つのプログラムは、互いに異なる', () => {
-    expect(new Set(relay).size).toBe(4);
+describe('記事の、型と値を往復するクワイン', () => {
+  it('型 Q を評価すると、JavaScript のプログラムになる', () => {
+    expect(evaluate(relayTypescript, 'Q')).toEqual({
+      result: { kind: 'string', value: relayJavascript },
+      problems: [],
+    });
   });
 
-  it.each([
-    [1, 2],
-    [2, 3],
-    [3, 4],
-    [4, 1],
-  ])('%i つ目を評価すると、%i つ目のソースコードになる', (from, to) => {
-    expect(valueOf(relay[from - 1] ?? '')).toBe(relay[to - 1]);
+  it('その JavaScript を実行すると、元の TypeScript のソースコードを出力する', () => {
+    const lines: string[] = [];
+    new Function('console', relayJavascript)({ log: (line: string) => lines.push(line) });
+    // console.log は末尾に改行を付けて出力する。
+    expect(lines.map((line) => `${line}\n`).join('')).toBe(relayTypescript);
+  });
+
+  it('2 つは異なるプログラムである', () => {
+    expect(relayTypescript).not.toBe(relayJavascript);
   });
 
   it('記事に書いたバイト数と一致する', () => {
     expect(Buffer.byteLength(quine)).toBe(168);
-    expect(relay.map((source) => Buffer.byteLength(source))).toEqual([882, 818, 829, 775]);
+    expect(Buffer.byteLength(relayTypescript)).toBe(314);
+    expect(Buffer.byteLength(relayJavascript)).toBe(269);
   });
 });
 

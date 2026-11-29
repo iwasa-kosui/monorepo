@@ -16,7 +16,9 @@ export type RelaySegment =
  * データは二重引用符で囲まれた文字列で、ロジック部はそのうちの 1 つと同じ内容になる。
  * 形が違うときは null を返す。
  */
-export const relaySegments = (source: string): RelaySegment[] | null => {
+export const relaySegments = (program: string): RelaySegment[] | null => {
+  // 末尾の改行は、どの部分にも入らない。
+  const source = program.endsWith('\n') ? program.slice(0, -1) : program;
   const quotes: number[] = [];
   for (let index = source.indexOf('"'); index !== -1; index = source.indexOf('"', index + 1)) {
     quotes.push(index);
@@ -59,5 +61,8 @@ export const relaySegments = (source: string): RelaySegment[] | null => {
     { kind: 'template', key, text: logic.slice(templateStart + 1, templateEnd) },
     { kind: 'logic', key, text: logic.slice(templateEnd) },
   );
+  if (source !== program) {
+    segments.push({ kind: 'text', text: '\n' });
+  }
   return segments;
 };
