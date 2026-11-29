@@ -1,0 +1,52 @@
+<figure class="fig">
+<div class="fig-headline">vacuum を止める 4 つの要因</div>
+<div class="fig-scroll">
+<svg viewBox="0 0 640 426" role="img" aria-labelledby="fig-apx-title fig-apx-desc">
+<title id="fig-apx-title">xmin ホライズンと、それを止める要因</title>
+<desc id="fig-apx-desc">上に、vacuum を止める要因が 4 つ並びます。長時間トランザクション、レプリカの長時間クエリ、止まったレプリケーションスロット、放置された準備済みトランザクションです。このうち、いちばん古い 1 つが xmin ホライズンの位置を決めます。中央の横軸はトランザクション ID です。xmin ホライズンより古い死んだ行は回収できますが、xmin ホライズンから現在の XID までの範囲の死んだ行は回収できません。その結果は 2 つあります。1 つは、テーブルとインデックスが膨らみ、スキャンが遅くなり、I/O と容量が増えることです。もう 1 つは、XID の年齢が進むことです。既定では 2 億で強制的な凍結 vacuum が走り、約 20 億の手前で書き込みが止まります。Aurora では、膨らんだ分が I/O 課金にも反映されます。</desc>
+<rect class="fig-card-dash" x="8" y="8" width="624" height="124" rx="12"></rect>
+<rect class="fig-card" x="20" y="18" width="292" height="48" rx="10"></rect>
+<text class="fig-t fig-t-xs fig-mid fig-b" x="166" y="39">長時間トランザクション</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="166" y="57">idle in transaction</text>
+<rect class="fig-card" x="328" y="18" width="292" height="48" rx="10"></rect>
+<text class="fig-t fig-t-xs fig-mid fig-b" x="474" y="39">レプリカの長時間クエリ</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="474" y="57">hot_standby_feedback</text>
+<rect class="fig-card" x="20" y="74" width="292" height="48" rx="10"></rect>
+<text class="fig-t fig-t-xs fig-mid fig-b" x="166" y="95">止まったレプリケーションスロット</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="166" y="113">CDC・論理レプリケーション</text>
+<rect class="fig-card" x="328" y="74" width="292" height="48" rx="10"></rect>
+<text class="fig-t fig-t-xs fig-mid fig-b" x="474" y="95">放置された準備済みトランザクション</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="474" y="113">PREPARE TRANSACTION</text>
+<path class="fig-line-problem" d="M170 132L170 184"></path>
+<path class="fig-mk-problem" d="M170 192L166 184L174 184Z"></path>
+<text class="fig-t fig-t-xs fig-c-problem" x="184" y="160">いちばん古い 1 つが全体を決める</text>
+<path class="fig-line fig-thick" d="M16 206L616 206"></path>
+<path class="fig-mk" d="M624 206L616 202L616 210Z"></path>
+<rect class="fig-card-problem" x="170" y="199" width="390" height="14"></rect>
+<path class="fig-line-problem fig-bold" d="M170 194L170 220"></path>
+<path class="fig-line fig-bold" d="M560 194L560 220"></path>
+<text class="fig-t fig-t-xs fig-c-muted" x="16" y="190">回収できる</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-problem" x="372" y="190">この範囲の死んだ行は回収できない</text>
+<text class="fig-t fig-t-xs fig-mid fig-b" x="170" y="242">xmin ホライズン</text>
+<text class="fig-t fig-t-xs fig-mid fig-b" x="560" y="242">現在の XID</text>
+<path class="fig-line-problem" d="M260 213L260 268"></path>
+<path class="fig-mk-problem" d="M260 276L256 268L264 268Z"></path>
+<path class="fig-line-problem" d="M476 213L476 268"></path>
+<path class="fig-mk-problem" d="M476 276L472 268L480 268Z"></path>
+<rect class="fig-card" x="16" y="276" width="296" height="58" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-mid fig-b" x="164" y="300">テーブルとインデックスが膨らむ</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="164" y="322">スキャンが遅くなり、I/O と容量が増える</text>
+<rect class="fig-card" x="328" y="276" width="296" height="58" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-mid fig-b" x="476" y="300">XID の年齢が進む</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="476" y="322">既定では 2 億で強制的な凍結 vacuum</text>
+<path class="fig-line-problem" d="M476 334L476 350"></path>
+<path class="fig-mk-problem" d="M476 358L472 350L480 350Z"></path>
+<rect class="fig-card-problem" x="328" y="358" width="296" height="58" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-mid fig-b" x="476" y="382">約 20 億の手前で書き込みが止まる</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="476" y="404">age(datfrozenxid)</text>
+<text class="fig-t fig-t-xs fig-c-muted" x="16" y="382">Aurora では、膨らんだ分が</text>
+<text class="fig-t fig-t-xs fig-c-muted" x="16" y="402">I/O 課金にも反映される</text>
+</svg>
+</div>
+<figcaption>横軸はトランザクション ID（XID）です。vacuum が回収できるのは、xmin ホライズンより古い行だけです。4 つの要因のうち 1 つでも古いまま残ると、ホライズン全体が止まります。</figcaption>
+</figure>

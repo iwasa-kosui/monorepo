@@ -1,0 +1,92 @@
+<figure class="fig">
+<div class="fig-headline">複製を WAL で行うか、ストレージで行うか</div>
+<div class="fig-scroll">
+<svg viewBox="0 0 640 812" role="img" aria-labelledby="fig-apa-title fig-apa-desc">
+<title id="fig-apa-title">Aurora がない構成とある構成の比較</title>
+<desc id="fig-apa-desc">上段は Aurora がない構成です。プライマリとスタンバイが、それぞれ共有バッファ、WAL、データファイルを持ちます。プライマリは、コミットのたびに WAL を fsync し、checkpoint でデータファイルへページを書き出します。WAL はスタンバイへ転送され、既定では非同期です。スタンバイは WAL を再生して、自分のデータファイルを完全な複製として保ちます。WAL は archive_command でアーカイブにも送られ、ベースバックアップと合わせて、取得、保管、復元試験を自分で行います。下段は Aurora がある構成です。ライター 1 台とリーダー 2 台は、キャッシュだけを持ちます。ライターはログレコードだけをクラスターボリュームへ書き、6 コピーのうち 4 つの応答で確定します。クラスターボリュームは 3 つの AZ に 2 コピーずつ、合計 6 コピーを持ちます。リーダーは同じボリュームからページを読みます。ライターはリーダーへ、キャッシュを更新するためのログを流します。ボリュームの内容は S3 へ継続的にバックアップされます。</desc>
+<text class="fig-t fig-b" x="16" y="26">Aurora がない構成</text>
+<text class="fig-t fig-t-xs fig-c-muted" x="16" y="48">各ノードがデータを丸ごと持ち、WAL で追従する</text>
+<rect class="fig-card" x="16" y="62" width="250" height="190" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-mid fig-b" x="141" y="87">プライマリ（読み書き）</text>
+<rect class="fig-card-soft" x="30" y="98" width="222" height="34" rx="8"></rect>
+<text class="fig-t fig-t-xs fig-mid" x="141" y="120">共有バッファ</text>
+<rect class="fig-card-soft" x="30" y="176" width="128" height="62" rx="8"></rect>
+<text class="fig-t fig-t-xs fig-mid" x="94" y="203">データファイル</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="94" y="223">自前のディスク</text>
+<rect class="fig-card-soft" x="170" y="176" width="82" height="62" rx="8"></rect>
+<text class="fig-t fig-t-xs fig-mid" x="211" y="212">WAL</text>
+<path class="fig-line fig-thick" d="M60 132L60 168"></path>
+<path class="fig-mk" d="M60 176L56 168L64 168Z"></path>
+<text class="fig-t fig-t-xs fig-c-muted" x="70" y="159">checkpoint</text>
+<path class="fig-line fig-thick" d="M211 132L211 168"></path>
+<path class="fig-mk" d="M211 176L207 168L215 168Z"></path>
+<text class="fig-t fig-t-xs fig-end fig-c-muted" x="201" y="159">fsync</text>
+<rect class="fig-card" x="374" y="62" width="250" height="190" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-mid fig-b" x="499" y="87">スタンバイ（読み取り）</text>
+<rect class="fig-card-soft" x="388" y="98" width="222" height="34" rx="8"></rect>
+<text class="fig-t fig-t-xs fig-mid" x="499" y="120">共有バッファ</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="499" y="159">WAL を再生して追従</text>
+<rect class="fig-card-soft" x="388" y="176" width="82" height="62" rx="8"></rect>
+<text class="fig-t fig-t-xs fig-mid" x="429" y="212">WAL</text>
+<rect class="fig-card-soft" x="482" y="176" width="128" height="62" rx="8"></rect>
+<text class="fig-t fig-t-xs fig-mid" x="546" y="203">データファイル</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="546" y="223">完全な複製</text>
+<path class="fig-line fig-thick" d="M252 207L380 207"></path>
+<path class="fig-mk" d="M388 207L380 203L380 211Z"></path>
+<text class="fig-t fig-t-xs fig-mid fig-b" x="320" y="196">WAL を転送</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="320" y="228">既定は非同期</text>
+<path class="fig-line fig-thick" d="M211 238L211 276"></path>
+<path class="fig-mk" d="M211 284L207 276L215 276Z"></path>
+<text class="fig-t fig-t-xs fig-c-muted" x="223" y="273">archive_command</text>
+<rect class="fig-card-soft" x="16" y="284" width="608" height="52" rx="10"></rect>
+<text class="fig-t fig-t-xs fig-mid" x="320" y="306">WAL アーカイブ ＋ ベースバックアップ</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="320" y="326">取得・保管・復元試験は自分で行う</text>
+<path class="fig-line-rule fig-dash" d="M16 362L624 362"></path>
+<text class="fig-t fig-b fig-c-agent" x="16" y="398">Aurora がある構成</text>
+<text class="fig-t fig-t-xs fig-c-muted" x="16" y="420">計算ノードはデータを持たず、同じボリュームを読む</text>
+<path class="fig-line-agent fig-thick" d="M101 464L101 446L539 446L539 456"></path>
+<path class="fig-mk-agent" d="M539 464L535 456L543 456Z"></path>
+<path class="fig-line-agent fig-thick" d="M320 446L320 456"></path>
+<path class="fig-mk-agent" d="M320 464L316 456L324 456Z"></path>
+<text class="fig-t fig-t-xs fig-end" x="624" y="438">キャッシュ更新用にログを流す</text>
+<rect class="fig-card-agent" x="16" y="464" width="170" height="80" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-mid fig-b" x="101" y="497">ライター</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="101" y="521">読み書き</text>
+<rect class="fig-card-agent" x="235" y="464" width="170" height="80" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-mid fig-b" x="320" y="497">リーダー</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="320" y="521">読み取り</text>
+<rect class="fig-card-agent" x="454" y="464" width="170" height="80" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-mid fig-b" x="539" y="497">リーダー</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="539" y="521">読み取り</text>
+<path class="fig-line-agent fig-thick" d="M60 544L60 598"></path>
+<path class="fig-mk-agent" d="M60 606L56 598L64 598Z"></path>
+<text class="fig-t fig-t-xs fig-b" x="72" y="570">ログレコードだけ書く</text>
+<text class="fig-t fig-t-xs" x="72" y="590">6 コピー中 4 つの応答で確定</text>
+<path class="fig-line-agent fig-thick fig-dash" d="M320 606L320 552"></path>
+<path class="fig-mk-agent" d="M320 544L316 552L324 552Z"></path>
+<path class="fig-line-agent fig-thick fig-dash" d="M539 606L539 552"></path>
+<path class="fig-mk-agent" d="M539 544L535 552L543 552Z"></path>
+<text class="fig-t fig-t-xs" x="332" y="581">ページを読む</text>
+<rect class="fig-card-agent" x="16" y="606" width="608" height="128" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-mid fig-b" x="320" y="631">クラスターボリューム（3 つの AZ に 6 コピー）</text>
+<rect class="fig-card" x="30" y="644" width="180" height="58" rx="8"></rect>
+<text class="fig-t fig-t-xs fig-c-muted" x="44" y="678">AZ 1</text>
+<rect class="fig-fill-agent" x="98" y="658" width="42" height="30" rx="4"></rect>
+<rect class="fig-fill-agent" x="152" y="658" width="42" height="30" rx="4"></rect>
+<rect class="fig-card" x="230" y="644" width="180" height="58" rx="8"></rect>
+<text class="fig-t fig-t-xs fig-c-muted" x="244" y="678">AZ 2</text>
+<rect class="fig-fill-agent" x="298" y="658" width="42" height="30" rx="4"></rect>
+<rect class="fig-fill-agent" x="352" y="658" width="42" height="30" rx="4"></rect>
+<rect class="fig-card" x="430" y="644" width="180" height="58" rx="8"></rect>
+<text class="fig-t fig-t-xs fig-c-muted" x="444" y="678">AZ 3</text>
+<rect class="fig-fill-agent" x="498" y="658" width="42" height="30" rx="4"></rect>
+<rect class="fig-fill-agent" x="552" y="658" width="42" height="30" rx="4"></rect>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="320" y="723">10GB 単位で自動拡張し、壊れたコピーは自動で修復</text>
+<path class="fig-line-agent fig-thick" d="M320 734L320 756"></path>
+<path class="fig-mk-agent" d="M320 764L316 756L324 756Z"></path>
+<rect class="fig-card-soft" x="16" y="764" width="608" height="38" rx="10"></rect>
+<text class="fig-t fig-t-xs fig-mid" x="320" y="788">S3 へ継続バックアップ（保持期間内の任意時点へ復元）</text>
+</svg>
+</div>
+<figcaption>上段はノードの数だけデータの複製があり、WAL の転送が同期の手段になります。下段はデータが 1 つのボリュームにあり、ライターはログレコードだけを書きます。</figcaption>
+</figure>
