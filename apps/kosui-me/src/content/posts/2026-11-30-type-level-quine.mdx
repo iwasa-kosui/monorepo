@@ -8,6 +8,9 @@ themes: ["typescript"]
 private: false
 ---
 
+import { TypePlayground } from '../../components/TypePlayground/TypePlayground';
+import quine from './2026-11-30-type-level-quine.quine.ts.txt?raw';
+
 YAPC::Tokyoの懇親会でお話しした方に「Quineは何が面白いのか？」と聞いたところ、「アートに近い」という回答を得ました。最初はあまり理解できませんでしたが、A→B→C→…→Aのように循環していくQuineの話を聞いて、確かにそれはかっこいいと思いました。実例には、Rubyから始まって128の言語を一周し、元のRubyのコードに戻る[Quine Relay](https://github.com/mame/quine-relay)があります。
 
 私はQuineを書いたことはありませんが、意外と先行事例が少なそうな、型推論結果のQuineをやってみたいと思いました。[型推論だけでWASMランタイムが作れる](https://github.com/MichiganTypeScript/typescript-types-only-wasm-runtime)のですから、TypeScriptの強力な型推論があればまあできるだろう、という見込みでした。
@@ -34,7 +37,11 @@ type Q=['"',"type Q=['#',@] extends [infer D extends string,infer S extends stri
 
 ## 確かめ方
 
-エラーメッセージに表示される型は、二重引用符が `\"` と表示されるので、目で見比べても一致しません。そこで、Compiler APIで `Q` の値を取り出して、ファイルの内容と比較しました。
+次のプレイグラウンドは、ブラウザの中でTypeScriptを動かして、`Q` の型を表示します。コードを書き換えると、型と、ソースコードと一致するかどうかの表示が変わります。
+
+<TypePlayground client:visible code={quine} typeName="Q" title="quine.ts" compareWithSource />
+
+手元では、Compiler APIで `Q` の値を取り出して、ファイルの内容と比較しました。エラーメッセージに表示される型は、二重引用符が `\"` と表示されるので、目で見比べても一致しないためです。
 
 ```js
 const fs = require("fs");

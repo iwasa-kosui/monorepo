@@ -1,0 +1,1 @@
+type Q=['"',"type Q=['#',@] extends [infer D extends string,infer S extends string]?S extends `${infer A}#${infer B}@${infer C}`?`${A}${D}${B}${D}${S}${D}${C}`:never:never"] extends [infer D extends string,infer S extends string]?S extends `${infer A}#${infer B}@${infer C}`?`${A}${D}${B}${D}${S}${D}${C}`:never:never
