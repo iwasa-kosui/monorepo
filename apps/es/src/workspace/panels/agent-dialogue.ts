@@ -1,21 +1,24 @@
 import {
+  approvedTurns,
   begin,
   canChoose,
+  changesRequestedTurns,
   choose,
   chosenDetail,
-  chosenLines,
-  type Decision,
+  chosenTurns,
+  type DialogueTurn,
   inputOpen,
   optionLocks,
   presented,
+  presentedTurns,
+  questionOf,
   requested,
   reviewDelayMs,
   reviewed,
   type Stage,
 } from '../choice';
 import { decisionStoreOf } from '../decision-store';
-import { must } from '../dom';
-import { mountOptionTabs } from '../option-tabs';
+import { mountQuestion, type Question } from '../option-question';
 import type { PanelHost } from '../panel';
 import type { AgentDecision } from '../scenario';
 
@@ -46,8 +49,8 @@ export const statusOf = (stage: Stage): Status =>
     ? { state: 'done', text: '完了' }
     : { state: 'waiting', text: '待機中' };
 
-const setText = (node: HTMLElement, text: string): void => {
-  const target = node.querySelector('[data-text]');
+const setText = (node: HTMLElement, text: string, selector = '[data-text]'): void => {
+  const target = node.querySelector(selector);
   if (target !== null) target.textContent = text;
 };
 
@@ -56,30 +59,13 @@ export const mountDialogue = (context: DialogueContext): void => {
     context;
   const store = decisionStoreOf(host.root);
   const options = new Map(decision.options.map((option) => [option.id, option]));
+  const questions: Question[] = [];
   let anchor: HTMLElement | null = null;
-  let lastYou: HTMLElement | null = null;
+  let lastCard: HTMLElement | null = null;
 
   const alignTo = (node: HTMLElement): void => {
     const inset = Number.parseFloat(getComputedStyle(log).paddingTop);
     log.scrollTop += node.getBoundingClientRect().top - log.getBoundingClientRect().top - inset;
-  };
-  const lists = (): HTMLElement[] => [...list.querySelectorAll<HTMLElement>('[data-agent-options]')];
-
-  const renderLists = (decisionNow: Decision): void => {
-    const all = lists();
-    all.forEach((item, index) => {
-      const latest = index === all.length - 1;
-      const fold = item.querySelector('details');
-      if (fold !== null && (latest || item.hasAttribute('data-active'))) fold.open = latest;
-      item.toggleAttribute('data-active', latest);
-      const ids = [...item.querySelectorAll<HTMLElement>('[data-option-choose]')].map((button) =>
-        button.dataset.optionChoose ?? ''
-      );
-      const locks = optionLocks(decisionNow, ids);
-      for (const button of item.querySelectorAll<HTMLButtonElement>('[data-option-choose]')) {
-        button.disabled = !latest || locks[button.dataset.optionChoose ?? ''] !== false;
-      }
-    });
   };
 
   const render = (): void => {
@@ -90,15 +76,7 @@ export const mountDialogue = (context: DialogueContext): void => {
     composer.hidden = !inputOpen(decisionNow);
     input.disabled = !inputOpen(decisionNow);
     send.disabled = !inputOpen(decisionNow) || input.value.trim() === '';
-    renderLists(decisionNow);
-  };
-
-  const say = (text: string): HTMLElement => {
-    const node = part('reply');
-    setText(node, text);
-    append(node);
-    alignTo(node);
-    return node;
+    for (const question of questions) question.refresh();
   };
 
   const youSay = (text: string): void => {
@@ -106,7 +84,29 @@ export const mountDialogue = (context: DialogueContext): void => {
     setText(node, text);
     append(node);
     alignTo(node);
-    lastYou = node;
+  };
+
+  const nodeOf = (turn: DialogueTurn): HTMLElement => {
+    if (turn.kind === 'say') {
+      const node = part('reply');
+      setText(node, turn.text);
+      return node;
+    }
+    const node = part('tool');
+    setText(node, turn.name, '[data-tool-name]');
+    setText(node, turn.target, '[data-tool-target]');
+    return node;
+  };
+
+  const play = (turns: readonly DialogueTurn[]): HTMLElement | null => {
+    let first: HTMLElement | null = null;
+    for (const turn of turns) {
+      const node = nodeOf(turn);
+      append(node);
+      first ??= node;
+    }
+    if (first !== null) alignTo(first);
+    return first;
   };
 
   const after = (run: () => void): void => {
@@ -118,61 +118,52 @@ export const mountDialogue = (context: DialogueContext): void => {
     later(context.stepDelayMs, run);
   };
 
-  const showOptions = (lead: string | null): void => {
-    const node = part('options');
-    const leadNode = node.querySelector<HTMLElement>('[data-text]');
-    if (lead === null) leadNode?.remove();
-    else setText(node, lead);
-    const submitted = store.get().submitted;
-    const tabs = mountOptionTabs(must(node, '[data-option-tabs]'));
-    let first: string | null = null;
-    for (const tab of node.querySelectorAll<HTMLElement>('[role="tab"][data-option-tab]')) {
-      const id = tab.dataset.optionTab ?? '';
-      const done = submitted.includes(id);
-      tab.toggleAttribute('data-requested', done);
-      if (done) {
-        const button = node.querySelector<HTMLElement>(`[data-option-choose="${id}"]`);
-        if (button !== null) button.hidden = true;
-      } else if (first === null) {
-        first = id;
-      }
-    }
-    if (first !== null) tabs.select(first);
-    append(node);
-    renderLists(store.get());
-    alignTo(node);
+  const pick = (id: string, question: Question, card: HTMLElement): void => {
+    const option = options.get(id);
+    if (option === undefined || !canChoose(store.get(), id)) return;
+    const turns = chosenTurns(decision, option, store.get().submitted);
+    store.set(choose(store.get(), id));
+    question.settle(id);
+    anchor = card;
+    lastCard = card;
+    alignTo(card);
+    after(() => {
+      play(turns);
+      store.set(requested(store.get(), id));
+      host.emit('option:chosen', chosenDetail(id));
+      later(reviewDelayMs, () => review(id));
+    });
+  };
+
+  const ask = (): HTMLElement => {
+    const card = part('question');
+    const { submitted } = store.get();
+    const question = mountQuestion(card, {
+      title: questionOf(decision, submitted),
+      requested: submitted,
+      locks: (ids) => optionLocks(store.get(), ids),
+      onConfirm: (id) => pick(id, question, card),
+    });
+    questions.push(question);
+    append(card);
+    return card;
   };
 
   const review = (option: string): void => {
     store.set(reviewed(store.get(), decision.adopted));
     host.emit('option:reviewed', chosenDetail(option));
     if (store.get().stage === 'approved') {
-      anchor = lastYou;
-      say(decision.approved);
-      if (lastYou !== null) alignTo(lastYou);
+      anchor = lastCard;
+      play(approvedTurns(decision));
+      if (lastCard !== null) alignTo(lastCard);
       return;
     }
-    const lead = say(decision.changesRequested);
+    const lead = play(changesRequestedTurns(decision));
     anchor = lead;
     after(() => {
-      showOptions(null);
+      ask();
       store.set(presented(store.get()));
-      alignTo(lead);
-    });
-  };
-
-  const pick = (id: string): void => {
-    const option = options.get(id);
-    if (option === undefined || !canChoose(store.get(), id)) return;
-    const lines = chosenLines(decision, option, store.get().submitted);
-    store.set(choose(store.get(), id));
-    anchor = null;
-    youSay(lines.you);
-    after(() => {
-      say(lines.agent);
-      store.set(requested(store.get(), id));
-      host.emit('option:chosen', chosenDetail(id));
-      later(reviewDelayMs, () => review(id));
+      if (lead !== null) alignTo(lead);
     });
   };
 
@@ -183,8 +174,10 @@ export const mountDialogue = (context: DialogueContext): void => {
     store.set(begin(store.get()));
     youSay(text);
     after(() => {
-      showOptions(decision.presented);
+      const first = play(presentedTurns(decision));
+      ask();
       store.set(presented(store.get()));
+      if (first !== null) alignTo(first);
     });
   };
 
@@ -194,10 +187,6 @@ export const mountDialogue = (context: DialogueContext): void => {
     if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
     event.preventDefault();
     submit();
-  });
-  list.addEventListener('click', (event) => {
-    const button = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-option-choose]') : null;
-    if (button !== null) pick(button.dataset.optionChoose ?? '');
   });
   new MutationObserver(() => {
     if (panel.hidden) return;

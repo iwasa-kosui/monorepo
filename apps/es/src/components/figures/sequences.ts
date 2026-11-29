@@ -244,26 +244,6 @@ export const cancelByDbFeatureSequence: Sequence = {
   ],
 };
 
-export const cancelInSeparateTransactionSequence: Sequence = {
-  id: 'cancel-in-separate-transaction',
-  label: '来院の更新と、キャンセルの記録の追記を、別々のトランザクションで実行する図',
-  lanes: [
-    { id: 'caller', name: '呼び出し元', kind: 'system' },
-    { id: 'app', name: '`cancelVisit`', kind: 'system' },
-    { id: 'visits', name: '`visits` テーブル', kind: 'table' },
-    { id: 'records', name: '`visit_cancellations` テーブル', kind: 'table' },
-  ],
-  steps: [
-    { type: 'message', from: 'caller', to: 'app', text: '理由と、キャンセルした人を渡す', style: 'call' },
-    { type: 'divider', text: '1つ目のトランザクション' },
-    { type: 'message', from: 'app', to: 'visits', text: '`status` を `cancelled` に更新', style: 'call' },
-    { type: 'note', lane: 'visits', text: 'コミット' },
-    { type: 'divider', text: '2つ目のトランザクション' },
-    { type: 'message', from: 'app', to: 'records', text: '人、理由、日時を1行追記', style: 'call' },
-    { type: 'note', lane: 'records', text: 'コミット' },
-  ],
-};
-
 export const rebuildSystemSequence: Sequence = {
   id: 'rebuild-system',
   label: '予約、受付、診察の完了、キャンセルのすべての更新処理を、記録を残す新しい実装に一度に置き換える図',

@@ -162,10 +162,6 @@ const changesComments: Readonly<Record<string, readonly string[]>> = {
     'DB の機能で自動的に記録する案ですね。更新処理ごとにコードを足さなくて済みますし、SQL で直接 UPDATE した変更も記録できます',
     'ただ、自動で記録できるのは、変更の前後の値だけです。今回の問い合わせで聞かれた、キャンセルした人と理由は記録できません',
   ],
-  'separate-transaction': [
-    '別のトランザクションで記録する案ですね。記録の不具合が来院のキャンセルを止めないのは、この案の利点だと思います',
-    'ただ、記録に失敗すると、更新だけが成功します。そのキャンセルの記録は残りません',
-  ],
   'rebuild-system': [
     'システム全体を作り直す案ですね。記録の実装が漏れる更新処理が無くなるのは、この案の利点だと思います',
     'ただ、全機能を一度に移行するので、停止と不具合のリスクが大きくなります',
@@ -701,7 +697,6 @@ describe('第1章から第4章とまとめの筋書き', () => {
         'write-to-log',
         'add-visits-column',
         'db-feature',
-        'separate-transaction',
         'rebuild-system',
       ];
 
@@ -762,27 +757,39 @@ describe('第1章から第4章とまとめの筋書き', () => {
         }
       });
 
-      it('エージェントの対話の設定は、依頼の文と発言と、6 つの案と採用案を持つ', () => {
+      it('エージェントの対話の設定は、依頼の文と発言と、5 つの案と採用案を持つ', () => {
         const decision = scenario.agent?.decision;
         if (decision === undefined) throw new Error('対話の設定がありません');
         expect(scenario.agent?.stepDelayMs).toBe(incidentScenario.agent?.stepDelayMs);
         expect(decision.request).toBe('キャンセルの記録をどう残すかを決めたいです。ADR の叩き台を作ってください。');
-        expect(decision.presented).toBe(
-          'ADR の叩き台を作りました。記録の残し方の案は6つです。どの案にするかは、決めてください。',
-        );
+        expect(decision.presented).toEqual({
+          tools: [{ name: 'Write', target: 'docs/adr/1-cancel-record.md' }],
+          text: 'ADR の叩き台を作りました。記録の残し方の案は5つです。',
+        });
+        expect(decision.question).toEqual({
+          first: 'どの案にしますか？',
+          again: '別の案を選んでください。どの案にしますか？',
+        });
         expect(decision.choose).toBe('この案にする');
         expect(decision.first).toEqual({
-          you: '「{name}」にします。',
-          agent: '「{name}」で ADR を書き、プルリクエストを作成しました。',
+          tools: [
+            { name: 'Edit', target: 'docs/adr/1-cancel-record.md' },
+            { name: 'Bash', target: 'gh pr create' },
+          ],
+          text: '「{name}」で ADR を書き、プルリクエストを作成しました。',
         });
         expect(decision.again).toEqual({
-          you: '「{name}」に変更します。',
-          agent: '決定を「{name}」に書き換え、プルリクエストを更新しました。',
+          tools: [
+            { name: 'Edit', target: 'docs/adr/1-cancel-record.md' },
+            { name: 'Bash', target: 'git push' },
+          ],
+          text: '決定を「{name}」に書き換え、プルリクエストを更新しました。',
         });
-        expect(decision.changesRequested).toBe(
-          'プルリクエストが Changes requested になりました。別の案を選んでください。',
-        );
-        expect(decision.approved).toBe('プルリクエストが Approved になりました。ADR に決定と結果を追記しました。');
+        expect(decision.changesRequested).toBe('プルリクエストが Changes requested になりました。');
+        expect(decision.approved).toEqual({
+          tools: [{ name: 'Edit', target: 'docs/adr/1-cancel-record.md' }],
+          text: 'プルリクエストが Approved になりました。ADR に決定と結果を追記しました。',
+        });
         expect(decision.options.map((option) => option.id)).toEqual(optionIds);
         expect(decision.adopted).toBe(adoptedOption);
       });
@@ -808,7 +815,7 @@ describe('第1章から第4章とまとめの筋書き', () => {
         }
       });
 
-      it('6 つの案すべてに図があり、採用案の図は決定の節の図とは別の、吹き出しのない図である', () => {
+      it('5 つの案すべてに図があり、採用案の図は決定の節の図とは別の、吹き出しのない図である', () => {
         expect(cancelRecordOptions.map((option) => option.id)).toEqual(optionIds);
         const sequenceIds = cancelRecordOptions.map((option) => option.sequence.id);
         expect(new Set(sequenceIds).size).toBe(optionIds.length);

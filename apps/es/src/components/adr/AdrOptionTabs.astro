@@ -1,365 +1,131 @@
 ---
 import { reviewLabels } from '../../workspace/choice';
-import SequenceFigure from '../figures/SequenceFigure.astro';
 import { richHtml } from '../figures/rich';
-import type { AdrOption, Mark } from './adr-options';
+import type { AdrOption } from './adr-options';
+import OptionContent from './OptionContent.astro';
+import './option-row.css';
 
 type Props = {
   readonly options: readonly AdrOption[];
   readonly label: string;
-  readonly mode: 'document' | 'dialogue';
   readonly criteria?: readonly string[];
   readonly choosable?: boolean;
-  readonly choose?: string;
   readonly initial?: number;
 };
 
 const {
   options,
   label,
-  mode,
   criteria = [],
   choosable = false,
-  choose,
   initial = 0,
 } = Astro.props;
 
-const isDocument = mode === 'document';
-const requestable = choosable || !isDocument;
 const keyOf = (option: AdrOption, index: number): string =>
   option.id ?? String(index);
-const plain = (text: string): string => text.replaceAll('`', '');
-const meaning: Record<Mark, string> = {
-  '○': '満たす',
-  '△': '一部だけ満たす',
-  '×': '満たさない',
-};
 ---
 
-<div class="option-tabs" data-option-tabs data-mode={mode}>
-  <div class="option-tablist" role="tablist" aria-label={label}>
+<div class="option-tabs" data-option-tabs>
+  <div
+    class="option-tablist opt-list"
+    role="tablist"
+    aria-orientation="vertical"
+    aria-label={label}
+  >
     {
       options.map((option, index) => (
         <button
           type="button"
           role="tab"
-          class="option-tab"
+          class="opt-row option-tab"
           data-option-tab={keyOf(option, index)}
+          data-current={index === initial ? 'true' : 'false'}
           aria-selected={index === initial ? 'true' : 'false'}
           tabindex={index === initial ? 0 : -1}
         >
-          <span class="option-name" set:html={richHtml(option.name)} />
-          <span class="option-badges">
-            {
-              isDocument && option.adopted === true && (
-                <span class="option-badge" data-badge="adopted">採用</span>
-              )
-            }
-            {
-              requestable && (
-                <span class="option-badge" data-badge="requested">{
-                  reviewLabels['changes-requested']
-                }</span>
-              )
-            }
-            {
-              choosable && (
-                <span class="option-badge" data-badge="own">あなたの選択</span>
-              )
-            }
+          <span class="opt-text">
+            <span class="opt-name" set:html={richHtml(option.name)} />
+            <span class="opt-flags">
+              {
+                option.adopted === true && (
+                  <span class="opt-flag" data-badge="adopted">採用</span>
+                )
+              }
+              <span class="opt-flag" data-badge="requested">{
+                reviewLabels['changes-requested']
+              }</span>
+              {
+                choosable && (
+                  <span class="opt-flag" data-badge="own">あなたの選択</span>
+                )
+              }
+            </span>
           </span>
         </button>
       ))
     }
   </div>
-  {
-    options.map((option, index) => (
-      <div
-        class="option-panel"
-        role="tabpanel"
-        data-option-panel={keyOf(option, index)}
-        hidden={index !== initial}
-      >
-        <div class="option-head">
-          <p class="option-title" set:html={richHtml(option.name)} />
-          {
-            !isDocument && choose !== undefined && (
-              <button
-                type="button"
-                class="option-choose"
-                data-option-choose={keyOf(option, index)}
-              >
-                {choose}<span class="cfig-sr">（{plain(option.name)}）</span>
-              </button>
-            )
-          }
+  <div class="option-stage">
+    {
+      options.map((option, index) => (
+        <div
+          class="option-panel"
+          role="tabpanel"
+          data-option-panel={keyOf(option, index)}
+          hidden={index !== initial}
+        >
+          <OptionContent option={option} criteria={criteria} titled />
         </div>
-        <dl class="option-detail">
-          <div class="option-detail-row">
-            <dt class="option-tag">利点</dt>
-            <dd set:html={richHtml(option.merit)} />
-          </div>
-          <div class="option-detail-row">
-            <dt class="option-tag">欠点</dt>
-            <dd set:html={richHtml(option.demerit)} />
-          </div>
-        </dl>
-        {
-          isDocument && criteria.length > 0 && (
-            <dl class="option-ratings" data-ratings>
-              {
-                criteria.map((criterion, position) => {
-          const mark = option.marks[position];
-          return (
-                  <div class="option-rating">
-                    <dt set:html={richHtml(criterion)} />
-                    {
-                      mark !== undefined && (
-                        <dd class="option-mark" data-mark={mark}>
-                          <span aria-hidden="true">{mark}</span>
-                          <span class="cfig-sr">{meaning[mark]}</span>
-                        </dd>
-                      )
-                    }
-                  </div>
-                );
-        })
-              }
-            </dl>
-          )
-        }
-        {
-          option.sequence !== undefined && (
-            <SequenceFigure sequence={option.sequence} />
-          )
-        }
-      </div>
-    ))
-  }
+      ))
+    }
+  </div>
 </div>
 
 <style>
 .option-tabs {
   container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
   min-width: 0;
   font-size: var(--text-code);
   line-height: var(--leading-normal);
   word-break: auto-phrase;
 }
+@container (min-width: 45rem) {
+  .option-tabs {
+    grid-template-columns: minmax(11rem, 13rem) minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+}
 .option-tablist {
-  display: grid;
-  grid-auto-rows: 1fr;
-  grid-template-columns: minmax(0, 1fr);
-  border: 1px solid var(--role-rule);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-@container (min-width: 24rem) {
-  .option-tablist {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@container (min-width: 40rem) {
-  .option-tablist {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.option-tab {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
-  min-height: var(--tap-min);
+  align-self: start;
   min-width: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  padding: var(--space-2) var(--space-3);
-  color: var(--role-fg);
-  font: inherit;
-  font-size: var(--text-note);
-  font-weight: var(--weight-regular);
-  line-height: var(--leading-tight);
-  text-align: left;
-  cursor: pointer;
 }
-.option-tab:not([aria-selected="true"]):hover {
-  background: var(--role-sunken);
-}
-.option-tab[aria-selected="true"] {
-  box-shadow: inset 0 calc(-1 * var(--space-1) / 2) 0 var(--role-accent);
-  color: var(--role-accent-strong);
-  font-weight: var(--weight-bold);
-}
-.option-tab:focus-visible {
-  outline: 2px solid var(--role-accent);
-  outline-offset: -2px;
-}
-.option-name :global(code) {
-  font-size: 0.9em;
-}
-.option-badges {
-  display: flex;
-  min-height: 0;
-}
-.option-tablist:has([data-requested], [data-chosen]) .option-badges,
-.option-tabs[data-mode="document"] .option-badges {
-  min-height: 1.25rem;
-}
-.option-badge {
-  display: none;
-  border-radius: var(--radius-pill);
-  background: var(--role-success-soft);
-  padding: 0 var(--space-2);
-  color: var(--role-success);
-  font-size: var(--text-note);
-  font-weight: var(--weight-regular);
-  line-height: 1.25rem;
-}
-.option-badge[data-badge="adopted"] {
-  display: inline-block;
-}
-:global(.panel[data-choice="pending"]) .option-badge[data-badge="adopted"] {
-  display: none;
-}
-.option-badge[data-badge="requested"] {
-  background: var(--role-warning-soft);
-  color: var(--role-warning);
-}
-.option-badge[data-badge="own"] {
-  background: var(--role-accent-soft);
-  color: var(--role-accent-strong);
-}
-.option-tab[data-requested] .option-badge[data-badge="requested"],
-.option-tab[data-chosen]:not([data-requested]) .option-badge[data-badge="own"] {
-  display: inline-block;
-}
-:global(.panel[data-choice="confirmed"])
-  .option-tab[data-chosen]
-  .option-badge[data-badge="own"] {
-  display: none;
-}
-:global(.panel[data-choice="pending"]) .option-ratings {
-  display: none;
+.option-stage {
+  min-width: 0;
 }
 .option-panel {
   min-width: 0;
-  padding-top: var(--space-4);
 }
 .option-panel[hidden] {
   display: none;
 }
-.option-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
+.opt-flag[data-badge="adopted"] {
+  display: inline-block;
 }
-.option-title {
-  flex: 1 1 14rem;
-  min-width: 0;
-  margin: 0;
-  font-size: var(--text-code);
-  font-weight: var(--weight-bold);
-  line-height: var(--leading-normal);
-}
-.option-title :global(code) {
-  font-size: 0.9em;
-}
-.option-detail {
-  margin: var(--space-2) 0 0;
-}
-.option-detail-row {
-  display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr);
-  gap: var(--space-2);
-  margin: 0;
-  font-size: var(--text-note);
-  line-height: var(--leading-normal);
-}
-.option-detail-row + .option-detail-row {
-  margin-top: var(--space-1);
-}
-.option-detail-row dd {
-  margin: 0;
-}
-.option-detail-row :global(code) {
-  font-size: 0.9em;
-}
-.option-tag {
-  margin: 0;
-  color: var(--role-muted);
-}
-.option-ratings {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: var(--space-3) 0 0;
-}
-.option-rating {
-  display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr);
-  align-items: baseline;
-  gap: var(--space-2);
-  font-size: var(--text-note);
-  line-height: var(--leading-normal);
-}
-.option-rating dt {
-  grid-column: 2;
-  grid-row: 1;
-  min-width: 0;
-  margin: 0;
-}
-.option-rating dt :global(code) {
-  font-size: 0.9em;
-}
-.option-mark {
-  grid-column: 1;
-  grid-row: 1;
-  margin: 0;
-  font-weight: var(--weight-regular);
-  text-align: left;
-}
-:global(.content)
-  :global(.scene[data-scenario])
-  .option-panel
-  > :global(.cfig.sequence) {
-  --role-surface: var(--role-bg);
-  margin: var(--space-3) 0 0;
-  border-radius: 0;
-  background: transparent;
-  padding: 0;
-}
-.option-choose {
-  flex: none;
-  min-height: var(--tap-min);
-  border: 0;
-  border-radius: var(--radius-md);
-  background: var(--role-accent-strong);
-  color: var(--role-on-accent);
-  padding: 0 var(--space-4);
-  font: inherit;
-  font-size: var(--text-note);
-  font-weight: var(--weight-bold);
-  line-height: 1;
-  cursor: pointer;
-}
-.option-choose:disabled {
-  background: var(--role-sunken);
-  color: var(--role-muted);
-  cursor: not-allowed;
-}
-.option-choose[hidden] {
+:global(.panel[data-choice="pending"]) .opt-flag[data-badge="adopted"] {
   display: none;
 }
-.option-choose:focus-visible {
-  outline: 2px solid var(--role-accent);
-  outline-offset: 2px;
+.option-tab[data-requested] .opt-flag[data-badge="requested"],
+.option-tab[data-chosen]:not([data-requested]) .opt-flag[data-badge="own"] {
+  display: inline-block;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .option-tab {
-    transition: background-color 150ms ease, color 150ms ease;
-  }
+:global(.panel[data-choice="confirmed"])
+  .option-tab[data-chosen]
+  .opt-flag[data-badge="own"] {
+  display: none;
 }
 </style>

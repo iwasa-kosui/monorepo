@@ -1,6 +1,6 @@
 ---
 import { exportOf } from '../../lib/snapshots';
-import AdrOptionTabs from '../adr/AdrOptionTabs.astro';
+import AgentQuestion from '../adr/AgentQuestion.astro';
 import { describeLog } from '../../workspace/log-format';
 import {
   expectTab,
@@ -107,20 +107,17 @@ const logView = (time: string) => {
     <li class="turn agent" data-part="reply">
       <p data-text></p>
     </li>
+    <li class="turn tool" data-part="tool" data-state="done">
+      <div class="tool-row">
+        <span class="tool-state" aria-hidden="true"></span>
+        <span class="cfig-sr">完了</span>
+        <span class="tool-name" data-tool-name></span>
+        <code class="tool-target" data-tool-target></code>
+      </div>
+    </li>
     {
       decision !== undefined && (
-        <li class="turn agent options" data-part="options" data-agent-options>
-          <p data-text></p>
-          <details class="options-fold" open>
-            <summary>案の一覧（選択済み）</summary>
-            <AdrOptionTabs
-              options={options}
-              mode="dialogue"
-              label="検討した案"
-              choose={decision.choose}
-            />
-          </details>
-        </li>
+        <AgentQuestion options={options} choose={decision.choose} />
       )
     }
     <li class="thinking" data-part="thinking" data-thinking>
@@ -302,30 +299,6 @@ const logView = (time: string) => {
 :global(.scene[data-scenario]) .agent-status[data-state="waiting"]::before {
   background: var(--ag-edge);
 }
-:global(.scene[data-scenario]) .turn.options {
-  --role-bg: var(--ag-bg);
-  min-width: 0;
-}
-:global(.scene[data-scenario])
-  .turn.options[data-active]
-  :global(.option-tablist) {
-  margin-top: calc(var(--space-7) + var(--space-5));
-}
-:global(.scene[data-scenario]) .options-fold > summary {
-  display: none;
-  padding: var(--space-1) 0;
-  color: var(--ag-muted);
-  font-size: var(--text-note);
-  font-weight: var(--weight-regular);
-  cursor: pointer;
-}
-:global(.scene[data-scenario])
-  .turn.options:not([data-active])
-  .options-fold
-  > summary {
-  display: list-item;
-}
-
 :global(.scene[data-scenario]) .agent-log {
   flex: 1 1 0;
   min-height: 0;
@@ -338,7 +311,11 @@ const logView = (time: string) => {
   max-height: none;
 }
 :global(.scene[data-scenario]) .panel[data-dialogue] .turns {
+  max-width: 56rem;
   padding-bottom: 100cqh;
+}
+:global(.scene[data-scenario]) .panel[data-dialogue] .agent-box {
+  max-width: 56rem;
 }
 :global(.scene[data-scenario]) .turns {
   max-width: 48rem;
@@ -392,13 +369,15 @@ const logView = (time: string) => {
   border-radius: 50%;
   background: var(--ag-accent-strong);
 }
-:global(.scene[data-scenario]) .turn.tool details {
+:global(.scene[data-scenario]) .turn.tool details,
+:global(.scene[data-scenario]) .turn.tool .tool-row {
   border: 1px solid var(--ag-line);
   border-radius: var(--radius-lg);
   background: var(--ag-card);
   font-size: var(--text-note);
 }
-:global(.scene[data-scenario]) .turn.tool summary {
+:global(.scene[data-scenario]) .turn.tool summary,
+:global(.scene[data-scenario]) .turn.tool .tool-row {
   position: relative;
   display: flex;
   align-items: center;
@@ -407,6 +386,8 @@ const logView = (time: string) => {
   border-radius: var(--radius-lg);
   padding: 0 var(--space-3);
   list-style: none;
+}
+:global(.scene[data-scenario]) .turn.tool summary {
   cursor: pointer;
 }
 :global(.scene[data-scenario]) .turn.tool summary::-webkit-details-marker {

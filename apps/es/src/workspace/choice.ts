@@ -1,4 +1,4 @@
-import type { AgentChosenLines, AgentDecision, AgentOption, PrReviewConfig } from './scenario';
+import type { AgentDecision, AgentOption, AgentReply, PrReviewConfig } from './scenario';
 
 export type ReviewState = 'none' | 'requested' | 'changes-requested' | 'approved';
 
@@ -84,15 +84,34 @@ export const fillName = (template: string, name: string): string => template.rep
 
 export const plainName = (name: string): string => name.replaceAll('`', '');
 
-export const chosenLines = (
+export type DialogueTurn =
+  | { readonly kind: 'tool'; readonly name: string; readonly target: string }
+  | { readonly kind: 'say'; readonly text: string };
+
+const turnsOf = (reply: AgentReply, name: string | null): DialogueTurn[] => [
+  ...reply.tools.map((tool): DialogueTurn => ({ kind: 'tool', name: tool.name, target: tool.target })),
+  { kind: 'say', text: name === null ? reply.text : fillName(reply.text, name) },
+];
+
+export const presentedTurns = (decision: AgentDecision): DialogueTurn[] => turnsOf(decision.presented, null);
+
+export const chosenTurns = (
   decision: AgentDecision,
   option: AgentOption,
   submitted: readonly string[],
-): AgentChosenLines => {
-  const lines = submitted.length === 0 ? decision.first : decision.again;
-  const name = plainName(option.name);
-  return { you: fillName(lines.you, name), agent: fillName(lines.agent, name) };
-};
+): DialogueTurn[] => turnsOf(submitted.length === 0 ? decision.first : decision.again, plainName(option.name));
+
+export const changesRequestedTurns = (decision: AgentDecision): DialogueTurn[] => [
+  { kind: 'say', text: decision.changesRequested },
+];
+
+export const approvedTurns = (decision: AgentDecision): DialogueTurn[] => turnsOf(decision.approved, null);
+
+export const questionOf = (decision: AgentDecision, submitted: readonly string[]): string =>
+  submitted.length === 0 ? decision.question.first : decision.question.again;
+
+export const firstChoosable = (ids: readonly string[], submitted: readonly string[]): string | null =>
+  ids.find((id) => !submitted.includes(id)) ?? null;
 
 export const chosenDetail = (chosen: string): ChosenDetail => ({ key: chosen });
 

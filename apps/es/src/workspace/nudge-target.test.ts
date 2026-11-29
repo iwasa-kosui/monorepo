@@ -10,7 +10,6 @@ import {
   nextSignals,
   type NudgeContext,
   nudgeSpecOf,
-  optionListSelector,
   restoredKey,
   restoreSelector,
   resultTableSelector,
@@ -336,14 +335,8 @@ describe('choiceNudgeOf', () => {
     expect(choiceNudgeOf(viewOf('idle'))).toEqual({ selector: agentSendSelector });
   });
 
-  it('案の選択を待っている間は、案のタブの部品の全体を指し、特定の案を指さない', () => {
-    const spec = choiceNudgeOf(viewOf('choosing'));
-    expect(spec).toEqual({ selector: optionListSelector, text: '案を1つ選択します' });
-    expect(spec !== null && 'selector' in spec ? spec.selector : '').not.toContain('data-option-choose');
-  });
-
-  it('エージェントの発言の表示中と、レビューの待ちの間と、Approved の後は、何も指さない', () => {
-    for (const stage of ['speaking', 'reviewing', 'approved'] as const) {
+  it('案の選択を待っている間と、エージェントの発言の表示中と、レビューの待ちの間と、Approved の後は、何も指さない', () => {
+    for (const stage of ['choosing', 'speaking', 'reviewing', 'approved'] as const) {
       expect(choiceNudgeOf(viewOf(stage)), stage).toBeNull();
     }
   });
@@ -359,11 +352,13 @@ describe('choiceNudgeOf', () => {
     expect(nudgeSpecOf({ name: 'option:reviewed', key: 'append-in-update' }, context)).toBeNull();
   });
 
-  it('完了条件が採用案のレビューなら、未達の間だけ、choice の状態から対象を決める', () => {
+  it('完了条件が採用案のレビューなら、未達の間だけ、choice の状態から対象を決め、案の選択待ちの間は対象がない', () => {
     const done: Condition = { name: 'option:reviewed', key: 'append-in-update' };
-    const withChoice = { ...context, choice: viewOf('choosing') };
-    const specs = nextSignals(firedOf(), undefined, done).map((signal) => nudgeSpecOf(signal, withChoice));
-    expect(specs).toEqual([{ selector: optionListSelector, text: '案を1つ選択します' }]);
+    const unmet = nextSignals(firedOf(), undefined, done);
+    const idle = unmet.map((signal) => nudgeSpecOf(signal, { ...context, choice: viewOf('idle') }));
+    expect(idle).toEqual([{ selector: agentSendSelector }]);
+    const choosing = unmet.map((signal) => nudgeSpecOf(signal, { ...context, choice: viewOf('choosing') }));
+    expect(choosing).toEqual([null]);
     expect(nextSignals(firedOf(['option:reviewed', 'write-to-log']), undefined, done)).toEqual([done]);
     expect(nextSignals(firedOf(['option:reviewed', 'append-in-update']), undefined, done)).toEqual([]);
   });

@@ -1,7 +1,6 @@
 import {
   cancelAppendInUpdateSequence,
   cancelByDbFeatureSequence,
-  cancelInSeparateTransactionSequence,
   cancelInVisitsSequence,
   cancelToLogSequence,
   rebuildSystemSequence,
@@ -61,14 +60,6 @@ export const cancelRecordOptions: readonly CancelRecordOption[] = [
     merit: '更新処理ごとのコードの追加が不要で、SQL で直接 `UPDATE` した変更も記録されます。',
     demerit: '自動的に記録できるのは変更前後の値だけで、キャンセルした人と理由は記録できません。',
     sequence: cancelByDbFeatureSequence,
-  },
-  {
-    id: 'separate-transaction',
-    name: '別のトランザクションで記録する',
-    marks: ['○', '×', '○'],
-    merit: '記録の不具合が来院のキャンセルを止めません。',
-    demerit: '記録に失敗すると更新だけが成功し、そのキャンセルの記録は欠落します。',
-    sequence: cancelInSeparateTransactionSequence,
   },
   {
     id: 'rebuild-system',

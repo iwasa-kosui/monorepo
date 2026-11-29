@@ -13,6 +13,19 @@ describe('nextKey', () => {
     expect(nextKey(keys, 'a', 'ArrowLeft')).toBe('c');
   });
 
+  it('縦方向の一覧は、下矢印が次、上矢印が前で、左右の矢印では移らない', () => {
+    expect(nextKey(keys, 'a', 'ArrowDown', 'vertical')).toBe('b');
+    expect(nextKey(keys, 'c', 'ArrowDown', 'vertical')).toBe('a');
+    expect(nextKey(keys, 'a', 'ArrowUp', 'vertical')).toBe('c');
+    expect(nextKey(keys, 'a', 'ArrowRight', 'vertical')).toBeNull();
+    expect(nextKey(keys, 'a', 'ArrowDown')).toBeNull();
+  });
+
+  it('ラジオのグループは、上下左右の矢印で移る', () => {
+    expect(nextKey(keys, 'a', 'ArrowDown', 'both')).toBe('b');
+    expect(nextKey(keys, 'a', 'ArrowLeft', 'both')).toBe('c');
+  });
+
   it('Home は最初、End は最後のタブへ移る', () => {
     expect(nextKey(keys, 'b', 'Home')).toBe('a');
     expect(nextKey(keys, 'b', 'End')).toBe('c');

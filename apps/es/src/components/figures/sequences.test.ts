@@ -36,8 +36,8 @@ describe('シーケンスの図のデータ', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('ADR 1 の 6 つの案は、すべて図を持ち、6 つすべての図が、欠点や評価を示す吹き出しを含まない', () => {
-    expect(cancelRecordOptions).toHaveLength(6);
+  it('ADR 1 の 5 つの案は、すべて図を持ち、5 つすべての図が、欠点や評価を示す吹き出しを含まない', () => {
+    expect(cancelRecordOptions).toHaveLength(5);
     for (const option of cancelRecordOptions) {
       expect(sequences, option.id).toContain(option.sequence);
       for (const step of option.sequence.steps) {
@@ -47,7 +47,7 @@ describe('シーケンスの図のデータ', () => {
     }
   });
 
-  it('ADR 1 の 6 つの案の図の枠のラベルは、すべて「トランザクション」の書き方にそろう', () => {
+  it('ADR 1 の 5 つの案の図の枠のラベルは、すべて「トランザクション」の書き方にそろう', () => {
     for (const option of cancelRecordOptions) {
       const label = option.sequence.frame?.label;
       if (label === undefined) continue;

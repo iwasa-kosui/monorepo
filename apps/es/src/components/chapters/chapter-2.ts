@@ -30,6 +30,7 @@ export const adoptedOption = 'append-in-update';
 const prTabKey = 'memo';
 const adrPrTitle = 'ADR 1: キャンセルの記録を、どこに、どう残すか';
 const agentTabKey = 'agent';
+const adrFile = 'docs/adr/1-cancel-record.md';
 
 const reviewPosts: readonly TimelineEvent[] = Object.keys(adrReviews).flatMap((key): TimelineEvent[] => [
   { when: 'option:chosen', key, kind: 'tab', tab: prTabKey, action: 'open' },
@@ -71,7 +72,7 @@ export const chapter2Explain: WorkspaceScenario = lessonScenario({
         title: adrPrTitle,
         status: 'Open',
         review: {
-          file: 'docs/adr/1-cancel-record.md',
+          file: adrFile,
           author: 'you',
           reviewer: 'colleague',
           documentTitle: 'ADR 1: キャンセルの記録を、来院の更新と同じトランザクションで追記する',
@@ -91,7 +92,11 @@ export const chapter2Explain: WorkspaceScenario = lessonScenario({
     stepDelayMs: 800,
     decision: {
       request: 'キャンセルの記録をどう残すかを決めたいです。ADR の叩き台を作ってください。',
-      presented: 'ADR の叩き台を作りました。記録の残し方の案は6つです。どの案にするかは、決めてください。',
+      presented: {
+        tools: [{ name: 'Write', target: adrFile }],
+        text: 'ADR の叩き台を作りました。記録の残し方の案は5つです。',
+      },
+      question: { first: 'どの案にしますか？', again: '別の案を選んでください。どの案にしますか？' },
       choose: 'この案にする',
       options: cancelRecordOptions.map(({ id, name, merit, demerit, sequence }) => ({
         id,
@@ -102,15 +107,18 @@ export const chapter2Explain: WorkspaceScenario = lessonScenario({
       })),
       adopted: adoptedOption,
       first: {
-        you: '「{name}」にします。',
-        agent: '「{name}」で ADR を書き、プルリクエストを作成しました。',
+        tools: [{ name: 'Edit', target: adrFile }, { name: 'Bash', target: 'gh pr create' }],
+        text: '「{name}」で ADR を書き、プルリクエストを作成しました。',
       },
       again: {
-        you: '「{name}」に変更します。',
-        agent: '決定を「{name}」に書き換え、プルリクエストを更新しました。',
+        tools: [{ name: 'Edit', target: adrFile }, { name: 'Bash', target: 'git push' }],
+        text: '決定を「{name}」に書き換え、プルリクエストを更新しました。',
       },
-      changesRequested: 'プルリクエストが Changes requested になりました。別の案を選んでください。',
-      approved: 'プルリクエストが Approved になりました。ADR に決定と結果を追記しました。',
+      changesRequested: 'プルリクエストが Changes requested になりました。',
+      approved: {
+        tools: [{ name: 'Edit', target: adrFile }],
+        text: 'プルリクエストが Approved になりました。ADR に決定と結果を追記しました。',
+      },
     },
   },
 });

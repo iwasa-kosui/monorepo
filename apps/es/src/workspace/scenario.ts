@@ -361,18 +361,23 @@ export type AgentOption = {
   readonly sequence: Sequence;
 };
 
-export type AgentChosenLines = { readonly you: string; readonly agent: string };
+export type AgentToolLine = { readonly name: string; readonly target: string };
+
+export type AgentReply = { readonly tools: readonly AgentToolLine[]; readonly text: string };
+
+export type AgentQuestion = { readonly first: string; readonly again: string };
 
 export type AgentDecision = {
   readonly request: string;
-  readonly presented: string;
+  readonly presented: AgentReply;
+  readonly question: AgentQuestion;
   readonly choose: string;
   readonly options: readonly AgentOption[];
   readonly adopted: string;
-  readonly first: AgentChosenLines;
-  readonly again: AgentChosenLines;
+  readonly first: AgentReply;
+  readonly again: AgentReply;
   readonly changesRequested: string;
-  readonly approved: string;
+  readonly approved: AgentReply;
 };
 
 type AgentBase = {

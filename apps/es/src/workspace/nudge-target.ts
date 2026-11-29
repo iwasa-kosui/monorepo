@@ -55,8 +55,6 @@ export const liveSendSelector = '[data-action="send"]';
 
 export const agentSendSelector = '[data-agent-send]';
 
-export const optionListSelector = '[data-agent-options][data-active] .option-tablist';
-
 export const fewLogRows = 3;
 
 export const signalSelectors: Readonly<Partial<Record<SignalName, string>>> = {
@@ -108,7 +106,6 @@ const logNudgeOf = (key: string, view: LogView): NudgeSpec => {
 
 export const choiceNudgeOf = (view: ChoiceView): NudgeSpec | null => {
   if (view.stage === 'idle') return { selector: agentSendSelector };
-  if (view.stage === 'choosing') return { selector: optionListSelector, text: '案を1つ選択します' };
   return null;
 };
 

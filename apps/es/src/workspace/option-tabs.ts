@@ -6,13 +6,26 @@ export type OptionTabs = {
 
 let counter = 0;
 
-export const nextKey = (keys: readonly string[], current: string | null, event: string): string | null => {
+export type Orientation = 'horizontal' | 'vertical' | 'both';
+
+export const nextKey = (
+  keys: readonly string[],
+  current: string | null,
+  event: string,
+  orientation: Orientation = 'horizontal',
+): string | null => {
   if (keys.length === 0) return null;
   const index = current === null ? -1 : keys.indexOf(current);
+  const across = orientation !== 'vertical';
+  const along = orientation !== 'horizontal';
   if (event === 'Home') return keys[0] ?? null;
   if (event === 'End') return keys[keys.length - 1] ?? null;
-  if (event === 'ArrowRight') return keys[(index + 1) % keys.length] ?? null;
-  if (event === 'ArrowLeft') return keys[(index + keys.length - 1) % keys.length] ?? null;
+  if ((across && event === 'ArrowRight') || (along && event === 'ArrowDown')) {
+    return keys[(index + 1) % keys.length] ?? null;
+  }
+  if ((across && event === 'ArrowLeft') || (along && event === 'ArrowUp')) {
+    return keys[(index + keys.length - 1) % keys.length] ?? null;
+  }
   return null;
 };
 
@@ -20,6 +33,8 @@ export const mountOptionTabs = (root: HTMLElement): OptionTabs => {
   const tabs = [...root.querySelectorAll<HTMLElement>('[role="tab"][data-option-tab]')];
   const panels = [...root.querySelectorAll<HTMLElement>('[role="tabpanel"][data-option-panel]')];
   const keys = tabs.map((tab) => tab.dataset.optionTab ?? '');
+  const orientation: Orientation =
+    root.querySelector('[role="tablist"]')?.getAttribute('aria-orientation') === 'vertical' ? 'vertical' : 'horizontal';
   const prefix = `option-tabs-${++counter}`;
   tabs.forEach((tab, index) => {
     const panel = panels.find((item) => item.dataset.optionPanel === tab.dataset.optionTab);
@@ -37,6 +52,7 @@ export const mountOptionTabs = (root: HTMLElement): OptionTabs => {
     for (const tab of tabs) {
       const on = tab.dataset.optionTab === key;
       tab.setAttribute('aria-selected', String(on));
+      tab.dataset['current'] = String(on);
       tab.tabIndex = on ? 0 : -1;
     }
     for (const panel of panels) panel.hidden = panel.dataset.optionPanel !== key;
@@ -53,7 +69,7 @@ export const mountOptionTabs = (root: HTMLElement): OptionTabs => {
       ? event.target.closest<HTMLElement>('[role="tab"][data-option-tab]')
       : null;
     if (tab === null || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-    const key = nextKey(keys, tab.dataset.optionTab ?? null, event.key);
+    const key = nextKey(keys, tab.dataset.optionTab ?? null, event.key, orientation);
     if (key === null) return;
     event.preventDefault();
     select(key);

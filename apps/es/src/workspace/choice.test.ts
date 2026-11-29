@@ -1,19 +1,24 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  approvedTurns,
   begin,
   canChoose,
+  changesRequestedTurns,
   choose,
   chosenDetail,
-  chosenLines,
+  chosenTurns,
   type Decision,
   documentTitleOf,
   fillName,
+  firstChoosable,
   initialDecision,
   inputOpen,
   optionLocks,
   plainName,
   presented,
+  presentedTurns,
+  questionOf,
   requested,
   reviewed,
   reviewLabels,
@@ -28,14 +33,21 @@ const sequence = { id: 's', label: 'l', lanes: [], steps: [] };
 const option = (id: string, name: string): AgentOption => ({ id, name, merit: 'm', demerit: 'd', sequence });
 const decision: AgentDecision = {
   request: 'r',
-  presented: 'p',
+  presented: { tools: [{ name: 'Write', target: 'docs/adr/x.md' }], text: 'p' },
+  question: { first: 'どの案にしますか？', again: '別の案を選んでください。どの案にしますか？' },
   choose: 'この案にする',
   options: [option(adopted, '更新処理の中で追記する'), option('add-visits-column', '`visits` に列を追加する')],
   adopted,
-  first: { you: '「{name}」にします。', agent: '「{name}」を決定として ADR に書き、プルリクエストを作成しました。' },
-  again: { you: '「{name}」に変更します。', agent: '決定を「{name}」に書き換えて、プルリクエストを更新しました。' },
+  first: {
+    tools: [{ name: 'Edit', target: 'docs/adr/x.md' }, { name: 'Bash', target: 'gh pr create' }],
+    text: '「{name}」を決定として ADR に書き、プルリクエストを作成しました。',
+  },
+  again: {
+    tools: [{ name: 'Edit', target: 'docs/adr/x.md' }, { name: 'Bash', target: 'git push' }],
+    text: '決定を「{name}」に書き換えて、プルリクエストを更新しました。',
+  },
   changesRequested: 'c',
-  approved: 'a',
+  approved: { tools: [{ name: 'Edit', target: 'docs/adr/x.md' }], text: 'a' },
 };
 
 const choosing: Decision = { stage: 'choosing', submitted: [] };
@@ -161,28 +173,62 @@ describe('shownOption', () => {
   });
 });
 
-describe('発言の文面', () => {
+describe('対話の流れ', () => {
   const [first, second] = decision.options;
   if (first === undefined || second === undefined) throw new Error('案がありません');
 
-  it('最初の選択の発言を返す', () => {
-    expect(chosenLines(decision, first, [])).toEqual({
-      you: '「更新処理の中で追記する」にします。',
-      agent: '「更新処理の中で追記する」を決定として ADR に書き、プルリクエストを作成しました。',
-    });
+  it('依頼の後は、ツールの行、エージェントの発言の順に並べる', () => {
+    expect(presentedTurns(decision)).toEqual([
+      { kind: 'tool', name: 'Write', target: 'docs/adr/x.md' },
+      { kind: 'say', text: 'p' },
+    ]);
   });
 
-  it('選び直しの発言は、変更と更新を伝える', () => {
-    expect(chosenLines(decision, first, ['db-feature'])).toEqual({
-      you: '「更新処理の中で追記する」に変更します。',
-      agent: '決定を「更新処理の中で追記する」に書き換えて、プルリクエストを更新しました。',
-    });
+  it('最初の選択の後は、ツールの行を2つ並べてから、案の名前を入れた発言を返す', () => {
+    expect(chosenTurns(decision, first, [])).toEqual([
+      { kind: 'tool', name: 'Edit', target: 'docs/adr/x.md' },
+      { kind: 'tool', name: 'Bash', target: 'gh pr create' },
+      { kind: 'say', text: '「更新処理の中で追記する」を決定として ADR に書き、プルリクエストを作成しました。' },
+    ]);
+  });
+
+  it('選び直しの後は、プルリクエストを更新するツールの行と、更新を伝える発言を返す', () => {
+    expect(chosenTurns(decision, first, ['db-feature'])).toEqual([
+      { kind: 'tool', name: 'Edit', target: 'docs/adr/x.md' },
+      { kind: 'tool', name: 'Bash', target: 'git push' },
+      { kind: 'say', text: '決定を「更新処理の中で追記する」に書き換えて、プルリクエストを更新しました。' },
+    ]);
+  });
+
+  it('Changes requested の後は発言だけで、Approved の後はツールの行と発言を返す', () => {
+    expect(changesRequestedTurns(decision)).toEqual([{ kind: 'say', text: 'c' }]);
+    expect(approvedTurns(decision)).toEqual([
+      { kind: 'tool', name: 'Edit', target: 'docs/adr/x.md' },
+      { kind: 'say', text: 'a' },
+    ]);
   });
 
   it('案の名前のバッククォートを取り除いて、文面に入れる', () => {
     expect(plainName('`visits` に列を追加する')).toBe('visits に列を追加する');
-    expect(chosenLines(decision, second, []).you).toBe('「visits に列を追加する」にします。');
+    expect(chosenTurns(decision, second, []).at(-1)).toEqual({
+      kind: 'say',
+      text: '「visits に列を追加する」を決定として ADR に書き、プルリクエストを作成しました。',
+    });
     expect(fillName('{name}と{name}', 'x')).toBe('xとx');
+  });
+});
+
+describe('質問のカード', () => {
+  it('最初の表題と、Changes requested の後の表題を返す', () => {
+    expect(questionOf(decision, [])).toBe('どの案にしますか？');
+    expect(questionOf(decision, ['db-feature'])).toBe('別の案を選んでください。どの案にしますか？');
+  });
+
+  it('最初に焦点を当てる案は、提出済みでない最初の案で、すべて提出済みなら無い', () => {
+    const ids = ['a', 'b', 'c'];
+    expect(firstChoosable(ids, [])).toBe('a');
+    expect(firstChoosable(ids, ['a', 'b'])).toBe('c');
+    expect(firstChoosable(ids, ids)).toBeNull();
   });
 });
 

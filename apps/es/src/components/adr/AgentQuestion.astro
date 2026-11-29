@@ -1,0 +1,212 @@
+---
+import { reviewLabels } from '../../workspace/choice';
+import { richHtml } from '../figures/rich';
+import type { AdrOption } from './adr-options';
+import OptionContent from './OptionContent.astro';
+import './option-row.css';
+
+type Props = {
+  readonly options: readonly AdrOption[];
+  readonly choose: string;
+};
+
+const { options, choose } = Astro.props;
+const plain = (text: string): string => text.replaceAll('`', '');
+---
+
+<li class="turn question" data-part="question" data-agent-question>
+  <div class="ask" data-ask data-state="open">
+    <p class="ask-title" data-ask-title></p>
+    <div class="ask-form" data-ask-form>
+      <div class="ask-list opt-list" role="radiogroup" data-ask-list>
+        {
+          options.map((option) => (
+            <button
+              type="button"
+              role="radio"
+              class="opt-row"
+              data-ask-option={option.id}
+              data-current="false"
+              aria-checked="false"
+              aria-disabled="true"
+              tabindex="-1"
+            >
+              <span class="ask-radio" aria-hidden="true"></span>
+              <span class="opt-text">
+                <span class="opt-name" set:html={richHtml(option.name)} />
+                <span class="opt-flags">
+                  <span class="opt-flag" data-badge="requested" hidden>{
+                    reviewLabels['changes-requested']
+                  }</span>
+                </span>
+              </span>
+            </button>
+          ))
+        }
+      </div>
+      <div class="ask-content" aria-live="polite">
+        {
+          options.map((option) => (
+            <div
+              class="ask-panel"
+              role="region"
+              data-ask-panel={option.id}
+              aria-label={`${plain(option.name)}の内容`}
+              hidden
+            >
+              <OptionContent option={option} />
+            </div>
+          ))
+        }
+      </div>
+      <div class="ask-actions">
+        <button type="button" class="ask-confirm" data-ask-confirm disabled>
+          {choose}
+        </button>
+      </div>
+    </div>
+    <p class="ask-answer" data-ask-answer hidden>
+      <span class="ask-answer-mark" aria-hidden="true">✓</span>
+      <span class="cfig-sr">選んだ案:</span>
+      <span data-ask-answer-text></span>
+    </p>
+  </div>
+</li>
+
+<style>
+:global(.scene[data-scenario]) .turn.question {
+  min-width: 0;
+  margin: var(--space-3) 0 0;
+}
+:global(.scene[data-scenario] .turn.question + .turn),
+:global(.scene[data-scenario] .turn.question + .thinking) {
+  margin-top: var(--space-3);
+}
+.ask {
+  --opt-fg: var(--ag-fg);
+  --opt-muted: var(--ag-muted);
+  --opt-accent: var(--ag-accent-strong);
+  --opt-accent-strong: var(--ag-accent-strong);
+  --opt-hover: var(--ag-bubble);
+  --opt-ring: var(--ring);
+  container-type: inline-size;
+  min-width: 0;
+  border: 1px solid var(--ag-line);
+  border-radius: var(--radius-lg);
+  background: var(--ag-card);
+  padding: var(--space-4);
+  color: var(--ag-fg);
+  font-family: var(--font-body);
+  font-size: var(--text-note);
+  line-height: var(--leading-normal);
+  word-break: auto-phrase;
+}
+.ask-title {
+  margin: 0;
+  font-size: var(--text-code);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-normal);
+}
+.ask-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "list" "actions" "content";
+  gap: var(--space-3) var(--space-5);
+  margin-top: var(--space-3);
+}
+.ask-form[hidden] {
+  display: none;
+}
+@container (min-width: 50rem) {
+  .ask-form {
+    grid-template-columns: minmax(11rem, 13rem) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "list content" "actions content";
+    align-items: start;
+  }
+}
+.ask-list {
+  grid-area: list;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ask-content {
+  grid-area: content;
+  min-width: 0;
+}
+.ask-panel {
+  min-width: 0;
+}
+.ask-panel[hidden] {
+  display: none;
+}
+.ask-radio {
+  position: relative;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.1875rem;
+  border: 1.5px solid var(--ag-edge);
+  border-radius: 50%;
+}
+.opt-row[aria-checked="true"] .ask-radio {
+  border-color: var(--ag-accent-strong);
+}
+.opt-row[aria-checked="true"] .ask-radio::after {
+  content: "";
+  position: absolute;
+  inset: 0.1875rem;
+  border-radius: 50%;
+  background: var(--ag-accent-strong);
+}
+.opt-row[aria-disabled="true"] .ask-radio {
+  border-color: var(--ag-line);
+}
+.opt-flag[data-badge="requested"]:not([hidden]) {
+  display: inline-block;
+}
+.ask-actions {
+  grid-area: actions;
+}
+.ask-confirm {
+  min-height: var(--tap-min);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--ag-accent-strong);
+  padding: 0 var(--space-4);
+  color: var(--ag-on-accent);
+  font: inherit;
+  font-size: var(--text-note);
+  font-weight: var(--weight-bold);
+  line-height: 1;
+  cursor: pointer;
+}
+.ask-confirm:disabled {
+  background: var(--ag-off);
+  color: var(--ag-off-fg);
+  cursor: not-allowed;
+}
+.ask-confirm:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.ask-answer {
+  display: flex;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-code);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-normal);
+}
+.ask-answer[hidden] {
+  display: none;
+}
+.ask-answer-mark {
+  flex: none;
+  color: var(--ag-done);
+}
+.ask-answer :global(code) {
+  font-size: 0.9em;
+}
+</style>
