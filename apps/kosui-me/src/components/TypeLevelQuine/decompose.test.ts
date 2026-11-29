@@ -7,7 +7,6 @@ import { decompose } from './decompose';
 const read = (name: string): string =>
   readFileSync(join(process.cwd(), 'src/content/posts', `2026-11-30-type-level-quine.${name}`), 'utf8');
 const quine = read('quine.ts.txt');
-const cycle = read('cycle.quine.ts.txt');
 
 describe('decompose', () => {
   it('記事の Quine から、タプルの要素を D と S として取得する', () => {
@@ -33,18 +32,10 @@ describe('decompose', () => {
     expect(parts?.output).toBe(quine);
   });
 
-  it('循環する Quine は、3 回分解すると最初のソースコードに戻る', () => {
-    const first = decompose(cycle);
-    expect(first?.bindings).toMatchObject({ D: '"', H: 'A', T: 'BC' });
-    const second = decompose(first?.output ?? '');
-    const third = decompose(second?.output ?? '');
-    expect(new Set([cycle, first?.output, second?.output]).size).toBe(3);
-    expect(third?.output).toBe(cycle);
-  });
-
   it('形が違うソースコードには null を返す', () => {
     expect(decompose('type Q = 1')).toBeNull();
     expect(decompose('type Q=[\'"\',"x"]')).toBeNull();
     expect(decompose('type Q=[\'"\',"x"] extends [`${infer D}`]?`${D}`:never')).toBeNull();
+    expect(decompose('type Q=[\'ab\'] extends [`${infer H}${infer T}`]?`${T}${H}`:never')).toBeNull();
   });
 });

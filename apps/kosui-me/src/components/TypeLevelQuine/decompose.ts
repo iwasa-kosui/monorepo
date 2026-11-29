@@ -48,7 +48,7 @@ const readTuple = (source: string): { elements: TupleElement[]; end: number } | 
 /**
  * 型の Quine を、型の評価と同じ手順で分解する。
  * 扱える形は `type Q=[要素,...] extends [パターン,...]?`template`:never` で、
- * パターンは `${infer X}`（文字列全体）か `${infer X}${infer Y}`（先頭の 1 文字と残り）に限る。
+ * パターンは、文字列全体と一致する `${infer X}` に限る。
  * 形が違うときは null を返す。
  */
 export const decompose = (source: string): QuineParts | null => {
@@ -70,17 +70,11 @@ export const decompose = (source: string): QuineParts | null => {
   const bindings: Record<string, string> = {};
   for (const [index, pattern] of patterns.entries()) {
     const names = [...pattern.matchAll(/\$\{infer (\w+)\}/g)].map((match) => match[1] ?? '');
-    const value = tuple.elements[index]?.value ?? '';
-    const [first, second] = names;
-    if (names.length === 1 && first !== undefined) {
-      bindings[first] = value;
-    } else if (names.length === 2 && first !== undefined && second !== undefined && value !== '') {
-      // 2 つの `infer` が並ぶと、前の `infer` は 1 文字だけを取得する。
-      bindings[first] = value.slice(0, 1);
-      bindings[second] = value.slice(1);
-    } else {
+    const [name] = names;
+    if (names.length !== 1 || name === undefined) {
       return null;
     }
+    bindings[name] = tuple.elements[index]?.value ?? '';
   }
 
   const template = rest.slice(patternEnd + 3, templateEnd);

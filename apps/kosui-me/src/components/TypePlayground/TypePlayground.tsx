@@ -12,6 +12,10 @@ interface TypePlaygroundProps {
   compareWithSource?: boolean;
   /** 型が文字列リテラル型のとき、その値をソースコードに置き換えるボタンを表示する。 */
   applyResult?: boolean;
+  /** 循環するプログラムの各段階。いまのソースコードがどの段階かを表示する。 */
+  stages?: { label: string; code: string }[];
+  /** 入力欄と評価結果の高さの上限（行数）。超えた分は、それぞれの中でスクロールする。 */
+  maxLines?: number;
 }
 
 type Status = 'loading' | 'ready' | 'failed';
@@ -33,7 +37,8 @@ export const firstDifference = (a: string, b: string): number | null => {
 };
 
 export function TypePlayground(
-  { code: initialCode, typeName = 'Q', title, compareWithSource = false, applyResult = false }: TypePlaygroundProps,
+  { code: initialCode, typeName = 'Q', title, compareWithSource = false, applyResult = false, stages, maxLines }:
+    TypePlaygroundProps,
 ) {
   const [code, setCode] = useState(initialCode);
   const [status, setStatus] = useState<Status>('loading');
@@ -101,6 +106,10 @@ export function TypePlayground(
     ? firstDifference(evaluated.source, result.value)
     : null;
 
+  // 1 行は 1.25rem。入力欄は上下に 1rem ずつ、評価結果は上下に 0.75rem ずつの余白を持つ。
+  const maxHeight = (padding: string): string | undefined =>
+    maxLines === undefined ? undefined : `calc(${maxLines} * 1.25rem + ${padding})`;
+
   // 表示中の評価結果が、いまのソースコードに対するもので、ソースコードと異なるときだけ置き換えられる。
   const applicable = status === 'ready' && evaluated !== null && evaluated.source === code && result?.kind === 'string'
       && result.value !== code
@@ -117,6 +126,28 @@ export function TypePlayground(
           {version === null ? 'TypeScript' : `TypeScript ${version}`}
         </span>
       </div>
+      {stages !== undefined && (
+        <div
+          role='list'
+          className='bg-[#0d1117] px-4 pt-3 pb-0 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px]'
+        >
+          {stages.map((stage, index) => (
+            <div key={index} role='listitem' className='flex items-center gap-1.5'>
+              {index > 0 && <span className='text-[#484f58]' aria-hidden='true'>→</span>}
+              <span
+                className={`rounded-full border px-2 py-0.5 transition-colors ${
+                  stage.code === code
+                    ? 'border-[#1f6feb] bg-[#1f6feb] font-bold text-white'
+                    : 'border-[#30363d] text-[#8b949e]'
+                }`}
+                aria-current={stage.code === code ? 'step' : undefined}
+              >
+                {index + 1}. {stage.label}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
       <textarea
         ref={textareaRef}
         value={code}
@@ -130,13 +161,14 @@ export function TypePlayground(
         autoComplete='off'
         autoCorrect='off'
         rows={4}
-        className='block w-full resize-none [field-sizing:content] bg-[#0d1117] px-4 py-4 text-sm font-mono text-[#c9d1d9] whitespace-pre-wrap break-all outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1f6feb]'
+        style={{ maxHeight: maxHeight('2rem') }}
+        className='block w-full resize-none [field-sizing:content] bg-[#0d1117] px-4 py-4 text-sm leading-5 font-mono text-[#c9d1d9] whitespace-pre-wrap break-all outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1f6feb]'
       />
-      <div className='bg-[#161b22] px-4 py-2 text-xs text-[#8b949e] border-t border-b border-[#30363d] flex items-center justify-between gap-4'>
-        <span>
+      <div className='bg-[#161b22] px-4 py-2 text-xs text-[#8b949e] border-t border-b border-[#30363d] flex flex-wrap items-center justify-between gap-x-3 gap-y-2'>
+        <span className='shrink-0 whitespace-nowrap'>
           <span className='font-mono'>{typeName}</span> の型
         </span>
-        <span className='flex shrink-0 items-center gap-2'>
+        <span className='flex items-center gap-2'>
           {applyResult && (
             <button
               type='button'
@@ -144,6 +176,9 @@ export function TypePlayground(
                 if (applicable !== null) {
                   setCode(applicable);
                   setApplied((count) => count + 1);
+                  if (textareaRef.current !== null) {
+                    textareaRef.current.scrollTop = 0;
+                  }
                 }
               }}
               disabled={applicable === null}
@@ -165,7 +200,11 @@ export function TypePlayground(
           </button>
         </span>
       </div>
-      <div className='bg-[#0d1117] px-4 py-3 text-sm min-h-[60px]' aria-live='polite'>
+      <div
+        className='bg-[#0d1117] px-4 py-3 text-sm min-h-[60px] overflow-y-auto'
+        style={{ maxHeight: maxLines === undefined ? undefined : maxHeight('5rem') }}
+        aria-live='polite'
+      >
         {status === 'loading' && <div className='text-[#6e7681] italic'>TypeScriptを読み込み中...</div>}
         {status === 'failed' && <div className='text-[#f85149]'>TypeScriptを読み込めませんでした</div>}
         {status === 'ready' && evaluated !== null && result !== undefined && (
@@ -176,7 +215,7 @@ export function TypePlayground(
               </div>
             )}
             {result.kind !== 'missing' && (
-              <pre className='m-0 p-0 bg-transparent font-mono text-[#c9d1d9] whitespace-pre-wrap break-all'>
+              <pre className='m-0 p-0 bg-transparent font-mono leading-5 text-[#c9d1d9] whitespace-pre-wrap break-all'>
                 {result.kind === 'string' ? result.value : result.text}
               </pre>
             )}

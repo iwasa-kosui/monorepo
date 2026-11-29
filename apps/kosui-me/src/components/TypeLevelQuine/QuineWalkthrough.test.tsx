@@ -18,7 +18,7 @@ describe('QuineWalkthrough', () => {
     while (!next.disabled) {
       fireEvent.click(next);
     }
-    expect(screen.getByText('10 / 10')).toBeTruthy();
+    expect(screen.getByText('10/10')).toBeTruthy();
     expect(screen.getByText('連結した結果は、ソースコードと一致します。')).toBeTruthy();
     expect(screen.getByText(`ソースコードと一致しています（${quine.length}文字）`).getAttribute('aria-hidden')).toBe(
       'false',

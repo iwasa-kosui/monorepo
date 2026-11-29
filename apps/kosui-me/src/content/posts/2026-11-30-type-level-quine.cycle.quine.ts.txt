@@ -1,1 +1,0 @@
-type Q=['"','ABC',"] extends [`${infer D}`,`${infer H}${infer T}`,`${infer S}`]?`type Q=['${D}','${T}${H}',${D}${S}${D}${S}`:never"] extends [`${infer D}`,`${infer H}${infer T}`,`${infer S}`]?`type Q=['${D}','${T}${H}',${D}${S}${D}${S}`:never

@@ -10,7 +10,6 @@ const read = (name: string): string =>
 describe('typeQuineSegments', () => {
   it.each([
     ['quine.ts.txt', `['"',"]`],
-    ['cycle.quine.ts.txt', `['"','ABC',"]`],
   ])('%s を、宣言の頭・データ部・ロジック部に分ける', (name, dataHead) => {
     const source = read(name);
     const segments = typeQuineSegments(source);

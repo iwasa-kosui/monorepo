@@ -1,0 +1,22 @@
+---
+interface Props {
+  /** YouTube の動画 ID。`watch?v=` の後ろの部分。 */
+  id: string;
+  /** 動画のタイトル。読み上げ用の名前になる。 */
+  title: string;
+}
+
+const { id, title } = Astro.props;
+---
+
+<div class="my-6 aspect-video w-full rounded-clay overflow-hidden shadow-clay dark:shadow-clay-dark">
+  <iframe
+    src={`https://www.youtube-nocookie.com/embed/${id}`}
+    title={title}
+    class="w-full h-full border-0"
+    loading="lazy"
+    allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+    referrerpolicy="strict-origin-when-cross-origin"
+    allowfullscreen
+  ></iframe>
+</div>
