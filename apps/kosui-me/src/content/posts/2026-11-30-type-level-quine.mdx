@@ -1,0 +1,51 @@
+---
+title: "TypeScriptの型推論結果で書くQuineのようなもの"
+ogTitle: "TypeScriptの\n型推論結果で書く\nQuineのようなもの"
+date: "2026-11-30T00:15:00+09:00"
+slug: "posts/2026/11/30/type-level-quine"
+description: "型引数を省略して評価すると、自分自身のソースコードと同じ文字列リテラル型になる、259バイトのTypeScriptの型を紹介します。データを2回使う仕組みと、二重引用符の扱い、template literal typeの推論で文字列が切れる位置を説明します。"
+themes: ["typescript"]
+private: true
+---
+
+YAPC::Tokyoの懇親会でお話しした方に「Quineは何が面白いのか？」と聞いたところ、「アートに近い」という回答を得ました。最初はあまり理解できませんでしたが、A→B→C→…→Aのように循環していくQuineの話を聞いて、確かにそれはかっこいいと思いました。
+
+私はまだ初歩的なQuineしかできませんが、意外と先行事例が少なそうな、型推論結果のQuineをやってみたいと思いました。[型推論だけでWASMランタイムが作れる](https://github.com/MichiganTypeScript/typescript-types-only-wasm-runtime)のですから、TypeScriptの強力な型推論があればまあできるだろう、という見込みでした。
+
+## できたもの
+
+Claude Codeに「TypeScriptの型パズルのクワインを書いてみて、ちゃんと実行もして確かめて」と頼んだところ、次の1行が返ってきました。259バイトで、末尾に改行はありません。
+
+```ts
+type Q<D extends string='"',S extends string="type Q<D extends string='#',S extends string=@>=S extends `${infer A}#${infer B}@${infer C}`?`${A}${D}${B}${D}${S}${D}${C}`:never">=S extends `${infer A}#${infer B}@${infer C}`?`${A}${D}${B}${D}${S}${D}${C}`:never
+```
+
+型引数を省略して `Q` を評価すると、このファイルのソースコードと同じ文字列リテラル型になります。標準出力に何かを書き出すわけではないので、Quineのようなもの、と呼ぶことにします。
+
+## 仕組み
+
+`S` は、プログラム全体を文字列にして、2か所を穴にしたものです。`@` は `S` 自身が入る位置で、`#` は二重引用符が入る位置です。もう一つの型引数 `D` は、二重引用符1文字です。
+
+型エイリアスの右辺は、`S` を `${infer A}#${infer B}@${infer C}` で3つに割り、`${A}${D}${B}${D}${S}${D}${C}` で組み立て直します。つまり、`#` に `D` を埋め、`@` に二重引用符で囲んだ `S` を埋めています。
+
+二重引用符を `D` として外から渡しているのは、`S` の中に `\"` と書くと、評価結果からは `\` が消えて、ソースコードと一致しなくなるためです。一方、`'` と `` ` `` は、二重引用符で囲んだ文字列の中にそのまま書けます。
+
+ところで、右辺のパターンも `S` に含まれるので、`#` と `@` は `S` の中に2回ずつ現れます。template literal typeの推論は、左から順に、区切りが最初に現れる位置で文字列を切ります（[実装されたときのPull Request](https://github.com/microsoft/TypeScript/pull/40336)に説明があります）。そのため、後ろにあるパターンの中の `#` と `@` ではなく、前にある穴の位置で切れます。
+
+## 確かめ方
+
+エラーメッセージに表示される型は、二重引用符が `\"` と表示されるので、目で見比べても一致しません。そこで、Compiler APIで `Q` の値を取り出して、ファイルの内容と比較しました。
+
+```js
+const fs = require("fs");
+const ts = require("typescript");
+
+fs.writeFileSync("probe.ts", "type Probe = Q;\n");
+const program = ts.createProgram(["quine.ts", "probe.ts"], { strict: true });
+const probe = program.getSourceFile("probe.ts").statements[0];
+const q = program.getTypeChecker().getTypeFromTypeNode(probe.type);
+
+console.log(q.value === fs.readFileSync("quine.ts", "utf8")); // true
+```
+
+TypeScript 5.9.3で実行すると `true` が表示されます。tsc 7.0.2でも、`Q` とソースコードの文字列リテラル型が等しいことを型検査で確かめました。
