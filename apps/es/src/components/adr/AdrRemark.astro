@@ -1,0 +1,15 @@
+---
+import { richHtml } from '../figures/rich';
+
+type Props = { readonly text: string };
+
+const { text } = Astro.props;
+---
+
+<p class="adr-remark" set:html={richHtml(text)} />
+
+<style>
+:global(.panel[data-choice="pending"]) .adr-remark {
+  display: none;
+}
+</style>

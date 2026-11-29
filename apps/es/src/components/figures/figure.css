@@ -65,6 +65,15 @@
   background: var(--role-rail);
   font-weight: var(--weight-bold);
 }
+:where(.content .cfig) .cfig-scroll-hint {
+  display: none;
+  position: sticky;
+  left: 0;
+  margin: 0 0 var(--space-2);
+  color: var(--role-muted);
+  font-size: var(--fig-label);
+  line-height: var(--leading-tight);
+}
 .content .cfig .cfig-callout {
   --cfig-callout-line: var(--role-danger);
   --cfig-callout-bg: var(--role-danger-soft);

@@ -48,6 +48,9 @@ const at = (index: number): string => `--i:${index}`;
   data-view={view}
   aria-label={label}
 >
+  <div class="cfig-scroll-hint" aria-hidden="true">
+    横にスクロールできます →
+  </div>
   <div class="grid">
     {
       view === 'decision' && (
@@ -184,6 +187,11 @@ const at = (index: number): string => `--i:${index}`;
   --fig-small: var(--text-note);
   --fig-code: var(--text-note);
   container-type: inline-size;
+}
+@container (width < 34rem) {
+  .cfig-scroll-hint {
+    display: block;
+  }
 }
 .mono {
   font-family: var(--font-code);

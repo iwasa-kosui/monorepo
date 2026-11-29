@@ -11,7 +11,6 @@ type Props = PanelProps;
 const { scenario, tab: definition, hidden } = Astro.props;
 const tab = expectTab(definition, 'doc');
 const config = tab.config;
-const approvable = config.approvable === true;
 const { updatedAt, updatedBy } = config;
 const title = config.title;
 ---
@@ -44,7 +43,7 @@ const title = config.title;
         </p>
         <p class="doc-title" data-doc-title>{title}</p>
         {
-          !approvable && updatedAt !== undefined
+          updatedAt !== undefined
             && updatedBy !== undefined
             && (
             <p class="doc-updated">
@@ -58,29 +57,6 @@ const title = config.title;
           )
         }
       </div>
-      {
-        approvable && (
-          <button
-            class="doc-approve"
-            type="button"
-            aria-pressed="false"
-            data-approve
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="3"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M5 12.5l4.5 4.5L19 7.5"></path>
-            </svg>
-            <span data-approve-label>Approve</span>
-          </button>
-        )
-      }
     </div>
     <div
       class="doc-scroll"
@@ -251,48 +227,6 @@ const title = config.title;
 }
 :global(.scene[data-scenario]) .doc-review[data-state="approved"] svg {
   display: block;
-}
-:global(.scene[data-scenario]) .doc-approve {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  margin-left: auto;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: var(--dc-accent);
-  color: var(--dc-on-accent);
-  padding: 0 1.25rem;
-  min-height: var(--tap-min);
-  font: inherit;
-  font-size: var(--text-code);
-  font-weight: var(--weight-bold);
-  line-height: 1;
-  cursor: pointer;
-}
-:global(.scene[data-scenario]) .doc-approve[hidden] {
-  display: none;
-}
-:global(.scene[data-scenario]) .doc-approve svg {
-  flex: none;
-  width: 1.25rem;
-  height: 1.25rem;
-}
-:global(.scene[data-scenario]) .doc-approve[aria-pressed="false"] svg {
-  display: none;
-}
-:global(.scene[data-scenario]) .doc-approve[aria-pressed="true"] {
-  background: var(--role-success);
-}
-:global(.scene[data-scenario]) .doc-approve:focus-visible {
-  outline: 3px solid var(--ring);
-  outline-offset: 2px;
-}
-@media (prefers-reduced-motion: no-preference) {
-  :global(.scene[data-scenario]) .doc-approve {
-    transition: background-color 150ms ease;
-  }
 }
 :global(.scene[data-scenario]) .doc-scroll {
   position: relative;
