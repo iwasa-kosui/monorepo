@@ -1,4 +1,7 @@
 import type { Post, TabDefinition, TableInfo, WorkspaceScenario } from '../../workspace/scenario';
+import { auditLogOptions, externalSyncOptions, migrationOptions } from '../adr/adr-options';
+import { type AdrPage, adrScenario, postsOfAdr } from './adr-page';
+import { auditLogReviews, externalSyncReviews, migrationReviews } from './adr-reviews';
 import { docTab, editorTab, introDocTab, lessonScenario, opening, posts, replyButton } from './common';
 
 const overviewPosts: readonly Post[] = [
@@ -146,25 +149,6 @@ const postsOfConsultation = (options: Consultation): readonly Post[] => [
   ...(options.laterPosts ?? []).map(({ post }) => post),
 ];
 
-type AdrPage = {
-  readonly id: string;
-  readonly label: string;
-  readonly history: readonly Post[];
-  readonly opened: Post;
-  readonly doc: { readonly title: string; readonly path: string };
-};
-
-const postsOfAdr = (options: AdrPage): readonly Post[] => [...options.history, options.opened];
-
-const adrPage = (options: AdrPage): WorkspaceScenario =>
-  lessonScenario({
-    id: options.id,
-    label: options.label,
-    history: options.history,
-    timeline: opening(options.opened),
-    tabs: [docTab('memo', options.doc.title, options.doc.path, true)],
-  });
-
 type IntroPage = {
   readonly id: string;
   readonly label: string;
@@ -267,14 +251,20 @@ const migrationAdr: AdrPage = {
   id: 'chapter-4-migration-adr',
   label: '業務イベントを導入する前のデータの扱い',
   history: postsOfConsultation(summaryTableConsultation),
-  opened: posts.migrationRecord,
-  doc: {
-    title: 'ADR 3: 業務イベントを導入する前のデータを、移行用のイベントとして取り込む',
-    path: 'adr/3-migrate-existing-data',
-  },
+  opened: posts.migrationPrRequested,
+  number: 3,
+  pull: 4,
+  subject: '業務イベントを導入する前のデータを、どう扱うか',
+  decided: '業務イベントを導入する前のデータを、移行用のイベントとして取り込む',
+  file: 'docs/adr/3-existing-data.md',
+  session: '導入する前のデータの ADR',
+  request: '業務イベントを導入する前のデータをどう扱うかを決めたいです。ADR の叩き台を作ってください。',
+  presented: 'ADR の叩き台を作りました。導入する前のデータの扱いの案は4つです。',
+  options: migrationOptions,
+  reviews: migrationReviews,
 };
 
-export const chapter4MigrationAdr: WorkspaceScenario = adrPage(migrationAdr);
+export const chapter4MigrationAdr: WorkspaceScenario = adrScenario(migrationAdr);
 
 export const chapter4ExternalSyncIntro: WorkspaceScenario = introPage({
   id: 'chapter-4-external-sync-intro',
@@ -303,14 +293,20 @@ const externalSyncAdr: AdrPage = {
   id: 'chapter-4-external-sync-adr',
   label: '予約サイトから届いたキャンセルの記録の方法',
   history: postsOfConsultation(externalSyncConsultation),
-  opened: posts.externalSyncRecord,
-  doc: {
-    title: 'ADR 4: 予約サイトから届いた事実と、取り込み結果を分けて記録する',
-    path: 'adr/4-separate-received-and-imported',
-  },
+  opened: posts.externalSyncPrRequested,
+  number: 4,
+  pull: 5,
+  subject: '予約サイトから届いたキャンセルを、どう記録するか',
+  decided: '予約サイトから届いた事実と、取り込み結果を分けて記録する',
+  file: 'docs/adr/4-external-cancellation.md',
+  session: '予約サイトのキャンセルの ADR',
+  request: '予約サイトから届いたキャンセルをどう記録するかを決めたいです。ADR の叩き台を作ってください。',
+  presented: 'ADR の叩き台を作りました。記録の方法の案は3つです。',
+  options: externalSyncOptions,
+  reviews: externalSyncReviews,
 };
 
-export const chapter4ExternalSyncAdr: WorkspaceScenario = adrPage(externalSyncAdr);
+export const chapter4ExternalSyncAdr: WorkspaceScenario = adrScenario(externalSyncAdr);
 
 export const chapter4AuditLogIntro: WorkspaceScenario = introPage({
   id: 'chapter-4-audit-log-intro',
@@ -338,14 +334,20 @@ const auditLogAdr: AdrPage = {
   id: 'chapter-4-audit-log-adr',
   label: '監査ログと業務イベントの役割の分け方',
   history: postsOfConsultation(auditLogConsultation),
-  opened: posts.auditLogRecord,
-  doc: {
-    title: 'ADR 5: 監査ログで足りる領域と、業務イベントで残す領域を分ける',
-    path: 'adr/5-split-audit-log-and-events',
-  },
+  opened: posts.auditLogPrRequested,
+  number: 5,
+  pull: 6,
+  subject: '監査ログと業務イベントの役割を、どう分けるか',
+  decided: '監査ログで足りる領域と、業務イベントで残す領域を分ける',
+  file: 'docs/adr/5-audit-log-and-events.md',
+  session: '監査ログの ADR',
+  request: '監査ログと業務イベントの役割をどう分けるかを決めたいです。ADR の叩き台を作ってください。',
+  presented: 'ADR の叩き台を作りました。役割の分け方の案は3つです。',
+  options: auditLogOptions,
+  reviews: auditLogReviews,
 };
 
-export const chapter4AuditLogAdr: WorkspaceScenario = adrPage(auditLogAdr);
+export const chapter4AuditLogAdr: WorkspaceScenario = adrScenario(auditLogAdr);
 
 export const chapter4Compare: WorkspaceScenario = lessonScenario({
   id: 'chapter-4-compare',

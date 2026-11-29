@@ -7,13 +7,14 @@ import AdrOptions from '../../../components/adr/AdrOptions.astro';
 import AdrOutcomes from '../../../components/adr/AdrOutcomes.astro';
 import AdrPanel from '../../../components/adr/AdrPanel.astro';
 import AdrPurpose from '../../../components/adr/AdrPurpose.astro';
+import { migrationCriteria, migrationOptions } from '../../../components/adr/adr-options';
 import { chapter4MigrationAdr } from '../../../components/chapters/chapter-4';
 import MigrationCountFigure from '../../../components/figures/MigrationCountFigure.astro';
 import Workspace from '../../../components/workspace/Workspace.astro';
 
 <div class="visually-hidden">
 
-## ADR 3 を読む
+## ADR 3 の案を決める
 
 </div>
 
@@ -30,7 +31,7 @@ import Workspace from '../../../components/workspace/Workspace.astro';
 
 </AdrPanel>
 
-<AdrPanel heading="決定" lead="業務イベントを導入する前からある来院を、移行用のイベント `VisitMigrated` として取り込みます。">
+<AdrPanel heading="決定" locked lead="業務イベントを導入する前からある来院を、移行用のイベント `VisitMigrated` として取り込みます。">
 
 <MigrationCountFigure view="decision" />
 
@@ -38,7 +39,7 @@ import Workspace from '../../../components/workspace/Workspace.astro';
 
 </AdrPanel>
 
-<AdrPanel heading="結果">
+<AdrPanel heading="結果" locked>
 
 <AdrOutcomes items={[
   { kind: 'value', label: '社内への価値', text: '経理から問い合わせられたときに、集計が数え直した値と一致することを示して回答できます。' },
@@ -52,13 +53,9 @@ import Workspace from '../../../components/workspace/Workspace.astro';
 <AdrPanel heading="検討した案">
 
 <AdrOptions
-  criteria={['キャンセル数が正しいまま一致する', '理由と操作者を作らない', '導入の前後を区別できる']}
-  options={[
-    { name: '`VisitMigrated` として取り込む', adopted: true, marks: ['○', '○', '○'], merit: '集計が数え直した値と一致し、導入の前後も区別できます。', demerit: '`business_events` テーブルの行が、導入する前からある来院の数だけ増えます。' },
-    { name: '取り込まない', marks: ['×', '○', '○'], merit: '移行の作業が要りません。', demerit: '数え直した値が集計より少ないままになり、差の原因を区別できません。' },
-    { name: 'キャンセル数を業務イベントから作り直す', marks: ['×', '○', '○'], merit: 'キャンセル数が、数え直した値と常に一致します。', demerit: '導入する前のキャンセルが消え、4月1日は正しい3件ではなく2件になります。' },
-    { name: '`VisitCancelled` として取り込む', marks: ['○', '×', '×'], merit: 'キャンセル数を数え直す SQL を変えずに済みます。', demerit: '残っていない理由と操作者を空にするか作るかになり、導入した後のキャンセルと区別できません。' },
-  ]}
+  choosable
+  criteria={migrationCriteria}
+  options={migrationOptions}
 />
 
 </AdrPanel>

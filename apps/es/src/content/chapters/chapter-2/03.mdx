@@ -7,6 +7,8 @@ import AdrOptions from '../../../components/adr/AdrOptions.astro';
 import AdrOutcomes from '../../../components/adr/AdrOutcomes.astro';
 import AdrPanel from '../../../components/adr/AdrPanel.astro';
 import AdrPurpose from '../../../components/adr/AdrPurpose.astro';
+import AdrRemark from '../../../components/adr/AdrRemark.astro';
+import { recordTableCriteria, recordTableOptions } from '../../../components/adr/adr-options';
 import EventAsFunctionFigure from '../../../components/figures/EventAsFunctionFigure.astro';
 import RecordMappingFigure from '../../../components/figures/RecordMappingFigure.astro';
 import TableGrowthFigure from '../../../components/figures/TableGrowthFigure.astro';
@@ -32,7 +34,7 @@ import Workspace from '../../../components/workspace/Workspace.astro';
 
 </AdrPanel>
 
-<AdrPanel heading="決定" lead="出来事の記録を、1つのテーブルにまとめて保存します。">
+<AdrPanel heading="決定" locked lead="出来事の記録を、1つのテーブルにまとめて保存します。">
 
 業務イベントは、業務で起きた1つの出来事を、「誰が」「いつ」「何を」「なぜ」とともに残す記録です。
 
@@ -44,13 +46,13 @@ import Workspace from '../../../components/workspace/Workspace.astro';
 
 </AdrPanel>
 
-<AdrPanel heading="列の対応">
+<AdrPanel heading="列の対応" locked>
 
 <RecordMappingFigure />
 
 </AdrPanel>
 
-<AdrPanel heading="結果">
+<AdrPanel heading="結果" locked>
 
 <AdrOutcomes items={[
   { kind: 'value', label: '顧客価値', text: '1つの来院に起きた出来事と、その時点の来院の状態を、1つのテーブルから時刻の順に読んで回答できます。' },
@@ -64,15 +66,12 @@ import Workspace from '../../../components/workspace/Workspace.astro';
 <AdrPanel heading="検討した案">
 
 <AdrOptions
-  criteria={['テーブルと列が増えない', '値の有無を DB が検査できる', '外部キー制約を設定できる']}
-  options={[
-    { name: 'JSON にして `payload` の1列に保存する', adopted: true, marks: ['○', '×', '×'], merit: '記録する出来事を追加しても、テーブルも列も増えません。', demerit: 'DB が `payload` の中の値を検査せず、外部キー制約も設定できません。' },
-    { name: '出来事ごとにテーブルを分けたままにする', marks: ['×', '○', '○'], merit: '値の有無を DB が列ごとに検査でき、外部キー制約も設定できます。', demerit: '記録する出来事を追加するたびに、テーブルと、それを読み取る SQL が増えます。' },
-    { name: '出来事ごとに異なる値を列にする', marks: ['×', '×', '△'], merit: 'JSON から取り出さずに値を読み取れます。', demerit: '操作した人や理由が無い出来事もあるため列を必須にできず、記録する出来事を追加するたびに列も増えます。' },
-  ]}
+  choosable
+  criteria={recordTableCriteria}
+  options={recordTableOptions}
 />
 
-`target_state` を持つかどうかは、上の比較とは別の決定です。持たない場合は1行が小さくなりますが、`visits` の行はその後も変わるため、ある時点の状態を後から確認できません。
+<AdrRemark text="`target_state` を持つかどうかは、上の比較とは別の決定です。持たない場合は1行が小さくなりますが、`visits` の行はその後も変わるため、ある時点の状態を後から確認できません。" />
 
 </AdrPanel>
 

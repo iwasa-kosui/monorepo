@@ -7,6 +7,7 @@ import AdrOptions from '../../../components/adr/AdrOptions.astro';
 import AdrOutcomes from '../../../components/adr/AdrOutcomes.astro';
 import AdrPanel from '../../../components/adr/AdrPanel.astro';
 import AdrPurpose from '../../../components/adr/AdrPurpose.astro';
+import { externalSyncCriteria, externalSyncOptions } from '../../../components/adr/adr-options';
 import { chapter4ExternalSyncAdr } from '../../../components/chapters/chapter-4';
 import SequenceFigure from '../../../components/figures/SequenceFigure.astro';
 import { externalCancelDecisionSequence, externalCancelProblemSequence } from '../../../components/figures/sequences';
@@ -14,7 +15,7 @@ import Workspace from '../../../components/workspace/Workspace.astro';
 
 <div class="visually-hidden">
 
-## ADR 4 を読む
+## ADR 4 の案を決める
 
 </div>
 
@@ -31,7 +32,7 @@ import Workspace from '../../../components/workspace/Workspace.astro';
 
 </AdrPanel>
 
-<AdrPanel heading="決定" lead="予約サイトから届いた事実と、取り込み結果を、別の業務イベントとして、同じトランザクションで記録します。">
+<AdrPanel heading="決定" locked lead="予約サイトから届いた事実と、取り込み結果を、別の業務イベントとして、同じトランザクションで記録します。">
 
 <SequenceFigure sequence={externalCancelDecisionSequence} />
 
@@ -39,7 +40,7 @@ import Workspace from '../../../components/workspace/Workspace.astro';
 
 </AdrPanel>
 
-<AdrPanel heading="結果">
+<AdrPanel heading="結果" locked>
 
 <AdrOutcomes items={[
   { kind: 'value', label: '顧客価値', text: '飼い主から連絡を受けたときに、キャンセルが届いたことと、反映しなかった理由を回答できます。' },
@@ -53,12 +54,9 @@ import Workspace from '../../../components/workspace/Workspace.astro';
 <AdrPanel heading="検討した案">
 
 <AdrOptions
-  criteria={['反映できなかったキャンセルを追える', '取り込み結果を計算し直せる', 'エンティティを増やさない']}
-  options={[
-    { name: '届いた事実と取り込み結果を分けて記録する', adopted: true, marks: ['○', '○', '○'], merit: '反映できなかったキャンセルも追え、業務のルールを変えた後に取り込み結果を計算し直せます。', demerit: '届いたキャンセル1件につき、行が2行増えます。' },
-    { name: '取り込み結果だけを記録する', marks: ['○', '×', '○'], merit: '届いたキャンセル1件につき1行で済みます。', demerit: '届いた内容が残らないため、業務のルールを変えた後に取り込み結果を計算し直せません。' },
-    { name: '「取り込み依頼作成」イベントとして記録する', marks: ['○', '○', '×'], merit: '届いた内容をパースできなかった場合も、届いたことを残せます。', demerit: '予約システムが扱うエンティティに、取り込み依頼が増えます。' },
-  ]}
+  choosable
+  criteria={externalSyncCriteria}
+  options={externalSyncOptions}
 />
 
 パースに失敗した場合の扱いは、別の ADR で決定します。
