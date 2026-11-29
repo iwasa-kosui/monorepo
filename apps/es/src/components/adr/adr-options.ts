@@ -1,9 +1,22 @@
 import {
+  auditGenerateNowSequence,
+  auditLogOnlySequence,
+  auditSplitThenGenerateSequence,
   cancelAppendInUpdateSequence,
   cancelByDbFeatureSequence,
   cancelInVisitsSequence,
   cancelToLogSequence,
+  externalImportRequestSequence,
+  externalReceivedAndResultSequence,
+  externalResultOnlySequence,
+  migrateAsCancelledSequence,
+  migrateAsMigratedSequence,
+  migrateNothingSequence,
+  rebuildCountsSequence,
   rebuildSystemSequence,
+  recordInColumnPerValueSequence,
+  recordInJsonPayloadSequence,
+  recordInTablePerEventSequence,
   type Sequence,
 } from '../figures/sequences';
 
@@ -19,9 +32,7 @@ export type AdrOption = {
   readonly sequence?: Sequence;
 };
 
-export type ChoosableOption = AdrOption & { readonly id: string };
-
-export type CancelRecordOption = ChoosableOption & { readonly sequence: Sequence };
+export type ChoosableOption = AdrOption & { readonly id: string; readonly sequence: Sequence };
 
 export const cancelRecordCriteria: readonly string[] = [
   '人と理由を回答できる',
@@ -29,7 +40,7 @@ export const cancelRecordCriteria: readonly string[] = [
   '既存のデータモデルに影響を与えない',
 ];
 
-export const cancelRecordOptions: readonly CancelRecordOption[] = [
+export const cancelRecordOptions: readonly ChoosableOption[] = [
   {
     id: 'append-in-update',
     name: '更新処理の中で追記する',
@@ -87,6 +98,7 @@ export const recordTableOptions: readonly ChoosableOption[] = [
     marks: ['○', '×', '×'],
     merit: '記録する出来事を追加しても、テーブルも列も増えません。',
     demerit: 'DB が `payload` の中の値を検査せず、外部キー制約も設定できません。',
+    sequence: recordInJsonPayloadSequence,
   },
   {
     id: 'table-per-event',
@@ -94,6 +106,7 @@ export const recordTableOptions: readonly ChoosableOption[] = [
     marks: ['×', '○', '○'],
     merit: '値の有無を DB が列ごとに検査でき、外部キー制約も設定できます。',
     demerit: '記録する出来事を追加するたびに、テーブルと、それを読み取る SQL が増えます。',
+    sequence: recordInTablePerEventSequence,
   },
   {
     id: 'column-per-value',
@@ -101,6 +114,7 @@ export const recordTableOptions: readonly ChoosableOption[] = [
     marks: ['×', '×', '△'],
     merit: 'JSON から取り出さずに値を読み取れます。',
     demerit: '操作した人や理由が無い出来事もあるため列を必須にできず、記録する出来事を追加するたびに列も増えます。',
+    sequence: recordInColumnPerValueSequence,
   },
 ];
 
@@ -118,6 +132,7 @@ export const migrationOptions: readonly ChoosableOption[] = [
     marks: ['○', '○', '○'],
     merit: '集計が数え直した値と一致し、導入の前後も区別できます。',
     demerit: '`business_events` テーブルの行が、導入する前からある来院の数だけ増えます。',
+    sequence: migrateAsMigratedSequence,
   },
   {
     id: 'leave-as-is',
@@ -125,6 +140,7 @@ export const migrationOptions: readonly ChoosableOption[] = [
     marks: ['×', '○', '○'],
     merit: '移行の作業が要りません。',
     demerit: '数え直した値が集計より少ないままになり、差の原因を区別できません。',
+    sequence: migrateNothingSequence,
   },
   {
     id: 'rebuild-counts',
@@ -132,6 +148,7 @@ export const migrationOptions: readonly ChoosableOption[] = [
     marks: ['×', '○', '○'],
     merit: 'キャンセル数が、数え直した値と常に一致します。',
     demerit: '導入する前のキャンセルが消え、4月1日は正しい3件ではなく2件になります。',
+    sequence: rebuildCountsSequence,
   },
   {
     id: 'import-as-cancelled',
@@ -139,6 +156,7 @@ export const migrationOptions: readonly ChoosableOption[] = [
     marks: ['○', '×', '×'],
     merit: 'キャンセル数を数え直す SQL を変えずに済みます。',
     demerit: '残っていない理由と操作者を空にするか作るかになり、導入した後のキャンセルと区別できません。',
+    sequence: migrateAsCancelledSequence,
   },
 ];
 
@@ -156,6 +174,7 @@ export const externalSyncOptions: readonly ChoosableOption[] = [
     marks: ['○', '○', '○'],
     merit: '反映できなかったキャンセルも追え、業務のルールを変えた後に取り込み結果を計算し直せます。',
     demerit: '届いたキャンセル1件につき、行が2行増えます。',
+    sequence: externalReceivedAndResultSequence,
   },
   {
     id: 'result-only',
@@ -163,6 +182,7 @@ export const externalSyncOptions: readonly ChoosableOption[] = [
     marks: ['○', '×', '○'],
     merit: '届いたキャンセル1件につき1行で済みます。',
     demerit: '届いた内容が残らないため、業務のルールを変えた後に取り込み結果を計算し直せません。',
+    sequence: externalResultOnlySequence,
   },
   {
     id: 'import-request',
@@ -170,6 +190,7 @@ export const externalSyncOptions: readonly ChoosableOption[] = [
     marks: ['○', '○', '×'],
     merit: '届いた内容をパースできなかった場合も、届いたことを残せます。',
     demerit: '予約システムが扱うエンティティに、取り込み依頼が増えます。',
+    sequence: externalImportRequestSequence,
   },
 ];
 
@@ -187,6 +208,7 @@ export const auditLogOptions: readonly ChoosableOption[] = [
     marks: ['○', '○', '○'],
     merit: '理由を回答でき、業務イベントを記録していない変更も監査ログに残ります。',
     demerit: '過渡期の間は、2つの記録の仕組みを保守する負担が続きます。',
+    sequence: auditSplitThenGenerateSequence,
   },
   {
     id: 'audit-log-only',
@@ -194,6 +216,7 @@ export const auditLogOptions: readonly ChoosableOption[] = [
     marks: ['×', '○', '×'],
     merit: '記録の仕組みを変えずに済みます。',
     demerit: '監査ログは業務上の理由を持たないので、情シスの依頼に答えられません。',
+    sequence: auditLogOnlySequence,
   },
   {
     id: 'generate-now',
@@ -201,5 +224,6 @@ export const auditLogOptions: readonly ChoosableOption[] = [
     marks: ['○', '×', '○'],
     merit: '記録が業務イベントだけになります。',
     demerit: '診察の完了はまだ業務イベントを記録していないため、監査ログから診察の完了の変更が消えます。',
+    sequence: auditGenerateNowSequence,
   },
 ];
