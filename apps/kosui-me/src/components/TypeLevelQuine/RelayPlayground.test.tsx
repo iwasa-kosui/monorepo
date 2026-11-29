@@ -1,27 +1,34 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { readdirSync, readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
 import typescriptCompiler from 'typescript';
 import { describe, expect, it, vi } from 'vitest';
 
-import { createTypeEvaluator } from '../TypePlayground/evaluateType';
+import { readPostFile } from '../TypePlayground/testSupport';
 import { RelayPlayground } from './RelayPlayground';
 
-// Worker の代わりに、同じ評価の処理をその場で呼ぶ。
+// Worker の代わりに、同じ言語サービスをその場で呼ぶ。
 vi.mock('../TypePlayground/typeClient', async () => {
-  const libDirectory = dirname(createRequire(import.meta.url).resolve('typescript'));
-  const libFiles = new Map(
-    readdirSync(libDirectory)
-      .filter((name) => /^lib\.(es5|decorators|decorators\.legacy)\.d\.ts$/.test(name))
-      .map((name): [string, string] => [`/${name}`, readFileSync(join(libDirectory, name), 'utf8')]),
-  );
-  const evaluate = createTypeEvaluator(typescriptCompiler, libFiles);
+  const { nodeBaseFiles } = await import('../TypePlayground/testSupport');
+  const { createTypeService } = await import('../TypePlayground/typeService');
+  const service = createTypeService(typescriptCompiler, nodeBaseFiles());
   return {
-    evaluateInWorker: (source: string, typeName: string) =>
-      Promise.resolve({ evaluation: evaluate(source, typeName), version: typescriptCompiler.version }),
+    evaluateInWorker: async (source: string, typeName: string) => {
+      service.setFiles({ 'playground.ts': source });
+      return {
+        type: 'value',
+        result: service.typeValue('playground.ts', typeName),
+        problems: service.problems('playground.ts'),
+        version: typescriptCompiler.version,
+      };
+    },
   };
 });
+
+// CodeMirror の代わりに、素の入力欄を使う。
+vi.mock('../TypePlayground/CodeEditor', () => ({
+  CodeEditor: ({ value, onChange, label }: { value: string; onChange?: (value: string) => void; label: string }) => (
+    <textarea aria-label={label} value={value} onChange={(event) => onChange?.(event.target.value)} />
+  ),
+}));
 
 // QuickJS の代わりに、その場で実行して console.log の出力を集める。
 vi.mock('../CodePlayground/useQuickJS', () => {
@@ -37,10 +44,8 @@ vi.mock('../CodePlayground/useQuickJS', () => {
   return { useQuickJS: () => ({ ready: true, loading: false, evalCode, initialize: async () => {} }) };
 });
 
-const read = (name: string): string =>
-  readFileSync(join(process.cwd(), 'src/content/posts', `2026-11-30-type-level-quine.${name}`), 'utf8');
-const typescript = read('relay.ts.txt');
-const javascript = read('relay.js.txt');
+const typescript = readPostFile('relay.ts.txt');
+const javascript = readPostFile('relay.js.txt');
 
 describe('RelayPlayground', () => {
   it('型の評価結果を実行すると、2 回で最初のソースコードに戻る', async () => {

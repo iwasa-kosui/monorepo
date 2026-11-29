@@ -21,8 +21,8 @@ export function PartsCode({ segments, title }: PartsCodeProps) {
     return null;
   }
   return (
-    <div className='my-4 rounded-2xl overflow-hidden border border-[#30363d]'>
-      <div className='bg-[#161b22] px-4 py-2 text-xs text-[#8b949e] border-b border-[#30363d] flex flex-wrap items-center justify-between gap-x-4 gap-y-1'>
+    <div className='my-4 rounded-xl overflow-hidden border border-[#3c3c3c]'>
+      <div className='bg-[#252526] px-4 py-2 text-xs text-[#8b949e] border-b border-[#3c3c3c] flex flex-wrap items-center justify-between gap-x-4 gap-y-1'>
         <span>{title ?? 'ソースコード'}</span>
         <span className='flex items-center gap-3'>
           {parts.map((part) => (
@@ -33,7 +33,7 @@ export function PartsCode({ segments, title }: PartsCodeProps) {
           ))}
         </span>
       </div>
-      <div className='bg-[#0d1117] px-4 py-4 font-mono text-sm text-[#c9d1d9] whitespace-pre-wrap break-all'>
+      <div className='bg-[#1e1e1e] px-4 py-4 font-mono text-sm text-[#c9d1d9] whitespace-pre-wrap break-all'>
         {segments.map((segment, index) => (
           <span
             key={index}

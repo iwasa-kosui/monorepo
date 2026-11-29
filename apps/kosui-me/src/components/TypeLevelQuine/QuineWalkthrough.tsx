@@ -259,16 +259,16 @@ export function QuineWalkthrough({ code }: QuineWalkthroughProps) {
   };
 
   const buttonClass =
-    'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-[#30363d] text-[#c9d1d9] hover:bg-[#21262d] disabled:opacity-40 disabled:cursor-not-allowed transition-colors';
+    'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border border-[#3c3c3c] text-[#c9d1d9] hover:bg-[#37373d] disabled:opacity-40 disabled:cursor-not-allowed transition-colors';
   const laneBox = 'flex flex-wrap items-start gap-1';
 
   return (
-    <div ref={rootRef} className='relative my-4 rounded-2xl overflow-hidden border border-[#30363d]'>
-      <div className='bg-[#161b22] px-4 py-2 text-xs text-[#8b949e] border-b border-[#30363d] flex items-center justify-between gap-4'>
+    <div ref={rootRef} className='relative my-4 rounded-xl overflow-hidden border border-[#3c3c3c]'>
+      <div className='bg-[#252526] px-4 py-2 text-xs text-[#8b949e] border-b border-[#3c3c3c] flex items-center justify-between gap-4'>
         <span>評価の流れ</span>
         <button
           type='button'
-          className='shrink-0 rounded-md border border-[#30363d] px-2 py-0.5 text-[11px] text-[#c9d1d9] hover:bg-[#21262d] transition-colors'
+          className='shrink-0 rounded-md border border-[#3c3c3c] px-2 py-0.5 text-[11px] text-[#c9d1d9] hover:bg-[#37373d] transition-colors'
           aria-pressed={expanded}
           onClick={() => setExpanded((current) => !current)}
         >
@@ -276,7 +276,7 @@ export function QuineWalkthrough({ code }: QuineWalkthroughProps) {
         </button>
       </div>
 
-      <div className='bg-[#0d1117] px-4 py-4 flex flex-col gap-4'>
+      <div className='bg-[#1e1e1e] px-4 py-4 flex flex-col gap-4'>
         <div className='flex items-start gap-2 min-h-[2.9rem]'>
           <span className='mt-0.5 shrink-0 rounded-full bg-[#1f6feb] px-2 py-0.5 text-[11px] font-bold tabular-nums text-white'>
             {step + 1}/{captions.length}
@@ -304,7 +304,7 @@ export function QuineWalkthrough({ code }: QuineWalkthroughProps) {
 
         <Lane label='タプルから取得した値' visible={step >= 1}>
           <div className='flex items-stretch gap-2'>
-            <div className='shrink-0 rounded-lg border border-[#30363d] bg-[#161b22] px-2.5 py-1.5'>
+            <div className='shrink-0 rounded-lg border border-[#3c3c3c] bg-[#252526] px-2.5 py-1.5'>
               <div className='mb-1 font-mono text-[11px] text-[#8b949e]'>D</div>
               <Chip
                 piece={d}
@@ -314,7 +314,7 @@ export function QuineWalkthrough({ code }: QuineWalkthroughProps) {
                 }}
               />
             </div>
-            <div className='min-w-0 flex-1 rounded-lg border border-[#30363d] bg-[#161b22] px-2.5 py-1.5'>
+            <div className='min-w-0 flex-1 rounded-lg border border-[#3c3c3c] bg-[#252526] px-2.5 py-1.5'>
               <div className='mb-1 font-mono text-[11px] text-[#8b949e]'>S</div>
               <span
                 ref={(element) => {
@@ -339,7 +339,7 @@ export function QuineWalkthrough({ code }: QuineWalkthroughProps) {
                   slotRefs.current[index] = element;
                 }}
                 className={`${chipBase} whitespace-pre ${fade} ${
-                  index < placed ? kindClass[kindOf(piece)] : 'border-[#30363d] bg-transparent text-[#6e7681]'
+                  index < placed ? kindClass[kindOf(piece)] : 'border-[#3c3c3c] bg-transparent text-[#6e7681]'
                 } ${index === placed - 1 && !finished ? 'ring-2 ring-[#e6edf3]' : ''}`}
               >
                 {piece.key === null ? piece.text : `\${${piece.key}}`}
@@ -379,7 +379,7 @@ export function QuineWalkthrough({ code }: QuineWalkthroughProps) {
         </div>
       </div>
 
-      <div className='bg-[#161b22] px-4 py-2.5 border-t border-[#30363d] flex flex-col gap-2.5'>
+      <div className='bg-[#252526] px-4 py-2.5 border-t border-[#3c3c3c] flex flex-col gap-2.5'>
         <div className='flex gap-1' role='group' aria-label='手順'>
           {captions.map((_, index) => (
             <button

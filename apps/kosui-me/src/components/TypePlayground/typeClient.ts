@@ -1,9 +1,8 @@
-import type { TypeEvaluation } from './evaluateType';
-import type { TypeRequest, TypeResponse } from './protocol';
+import type { CheckResponse, QuickInfoResponse, TypeRequest, TypeResponse, ValueResponse } from './protocol';
+import type { QuickInfo } from './typeService';
 
-export type TypeOutcome = { evaluation: TypeEvaluation; version: string };
-
-type Pending = { resolve: (outcome: TypeOutcome) => void; reject: (error: Error) => void };
+type Pending = { resolve: (response: TypeResponse) => void; reject: (error: Error) => void };
+type Body = TypeRequest extends infer Request ? Request extends unknown ? Omit<Request, 'id'> : never : never;
 
 // ページ内のすべてのプレイグラウンドが、1 つの Worker を共有する。
 // Worker は TypeScript 本体を読み込むので、プレイグラウンドごとに作らない。
@@ -41,7 +40,7 @@ const ensureWorker = (): Worker => {
       entry.reject(new Error(response.message));
       return;
     }
-    entry.resolve({ evaluation: response.evaluation, version: response.version });
+    entry.resolve(response);
   });
   created.addEventListener('error', () => fail('Worker failed'));
   created.addEventListener('messageerror', () => fail('Worker message failed'));
@@ -49,15 +48,49 @@ const ensureWorker = (): Worker => {
   return created;
 };
 
-/** ソースコードを Worker で型検査して、型エイリアスの評価結果を得る。 */
-export const evaluateInWorker = (source: string, typeName: string): Promise<TypeOutcome> =>
+const request = <Type extends TypeResponse['type']>(
+  body: Body,
+  type: Type,
+): Promise<Extract<TypeResponse, { type: Type }>> =>
   new Promise((resolve, reject) => {
     try {
       const target = ensureWorker();
       nextId += 1;
-      pending.set(nextId, { resolve, reject });
-      target.postMessage({ id: nextId, source, typeName } satisfies TypeRequest);
+      pending.set(nextId, {
+        resolve: (response) => {
+          if (response.type === type) {
+            resolve(response as Extract<TypeResponse, { type: Type }>);
+          } else {
+            reject(new Error(`Unexpected response: ${response.type}`));
+          }
+        },
+        reject,
+      });
+      target.postMessage({ ...body, id: nextId } as TypeRequest);
     } catch (error) {
       reject(error instanceof Error ? error : new Error(String(error)));
     }
   });
+
+const playgroundFile = 'playground.ts';
+
+/** ソースコード 1 つを型検査して、型エイリアスの評価結果を得る。 */
+export const evaluateInWorker = (source: string, typeName: string): Promise<ValueResponse> =>
+  request({ type: 'value', files: { [playgroundFile]: source }, file: playgroundFile, typeName }, 'value');
+
+/** ファイル一式を型検査して、型のテストの結果と、各ファイルの問題と、型エイリアスの評価結果を得る。 */
+export const checkInWorker = (
+  files: Record<string, string>,
+  testFile: string,
+  valueOf: { file: string; typeName: string },
+): Promise<CheckResponse> => request({ type: 'check', files, testFile, valueOf }, 'check');
+
+/** 指定した位置の型の情報を得る。エディタでポインタを重ねたときの表示に使う。 */
+export const quickInfoInWorker = async (
+  files: Record<string, string>,
+  file: string,
+  position: number,
+): Promise<QuickInfo | null> => {
+  const response: QuickInfoResponse = await request({ type: 'quick-info', files, file, position }, 'quick-info');
+  return response.info;
+};

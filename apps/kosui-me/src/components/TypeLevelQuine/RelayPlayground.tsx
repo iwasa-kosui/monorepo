@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { useQuickJS } from '../CodePlayground/useQuickJS';
+import { CodeEditor } from '../TypePlayground/CodeEditor';
 import { evaluateInWorker } from '../TypePlayground/typeClient';
-import { useAutoHeight } from '../TypePlayground/useAutoHeight';
 
 interface RelayPlaygroundProps {
   /** 型 Q を評価すると、javascript と同じ文字列になるソースコード。 */
@@ -34,9 +34,7 @@ export function RelayPlayground({ typescript, javascript, maxLines = 8 }: RelayP
   const [version, setVersion] = useState<string | null>(null);
   // 結果をソースコードに置き換えた回数。手で編集したら数え直す。
   const [applied, setApplied] = useState(0);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { evalCode } = useQuickJS();
-  useAutoHeight(textareaRef, source);
 
   useEffect(() => {
     let cancelled = false;
@@ -53,11 +51,10 @@ export function RelayPlayground({ typescript, javascript, maxLines = 8 }: RelayP
     };
     const timer = setTimeout(() => {
       if (language === 'typescript') {
-        evaluateInWorker(source, 'Q').then(({ evaluation, version: typescriptVersion }) => {
+        evaluateInWorker(source, 'Q').then(({ result, problems, version: typescriptVersion }) => {
           if (!cancelled) {
             setVersion(typescriptVersion);
           }
-          const { result, problems } = evaluation;
           finish(
             result.kind === 'string' ? result.value : null,
             [
@@ -89,11 +86,11 @@ export function RelayPlayground({ typescript, javascript, maxLines = 8 }: RelayP
 
   const maxHeight = (padding: string): string => `calc(${maxLines} * 1.25rem + ${padding})`;
   const buttonClass =
-    'px-3 py-1 text-xs font-medium rounded-md border border-[#30363d] text-[#c9d1d9] hover:bg-[#21262d] disabled:opacity-40 disabled:cursor-not-allowed transition-colors';
+    'px-3 py-1 text-xs font-medium rounded-md border border-[#3c3c3c] text-[#cccccc] hover:bg-[#37373d] disabled:opacity-40 disabled:cursor-not-allowed transition-colors';
 
   return (
-    <div className='my-4 rounded-2xl overflow-hidden border border-[#30363d]'>
-      <div className='bg-[#161b22] px-4 py-2 text-xs text-[#8b949e] border-b border-[#30363d] flex items-center justify-between gap-4'>
+    <div className='my-4 rounded-xl overflow-hidden border border-[#3c3c3c]'>
+      <div className='bg-[#252526] px-4 py-2 text-xs text-[#8b949e] border-b border-[#3c3c3c] flex items-center justify-between gap-4'>
         <div role='list' className='flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px]'>
           {stages.map((candidate, index) => (
             <div key={candidate.language} role='listitem' className='flex items-center gap-1.5'>
@@ -102,7 +99,7 @@ export function RelayPlayground({ typescript, javascript, maxLines = 8 }: RelayP
                 className={`rounded-full border px-2 py-0.5 transition-colors ${
                   candidate.language === language
                     ? 'border-[#1f6feb] bg-[#1f6feb] font-bold text-white'
-                    : 'border-[#30363d] text-[#8b949e]'
+                    : 'border-[#3c3c3c] text-[#8b949e]'
                 }`}
                 aria-current={candidate.language === language ? 'step' : undefined}
               >
@@ -115,23 +112,20 @@ export function RelayPlayground({ typescript, javascript, maxLines = 8 }: RelayP
           {language === 'javascript' ? 'QuickJS' : version === null ? 'TypeScript' : `TypeScript ${version}`}
         </span>
       </div>
-      <textarea
-        ref={textareaRef}
+      <CodeEditor
         value={source}
-        onChange={(event) => {
-          setSource(event.target.value);
-          setApplied(0);
+        onChange={(text) => {
+          // 編集欄は、外から内容を置き換えたときも変更を知らせる。手で編集したときだけ数え直す。
+          if (text !== source) {
+            setSource(text);
+            setApplied(0);
+          }
         }}
-        aria-label='リレーするソースコード'
-        spellCheck={false}
-        autoCapitalize='off'
-        autoComplete='off'
-        autoCorrect='off'
-        rows={4}
-        style={{ maxHeight: maxHeight('2rem') }}
-        className='block w-full resize-none bg-[#0d1117] px-4 py-4 text-sm leading-5 font-mono text-[#c9d1d9] whitespace-pre-wrap break-all outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#1f6feb]'
+        language={language}
+        label='リレーするソースコード'
+        maxHeight={maxHeight('1.25rem')}
       />
-      <div className='bg-[#161b22] px-4 py-2 text-xs text-[#8b949e] border-t border-b border-[#30363d] flex flex-wrap items-center justify-between gap-x-3 gap-y-2'>
+      <div className='bg-[#252526] px-4 py-2 text-xs text-[#8b949e] border-t border-b border-[#3c3c3c] flex flex-wrap items-center justify-between gap-x-3 gap-y-2'>
         <span className='shrink-0 whitespace-nowrap'>{stage?.resultLabel}</span>
         <span className='flex items-center gap-2'>
           <button
@@ -145,9 +139,6 @@ export function RelayPlayground({ typescript, javascript, maxLines = 8 }: RelayP
               setSource(next);
               setLanguage(language === 'typescript' ? 'javascript' : 'typescript');
               setApplied((count) => count + 1);
-              if (textareaRef.current !== null) {
-                textareaRef.current.scrollTop = 0;
-              }
             }}
           >
             結果をソースコードにする
@@ -167,7 +158,7 @@ export function RelayPlayground({ typescript, javascript, maxLines = 8 }: RelayP
         </span>
       </div>
       <div
-        className='bg-[#0d1117] px-4 py-3 text-sm min-h-[60px] overflow-y-auto'
+        className='bg-[#1e1e1e] px-4 py-3 text-sm min-h-[60px] overflow-y-auto'
         style={{ maxHeight: maxHeight('3.5rem') }}
         aria-live='polite'
       >
@@ -176,7 +167,7 @@ export function RelayPlayground({ typescript, javascript, maxLines = 8 }: RelayP
         {!failed && current !== null && (
           <>
             {current.output !== null && (
-              <pre className='m-0 p-0 bg-transparent font-mono leading-5 text-[#c9d1d9] whitespace-pre-wrap break-all'>
+              <pre className='m-0 p-0 bg-transparent font-mono leading-5 text-[#cccccc] whitespace-pre-wrap break-all'>
                 {current.output}
               </pre>
             )}
@@ -189,7 +180,7 @@ export function RelayPlayground({ typescript, javascript, maxLines = 8 }: RelayP
           </>
         )}
       </div>
-      <div className='bg-[#161b22] px-4 py-2 text-xs border-t border-[#30363d] min-h-[2.25rem]'>
+      <div className='bg-[#252526] px-4 py-2 text-xs border-t border-[#3c3c3c] min-h-[2.25rem]'>
         {returned
           ? <span className='text-[#3fb950]'>{applied}回で、最初のソースコードに戻りました</span>
           : current !== null && current.output !== null && language === 'typescript' && current.output === javascript

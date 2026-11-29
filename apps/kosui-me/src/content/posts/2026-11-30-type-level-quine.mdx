@@ -13,7 +13,7 @@ import { QuineWalkthrough } from '../../components/TypeLevelQuine/QuineWalkthrou
 import { RelayFigure } from '../../components/TypeLevelQuine/RelayFigure';
 import { RelayPlayground } from '../../components/TypeLevelQuine/RelayPlayground';
 import { jsQuineSegments, typeQuineSegments } from '../../components/TypeLevelQuine/segments';
-import { TypePlayground } from '../../components/TypePlayground/TypePlayground';
+import { TypeTestWorkbench } from '../../components/TypePlayground/TypeTestWorkbench';
 import YouTubeEmbed from '../../components/YouTubeEmbed.astro';
 import jsQuine from './2026-11-30-type-level-quine.quine.js.txt?raw';
 import quine from './2026-11-30-type-level-quine.quine.ts.txt?raw';
@@ -79,9 +79,9 @@ TypeScriptの型には、`JSON.stringify` に相当する機能がありませ�
 
 ## 検証
 
-次のプレイグラウンドは、ブラウザ上でTypeScriptを実行し、`Q` の型を表示します。
+`Q` がソースコードと一致することを、vitestの型のテストで検証します。`quine.ts` を編集すると、テストが再実行されます。
 
-<TypePlayground client:visible code={quine} typeName="Q" title="quine.ts" compareWithSource />
+<TypeTestWorkbench client:visible code={quine} />
 
 TypeScript 5.9.3と7.0.2でも、評価結果がソースコードと一致することを確認しました。
 

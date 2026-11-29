@@ -39,8 +39,8 @@ export function RelayFigure({ title, stages }: RelayFigureProps) {
   }
   const next = (index: number): number => ((index + 1) % parsed.length) + 1;
   return (
-    <div className='my-4 rounded-2xl overflow-hidden border border-[#30363d]'>
-      <div className='bg-[#161b22] px-4 py-2 text-xs text-[#8b949e] border-b border-[#30363d] flex flex-wrap items-center justify-between gap-x-4 gap-y-1'>
+    <div className='my-4 rounded-xl overflow-hidden border border-[#3c3c3c]'>
+      <div className='bg-[#252526] px-4 py-2 text-xs text-[#8b949e] border-b border-[#3c3c3c] flex flex-wrap items-center justify-between gap-x-4 gap-y-1'>
         <span>{title}</span>
         <span className='flex items-center gap-1.5'>
           {parsed.map((_, index) => (
@@ -49,7 +49,7 @@ export function RelayFigure({ title, stages }: RelayFigureProps) {
           <span>文字列にしたロジック部</span>
         </span>
       </div>
-      <div role='list' className='bg-[#0d1117] p-4 flex flex-col gap-3'>
+      <div role='list' className='bg-[#1e1e1e] p-4 flex flex-col gap-3'>
         {parsed.map((stage, index) => (
           <div key={index} role='listitem'>
             <div className='mb-1 flex items-center gap-2'>
@@ -64,7 +64,7 @@ export function RelayFigure({ title, stages }: RelayFigureProps) {
               <span className='text-[11px] tabular-nums text-[#8b949e]'>{stage.code.length}バイト</span>
             </div>
             <div className='mb-2 text-xs leading-relaxed text-[#8b949e]'>{stage.description}</div>
-            <div className='rounded-lg border border-[#30363d] bg-[#161b22] px-3 py-2 font-mono text-[13px] leading-6 text-[#c9d1d9] whitespace-pre-wrap break-all'>
+            <div className='rounded-lg border border-[#3c3c3c] bg-[#252526] px-3 py-2 font-mono text-[13px] leading-6 text-[#c9d1d9] whitespace-pre-wrap break-all'>
               {stage.segments?.map((segment, segmentIndex) => {
                 if (segment.kind === 'text') {
                   return <span key={segmentIndex}>{segment.text}</span>;
