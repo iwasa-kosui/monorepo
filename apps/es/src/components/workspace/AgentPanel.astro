@@ -1,5 +1,6 @@
 ---
 import { exportOf } from '../../lib/snapshots';
+import AgentQuestion from '../adr/AgentQuestion.astro';
 import { describeLog } from '../../workspace/log-format';
 import {
   expectTab,
@@ -17,6 +18,13 @@ const agent = scenario.agent;
 if (agent === undefined) {
   throw new Error('エージェントのタブには、筋書きの agent が必要です');
 }
+
+const decision = agent.decision;
+const steps = agent.decision === undefined ? agent.steps : [];
+const options = (decision?.options ?? []).map((option) => ({
+  ...option,
+  marks: [],
+}));
 
 const labelOf = (key: string): string =>
   scenario.tabs.find((item) => item.key === key)?.label ?? key;
@@ -38,6 +46,7 @@ const logView = (time: string) => {
   aria-labelledby={tabIdOf(scenario, tab.key)}
   data-tool={tab.key}
   data-kind="agent"
+  data-dialogue={decision === undefined ? undefined : ''}
   hidden={hidden}
 >
   <div class="agent-bar">
@@ -56,7 +65,7 @@ const logView = (time: string) => {
   >
     <ol class="turns" data-agent-list></ol>
   </div>
-  <div class="agent-composer">
+  <div class="agent-composer" data-agent-composer>
     <label class="cfig-sr" for={`${scenario.id}-agent-input`}
     >エージェントへの依頼</label>
     <div class="agent-box">
@@ -66,8 +75,13 @@ const logView = (time: string) => {
         rows="2"
         placeholder="依頼を入力"
         data-agent-input
-      ></textarea>
-      <button type="button" class="agent-send" data-agent-send disabled>
+      >{decision?.request}</textarea>
+      <button
+        type="button"
+        class="agent-send"
+        data-agent-send
+        disabled={decision === undefined}
+      >
         <span class="cfig-sr">送信</span>
         <svg
           viewBox="0 0 16 16"
@@ -93,6 +107,19 @@ const logView = (time: string) => {
     <li class="turn agent" data-part="reply">
       <p data-text></p>
     </li>
+    <li class="turn tool" data-part="tool" data-state="done">
+      <div class="tool-row">
+        <span class="tool-state" aria-hidden="true"></span>
+        <span class="cfig-sr">完了</span>
+        <span class="tool-name" data-tool-name></span>
+        <code class="tool-target" data-tool-target></code>
+      </div>
+    </li>
+    {
+      decision !== undefined && (
+        <AgentQuestion options={options} choose={decision.choose} />
+      )
+    }
     <li class="thinking" data-part="thinking" data-thinking>
       <span class="thinking-mark" aria-hidden="true"></span>処理中…
     </li>
@@ -100,7 +127,7 @@ const logView = (time: string) => {
 
   <template data-agent-steps>
     {
-      agent.steps.map((step) =>
+      steps.map((step) =>
         step.kind === 'user'
           ? (
         <li class="turn user" data-kind="user">
@@ -220,6 +247,10 @@ const logView = (time: string) => {
   --ag-done: #2f7d4f;
   --ag-off: #e3e0d4;
   --ag-off-fg: #5e5d59;
+  --role-accent: var(--ag-accent-strong);
+  --role-accent-strong: var(--ag-accent-strong);
+  --role-accent-soft: var(--ag-bubble);
+  --role-sunken: var(--ag-bubble);
   --pn-bg: var(--ag-bubble);
   --pn-fg: var(--ag-fg);
   --pn-rule: var(--ag-line);
@@ -265,12 +296,26 @@ const logView = (time: string) => {
 :global(.scene[data-scenario]) .agent-status[data-state="done"]::before {
   background: var(--ag-done);
 }
+:global(.scene[data-scenario]) .agent-status[data-state="waiting"]::before {
+  background: var(--ag-edge);
+}
 :global(.scene[data-scenario]) .agent-log {
   flex: 1 1 0;
   min-height: 0;
   max-height: 22rem;
   overflow: auto;
   padding: var(--space-3) var(--space-4);
+}
+:global(.scene[data-scenario]) .panel[data-dialogue] .agent-log {
+  container-type: size;
+  max-height: none;
+}
+:global(.scene[data-scenario]) .panel[data-dialogue] .turns {
+  max-width: 56rem;
+  padding-bottom: 100cqh;
+}
+:global(.scene[data-scenario]) .panel[data-dialogue] .agent-box {
+  max-width: 56rem;
 }
 :global(.scene[data-scenario]) .turns {
   max-width: 48rem;
@@ -324,13 +369,15 @@ const logView = (time: string) => {
   border-radius: 50%;
   background: var(--ag-accent-strong);
 }
-:global(.scene[data-scenario]) .turn.tool details {
+:global(.scene[data-scenario]) .turn.tool details,
+:global(.scene[data-scenario]) .turn.tool .tool-row {
   border: 1px solid var(--ag-line);
   border-radius: var(--radius-lg);
   background: var(--ag-card);
   font-size: var(--text-note);
 }
-:global(.scene[data-scenario]) .turn.tool summary {
+:global(.scene[data-scenario]) .turn.tool summary,
+:global(.scene[data-scenario]) .turn.tool .tool-row {
   position: relative;
   display: flex;
   align-items: center;
@@ -339,6 +386,8 @@ const logView = (time: string) => {
   border-radius: var(--radius-lg);
   padding: 0 var(--space-3);
   list-style: none;
+}
+:global(.scene[data-scenario]) .turn.tool summary {
   cursor: pointer;
 }
 :global(.scene[data-scenario]) .turn.tool summary::-webkit-details-marker {

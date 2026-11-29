@@ -1,5 +1,6 @@
 import { cloneFirst, must } from '../dom';
 import type { PanelMount } from '../panel';
+import { mountDialogue } from './agent-dialogue';
 
 export const mountAgent: PanelMount<'agent'> = (host) => {
   const { panel } = host;
@@ -12,6 +13,7 @@ export const mountAgent: PanelMount<'agent'> = (host) => {
   const list = must<HTMLElement>(panel, '[data-agent-list]');
   const log = must<HTMLElement>(panel, '[data-agent-log]');
   const statusLabel = must<HTMLElement>(panel, '[data-agent-status]');
+  const composer = must<HTMLElement>(panel, '[data-agent-composer]');
   const input = must<HTMLTextAreaElement>(panel, '[data-agent-input]');
   const send = must<HTMLButtonElement>(panel, '[data-agent-send]');
   const blocks = [...stepsTemplate.content.children];
@@ -27,7 +29,7 @@ export const mountAgent: PanelMount<'agent'> = (host) => {
   };
   const part = (name: string): HTMLElement => cloneFirst(partsTemplate, `[data-part="${name}"]`);
   const toEnd = (): void => {
-    log.scrollTop = log.scrollHeight;
+    if (agent.decision === undefined) log.scrollTop = log.scrollHeight;
   };
   const append = (node: Node): void => {
     list.querySelector('[data-thinking]')?.remove();
@@ -55,6 +57,32 @@ export const mountAgent: PanelMount<'agent'> = (host) => {
     setRunning(false);
     host.emit('agent:concluded');
   };
+
+  const clearTimers = (): void => {
+    for (const timer of timers) window.clearTimeout(timer);
+    timers = [];
+  };
+
+  if (agent.decision !== undefined) {
+    mountDialogue({
+      host,
+      decision: agent.decision,
+      stepDelayMs: agent.stepDelayMs,
+      reduced,
+      panel,
+      log,
+      list,
+      statusLabel,
+      composer,
+      input,
+      send,
+      part,
+      append,
+      thinking,
+      later,
+    });
+    return { reset: clearTimers };
+  }
 
   const play = (): void => {
     setRunning(true);
@@ -117,10 +145,5 @@ export const mountAgent: PanelMount<'agent'> = (host) => {
 
   play();
 
-  return {
-    reset: () => {
-      for (const timer of timers) window.clearTimeout(timer);
-      timers = [];
-    },
-  };
+  return { reset: clearTimers };
 };

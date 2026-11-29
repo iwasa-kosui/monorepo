@@ -1,0 +1,142 @@
+---
+import SequenceFigure from '../figures/SequenceFigure.astro';
+import { richHtml } from '../figures/rich';
+import type { AdrOption, Mark } from './adr-options';
+
+type Props = {
+  readonly option: AdrOption;
+  readonly criteria?: readonly string[];
+  readonly titled?: boolean;
+};
+
+const { option, criteria = [], titled = false } = Astro.props;
+
+const meaning: Record<Mark, string> = {
+  '○': '満たす',
+  '△': '一部だけ満たす',
+  '×': '満たさない',
+};
+---
+
+<div class="opt-content">
+  {titled && <p class="opt-title" set:html={richHtml(option.name)} />}
+  <dl class="opt-detail">
+    <div class="opt-detail-row">
+      <dt class="opt-tag">利点</dt>
+      <dd set:html={richHtml(option.merit)} />
+    </div>
+    <div class="opt-detail-row">
+      <dt class="opt-tag">欠点</dt>
+      <dd set:html={richHtml(option.demerit)} />
+    </div>
+  </dl>
+  {
+    criteria.length > 0 && (
+      <dl class="opt-ratings" data-ratings>
+        {
+          criteria.map((criterion, position) => {
+        const mark = option.marks[position];
+        return (
+            <div class="opt-rating">
+              <dt set:html={richHtml(criterion)} />
+              {
+                mark !== undefined && (
+                  <dd class="opt-mark" data-mark={mark}>
+                    <span aria-hidden="true">{mark}</span>
+                    <span class="cfig-sr">{meaning[mark]}</span>
+                  </dd>
+                )
+              }
+            </div>
+          );
+      })
+        }
+      </dl>
+    )
+  }
+  {
+    option.sequence !== undefined && (
+      <SequenceFigure sequence={option.sequence} />
+    )
+  }
+</div>
+
+<style>
+.opt-content {
+  min-width: 0;
+  font-size: var(--text-note);
+  line-height: var(--leading-normal);
+}
+.opt-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-code);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-normal);
+}
+.opt-title :global(code) {
+  font-size: 0.9em;
+}
+.opt-detail {
+  margin: 0;
+}
+.opt-detail-row {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+}
+.opt-detail-row + .opt-detail-row {
+  margin-top: var(--space-1);
+}
+.opt-detail-row dd {
+  margin: 0;
+}
+.opt-detail-row :global(code) {
+  font-size: 0.9em;
+}
+.opt-tag {
+  margin: 0;
+  color: var(--opt-muted, var(--role-muted));
+}
+.opt-ratings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-3) 0 0;
+}
+.opt-rating {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.opt-rating dt {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  margin: 0;
+}
+.opt-rating dt :global(code) {
+  font-size: 0.9em;
+}
+.opt-mark {
+  grid-column: 1;
+  grid-row: 1;
+  margin: 0;
+  font-weight: var(--weight-regular);
+  text-align: left;
+}
+:global(.panel[data-choice="pending"]) .opt-ratings {
+  display: none;
+}
+:global(.content)
+  :global(.scene[data-scenario])
+  .opt-content
+  > :global(.cfig.sequence) {
+  --role-surface: var(--role-bg);
+  margin: var(--space-3) 0 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+}
+</style>

@@ -1,0 +1,131 @@
+---
+import { reviewLabels } from '../../workspace/choice';
+import { richHtml } from '../figures/rich';
+import type { AdrOption } from './adr-options';
+import OptionContent from './OptionContent.astro';
+import './option-row.css';
+
+type Props = {
+  readonly options: readonly AdrOption[];
+  readonly label: string;
+  readonly criteria?: readonly string[];
+  readonly choosable?: boolean;
+  readonly initial?: number;
+};
+
+const {
+  options,
+  label,
+  criteria = [],
+  choosable = false,
+  initial = 0,
+} = Astro.props;
+
+const keyOf = (option: AdrOption, index: number): string =>
+  option.id ?? String(index);
+---
+
+<div class="option-tabs" data-option-tabs>
+  <div
+    class="option-tablist opt-list"
+    role="tablist"
+    aria-orientation="vertical"
+    aria-label={label}
+  >
+    {
+      options.map((option, index) => (
+        <button
+          type="button"
+          role="tab"
+          class="opt-row option-tab"
+          data-option-tab={keyOf(option, index)}
+          data-current={index === initial ? 'true' : 'false'}
+          aria-selected={index === initial ? 'true' : 'false'}
+          tabindex={index === initial ? 0 : -1}
+        >
+          <span class="opt-text">
+            <span class="opt-name" set:html={richHtml(option.name)} />
+            <span class="opt-flags">
+              {
+                option.adopted === true && (
+                  <span class="opt-flag" data-badge="adopted">採用</span>
+                )
+              }
+              <span class="opt-flag" data-badge="requested">{
+                reviewLabels['changes-requested']
+              }</span>
+              {
+                choosable && (
+                  <span class="opt-flag" data-badge="own">あなたの選択</span>
+                )
+              }
+            </span>
+          </span>
+        </button>
+      ))
+    }
+  </div>
+  <div class="option-stage">
+    {
+      options.map((option, index) => (
+        <div
+          class="option-panel"
+          role="tabpanel"
+          data-option-panel={keyOf(option, index)}
+          hidden={index !== initial}
+        >
+          <OptionContent option={option} criteria={criteria} titled />
+        </div>
+      ))
+    }
+  </div>
+</div>
+
+<style>
+.option-tabs {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+  font-size: var(--text-code);
+  line-height: var(--leading-normal);
+  word-break: auto-phrase;
+}
+@container (min-width: 45rem) {
+  .option-tabs {
+    grid-template-columns: minmax(11rem, 13rem) minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+}
+.option-tablist {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  min-width: 0;
+}
+.option-stage {
+  min-width: 0;
+}
+.option-panel {
+  min-width: 0;
+}
+.option-panel[hidden] {
+  display: none;
+}
+.opt-flag[data-badge="adopted"] {
+  display: inline-block;
+}
+:global(.panel[data-choice="pending"]) .opt-flag[data-badge="adopted"] {
+  display: none;
+}
+.option-tab[data-requested] .opt-flag[data-badge="requested"],
+.option-tab[data-chosen]:not([data-requested]) .opt-flag[data-badge="own"] {
+  display: inline-block;
+}
+:global(.panel[data-choice="confirmed"])
+  .option-tab[data-chosen]
+  .opt-flag[data-badge="own"] {
+  display: none;
+}
+</style>
