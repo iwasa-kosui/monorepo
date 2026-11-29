@@ -41,7 +41,7 @@ const agentOptionOf = ({ id, name, merit, demerit, sequence }: ChoosableOption):
   name,
   merit,
   demerit,
-  ...(sequence === undefined ? {} : { sequence }),
+  sequence,
 });
 
 export const adrScenario = (page: AdrPage): WorkspaceScenario => {

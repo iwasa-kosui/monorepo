@@ -15,7 +15,7 @@ import {
   migrationOptions,
   recordTableOptions,
 } from '../adr/adr-options';
-import { cancelDecisionSequence } from '../figures/sequences';
+import { cancelDecisionSequence, externalCancelDecisionSequence } from '../figures/sequences';
 import { evidenceScenario } from '../intro/evidence-scenario';
 import { incidentScenario } from '../intro/incident-scenario';
 import {
@@ -1141,9 +1141,41 @@ describe('第1章から第4章とまとめの筋書き', () => {
         expect(mdxOf('chapter-2/01')).toContain('sequence={cancelDecisionSequence}');
       });
 
-      it('ADR 2 から ADR 5 の案は、図を持たない', () => {
-        for (const item of adrCases.slice(1)) {
-          expect(item.options.map((option) => option.sequence), item.id).toEqual(item.options.map(() => undefined));
+      it('ADR 1 から ADR 5 のすべての案が図を持ち、図は案ごとに異なり、欠点や評価を示す吹き出しを含まない', () => {
+        const options = adrCases.flatMap((item) => item.options);
+        expect(options).toHaveLength(18);
+        expect(new Set(options.map((option) => option.sequence.id)).size).toBe(options.length);
+        for (const option of options) {
+          expect(option.sequence.label, option.id).not.toBe('');
+          for (const step of option.sequence.steps) {
+            if (step.type === 'divider') continue;
+            expect(step.callout, option.id).toBeUndefined();
+          }
+        }
+      });
+
+      it('ADR 4 の採用案の図は、決定の節の図と同じ流れで、吹き出しと枠のラベルだけが異なる', () => {
+        const adopted = externalSyncOptions.find((option) => option.adopted === true)?.sequence;
+        if (adopted === undefined) throw new Error('採用案がありません');
+        expect(adopted.lanes).toEqual(externalCancelDecisionSequence.lanes);
+        expect(adopted.steps.map((step) => [step.type, step.text])).toEqual(
+          externalCancelDecisionSequence.steps.map((step) => [step.type, step.text]),
+        );
+        expect(adopted.frame?.label).toBe('トランザクション');
+        expect(mdxOf('chapter-4/06')).toContain('sequence={externalCancelDecisionSequence}');
+      });
+
+      it('ADR 2 の案の図は、Approved の前に、決定の節で定義する語を含まない', () => {
+        for (const option of recordTableOptions) {
+          const texts = [
+            option.sequence.label,
+            ...option.sequence.lanes.map((lane) => lane.name),
+            ...option.sequence.steps.map((step) => step.text),
+          ];
+          for (const text of texts) {
+            expect(text, option.id).not.toContain('業務イベント');
+            expect(text, option.id).not.toContain('business_events');
+          }
         }
       });
 

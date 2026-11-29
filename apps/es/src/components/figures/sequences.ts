@@ -262,3 +262,294 @@ export const rebuildSystemSequence: Sequence = {
     { type: 'note', lane: 'next', text: '更新のたびに、記録を残す' },
   ],
 };
+
+const withoutCallouts = (steps: readonly Step[]): Step[] =>
+  steps.map((step): Step => {
+    if (step.type === 'divider') return step;
+    const { callout: _callout, ...rest } = step;
+    return rest;
+  });
+
+const recordWriters: readonly Lane[] = [
+  { id: 'cancel', name: '`cancelVisit`', kind: 'system' },
+  { id: 'complete', name: '`completeVisit`', kind: 'system' },
+];
+
+export const recordInJsonPayloadSequence: Sequence = {
+  id: 'record-in-json-payload',
+  label: '来院のキャンセルと診察の完了が、出来事ごとに異なる値を JSON にして、1つのテーブルの payload の列に保存する図',
+  lanes: [...recordWriters, { id: 'records', name: '記録のテーブル', kind: 'table' }],
+  steps: [
+    {
+      type: 'message',
+      from: 'cancel',
+      to: 'records',
+      text: 'キャンセルした人と理由を、JSON にして `payload` に保存',
+      style: 'call',
+    },
+    {
+      type: 'message',
+      from: 'complete',
+      to: 'records',
+      text: '診察の完了の値を、JSON にして `payload` に保存',
+      style: 'call',
+    },
+    { type: 'note', lane: 'records', text: 'テーブルは1つ。値の列は `payload` の1つ' },
+  ],
+};
+
+export const recordInTablePerEventSequence: Sequence = {
+  id: 'record-in-table-per-event',
+  label: '来院のキャンセルと診察の完了が、出来事ごとに別のテーブルへ記録を追記する図',
+  lanes: [
+    ...recordWriters,
+    { id: 'cancellations', name: '`visit_cancellations` テーブル', kind: 'table' },
+    { id: 'completions', name: '診察の完了を記録するテーブル', kind: 'table' },
+  ],
+  steps: [
+    { type: 'message', from: 'cancel', to: 'cancellations', text: '人、理由、日時を1行追記', style: 'call' },
+    { type: 'message', from: 'complete', to: 'completions', text: '診察の完了の値を1行追記', style: 'call' },
+    { type: 'note', lane: 'completions', text: '記録する出来事ごとに、テーブルを作る' },
+  ],
+};
+
+export const recordInColumnPerValueSequence: Sequence = {
+  id: 'record-in-column-per-value',
+  label: '来院のキャンセルと診察の完了が、出来事ごとに異なる値を、1つのテーブルの別々の列に保存する図',
+  lanes: [...recordWriters, { id: 'records', name: '記録のテーブル', kind: 'table' }],
+  steps: [
+    {
+      type: 'message',
+      from: 'cancel',
+      to: 'records',
+      text: 'キャンセルした人と理由を、それぞれの列に保存',
+      style: 'call',
+    },
+    {
+      type: 'message',
+      from: 'complete',
+      to: 'records',
+      text: '診察の完了の値を、診察の完了の列に保存',
+      style: 'call',
+    },
+    { type: 'note', lane: 'records', text: 'テーブルは1つ。値の列は、出来事ごとに持つ' },
+  ],
+};
+
+const migrationLanes = {
+  migrator: { id: 'migrator', name: '移行の処理', kind: 'system' },
+  visits: { id: 'visits', name: '`visits` テーブル', kind: 'table' },
+  events: { id: 'events', name: '`business_events` テーブル', kind: 'table' },
+  recount: { id: 'recount', name: '数え直す SQL', kind: 'system' },
+} as const satisfies Record<string, Lane>;
+
+const recountDivider: Step = { type: 'divider', text: 'キャンセル数を数え直すとき' };
+
+export const migrateAsMigratedSequence: Sequence = {
+  id: 'migrate-as-migrated',
+  label:
+    '業務イベントを導入する前からある来院を VisitMigrated として追記し、数え直すときに、キャンセル済みの来院の VisitMigrated も数える図',
+  lanes: [migrationLanes.migrator, migrationLanes.visits, migrationLanes.events, migrationLanes.recount],
+  steps: [
+    {
+      type: 'message',
+      from: 'migrator',
+      to: 'visits',
+      text: '業務イベントを導入する前からある来院を参照',
+      style: 'call',
+    },
+    {
+      type: 'message',
+      from: 'migrator',
+      to: 'events',
+      text: '来院ごとに `VisitMigrated` を1行追記（移行した時点の状態だけ）',
+      style: 'call',
+    },
+    recountDivider,
+    {
+      type: 'message',
+      from: 'recount',
+      to: 'events',
+      text: '`VisitCancelled` と、キャンセル済みの来院の `VisitMigrated` を数える',
+      style: 'call',
+    },
+  ],
+};
+
+export const migrateNothingSequence: Sequence = {
+  id: 'migrate-nothing',
+  label: '業務イベントを導入する前からある来院を取り込まず、数え直すときに、導入した後の VisitCancelled だけを数える図',
+  lanes: [migrationLanes.visits, migrationLanes.events, migrationLanes.recount],
+  steps: [
+    { type: 'note', lane: 'visits', text: '業務イベントを導入する前からある来院は、そのまま' },
+    { type: 'note', lane: 'events', text: '導入した後の業務イベントだけ' },
+    recountDivider,
+    { type: 'message', from: 'recount', to: 'events', text: '`VisitCancelled` を数える', style: 'call' },
+  ],
+};
+
+export const rebuildCountsSequence: Sequence = {
+  id: 'rebuild-counts',
+  label: '業務イベントの VisitCancelled を来院の日ごとに数え、数えた値でキャンセル数を上書きする図',
+  lanes: [
+    { id: 'rebuilder', name: '作り直す処理', kind: 'system' },
+    migrationLanes.events,
+    { id: 'counts', name: '`daily_cancellation_counts` テーブル', kind: 'table' },
+  ],
+  steps: [
+    {
+      type: 'message',
+      from: 'rebuilder',
+      to: 'events',
+      text: '`VisitCancelled` を、来院の日ごとに数える',
+      style: 'call',
+    },
+    { type: 'message', from: 'rebuilder', to: 'counts', text: '数えた値で、キャンセル数を上書き', style: 'call' },
+  ],
+};
+
+export const migrateAsCancelledSequence: Sequence = {
+  id: 'migrate-as-cancelled',
+  label:
+    '業務イベントを導入する前にキャンセルされた来院を VisitCancelled として追記し、数え直すときに、これまでと同じ SQL で数える図',
+  lanes: [migrationLanes.migrator, migrationLanes.visits, migrationLanes.events, migrationLanes.recount],
+  steps: [
+    {
+      type: 'message',
+      from: 'migrator',
+      to: 'visits',
+      text: '導入する前にキャンセルされた来院を参照',
+      style: 'call',
+    },
+    {
+      type: 'message',
+      from: 'migrator',
+      to: 'events',
+      text: '来院ごとに `VisitCancelled` を1行追記',
+      style: 'call',
+    },
+    { type: 'note', lane: 'events', text: '`VisitCancelled` の `payload` は、理由と操作者を持つ' },
+    recountDivider,
+    {
+      type: 'message',
+      from: 'recount',
+      to: 'events',
+      text: 'これまでと同じ SQL で、`VisitCancelled` を数える',
+      style: 'call',
+    },
+  ],
+};
+
+export const externalReceivedAndResultSequence: Sequence = {
+  ...externalCancelDecisionSequence,
+  id: 'external-received-and-result',
+  steps: withoutCallouts(externalCancelDecisionSequence.steps),
+  frame: { label: 'トランザクション', from: 1, to: 7 },
+};
+
+export const externalResultOnlySequence: Sequence = {
+  id: 'external-result-only',
+  label: '予約サイトから届いた内容は記録せず、取り込み結果だけを業務イベントとして記録する図',
+  lanes: externalCancelDecisionSequence.lanes,
+  steps: [
+    { type: 'message', from: 'site', to: 'app', text: 'キャンセルを送信', style: 'call' },
+    { type: 'note', lane: 'app', text: '届いた内容は記録しない' },
+    { type: 'divider', text: 'キャンセルできた場合' },
+    { type: 'message', from: 'app', to: 'events', text: '`VisitCancelled`', style: 'call' },
+    { type: 'message', from: 'app', to: 'visits', text: 'キャンセル済みに更新', style: 'call' },
+    { type: 'divider', text: 'キャンセルできなかった場合' },
+    {
+      type: 'message',
+      from: 'app',
+      to: 'events',
+      text: '`ExternalCancellationRejected`（理由）',
+      style: 'call',
+    },
+    { type: 'note', lane: 'visits', text: '状態は変えない' },
+  ],
+  frame: { label: 'トランザクション', from: 1, to: 7 },
+};
+
+export const externalImportRequestSequence: Sequence = {
+  id: 'external-import-request',
+  label:
+    '予約サイトから届いた内容を、パースする前に「取り込み依頼作成」イベントとして記録し、パースできた場合に来院へ取り込む図',
+  lanes: externalCancelDecisionSequence.lanes,
+  steps: [
+    { type: 'message', from: 'site', to: 'app', text: 'キャンセルを送信', style: 'call' },
+    {
+      type: 'message',
+      from: 'app',
+      to: 'events',
+      text: '「取り込み依頼作成」（届いたままの内容）',
+      style: 'call',
+    },
+    { type: 'note', lane: 'events', text: '対象は、来院ではなく、取り込み依頼' },
+    { type: 'divider', text: '届いた内容をパースできた場合' },
+    { type: 'message', from: 'app', to: 'visits', text: '来院を特定して、キャンセルを取り込む', style: 'call' },
+  ],
+};
+
+const auditLanes: readonly Lane[] = [
+  { id: 'writer', name: '更新処理', kind: 'system' },
+  { id: 'audit', name: '`audit_logs` テーブル', kind: 'table' },
+  { id: 'events', name: '`business_events` テーブル', kind: 'table' },
+];
+
+const writeAuditLog: Step = {
+  type: 'message',
+  from: 'writer',
+  to: 'audit',
+  text: 'すべての変更の、変更前後の値と操作者',
+  style: 'call',
+};
+
+const generateAuditLog: readonly Step[] = [
+  { type: 'message', from: 'writer', to: 'events', text: '業務上の理由と、変更の内容', style: 'call' },
+  { type: 'message', from: 'events', to: 'audit', text: '監査ログを生成', style: 'call' },
+];
+
+export const auditSplitThenGenerateSequence: Sequence = {
+  id: 'audit-split-then-generate',
+  label: '過渡期は、値と操作者を監査ログに、理由を業務イベントに残し、その後は、監査ログを業務イベントから生成する図',
+  lanes: auditLanes,
+  steps: [
+    { type: 'divider', text: '過渡期' },
+    writeAuditLog,
+    {
+      type: 'message',
+      from: 'writer',
+      to: 'events',
+      text: '業務イベントを記録する変更の、業務上の理由と、監査ログの ID',
+      style: 'call',
+    },
+    { type: 'divider', text: 'すべての変更が業務イベントを記録した後' },
+    ...generateAuditLog,
+  ],
+};
+
+export const auditLogOnlySequence: Sequence = {
+  id: 'audit-log-only',
+  label: '更新処理が変更前後の値と操作者を監査ログに記録し、変更について確認されたときに、監査ログだけを参照する図',
+  lanes: [
+    { id: 'writer', name: '更新処理', kind: 'system' },
+    { id: 'audit', name: '`audit_logs` テーブル', kind: 'table' },
+    { id: 'dev', name: '開発者', kind: 'person' },
+  ],
+  steps: [
+    writeAuditLog,
+    { type: 'divider', text: '変更について確認されたとき' },
+    { type: 'message', from: 'dev', to: 'audit', text: '変更を参照', style: 'call' },
+    { type: 'message', from: 'audit', to: 'dev', text: '変更前後の値と操作者', style: 'return' },
+  ],
+};
+
+export const auditGenerateNowSequence: Sequence = {
+  id: 'audit-generate-now',
+  label: '更新処理が監査ログへの直接の書き込みをやめ、いますぐ監査ログを業務イベントから生成する図',
+  lanes: auditLanes,
+  steps: [
+    { type: 'note', lane: 'writer', text: '監査ログには、直接書き込まない' },
+    ...generateAuditLog,
+  ],
+};
