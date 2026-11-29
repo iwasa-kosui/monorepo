@@ -43,17 +43,19 @@ const summaryTableSql = `SELECT
 FROM daily_cancellation_counts AS c;`;
 
 const externalSyncSql = `SELECT
-  received.target_id AS visit_id,
-  received.event_at AS received_at,
-  received.payload ->> '$.operatedAt' AS operated_at,
-  received.payload ->> '$.reason' AS cancel_reason,
+  created.payload ->> '$.visitId' AS visit_id,
+  created.event_at AS received_at,
+  created.payload ->> '$.operatedAt' AS operated_at,
+  created.payload ->> '$.reason' AS cancel_reason,
   outcome.event_name AS result,
-  CASE WHEN outcome.event_name = 'ExternalCancellationRejected' THEN outcome.payload ->> '$.reason' END AS rejected_reason
-FROM business_events AS received
+  outcome.payload ->> '$.reason' AS rejected_reason
+FROM business_events AS created
 JOIN business_events AS outcome
-  ON outcome.payload ->> '$.receivedEventId' = received.event_id
-WHERE received.event_name = 'ExternalCancellationReceived'
-ORDER BY received.event_id;`;
+  ON outcome.target_type = 'ImportRequest'
+  AND outcome.target_id = created.target_id
+  AND outcome.event_name IN ('ImportRequestApplied', 'ImportRequestRejected')
+WHERE created.event_name = 'ImportRequestCreated'
+ORDER BY created.event_id;`;
 
 const auditLogSql = `SELECT
   a.id AS audit_log_id,

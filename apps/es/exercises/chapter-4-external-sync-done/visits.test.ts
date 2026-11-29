@@ -22,13 +22,16 @@ const message: ExternalCancellationMessage = {
 };
 const missingEvent =
   `来院キャンセルの記録がありません（business_events を target_type = 'Visit'、target_id = '${visitId}' で探しました）`;
-const missingImport = '取り込みの記録がありません（business_events の ExternalCancellationReceived を探しました）';
+const invalidMessage = { visitId, operatedAt: '11月20日の朝', reason: '飼い主の都合' };
+const missingImport = '取り込みの記録がありません（business_events の ImportRequestCreated を探しました）';
 
 let db: DatabaseSync;
 
 const statusOf = (id: string) => db.prepare(`SELECT status FROM visits WHERE id = ?`).get(id)?.status;
 const eventsOf = (id: string) =>
   db.prepare(`SELECT * FROM business_events WHERE target_type = 'Visit' AND target_id = ?`).all(id);
+const importRequestEvents = () =>
+  db.prepare(`SELECT * FROM business_events WHERE target_type = 'ImportRequest' ORDER BY event_id`).all();
 
 beforeEach(() => {
   db = createDatabase();
@@ -148,6 +151,13 @@ describe('予約サイトからの取り込み', () => {
     assert.equal(statusOf(visitId), 'completed');
     assert.equal(eventsOf(visitId).filter((event) => event.event_name === 'VisitCancelled').length, 0);
   });
+
+  it('検証できない内容が届いても、来院の状態は変わらない', () => {
+    importExternalCancellation(db, invalidMessage);
+    importExternalCancellation(db, '予約をキャンセルします');
+    assert.equal(statusOf(visitId), 'reserved');
+    assert.equal(eventsOf(visitId).length, 0);
+  });
 });
 
 describe('第4章 予約サイトからの取り込みの記録', () => {
@@ -178,10 +188,51 @@ describe('第4章 予約サイトからの取り込みの記録', () => {
     assert.deepEqual(findUnappliedImports(db).map((unapplied) => unapplied.visitId), [visitId]);
   });
 
+  it('検証できなかった内容も、届いたままの内容と、取り込まなかった理由が記録に残る', () => {
+    importExternalCancellation(db, invalidMessage);
+    const record = findImportRecords(db)[0];
+    assert.ok(record, missingImport);
+    assert.equal(record.result, 'rejected');
+    assert.equal(record.rejectedReason, '届いた内容を検証できません（operatedAt）');
+    assert.equal(record.visitId, visitId);
+    assert.equal(record.operatedAt, invalidMessage.operatedAt);
+    assert.equal(record.cancelReason, invalidMessage.reason);
+  });
+
+  it('来院の ID を読めない内容も、届いたままの内容が記録に残る', () => {
+    importExternalCancellation(db, '予約をキャンセルします');
+    const record = findImportRecords(db)[0];
+    assert.ok(record, missingImport);
+    assert.equal(record.result, 'rejected');
+    assert.equal(record.visitId, null);
+    assert.equal(record.petName, null);
+    assert.equal(JSON.parse(String(importRequestEvents()[0]?.payload)), '予約をキャンセルします');
+  });
+
+  it('来院が見つからないキャンセルも、届いた内容と、取り込まなかった理由が記録に残る', () => {
+    importExternalCancellation(db, { ...message, visitId: 'visit-unknown' });
+    const record = findImportRecords(db)[0];
+    assert.ok(record, missingImport);
+    assert.equal(record.result, 'rejected');
+    assert.equal(record.rejectedReason, '来院が見つかりません');
+    assert.equal(record.visitId, 'visit-unknown');
+    assert.equal(record.petName, null);
+  });
+
+  it('取り込み依頼の記録は、来院ではなく、取り込み依頼を対象にする', () => {
+    importExternalCancellation(db, message);
+    const events = importRequestEvents();
+    assert.deepEqual(events.map((event) => event.event_name), ['ImportRequestCreated', 'ImportRequestApplied']);
+    assert.equal(events[0]?.target_id, events[1]?.target_id);
+    assert.deepEqual(JSON.parse(String(events[0]?.payload)), message);
+    const cancelled = eventsOf(visitId).find((event) => event.event_name === 'VisitCancelled');
+    assert.equal(JSON.parse(String(cancelled?.payload)).importRequestId, events[0]?.target_id);
+  });
+
   it('届いた内容を記録できなければ、来院のキャンセルも取り込まない', () => {
     db.exec(`
-      CREATE TRIGGER reject_received BEFORE INSERT ON business_events
-      WHEN NEW.event_name = 'ExternalCancellationReceived'
+      CREATE TRIGGER reject_created BEFORE INSERT ON business_events
+      WHEN NEW.event_name = 'ImportRequestCreated'
       BEGIN
         SELECT RAISE(ABORT, '届いた内容の記録に失敗しました');
       END;
@@ -191,16 +242,16 @@ describe('第4章 予約サイトからの取り込みの記録', () => {
     assert.equal(eventsOf(visitId).length, 0);
   });
 
-  it('取り込まなかった結果を記録できなければ、届いた内容の記録も残らない', () => {
+  it('取り込んだ結果を記録できなくても、届いた内容の記録は残る', () => {
     completeVisit(db, { visitId });
     db.exec(`
       CREATE TRIGGER reject_rejected BEFORE INSERT ON business_events
-      WHEN NEW.event_name = 'ExternalCancellationRejected'
+      WHEN NEW.event_name = 'ImportRequestRejected'
       BEGIN
-        SELECT RAISE(ABORT, '取り込まなかった結果の記録に失敗しました');
+        SELECT RAISE(ABORT, '取り込んだ結果の記録に失敗しました');
       END;
     `);
-    assert.throws(() => importExternalCancellation(db, message), /取り込まなかった結果の記録に失敗しました/);
-    assert.equal(eventsOf(visitId).length, 0);
+    assert.throws(() => importExternalCancellation(db, message), /取り込んだ結果の記録に失敗しました/);
+    assert.deepEqual(importRequestEvents().map((event) => event.event_name), ['ImportRequestCreated']);
   });
 });

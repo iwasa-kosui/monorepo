@@ -36,8 +36,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
   <p>
     <a href="/es-patchwork-exercises.tar.gz" download
     >es-patchwork-exercises.tar.gz
-      をダウンロード</a>します。取得には通信が要ります。会場の通信環境に頼らずに済むよう、必ず当日より前に取得してください。演習の実行に通信は要りません。npm
-    install も要りません。
+      をダウンロード</a>します。取得には通信が要ります。会場の通信環境に頼らずに済むよう、必ず当日より前に取得してください。第1章と第2章の演習の実行に、通信と
+    npm install は要りません。
   </p>
   <p>ダウンロードしたフォルダで、次のコマンドを実行します。</p>
   <pre
@@ -55,6 +55,14 @@ node --test visits.test.ts</code></pre>
     >4件の失敗は正しい状態です。</strong>集計の後に failing tests
     の一覧とエラーが続きます。集計が画面の外に流れたら、スクロールして確かめてください。「第2章
     ステップ1」のテストは、ハンズオンの中で通します。
+  </p>
+
+  <p>
+    第4章の「外部システム同期」のコードは、<code>zod</code>
+    を使います。このコードを手元で動かす人は、展開した
+    <code>es-patchwork-exercises</code> フォルダで <code>npm install</code>
+    を実行してください。<code>npm install</code>
+    には通信が要ります。
   </p>
 
   <h2>当日の持ち物</h2>

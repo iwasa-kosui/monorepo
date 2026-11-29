@@ -50,28 +50,28 @@ import Workspace from '../../../components/workspace/Workspace.astro';
   { kind: 'value', label: '顧客価値', text: '飼い主から連絡を受けたときに、キャンセルが届いたことと、反映しなかった理由を回答できます。' },
   { kind: 'reduced', label: '低減するリスク', text: '反映できなかったキャンセルを、届いていないキャンセルと区別できないリスクを低減します。' },
   { kind: 'increased', label: '増大するリスク', text: '届いたキャンセル1件につき、`business_events` テーブルの行が2行増えます。' },
-  { kind: 'remaining', label: '残るリスク', text: '来院が見つからない場合や、届いた内容をパースできなかった場合は、届いた事実も残りません。' },
+  { kind: 'remaining', label: '残るリスク', text: '来院が見つからない場合や、届いた内容を検証できなかった場合は、届いた事実も残りません。' },
 ]} />
 
-パースに失敗した場合の扱いは、別の ADR で決定します。
+検証に失敗した場合の扱いは、別の ADR で決定します。
 
 </AdrPanel>
 
-<AdrPanel heading="決定" locked adopted="import-request" lead="「取り込み依頼」というエンティティがあるとみなして、予約サイトから届いた内容を、パースする前に「取り込み依頼作成」イベントとして記録します。">
+<AdrPanel heading="決定" locked adopted="import-request" lead="「取り込み依頼」というエンティティがあるとみなして、予約サイトから届いた内容を、検証する前に「取り込み依頼作成」イベントとして記録します。取り込み結果は、別のトランザクションで記録します。">
 
 <SequenceFigure sequence={externalImportRequestDecisionSequence} />
 
-予約システムが扱うエンティティは増えますが、パースに失敗した場合も、届いたことを残すことを優先します。
+予約システムが扱うエンティティは増えますが、検証に失敗した場合も、届いたことを残すことを優先します。
 
 </AdrPanel>
 
 <AdrPanel heading="結果" locked adopted="import-request">
 
 <AdrOutcomes items={[
-  { kind: 'value', label: '顧客価値', text: '飼い主から連絡を受けたときに、届いた内容をパースできなかった場合も、キャンセルが届いたことを回答できます。' },
-  { kind: 'reduced', label: '低減するリスク', text: 'パースできなかったキャンセルを、届いていないキャンセルと区別できないリスクを低減します。' },
-  { kind: 'increased', label: '増大するリスク', text: '予約システムが扱うエンティティに、取り込み依頼が増えます。' },
-  { kind: 'remaining', label: '残るリスク', text: '届いた内容をパースできなかった取り込み依頼は、来院に取り込まれないまま残ります。' },
+  { kind: 'value', label: '顧客価値', text: '飼い主から連絡を受けたときに、届いた内容の検証に失敗した場合も、キャンセルが届いたことと、反映しなかった理由を回答できます。' },
+  { kind: 'reduced', label: '低減するリスク', text: '検証に失敗したキャンセルや、来院が見つからないキャンセルを、届いていないキャンセルと区別できないリスクを低減します。' },
+  { kind: 'increased', label: '増大するリスク', text: '予約システムが扱うエンティティに取り込み依頼が増え、届いたキャンセル1件につき、`business_events` テーブルの行が2行か3行増えます。' },
+  { kind: 'remaining', label: '残るリスク', text: '取り込み依頼を記録した後に取り込みの処理が失敗すると、取り込み結果の無い取り込み依頼が残ります。' },
 ]} />
 
 </AdrPanel>

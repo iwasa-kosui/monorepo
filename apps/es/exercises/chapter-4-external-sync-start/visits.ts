@@ -1,7 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite';
+import * as z from 'zod/mini';
 import { withTransaction } from './db.ts';
 
-export type ExternalCancellationMessage = { visitId: string; operatedAt: string; reason: string };
+const ExternalCancellationMessage = z.object({
+  visitId: z.string(),
+  operatedAt: z.iso.datetime(),
+  reason: z.string(),
+});
+export type ExternalCancellationMessage = z.infer<typeof ExternalCancellationMessage>;
 
 const completedVisitError = '診察が終わった来院はキャンセルできません';
 
@@ -62,7 +68,12 @@ export const cancelVisit = (db: DatabaseSync, input: { visitId: string; reason: 
   });
 };
 
-export const importExternalCancellation = (db: DatabaseSync, message: ExternalCancellationMessage): void => {
+export const importExternalCancellation = (db: DatabaseSync, received: unknown): void => {
+  const parsed = ExternalCancellationMessage.safeParse(received);
+  if (!parsed.success) {
+    return;
+  }
+  const message = parsed.data;
   withTransaction(db, () => {
     const visit = db.prepare(`SELECT status FROM visits WHERE id = ?`).get(message.visitId);
     if (visit?.status === 'completed') {
@@ -75,11 +86,11 @@ export const importExternalCancellation = (db: DatabaseSync, message: ExternalCa
 export const findImportRecords = (
   db: DatabaseSync,
 ): {
-  visitId: string;
-  petName: string;
-  operatedAt: string;
+  visitId: string | null;
+  petName: string | null;
+  operatedAt: string | null;
   receivedAt: string;
-  cancelReason: string;
+  cancelReason: string | null;
   result: 'applied' | 'rejected';
   rejectedReason: string | null;
 }[] => {
@@ -89,11 +100,11 @@ export const findImportRecords = (
 export const findUnappliedImports = (
   db: DatabaseSync,
 ): {
-  visitId: string;
-  petName: string;
-  operatedAt: string;
+  visitId: string | null;
+  petName: string | null;
+  operatedAt: string | null;
   receivedAt: string;
-  cancelReason: string;
+  cancelReason: string | null;
   rejectedReason: string;
 }[] => {
   throw new Error('第4章で実装します');

@@ -224,7 +224,7 @@ const migrationComments: AdrReviews = {
 const externalSyncComments: AdrReviews = {
   'received-and-result': [
     agreed,
-    'この案にも欠点があって、来院が見つからないときや、届いた内容をパースできなかったときは、届いたことが残りません。それでも、エンティティを増やさずに、業務のルールを変えた後に取り込み結果を計算し直せることを優先しました',
+    'この案にも欠点があって、来院が見つからないときや、届いた内容を検証できなかったときは、届いたことが残りません。それでも、エンティティを増やさずに、業務のルールを変えた後に取り込み結果を計算し直せることを優先しました',
   ],
   'result-only': [
     '取り込み結果だけを記録する案ですね。届いたキャンセル1件ごとに1行で済むのは、この案の利点だと思います',
@@ -232,7 +232,7 @@ const externalSyncComments: AdrReviews = {
   ],
   'import-request': [
     agreed,
-    'この案にも欠点があって、予約システムが扱うエンティティに、取り込み依頼が増えます。それでも、届いた内容をパースできなかったときも、届いたことを残せることを優先しました',
+    'この案にも欠点があって、予約システムが扱うエンティティに、取り込み依頼が増えます。それでも、届いた内容を検証できなかったときも、届いたことと理由を残せることを優先しました',
   ],
 };
 const auditLogComments: AdrReviews = {
@@ -1202,6 +1202,29 @@ describe('第1章から第4章とまとめの筋書き', () => {
         expect(externalSyncOptions[0]?.sequence.frame?.label).toBe('トランザクション');
       });
 
+      it('ADR 4 の「取り込み依頼作成」の案の図は、取り込み結果の記録を描き、図のイベント名は実演のコードにある', () => {
+        const names = externalImportRequestDecisionSequence.steps.flatMap((step) =>
+          [...step.text.matchAll(/`([A-Z][A-Za-z]+)`/g)].map((match) => match[1] ?? '')
+        );
+        expect(names).toEqual([
+          'ImportRequestCreated',
+          'VisitCancelled',
+          'ImportRequestApplied',
+          'ImportRequestRejected',
+        ]);
+        const code = readFileSync(
+          new URL('../../../exercises/chapter-4-external-sync-done/visits.ts', import.meta.url),
+          'utf8',
+        );
+        for (const name of names) expect(code, name).toContain(`'${name}'`);
+        expect(code).toContain('from \'zod/mini\'');
+        const frame = externalImportRequestDecisionSequence.frame;
+        expect(frame?.label).toBe('別のトランザクション');
+        expect(frame?.from).toBeGreaterThan(
+          externalImportRequestDecisionSequence.steps.findIndex((step) => step.text.includes('ImportRequestCreated')),
+        );
+      });
+
       it('ADR 2 の案の図は、Approved の前に、決定の節で定義する語を含まない', () => {
         for (const option of recordTableOptions) {
           const texts = [
@@ -1583,7 +1606,7 @@ describe('第1章から第4章とまとめの筋書き', () => {
         storageId: 'chapter-4-external-sync',
         exercise: 'chapter-4-external-sync-done',
         entry: 'what-was-imported.ts',
-        sqlHead: 'SELECT\n  received.target_id AS visit_id,',
+        sqlHead: 'SELECT\n  created.payload ->> \'$.visitId\' AS visit_id,',
         waiting: [],
       },
       {

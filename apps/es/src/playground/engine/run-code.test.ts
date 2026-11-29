@@ -22,6 +22,22 @@ describe('runCode', () => {
     expect(outcome.logs).toEqual([{ stream: 'stdout', text: '42' }]);
   });
 
+  it('zod/mini を読み込み、スキーマで検証できる', async () => {
+    const outcome = await run({
+      'main.ts': [
+        'import * as z from \'zod/mini\';',
+        'const Message = z.object({ visitId: z.string(), operatedAt: z.iso.datetime() });',
+        'type Message = z.infer<typeof Message>;',
+        'const ok = Message.safeParse({ visitId: \'visit-1\', operatedAt: \'2026-11-20T09:00:00.000Z\' });',
+        'const ng = Message.safeParse({ visitId: \'visit-1\', operatedAt: \'11月20日の朝\' });',
+        'console.log(ok.success, ng.success, ng.success ? \'\' : ng.error.issues.map((issue) => issue.path.join(\'.\')).join());',
+        'console.log(typeof crypto.randomUUID());',
+      ].join('\n'),
+    }, 'main.ts');
+    expect(outcome.error).toBeNull();
+    expect(outcome.logs.map((line) => line.text)).toEqual(['true false operatedAt', 'string']);
+  });
+
   it('トップレベルの await を使える', async () => {
     const outcome = await run({ 'main.ts': 'await Promise.resolve();\nconsole.log(\'done\');' }, 'main.ts');
     expect(outcome.logs.map((line) => line.text)).toEqual(['done']);
