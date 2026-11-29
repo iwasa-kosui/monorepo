@@ -28,9 +28,7 @@ const sequence = { id: 's', label: 'l', lanes: [], steps: [] };
 const option = (id: string, name: string): AgentOption => ({ id, name, merit: 'm', demerit: 'd', sequence });
 const decision: AgentDecision = {
   request: 'r',
-  drafting: 'd',
-  listing: 'l',
-  asking: 'a',
+  presented: 'p',
   choose: 'この案にする',
   options: [option(adopted, '更新処理の中で追記する'), option('add-visits-column', '`visits` に列を追加する')],
   adopted,

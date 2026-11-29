@@ -55,7 +55,7 @@ export const liveSendSelector = '[data-action="send"]';
 
 export const agentSendSelector = '[data-agent-send]';
 
-export const optionListSelector = '[data-agent-options][data-active] [data-option-tabs]';
+export const optionListSelector = '[data-agent-options][data-active] .option-tablist';
 
 export const fewLogRows = 3;
 

@@ -9,11 +9,11 @@ export const prEventsOf = (decision: Decision, adopted: string): readonly PrEven
   const waiting = decision.stage === 'reviewing';
   const events = decision.submitted.flatMap((option, index): PrEvent[] => {
     const last = index === decision.submitted.length - 1;
-    const commit: PrEvent[] = index === 0 ? [] : [{ kind: 'commit', option }];
+    const first: PrEvent[] = index === 0 ? [{ kind: 'request', option }] : [{ kind: 'commit', option }];
     const review: PrEvent[] = last && waiting
       ? []
       : [{ kind: 'review', option, state: option === adopted ? 'approved' : 'changes-requested' }];
-    return [...commit, { kind: 'request', option }, ...review];
+    return [...first, ...review];
   });
   return decision.stage === 'approved' ? [...events, { kind: 'commit', option: null }] : events;
 };

@@ -19,13 +19,12 @@ describe('prEventsOf', () => {
     ]);
   });
 
-  it('選び直すと、更新、レビューの依頼、レビューの順に加える', () => {
+  it('選び直すと、レビューの依頼は繰り返さず、決定を変更する更新だけを加える', () => {
     const waiting: Decision = { stage: 'reviewing', submitted: ['db-feature', 'write-to-log'] };
     expect(prEventsOf(waiting, adopted)).toEqual([
       { kind: 'request', option: 'db-feature' },
       { kind: 'review', option: 'db-feature', state: 'changes-requested' },
       { kind: 'commit', option: 'write-to-log' },
-      { kind: 'request', option: 'write-to-log' },
     ]);
   });
 
@@ -35,7 +34,6 @@ describe('prEventsOf', () => {
       { kind: 'request', option: 'db-feature' },
       { kind: 'review', option: 'db-feature', state: 'changes-requested' },
       { kind: 'commit', option: adopted },
-      { kind: 'request', option: adopted },
       { kind: 'review', option: adopted, state: 'approved' },
       { kind: 'commit', option: null },
     ]);

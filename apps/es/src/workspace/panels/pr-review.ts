@@ -9,6 +9,7 @@ import type { PrReviewConfig } from '../scenario';
 export type PrReviewHooks = {
   readonly show: (view: string) => void;
   readonly part: (name: string) => HTMLElement;
+  readonly reveal: (node: HTMLElement) => void;
 };
 
 export const mountPrReview = (host: PanelHost<'pr'>, review: PrReviewConfig, hooks: PrReviewHooks): void => {
@@ -31,7 +32,6 @@ export const mountPrReview = (host: PanelHost<'pr'>, review: PrReviewConfig, hoo
   let rendered = 0;
   let selected: string | null = null;
   const nameOf = (id: string | null): string => (id === null ? '' : names.get(id) ?? id);
-  const reducedMotion = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const nodeOf = (event: PrEvent): HTMLElement => {
     if (event.kind === 'request') return hooks.part('request');
@@ -45,7 +45,8 @@ export const mountPrReview = (host: PanelHost<'pr'>, review: PrReviewConfig, hoo
     const label = must<HTMLElement>(node, '[data-label]');
     label.textContent = reviewLabels[event.state];
     label.dataset['state'] = event.state;
-    must<HTMLElement>(node, '[data-target]').textContent = `「${nameOf(event.option)}」への決定のレビュー`;
+    must<HTMLElement>(node, '[data-target]').textContent = nameOf(event.option);
+    must<HTMLElement>(node, '[data-target-folded]').textContent = nameOf(event.option);
     const body = must<HTMLElement>(node, '[data-body]');
     for (const paragraph of review.comments[event.option] ?? []) {
       const line = document.createElement('p');
@@ -77,10 +78,18 @@ export const mountPrReview = (host: PanelHost<'pr'>, review: PrReviewConfig, hoo
     const events = prEventsOf(decision, adopted);
     const added = events.slice(rendered);
     rendered = events.length;
-    for (const event of added) timeline.append(nodeOf(event));
+    const start = timeline.children.length;
+    for (const event of added) {
+      const node = nodeOf(event);
+      if (event.kind === 'review') {
+        for (const card of timeline.querySelectorAll<HTMLDetailsElement>('.pr-review-card')) card.open = false;
+      }
+      timeline.append(node);
+    }
     if (added.length > 0) {
       hooks.show('conversation');
-      timeline.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+      const first = timeline.children[start];
+      if (first instanceof HTMLElement) hooks.reveal(first);
     }
   };
 

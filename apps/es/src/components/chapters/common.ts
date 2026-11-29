@@ -145,8 +145,6 @@ export const posts = {
   skipIfNone: presenter('答えたい質問が特に無ければ、足さなくて大丈夫です'),
 } as const satisfies Record<string, Post>;
 
-const askAgain = 'ほかの案も見て、もう一度選んでもらえますか';
-
 export const adrReviews: Readonly<Record<string, readonly string[]>> = {
   'append-in-update': [
     '同じ意見です。この案で進めます',
@@ -155,27 +153,22 @@ export const adrReviews: Readonly<Record<string, readonly string[]>> = {
   'write-to-log': [
     'ログに出力する案ですね。DB の変更が不要なのは、この案の利点だと思います',
     'ただ、ログの出力は、来院の更新と同じトランザクションに入れられません。更新だけが成功して、記録が残らないことがあります',
-    askAgain,
   ],
   'add-visits-column': [
     'visits テーブルに列を追加する案ですね。テーブルが増えませんし、来院ごとのキャンセルが1回だけなら、これで足ります',
     'ただ、同じ来院をもう一度キャンセルすると、前回の人と理由が上書きされます。visits テーブルの変更も必要になります',
-    askAgain,
   ],
   'db-feature': [
     'DB の機能で自動的に記録する案ですね。更新処理ごとにコードを足さなくて済みますし、SQL で直接 UPDATE した変更も記録できます',
     'ただ、自動で記録できるのは、変更の前後の値だけです。今回の問い合わせで聞かれた、キャンセルした人と理由は記録できません',
-    askAgain,
   ],
   'separate-transaction': [
     '別のトランザクションで記録する案ですね。記録の不具合が来院のキャンセルを止めないのは、この案の利点だと思います',
     'ただ、記録に失敗すると、更新だけが成功します。そのキャンセルの記録は残りません',
-    askAgain,
   ],
   'rebuild-system': [
     'システム全体を作り直す案ですね。記録の実装が漏れる更新処理が無くなるのは、この案の利点だと思います',
     'ただ、全機能を一度に移行するので、停止と不具合のリスクが大きくなります',
-    askAgain,
   ],
 };
 

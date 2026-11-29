@@ -315,12 +315,6 @@ const title = config.title;
   line-height: var(--leading-loose);
   overflow-wrap: anywhere;
 }
-:global(.scene[data-scenario]) .doc-scroll:has(.adr-tabs) {
-  padding-block: var(--space-1);
-}
-:global(.scene[data-scenario]) .doc-paper:has(.adr-tabs) {
-  padding-block: var(--space-1) var(--space-2);
-}
 :global(.scene[data-scenario]) .doc-paper > :global(:first-child) {
   margin-top: 0;
 }
@@ -442,13 +436,6 @@ const title = config.title;
   border-radius: 0;
   background: transparent;
   padding: 0;
-}
-:global(.scene[data-scenario]) .doc-paper :global(.adr-tablist) {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--dc-paper);
-  box-shadow: 0 calc(-1 * var(--space-3)) 0 var(--dc-paper);
 }
 @media (max-width: 767px) {
   :global(.content)

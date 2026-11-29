@@ -28,6 +28,7 @@ export type DialogueContext = {
   readonly log: HTMLElement;
   readonly list: HTMLElement;
   readonly statusLabel: HTMLElement;
+  readonly composer: HTMLElement;
   readonly input: HTMLTextAreaElement;
   readonly send: HTMLButtonElement;
   readonly part: (name: string) => HTMLElement;
@@ -51,13 +52,16 @@ const setText = (node: HTMLElement, text: string): void => {
 };
 
 export const mountDialogue = (context: DialogueContext): void => {
-  const { host, decision, panel, log, list, statusLabel, input, send, part, append, thinking, later } = context;
+  const { host, decision, panel, log, list, statusLabel, composer, input, send, part, append, thinking, later } =
+    context;
   const store = decisionStoreOf(host.root);
   const options = new Map(decision.options.map((option) => [option.id, option]));
   let anchor: HTMLElement | null = null;
+  let lastYou: HTMLElement | null = null;
 
   const alignTo = (node: HTMLElement): void => {
-    log.scrollTop += node.getBoundingClientRect().top - log.getBoundingClientRect().top;
+    const inset = Number.parseFloat(getComputedStyle(log).paddingTop);
+    log.scrollTop += node.getBoundingClientRect().top - log.getBoundingClientRect().top - inset;
   };
   const lists = (): HTMLElement[] => [...list.querySelectorAll<HTMLElement>('[data-agent-options]')];
 
@@ -65,6 +69,8 @@ export const mountDialogue = (context: DialogueContext): void => {
     const all = lists();
     all.forEach((item, index) => {
       const latest = index === all.length - 1;
+      const fold = item.querySelector('details');
+      if (fold !== null && (latest || item.hasAttribute('data-active'))) fold.open = latest;
       item.toggleAttribute('data-active', latest);
       const ids = [...item.querySelectorAll<HTMLElement>('[data-option-choose]')].map((button) =>
         button.dataset.optionChoose ?? ''
@@ -81,6 +87,7 @@ export const mountDialogue = (context: DialogueContext): void => {
     const status = statusOf(decisionNow.stage);
     statusLabel.dataset.state = status.state;
     statusLabel.textContent = status.text;
+    composer.hidden = !inputOpen(decisionNow);
     input.disabled = !inputOpen(decisionNow);
     send.disabled = !inputOpen(decisionNow) || input.value.trim() === '';
     renderLists(decisionNow);
@@ -90,6 +97,7 @@ export const mountDialogue = (context: DialogueContext): void => {
     const node = part('reply');
     setText(node, text);
     append(node);
+    alignTo(node);
     return node;
   };
 
@@ -97,6 +105,8 @@ export const mountDialogue = (context: DialogueContext): void => {
     const node = part('user');
     setText(node, text);
     append(node);
+    alignTo(node);
+    lastYou = node;
   };
 
   const after = (run: () => void): void => {
@@ -106,18 +116,6 @@ export const mountDialogue = (context: DialogueContext): void => {
     }
     thinking();
     later(context.stepDelayMs, run);
-  };
-
-  const inOrder = (actions: readonly (() => void)[], finish: () => void): void => {
-    const [action, ...rest] = actions;
-    if (action === undefined) {
-      finish();
-      return;
-    }
-    after(() => {
-      action();
-      inOrder(rest, finish);
-    });
   };
 
   const showOptions = (lead: string | null): void => {
@@ -149,8 +147,9 @@ export const mountDialogue = (context: DialogueContext): void => {
     store.set(reviewed(store.get(), decision.adopted));
     host.emit('option:reviewed', chosenDetail(option));
     if (store.get().stage === 'approved') {
-      anchor = null;
+      anchor = lastYou;
       say(decision.approved);
+      if (lastYou !== null) alignTo(lastYou);
       return;
     }
     const lead = say(decision.changesRequested);
@@ -183,22 +182,10 @@ export const mountDialogue = (context: DialogueContext): void => {
     input.value = '';
     store.set(begin(store.get()));
     youSay(text);
-    inOrder(
-      [
-        () => {
-          say(decision.drafting);
-        },
-        () => showOptions(decision.listing),
-        () => {
-          say(decision.asking);
-        },
-      ],
-      () => {
-        store.set(presented(store.get()));
-        const latest = lists().at(-1);
-        if (latest !== undefined) alignTo(latest);
-      },
-    );
+    after(() => {
+      showOptions(decision.presented);
+      store.set(presented(store.get()));
+    });
   };
 
   send.addEventListener('click', submit);
@@ -214,8 +201,8 @@ export const mountDialogue = (context: DialogueContext): void => {
   });
   new MutationObserver(() => {
     if (panel.hidden) return;
-    if (anchor === null) log.scrollTop = log.scrollHeight;
-    else alignTo(anchor);
+    const target = anchor ?? list.lastElementChild;
+    if (target instanceof HTMLElement) alignTo(target);
   }).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
 
   store.subscribe(render);

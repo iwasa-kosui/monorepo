@@ -65,7 +65,7 @@ const logView = (time: string) => {
   >
     <ol class="turns" data-agent-list></ol>
   </div>
-  <div class="agent-composer">
+  <div class="agent-composer" data-agent-composer>
     <label class="cfig-sr" for={`${scenario.id}-agent-input`}
     >エージェントへの依頼</label>
     <div class="agent-box">
@@ -111,12 +111,15 @@ const logView = (time: string) => {
       decision !== undefined && (
         <li class="turn agent options" data-part="options" data-agent-options>
           <p data-text></p>
-          <AdrOptionTabs
-            options={options}
-            mode="dialogue"
-            label="検討した案"
-            choose={decision.choose}
-          />
+          <details class="options-fold" open>
+            <summary>案の一覧（選択済み）</summary>
+            <AdrOptionTabs
+              options={options}
+              mode="dialogue"
+              label="検討した案"
+              choose={decision.choose}
+            />
+          </details>
         </li>
       )
     }
@@ -300,11 +303,29 @@ const logView = (time: string) => {
   background: var(--ag-edge);
 }
 :global(.scene[data-scenario]) .turn.options {
+  --role-bg: var(--ag-bg);
   min-width: 0;
 }
-:global(.scene[data-scenario]) .turn.options > p:not(:empty) {
-  margin-bottom: var(--space-2);
+:global(.scene[data-scenario])
+  .turn.options[data-active]
+  :global(.option-tablist) {
+  margin-top: calc(var(--space-7) + var(--space-5));
 }
+:global(.scene[data-scenario]) .options-fold > summary {
+  display: none;
+  padding: var(--space-1) 0;
+  color: var(--ag-muted);
+  font-size: var(--text-note);
+  font-weight: var(--weight-regular);
+  cursor: pointer;
+}
+:global(.scene[data-scenario])
+  .turn.options:not([data-active])
+  .options-fold
+  > summary {
+  display: list-item;
+}
+
 :global(.scene[data-scenario]) .agent-log {
   flex: 1 1 0;
   min-height: 0;
@@ -313,7 +334,11 @@ const logView = (time: string) => {
   padding: var(--space-3) var(--space-4);
 }
 :global(.scene[data-scenario]) .panel[data-dialogue] .agent-log {
+  container-type: size;
   max-height: none;
+}
+:global(.scene[data-scenario]) .panel[data-dialogue] .turns {
+  padding-bottom: 100cqh;
 }
 :global(.scene[data-scenario]) .turns {
   max-width: 48rem;

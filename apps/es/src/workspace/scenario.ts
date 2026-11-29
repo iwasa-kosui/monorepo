@@ -365,9 +365,7 @@ export type AgentChosenLines = { readonly you: string; readonly agent: string };
 
 export type AgentDecision = {
   readonly request: string;
-  readonly drafting: string;
-  readonly listing: string;
-  readonly asking: string;
+  readonly presented: string;
   readonly choose: string;
   readonly options: readonly AgentOption[];
   readonly adopted: string;

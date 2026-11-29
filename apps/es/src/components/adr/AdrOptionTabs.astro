@@ -49,23 +49,25 @@ const meaning: Record<Mark, string> = {
           tabindex={index === initial ? 0 : -1}
         >
           <span class="option-name" set:html={richHtml(option.name)} />
-          {
-            isDocument && option.adopted === true && (
-              <span class="option-badge" data-badge="adopted">採用</span>
-            )
-          }
-          {
-            requestable && (
-              <span class="option-badge" data-badge="requested">{
-                reviewLabels['changes-requested']
-              }</span>
-            )
-          }
-          {
-            choosable && (
-              <span class="option-badge" data-badge="own">あなたの選択</span>
-            )
-          }
+          <span class="option-badges">
+            {
+              isDocument && option.adopted === true && (
+                <span class="option-badge" data-badge="adopted">採用</span>
+              )
+            }
+            {
+              requestable && (
+                <span class="option-badge" data-badge="requested">{
+                  reviewLabels['changes-requested']
+                }</span>
+              )
+            }
+            {
+              choosable && (
+                <span class="option-badge" data-badge="own">あなたの選択</span>
+              )
+            }
+          </span>
         </button>
       ))
     }
@@ -78,21 +80,30 @@ const meaning: Record<Mark, string> = {
         data-option-panel={keyOf(option, index)}
         hidden={index !== initial}
       >
-        {
-          option.sequence !== undefined && (
-            <SequenceFigure sequence={option.sequence} />
-          )
-        }
-        <div class="option-detail">
-          <div class="option-detail-row">
-            <span class="option-tag" data-kind="merit">利点</span>
-            <span set:html={richHtml(option.merit)} />
-          </div>
-          <div class="option-detail-row">
-            <span class="option-tag" data-kind="demerit">欠点</span>
-            <span set:html={richHtml(option.demerit)} />
-          </div>
+        <div class="option-head">
+          <p class="option-title" set:html={richHtml(option.name)} />
+          {
+            !isDocument && choose !== undefined && (
+              <button
+                type="button"
+                class="option-choose"
+                data-option-choose={keyOf(option, index)}
+              >
+                {choose}<span class="cfig-sr">（{plain(option.name)}）</span>
+              </button>
+            )
+          }
         </div>
+        <dl class="option-detail">
+          <div class="option-detail-row">
+            <dt class="option-tag">利点</dt>
+            <dd set:html={richHtml(option.merit)} />
+          </div>
+          <div class="option-detail-row">
+            <dt class="option-tag">欠点</dt>
+            <dd set:html={richHtml(option.demerit)} />
+          </div>
+        </dl>
         {
           isDocument && criteria.length > 0 && (
             <dl class="option-ratings" data-ratings>
@@ -118,14 +129,8 @@ const meaning: Record<Mark, string> = {
           )
         }
         {
-          !isDocument && choose !== undefined && (
-            <button
-              type="button"
-              class="option-choose"
-              data-option-choose={keyOf(option, index)}
-            >
-              {choose}<span class="cfig-sr">（{plain(option.name)}）</span>
-            </button>
+          option.sequence !== undefined && (
+            <SequenceFigure sequence={option.sequence} />
           )
         }
       </div>
@@ -135,163 +140,207 @@ const meaning: Record<Mark, string> = {
 
 <style>
 .option-tabs {
+  container-type: inline-size;
   min-width: 0;
   font-size: var(--text-code);
   line-height: var(--leading-normal);
   word-break: auto-phrase;
 }
 .option-tablist {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  border-radius: var(--radius-lg);
-  background: var(--role-sunken);
-  padding: var(--space-1);
+  display: grid;
+  grid-auto-rows: 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  border: 1px solid var(--role-rule);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+@container (min-width: 24rem) {
+  .option-tablist {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (min-width: 40rem) {
+  .option-tablist {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .option-tab {
-  display: inline-flex;
-  flex: 1 1 auto;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: var(--space-1);
   min-height: var(--tap-min);
   min-width: 0;
   border: 0;
-  border-radius: var(--radius-md);
+  border-radius: 0;
   background: transparent;
-  padding: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-3);
   color: var(--role-fg);
   font: inherit;
   font-size: var(--text-note);
+  font-weight: var(--weight-regular);
   line-height: var(--leading-tight);
-  text-align: center;
+  text-align: left;
   cursor: pointer;
 }
-.option-tab:hover {
-  background: color-mix(in srgb, var(--role-ground) 60%, transparent);
+.option-tab:not([aria-selected="true"]):hover {
+  background: var(--role-sunken);
 }
 .option-tab[aria-selected="true"] {
-  background: var(--role-ground);
-  box-shadow: inset 0 0 0 2px var(--role-accent-strong);
+  box-shadow: inset 0 calc(-1 * var(--space-1) / 2) 0 var(--role-accent);
   color: var(--role-accent-strong);
   font-weight: var(--weight-bold);
 }
 .option-tab:focus-visible {
   outline: 2px solid var(--role-accent);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 .option-name :global(code) {
   font-size: 0.9em;
 }
+.option-badges {
+  display: flex;
+  min-height: 0;
+}
+.option-tablist:has([data-requested], [data-chosen]) .option-badges,
+.option-tabs[data-mode="document"] .option-badges {
+  min-height: 1.25rem;
+}
 .option-badge {
-  border-radius: var(--radius-sm);
-  background: var(--role-ink-sub);
-  padding: 0 var(--space-1);
-  color: var(--role-on-strong);
+  display: none;
+  border-radius: var(--radius-pill);
+  background: var(--role-success-soft);
+  padding: 0 var(--space-2);
+  color: var(--role-success);
   font-size: var(--text-note);
   font-weight: var(--weight-regular);
-  line-height: var(--leading-tight);
+  line-height: 1.25rem;
+}
+.option-badge[data-badge="adopted"] {
+  display: inline-block;
+}
+:global(.panel[data-choice="pending"]) .option-badge[data-badge="adopted"] {
+  display: none;
 }
 .option-badge[data-badge="requested"] {
-  display: none;
   background: var(--role-warning-soft);
   color: var(--role-warning);
 }
 .option-badge[data-badge="own"] {
-  display: none;
   background: var(--role-accent-soft);
   color: var(--role-accent-strong);
 }
 .option-tab[data-requested] .option-badge[data-badge="requested"],
-.option-tab[data-chosen] .option-badge[data-badge="own"] {
-  display: inline;
+.option-tab[data-chosen]:not([data-requested]) .option-badge[data-badge="own"] {
+  display: inline-block;
 }
-:global(.panel[data-choice="pending"]) .option-badge[data-badge="adopted"],
+:global(.panel[data-choice="confirmed"])
+  .option-tab[data-chosen]
+  .option-badge[data-badge="own"] {
+  display: none;
+}
 :global(.panel[data-choice="pending"]) .option-ratings {
   display: none;
 }
 .option-panel {
   min-width: 0;
-  padding-top: var(--space-2);
+  padding-top: var(--space-4);
 }
 .option-panel[hidden] {
   display: none;
 }
-.option-panel > :global(.cfig) {
-  margin-block: 0 var(--space-2);
+.option-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+.option-title {
+  flex: 1 1 14rem;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-code);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-normal);
+}
+.option-title :global(code) {
+  font-size: 0.9em;
+}
+.option-detail {
+  margin: var(--space-2) 0 0;
 }
 .option-detail-row {
-  margin-top: var(--space-1);
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-note);
   line-height: var(--leading-normal);
+}
+.option-detail-row + .option-detail-row {
+  margin-top: var(--space-1);
+}
+.option-detail-row dd {
+  margin: 0;
 }
 .option-detail-row :global(code) {
   font-size: 0.9em;
 }
 .option-tag {
-  margin-right: var(--space-1);
-  border-radius: var(--radius-sm);
-  padding: 0 var(--space-1);
-  font-size: var(--text-note);
-}
-.option-tag[data-kind="merit"] {
-  background: var(--role-success-soft);
-  color: var(--role-success);
-}
-.option-tag[data-kind="demerit"] {
-  background: var(--role-danger-soft);
-  color: var(--role-danger);
+  margin: 0;
+  color: var(--role-muted);
 }
 .option-ratings {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
   margin: var(--space-3) 0 0;
-  border-radius: var(--radius-md);
-  background: var(--role-sunken);
-  padding: var(--space-2) var(--space-3);
 }
 .option-rating {
-  display: flex;
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
   align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  font-size: var(--text-note);
+  line-height: var(--leading-normal);
 }
 .option-rating dt {
+  grid-column: 2;
+  grid-row: 1;
   min-width: 0;
   margin: 0;
-  font-size: var(--text-note);
-  line-height: var(--leading-tight);
 }
 .option-rating dt :global(code) {
   font-size: 0.9em;
 }
 .option-mark {
-  flex: none;
+  grid-column: 1;
+  grid-row: 1;
   margin: 0;
-  font-size: var(--text-code);
-  font-weight: var(--weight-bold);
-  line-height: 1.1;
+  font-weight: var(--weight-regular);
+  text-align: left;
 }
-.option-mark[data-mark="○"] {
-  color: var(--role-success);
-}
-.option-mark[data-mark="△"] {
-  color: var(--role-ink-sub);
-}
-.option-mark[data-mark="×"] {
-  color: var(--role-danger);
+:global(.content)
+  :global(.scene[data-scenario])
+  .option-panel
+  > :global(.cfig.sequence) {
+  --role-surface: var(--role-bg);
+  margin: var(--space-3) 0 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
 }
 .option-choose {
+  flex: none;
   min-height: var(--tap-min);
-  margin-top: var(--space-3);
   border: 0;
   border-radius: var(--radius-md);
   background: var(--role-accent-strong);
   color: var(--role-on-accent);
   padding: 0 var(--space-4);
   font: inherit;
-  font-size: var(--text-code);
+  font-size: var(--text-note);
   font-weight: var(--weight-bold);
   line-height: 1;
   cursor: pointer;

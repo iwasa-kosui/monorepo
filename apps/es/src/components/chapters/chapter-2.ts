@@ -48,6 +48,7 @@ export const chapter2Explain: WorkspaceScenario = lessonScenario({
   id: 'chapter-2-explain',
   label: '更新処理の中で記録する方針',
   history: earlier,
+  collapsed: true,
   done: { name: 'option:reviewed', key: adoptedOption },
   timeline: [
     ...opening(posts.prRequested),
@@ -76,7 +77,7 @@ export const chapter2Explain: WorkspaceScenario = lessonScenario({
           documentTitle: 'ADR 1: キャンセルの記録を、来院の更新と同じトランザクションで追記する',
           pendingTitle: 'キャンセルの記録を、どこに、どう残すか',
           draftLabel: 'コーディングエージェントが作成した叩き台',
-          description: 'キャンセルの記録の残し方を決める ADR です。決定は「{name}」です。',
+          description: '決定は「{name}」です。',
           changeCommit: '決定を「{name}」に変更',
           appendCommit: '決定と結果を追記',
           comments: adrReviews,
@@ -90,11 +91,7 @@ export const chapter2Explain: WorkspaceScenario = lessonScenario({
     stepDelayMs: 800,
     decision: {
       request: 'キャンセルの記録をどう残すかを決めたいです。ADR の叩き台を作ってください。',
-      drafting:
-        'ADR の叩き台を作ります。背景には、来院を誰が、なぜキャンセルしたのかという問い合わせに、回答できなかった経緯を書きます。',
-      listing: '記録の残し方の案を6つ挙げました。それぞれの利点と欠点を書いています。',
-      asking:
-        'どの案を採用するかは、何を優先するかで決まります。優先することを決めるのは、チームです。どの案にしますか。',
+      presented: 'ADR の叩き台を作りました。記録の残し方の案は6つです。どの案にするかは、決めてください。',
       choose: 'この案にする',
       options: cancelRecordOptions.map(({ id, name, merit, demerit, sequence }) => ({
         id,
@@ -106,15 +103,14 @@ export const chapter2Explain: WorkspaceScenario = lessonScenario({
       adopted: adoptedOption,
       first: {
         you: '「{name}」にします。',
-        agent: '「{name}」を決定として ADR に書き、プルリクエストを作成しました。同僚にレビューを依頼しています。',
+        agent: '「{name}」で ADR を書き、プルリクエストを作成しました。',
       },
       again: {
         you: '「{name}」に変更します。',
-        agent: '決定を「{name}」に書き換えて、プルリクエストを更新しました。もう一度レビューを依頼しています。',
+        agent: '決定を「{name}」に書き換え、プルリクエストを更新しました。',
       },
-      changesRequested:
-        'プルリクエストが Changes requested になりました。同僚のコメントを確認して、別の案を選んでください。',
-      approved: 'プルリクエストが Approved になりました。ADR に、決定と結果を追記しました。',
+      changesRequested: 'プルリクエストが Changes requested になりました。別の案を選んでください。',
+      approved: 'プルリクエストが Approved になりました。ADR に決定と結果を追記しました。',
     },
   },
 });

@@ -58,7 +58,7 @@ const sectionId = (name: string): string =>
   data-choice={review === undefined ? undefined : 'pending'}
   hidden={hidden}
 >
-  <div class="pr">
+  <div class="pr" data-review={review === undefined ? undefined : ''}>
     <div class="pr-head">
       <p class="pr-repo">
         <span>{config.owner}</span>
@@ -164,7 +164,6 @@ const sectionId = (name: string): string =>
                   <p class="pr-first-text" data-pr-description>
                     {review.description}
                   </p>
-                  <p class="pr-draft" data-pr-draft>{review.draftLabel}</p>
                 </div>
                 <ol
                   class="pr-timeline"
@@ -239,9 +238,12 @@ const sectionId = (name: string): string =>
                 <code>{review.file}</code>
               </p>
               <article class="pr-doc doc-paper">
-                <p class="pr-doc-title" data-pr-doc-title>
-                  {review.pendingTitle}
-                </p>
+                <header class="pr-doc-head">
+                  <p class="pr-doc-title" data-pr-doc-title>
+                    {review.pendingTitle}
+                  </p>
+                  <p class="pr-draft" data-pr-draft>{review.draftLabel}</p>
+                </header>
                 <slot />
               </article>
             </div>
@@ -271,18 +273,21 @@ const sectionId = (name: string): string =>
             <code data-text></code>
           </span>
         </li>
-        <li class="pr-comment pr-review" data-part="review">
-          <p class="pr-card-head">
-            <span
-              class="pr-avatar"
-              data-tone={reviewer.tone}
-              aria-hidden="true"
-            >{reviewer.avatar}</span>
-            <strong>{reviewer.name}</strong>
-            <span class="pr-review-state" data-label></span>
-          </p>
-          <p class="pr-review-target" data-target></p>
-          <div data-body></div>
+        <li class="pr-review" data-part="review">
+          <details class="pr-comment pr-review-card" open>
+            <summary class="pr-card-head">
+              <span
+                class="pr-avatar"
+                data-tone={reviewer.tone}
+                aria-hidden="true"
+              >{reviewer.avatar}</span>
+              <strong>{reviewer.name}</strong>
+              <span class="pr-review-state" data-label></span>
+              <span class="pr-review-folded" data-target-folded></span>
+            </summary>
+            <p class="pr-review-target" data-target></p>
+            <div data-body></div>
+          </details>
         </li>
       </template>
     )
@@ -646,10 +651,21 @@ const sectionId = (name: string): string =>
 :global(.scene[data-scenario]) .pr-section[data-pr-section="conversation"] {
   container-type: inline-size;
 }
+:global(.scene[data-scenario])
+  .pr[data-review]
+  .pr-section[data-pr-section="conversation"] {
+  container-type: size;
+}
+:global(.scene[data-scenario]) .pr-main::after {
+  content: "";
+  flex: none;
+  height: 100cqh;
+}
 :global(.scene[data-scenario]) .pr-conversation {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
+  max-width: 64rem;
 }
 :global(.scene[data-scenario]) .pr-main {
   display: flex;
@@ -657,7 +673,7 @@ const sectionId = (name: string): string =>
   gap: var(--space-3);
   min-width: 0;
 }
-@container (min-width: 40rem) {
+@container (min-width: 44rem) {
   :global(.scene[data-scenario]) .pr-conversation {
     grid-template-columns: minmax(0, 1fr) 14rem;
   }
@@ -666,17 +682,12 @@ const sectionId = (name: string): string =>
     grid-row: 1;
   }
   :global(.scene[data-scenario]) .pr-side {
-    position: sticky;
-    top: 0;
     grid-column: 2;
     grid-row: 1;
     align-self: start;
   }
 }
 :global(.scene[data-scenario]) .pr-side {
-  border-radius: var(--radius-lg);
-  background: var(--gh-band);
-  padding: var(--space-3);
   font-size: var(--text-note);
   line-height: var(--leading-normal);
 }
@@ -689,32 +700,57 @@ const sectionId = (name: string): string =>
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-2);
-  margin-top: var(--space-2);
+  margin-top: var(--space-1);
 }
 :global(.scene[data-scenario]) .pr-reviewer-state {
-  flex-basis: 100%;
   color: var(--gh-muted);
 }
 :global(.scene[data-scenario])
   .pr-reviewer-state[data-state="changes-requested"] {
-  color: var(--gh-del-text);
+  color: var(--role-warning);
 }
 :global(.scene[data-scenario]) .pr-reviewer-state[data-state="approved"] {
-  color: var(--gh-add-text);
+  color: var(--role-success);
+}
+:global(.scene[data-scenario]) .pr[data-review] .pr-head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+:global(.scene[data-scenario]) .pr[data-review] .pr-title {
+  flex: none;
+  width: 100%;
+}
+:global(.scene[data-scenario]) .pr[data-review] .pr-meta {
+  gap: var(--space-4);
+}
+:global(.scene[data-scenario]) .pr[data-review] .pr-state {
+  background: var(--role-success-soft);
+  color: var(--role-success);
+  font-weight: var(--weight-regular);
+}
+:global(.scene[data-scenario]) .pr[data-review] .pr-author {
+  margin-left: 0;
+}
+:global(.scene[data-scenario]) .pr[data-review] .pr-comment {
+  max-width: none;
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-code);
+  border-radius: var(--radius-md);
 }
 :global(.scene[data-scenario]) .pr-card-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-2);
-  font-size: var(--text-code);
+  font-size: var(--text-note);
 }
-:global(.scene[data-scenario]) .pr-first-text,
-:global(.scene[data-scenario]) .pr-draft {
+:global(.scene[data-scenario]) .pr .pr-first-text {
   margin-top: var(--space-2);
   font-size: var(--text-code);
 }
-:global(.scene[data-scenario]) .pr-draft {
+:global(.scene[data-scenario]) .pr .pr-draft {
+  margin-top: var(--space-1);
   color: var(--gh-muted);
   font-size: var(--text-note);
 }
@@ -734,47 +770,75 @@ const sectionId = (name: string): string =>
   align-items: flex-start;
   gap: var(--space-2);
   margin: 0;
-  padding-left: var(--space-3);
-  font-size: var(--text-code);
+  font-size: var(--text-note);
   line-height: var(--leading-normal);
 }
 :global(.scene[data-scenario]) .pr-event-icon {
   flex: none;
-  width: 0.625rem;
-  height: 0.625rem;
+  width: 0.5rem;
+  height: 0.5rem;
   margin-top: 0.5rem;
   border-radius: 50%;
   background: var(--gh-muted);
 }
 :global(.scene[data-scenario]) .pr-event code {
-  background: var(--gh-band);
-  padding: 0 var(--space-1);
+  background: transparent;
+  padding: 0;
   font-size: var(--text-note);
 }
 :global(.scene[data-scenario]) .pr-review {
   margin: 0;
   list-style: none;
-  font-size: var(--text-code);
+}
+:global(.scene[data-scenario]) .pr-review-card > summary {
+  list-style: none;
+  cursor: pointer;
+}
+:global(.scene[data-scenario])
+  .pr-review-card
+  > summary::-webkit-details-marker {
+  display: none;
+}
+:global(.scene[data-scenario]) .pr-review-card > summary::before {
+  content: "▸" / "";
+  color: var(--gh-muted);
+}
+:global(.scene[data-scenario]) .pr-review-card[open] > summary::before {
+  content: "▾" / "";
+}
+:global(.scene[data-scenario]) .pr-review-card > summary:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 :global(.scene[data-scenario]) .pr-review-state {
   border-radius: var(--radius-pill);
-  background: var(--gh-del-bg);
-  padding: 0 var(--space-3);
-  color: var(--gh-del-text);
+  background: var(--role-warning-soft);
+  padding: 0 var(--space-2);
+  color: var(--role-warning);
   font-size: var(--text-note);
-  font-weight: var(--weight-bold);
+  font-weight: var(--weight-regular);
 }
 :global(.scene[data-scenario]) .pr-review-state[data-state="approved"] {
-  background: var(--gh-open);
-  color: var(--gh-open-text);
+  background: var(--role-success-soft);
+  color: var(--role-success);
 }
-:global(.scene[data-scenario]) .pr-review-target {
-  margin-top: var(--space-1);
+:global(.scene[data-scenario]) .pr-review-folded {
+  color: var(--gh-muted);
+}
+:global(.scene[data-scenario]) .pr-review-card[open] .pr-review-folded {
+  display: none;
+}
+:global(.scene[data-scenario]) .pr .pr-review-target {
+  margin-top: var(--space-2);
   color: var(--gh-muted);
   font-size: var(--text-note);
 }
 :global(.scene[data-scenario]) .pr-review [data-body] p {
   margin: var(--space-2) 0 0;
+  font-size: var(--text-code);
+}
+:global(.scene[data-scenario]) .pr[data-review] .pr-file-head {
+  background: transparent;
 }
 :global(.scene[data-scenario]) .pr-doc.doc-paper {
   max-width: none;
@@ -782,8 +846,11 @@ const sectionId = (name: string): string =>
   border-top: 0;
   padding: var(--space-3) var(--space-4) var(--space-4);
 }
+:global(.scene[data-scenario]) .pr-doc-head {
+  margin-bottom: var(--space-4);
+}
 :global(.scene[data-scenario]) .pr-doc-title {
-  margin: 0 0 var(--space-3);
+  margin: 0;
   font-size: var(--text-lead);
   font-weight: var(--weight-bold);
   line-height: var(--leading-tight);

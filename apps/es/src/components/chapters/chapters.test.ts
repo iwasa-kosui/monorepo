@@ -145,7 +145,6 @@ const prRequested =
   'キャンセルの記録をどう残すか、ADR にまとめてプルリクエストを出してもらえますか。叩き台は、コーディングエージェントに作らせて大丈夫です';
 const reviewCommented = 'プルリクエストにコメントしました。見てもらえますか';
 const reviewApproved = 'プルリクエストを Approve しました。この案で進めます';
-const askAgain = 'ほかの案も見て、もう一度選んでもらえますか';
 const approvedComment = [
   '同じ意見です。この案で進めます',
   'この案にも欠点があって、記録の保存に不具合があると、来院のキャンセルも失敗します。それでも、問い合わせに答えられることと、記録を取りこぼさないことを優先しました',
@@ -154,27 +153,22 @@ const changesComments: Readonly<Record<string, readonly string[]>> = {
   'write-to-log': [
     'ログに出力する案ですね。DB の変更が不要なのは、この案の利点だと思います',
     'ただ、ログの出力は、来院の更新と同じトランザクションに入れられません。更新だけが成功して、記録が残らないことがあります',
-    askAgain,
   ],
   'add-visits-column': [
     'visits テーブルに列を追加する案ですね。テーブルが増えませんし、来院ごとのキャンセルが1回だけなら、これで足ります',
     'ただ、同じ来院をもう一度キャンセルすると、前回の人と理由が上書きされます。visits テーブルの変更も必要になります',
-    askAgain,
   ],
   'db-feature': [
     'DB の機能で自動的に記録する案ですね。更新処理ごとにコードを足さなくて済みますし、SQL で直接 UPDATE した変更も記録できます',
     'ただ、自動で記録できるのは、変更の前後の値だけです。今回の問い合わせで聞かれた、キャンセルした人と理由は記録できません',
-    askAgain,
   ],
   'separate-transaction': [
     '別のトランザクションで記録する案ですね。記録の不具合が来院のキャンセルを止めないのは、この案の利点だと思います',
     'ただ、記録に失敗すると、更新だけが成功します。そのキャンセルの記録は残りません',
-    askAgain,
   ],
   'rebuild-system': [
     'システム全体を作り直す案ですね。記録の実装が漏れる更新処理が無くなるのは、この案の利点だと思います',
     'ただ、全機能を一度に移行するので、停止と不具合のリスクが大きくなります',
-    askAgain,
   ],
 };
 const tableRecord = '記録を1つのテーブルにまとめる案も ADR にしました';
@@ -487,7 +481,7 @@ describe('第1章から第4章とまとめの筋書き', () => {
     expect(found).toEqual(asked);
   });
 
-  it('折りたたむのは、演習の 2 ページと、タブが文書だけのページで、ADR 1 は折りたたまない', () => {
+  it('折りたたむのは、演習の 2 ページと、タブが文書だけのページと、ADR 1 のページである', () => {
     const docsOnly = entries
       .filter(([, scenario]) => scenario.tabs.every((tab) => tab.kind === 'doc'))
       .map(([id]) => id);
@@ -507,9 +501,8 @@ describe('第1章から第4章とまとめの筋書き', () => {
       'summary/02',
     ]);
     expect(entries.filter(([, scenario]) => scenario.chat.collapsed === true).map(([id]) => id).sort()).toEqual(
-      ['chapter-2/02', 'chapter-2/04', ...docsOnly].sort(),
+      ['chapter-2/01', 'chapter-2/02', 'chapter-2/04', ...docsOnly].sort(),
     );
-    expect(lessonScenarios['chapter-2/01']?.chat.collapsed).toBeUndefined();
   });
 
   it('返信の後のカスタマーサポートの発言は 0.6 秒で届き、経理と情シスの発言は 1.2 秒で届く', () => {
@@ -721,12 +714,12 @@ describe('第1章から第4章とまとめの筋書き', () => {
         expect(isMet(fired, scenario.done ?? 'workspace:started')).toBe(true);
       });
 
-      it('タブは、最初から表示するエージェントと、後から追加するプルリクエストの 2 つで、チャットは畳まれない', () => {
+      it('タブは、最初から表示するエージェントと、後から追加するプルリクエストの 2 つで、チャットは畳まれる', () => {
         expect(scenario.tabs.map((tab) => [tab.key, tab.kind, tab.initial])).toEqual([
           ['agent', 'agent', undefined],
           ['memo', 'pr', false],
         ]);
-        expect(scenario.chat.collapsed).toBeUndefined();
+        expect(scenario.chat.collapsed).toBe(true);
       });
 
       it('エージェントのタブは、導入の障害対応のエージェントのタブと同じ表題、ラベル、URL の形式、ファビコンを持つ', () => {
@@ -761,6 +754,7 @@ describe('第1章から第4章とまとめの筋書き', () => {
           pendingTitle: 'キャンセルの記録を、どこに、どう残すか',
           documentTitle: 'ADR 1: キャンセルの記録を、来院の更新と同じトランザクションで追記する',
           draftLabel: 'コーディングエージェントが作成した叩き台',
+          description: '決定は「{name}」です。',
           comments: adrReviews,
         });
         for (const word of ['トランザクション', '追記', 'record-in']) {
@@ -773,26 +767,22 @@ describe('第1章から第4章とまとめの筋書き', () => {
         if (decision === undefined) throw new Error('対話の設定がありません');
         expect(scenario.agent?.stepDelayMs).toBe(incidentScenario.agent?.stepDelayMs);
         expect(decision.request).toBe('キャンセルの記録をどう残すかを決めたいです。ADR の叩き台を作ってください。');
-        expect(decision.drafting).toBe(
-          'ADR の叩き台を作ります。背景には、来院を誰が、なぜキャンセルしたのかという問い合わせに、回答できなかった経緯を書きます。',
-        );
-        expect(decision.listing).toBe('記録の残し方の案を6つ挙げました。それぞれの利点と欠点を書いています。');
-        expect(decision.asking).toBe(
-          'どの案を採用するかは、何を優先するかで決まります。優先することを決めるのは、チームです。どの案にしますか。',
+        expect(decision.presented).toBe(
+          'ADR の叩き台を作りました。記録の残し方の案は6つです。どの案にするかは、決めてください。',
         );
         expect(decision.choose).toBe('この案にする');
         expect(decision.first).toEqual({
           you: '「{name}」にします。',
-          agent: '「{name}」を決定として ADR に書き、プルリクエストを作成しました。同僚にレビューを依頼しています。',
+          agent: '「{name}」で ADR を書き、プルリクエストを作成しました。',
         });
         expect(decision.again).toEqual({
           you: '「{name}」に変更します。',
-          agent: '決定を「{name}」に書き換えて、プルリクエストを更新しました。もう一度レビューを依頼しています。',
+          agent: '決定を「{name}」に書き換え、プルリクエストを更新しました。',
         });
         expect(decision.changesRequested).toBe(
-          'プルリクエストが Changes requested になりました。同僚のコメントを確認して、別の案を選んでください。',
+          'プルリクエストが Changes requested になりました。別の案を選んでください。',
         );
-        expect(decision.approved).toBe('プルリクエストが Approved になりました。ADR に、決定と結果を追記しました。');
+        expect(decision.approved).toBe('プルリクエストが Approved になりました。ADR に決定と結果を追記しました。');
         expect(decision.options.map((option) => option.id)).toEqual(optionIds);
         expect(decision.adopted).toBe(adoptedOption);
       });
@@ -877,13 +867,13 @@ describe('第1章から第4章とまとめの筋書き', () => {
         },
       );
 
-      it('採用案は 2 つ、別の 5 つの案はそれぞれ 3 つ（案ごとの 2 つと共通の 1 つ）のコメントを持つ', () => {
+      it('採用案も別の 5 つの案も、それぞれ 2 つのコメントを持ち、「もう一度選んでもらえますか」の段落を含まない', () => {
         expect(adoptedOption).toBe('append-in-update');
         expect(Object.keys(adrReviews)).toEqual(optionIds);
         expect(adrReviews[adoptedOption]).toEqual(approvedComment);
         for (const id of optionIds.filter((option) => option !== adoptedOption)) {
           expect(adrReviews[id], id).toEqual(changesComments[id]);
-          expect(adrReviews[id]?.at(-1), id).toBe(askAgain);
+          expect(adrReviews[id]?.join(''), id).not.toContain('もう一度選んで');
         }
         expect(Object.keys(changesComments)).toEqual(optionIds.filter((option) => option !== adoptedOption));
       });
