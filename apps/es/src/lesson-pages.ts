@@ -81,9 +81,10 @@ export const lessonPages: Readonly<Record<string, LessonPage>> = {
     role: 'エディタで `cancelVisit` の空欄を埋めて、来院のキャンセルを `visit_cancellations` に記録する',
   },
   'chapter-2/03': {
-    flow: 'explain',
-    mode: 'listen',
-    role: 'ADR で、出来事の記録を1つのテーブルにまとめる理由と、`business_events` の各列を残す理由を読む',
+    flow: 'try',
+    mode: 'do',
+    role:
+      'コーディングエージェントと対話して ADR 2 の叩き台を作成し、出来事ごとの記録を保存するテーブルの持ち方を自分で決めてプルリクエストを提出し、同僚のレビューを受ける',
   },
   'chapter-2/04': {
     flow: 'exercise',
@@ -129,9 +130,10 @@ export const lessonPages: Readonly<Record<string, LessonPage>> = {
       '経理からの質問について、集計テーブルの値と業務イベントから再計算した値の差を、エディタの完成コードと DB コンソールの SQL で確かめて返信する',
   },
   'chapter-4/03': {
-    flow: 'explain',
-    mode: 'listen',
-    role: '同僚が書いた ADR 3 を読み、業務イベントを導入する前のデータの扱いを確認する',
+    flow: 'try',
+    mode: 'do',
+    role:
+      'コーディングエージェントと対話して ADR 3 の叩き台を作成し、業務イベントを導入する前のデータの扱いを自分で決めてプルリクエストを提出し、同僚のレビューを受ける',
   },
   'chapter-4/04': {
     flow: 'explain',
@@ -145,9 +147,10 @@ export const lessonPages: Readonly<Record<string, LessonPage>> = {
       'カスタマーサポートからの質問について、予約サイトから届いたキャンセルと取り込んだ結果を業務イベントに残す方法を、エディタの完成コードと DB コンソールの SQL で確かめて返信する',
   },
   'chapter-4/06': {
-    flow: 'explain',
-    mode: 'listen',
-    role: '同僚が書いた ADR 4 を読み、予約サイトから届いたキャンセルの記録の方法を確認する',
+    flow: 'try',
+    mode: 'do',
+    role:
+      'コーディングエージェントと対話して ADR 4 の叩き台を作成し、予約サイトから届いたキャンセルの記録の方法を自分で決めてプルリクエストを提出し、同僚のレビューを受ける',
   },
   'chapter-4/07': {
     flow: 'explain',
@@ -161,9 +164,10 @@ export const lessonPages: Readonly<Record<string, LessonPage>> = {
       '情シスからの質問について、監査ログで足りる領域と、イベントで残す領域を分ける方法を、エディタの完成コードと DB コンソールの SQL で確かめて返信する',
   },
   'chapter-4/09': {
-    flow: 'explain',
-    mode: 'listen',
-    role: '同僚が書いた ADR 5 を読み、監査ログと業務イベントの役割の分け方を確認する',
+    flow: 'try',
+    mode: 'do',
+    role:
+      'コーディングエージェントと対話して ADR 5 の叩き台を作成し、監査ログと業務イベントの役割の分け方を自分で決めてプルリクエストを提出し、同僚のレビューを受ける',
   },
   'chapter-4/10': {
     flow: 'try',

@@ -7,18 +7,35 @@ import { isMet, record } from '../../workspace/conditions';
 import { type Post, type SignalName, signalNames, type WorkspaceScenario } from '../../workspace/scenario';
 import { createScheduler } from '../../workspace/scheduler';
 import { scenarioProblems } from '../../workspace/validate';
-import { cancelRecordOptions } from '../adr/adr-options';
+import {
+  auditLogOptions,
+  cancelRecordOptions,
+  type ChoosableOption,
+  externalSyncOptions,
+  migrationOptions,
+  recordTableOptions,
+} from '../adr/adr-options';
 import { cancelDecisionSequence } from '../figures/sequences';
 import { evidenceScenario } from '../intro/evidence-scenario';
 import { incidentScenario } from '../intro/incident-scenario';
+import {
+  type AdrReviews,
+  auditLogReviews,
+  cancelRecordReviews,
+  externalSyncReviews,
+  migrationReviews,
+  recordTableReviews,
+} from './adr-reviews';
 import { adoptedOption } from './chapter-2';
-import { adrReviews, devChannel, handsOnChannel, inquiryChannel } from './common';
+import { devChannel, handsOnChannel, inquiryChannel } from './common';
 import { lessonScenarios } from './index';
 
 const entries = Object.entries(lessonScenarios);
 
 const mdxOf = (id: string): string =>
   readFileSync(new URL(`../../content/chapters/${id}.mdx`, import.meta.url), 'utf8');
+
+const adrOptionsSource = readFileSync(new URL('../adr/adr-options.ts', import.meta.url), 'utf8');
 
 const textsOf = (scenario: WorkspaceScenario): string[] => [
   scenario.label,
@@ -145,11 +162,12 @@ const prRequested =
   'キャンセルの記録をどう残すか、ADR にまとめてプルリクエストを出してもらえますか。叩き台は、コーディングエージェントに作らせて大丈夫です';
 const reviewCommented = 'プルリクエストにコメントしました。見てもらえますか';
 const reviewApproved = 'プルリクエストを Approve しました。この案で進めます';
-const approvedComment = [
-  '同じ意見です。この案で進めます',
-  'この案にも欠点があって、記録の保存に不具合があると、来院のキャンセルも失敗します。それでも、問い合わせに答えられることと、記録を取りこぼさないことを優先しました',
-];
-const changesComments: Readonly<Record<string, readonly string[]>> = {
+const agreed = '同じ意見です。この案で進めます';
+const cancelRecordComments: AdrReviews = {
+  'append-in-update': [
+    agreed,
+    'この案にも欠点があって、記録の保存に不具合があると、来院のキャンセルも失敗します。それでも、問い合わせに答えられることと、記録を取りこぼさないことを優先しました',
+  ],
   'write-to-log': [
     'ログに出力する案ですね。DB の変更が不要なのは、この案の利点だと思います',
     'ただ、ログの出力は、来院の更新と同じトランザクションに入れられません。更新だけが成功して、記録が残らないことがあります',
@@ -167,7 +185,69 @@ const changesComments: Readonly<Record<string, readonly string[]>> = {
     'ただ、全機能を一度に移行するので、停止と不具合のリスクが大きくなります',
   ],
 };
-const tableRecord = '記録を1つのテーブルにまとめる案も ADR にしました';
+const recordTableComments: AdrReviews = {
+  'json-payload': [
+    agreed,
+    'この案にも欠点があって、payload の中の値を DB が検査しませんし、外部キー制約も設定できません。それでも、記録する出来事を追加しても、運用の負荷が高くならないことを優先しました',
+  ],
+  'table-per-event': [
+    '出来事ごとにテーブルを分けたままにする案ですね。値の有無を DB が列ごとに検査できますし、外部キー制約も設定できます',
+    'ただ、記録する出来事を追加するたびに、テーブルが増えます。それを読み取る SQL も増えるので、運用の負荷が高くなります',
+  ],
+  'column-per-value': [
+    '出来事ごとに異なる値を列にする案ですね。JSON から取り出さなくても値を読み取れるのは、この案の利点だと思います',
+    'ただ、操作した人や理由が無い出来事もあるので、列を必須にできません。記録する出来事を追加するたびに、列も増えます',
+  ],
+};
+const migrationComments: AdrReviews = {
+  'import-as-migrated': [
+    agreed,
+    'この案にも欠点があって、business_events テーブルの行が、導入する前からある来院の数だけ増えます。それでも、集計が数え直した値と一致することと、導入の前後を区別できることを優先しました',
+  ],
+  'leave-as-is': [
+    '取り込まない案ですね。移行の作業が要らないのは、この案の利点だと思います',
+    'ただ、数え直した値が、集計より少ないままになります。差が出たときに、導入する前のキャンセルなのか、キャンセル数の書き換えなのかを区別できません',
+  ],
+  'rebuild-counts': [
+    'キャンセル数を業務イベントから作り直す案ですね。キャンセル数が、数え直した値といつも一致するようになります',
+    'ただ、導入する前のキャンセルが、キャンセル数から消えます。4月1日は、正しい3件ではなく2件になってしまいます',
+  ],
+  'import-as-cancelled': [
+    'VisitCancelled として取り込む案ですね。キャンセル数を数え直す SQL を変えなくて済むのは、この案の利点だと思います',
+    'ただ、導入する前のキャンセルは、理由と操作者が残っていません。空にするか作るかになりますし、導入した後のキャンセルと区別できなくなります',
+  ],
+};
+const externalSyncComments: AdrReviews = {
+  'received-and-result': [
+    agreed,
+    'この案にも欠点があって、届いたキャンセル1件ごとに、行が2行増えます。それでも、反映できなかったキャンセルを追えることと、業務のルールを変えた後に取り込み結果を計算し直せることを優先しました',
+  ],
+  'result-only': [
+    '取り込み結果だけを記録する案ですね。届いたキャンセル1件ごとに1行で済むのは、この案の利点だと思います',
+    'ただ、予約サイトから届いた内容が残りません。業務のルールを変えた後に、取り込み結果を計算し直せなくなります',
+  ],
+  'import-request': [
+    '「取り込み依頼作成」イベントとして記録する案ですね。届いた内容をパースできなかったときも、届いたことを残せます',
+    'ただ、予約システムが扱うエンティティに、取り込み依頼が増えます。パースに失敗した場合の扱いは、別の ADR で決めたいです',
+  ],
+};
+const auditLogComments: AdrReviews = {
+  'split-then-generate': [
+    agreed,
+    'この案にも欠点があって、過渡期の間は、監査ログと業務イベントの2つの仕組みを保守し続けることになります。それでも、理由を回答できることと、業務イベントを記録していない変更が監査ログから消えないことを優先しました',
+  ],
+  'audit-log-only': [
+    '監査ログだけで済ませる案ですね。記録の仕組みを変えなくて済むのは、この案の利点だと思います',
+    'ただ、監査ログが持つのは、変更前後の値と操作者だけです。情シスから聞かれた業務上の理由は、回答できないままです',
+  ],
+  'generate-now': [
+    'いますぐ監査ログを業務イベントから生成する案ですね。記録が業務イベントだけになって、仕組みがシンプルになります',
+    'ただ、診察の完了は、まだ業務イベントを記録していません。いま切り替えると、診察の完了の変更が監査ログから消えます',
+  ],
+};
+
+const tablePrRequested =
+  'キャンセル以外の出来事も記録するときに、テーブルをどう持つか、ADR にまとめてプルリクエストを出してもらえますか。叩き台は、今回もコーディングエージェントに作らせて大丈夫です';
 const prSeen = 'PR 見ました！差分、思ったより小さいですね';
 const prRemaining = '足したあとに残る作業も書いておきます';
 const thanks = 'わー、ありがとうございます！これで次からは答えられますね🙏';
@@ -195,8 +275,9 @@ const financeAnswer =
   '集計の3件が正しいと思います。ただ、業務イベントで内訳まで確かめられるのは2件で、残りの1件は業務イベントを入れる前のキャンセルなので確かめられません。業務イベントから正しい件数を出すには、集計に入るキャンセルがすべて業務イベントとして残っている必要があります';
 const financeThanks = 'なるほど、助かります！';
 const migrateOldData =
-  '古いデータについても、VisitMigrated のようなイベントを作って、イベントテーブルに取り込んでおいた方がいいですよ';
-const migrationRecord = 'ADR 3 にまとめました。ざっと読んでもらえると助かります';
+  '業務イベントを入れる前のキャンセルが、数え直した件数に入っていませんね。古いデータをどう扱うか、決めておいた方がいいですよ';
+const migrationPrRequested =
+  '業務イベントを入れる前のデータをどう扱うか、ADR にまとめてプルリクエストを出してもらえますか。叩き台は、今回もコーディングエージェントに作らせて大丈夫です';
 const secondConsultation = '2つ目は、カスタマーサポートからの相談です';
 const siteGreeting = 'すみません、また1件お願いします🙏';
 const siteAsked =
@@ -206,7 +287,8 @@ const siteAnswer =
 const siteThanks = 'ありがとうございます、飼い主さんにそう伝えます！';
 const externalSyncMigration =
   '導入前に予約サイトから届いたキャンセルは、取り込みの記録に出てきません。ADR 3 のとおり VisitMigrated で取り込んでも、予約サイトから来たのか、いつ届いたのかは分からないままです';
-const externalSyncRecord = 'ADR 4 にまとめました。ざっと読んでもらえると助かります';
+const externalSyncPrRequested =
+  '予約サイトから届いたキャンセルをどう記録するか、ほかの案とも比べて、ADR にまとめてプルリクエストを出してもらえますか。叩き台は、今回もコーディングエージェントに作らせて大丈夫です';
 const thirdConsultation = '3つ目は、情シスからの相談です';
 const auditGreeting = 'お疲れ様です、監査対応で確認させてください';
 const auditAsked = '監査ログに reserved → cancelled の変更は残ってるんですが、理由が載ってなくて。分かりますか？';
@@ -214,7 +296,8 @@ const auditAnswer = '監査ログと記録を突き合わせると、理由が�
 const auditThanks = 'ありがとうございます。理由が無い分は別途確認します';
 const auditLogMigration =
   '導入前の監査ログの変更は、業務イベントが無いので理由が分かりません。ADR 3 のとおり VisitMigrated で取り込んでも、監査ログに無い理由は埋まりません';
-const auditLogRecord = 'ADR 5 にまとめました。ざっと読んでもらえると助かります';
+const auditLogPrRequested =
+  '監査ログと業務イベントの役割をどう分けるか、ほかの案とも比べて、ADR にまとめてプルリクエストを出してもらえますか。叩き台は、今回もコーディングエージェントに作らせて大丈夫です';
 const comparisonMade = '3つを同じ軸で並べた表を作りました';
 const chooseOne = 'あなたが普段の業務で運用しているシステムに近いパターンを、1つ選んでみてください';
 const takeHome = '時間の関係で、実装は持ち帰りにします';
@@ -225,6 +308,129 @@ const decideLast =
   '最後に、あなたが普段の業務で運用しているシステムの更新処理から、記録を足す更新処理を1つ決めて、下の入力欄に書いて、送ってみてください';
 const skipIfNone = '答えたい質問が特に無ければ、足さなくて大丈夫です';
 
+type AdrCase = {
+  readonly id: string;
+  readonly number: number;
+  readonly pull: number;
+  readonly requested: string;
+  readonly subject: string;
+  readonly decided: string;
+  readonly file: string;
+  readonly session: string;
+  readonly ask: string;
+  readonly presented: string;
+  readonly options: readonly ChoosableOption[];
+  readonly optionsName: string;
+  readonly reviews: AdrReviews;
+  readonly comments: AdrReviews;
+  readonly adopted: string;
+  readonly sections: readonly (readonly [string, boolean])[];
+  readonly concealed: readonly string[];
+  readonly later: readonly (readonly [string, string])[];
+};
+
+const adrCases: readonly AdrCase[] = [
+  {
+    id: 'chapter-2/01',
+    number: 1,
+    pull: 1,
+    requested: prRequested,
+    subject: 'キャンセルの記録を、どこに、どう残すか',
+    decided: 'キャンセルの記録を、来院の更新と同じトランザクションで追記する',
+    file: 'docs/adr/1-cancel-record.md',
+    session: 'キャンセルの記録の ADR',
+    ask: 'キャンセルの記録をどう残すかを決めたいです。ADR の叩き台を作ってください。',
+    presented: 'ADR の叩き台を作りました。記録の残し方の案は5つです。',
+    options: cancelRecordOptions,
+    optionsName: 'cancelRecordOptions',
+    reviews: cancelRecordReviews,
+    comments: cancelRecordComments,
+    adopted: 'append-in-update',
+    sections: [['背景', false], ['決定', true], ['結果', true], ['検討した案', false]],
+    concealed: ['トランザクション', '追記', 'record-in'],
+    later: [],
+  },
+  {
+    id: 'chapter-2/03',
+    number: 2,
+    pull: 2,
+    requested: tablePrRequested,
+    subject: '出来事ごとの記録を、どのテーブルに、どう保存するか',
+    decided: '出来事ごとの記録を、1つのテーブルにまとめる',
+    file: 'docs/adr/2-record-table.md',
+    session: '記録のテーブルの ADR',
+    ask: 'キャンセル以外の出来事も記録するときに、テーブルをどう持つかを決めたいです。ADR の叩き台を作ってください。',
+    presented: 'ADR の叩き台を作りました。テーブルの持ち方の案は3つです。',
+    options: recordTableOptions,
+    optionsName: 'recordTableOptions',
+    reviews: recordTableReviews,
+    comments: recordTableComments,
+    adopted: 'json-payload',
+    sections: [['背景', false], ['決定', true], ['列の対応', true], ['結果', true], ['検討した案', false]],
+    concealed: ['1つのテーブル', '業務イベント', 'business_events'],
+    later: [['explain', '3つの列を関数にたとえる']],
+  },
+  {
+    id: 'chapter-4/03',
+    number: 3,
+    pull: 4,
+    requested: migrationPrRequested,
+    subject: '業務イベントを導入する前のデータを、どう扱うか',
+    decided: '業務イベントを導入する前のデータを、移行用のイベントとして取り込む',
+    file: 'docs/adr/3-existing-data.md',
+    session: '導入する前のデータの ADR',
+    ask: '業務イベントを導入する前のデータをどう扱うかを決めたいです。ADR の叩き台を作ってください。',
+    presented: 'ADR の叩き台を作りました。導入する前のデータの扱いの案は4つです。',
+    options: migrationOptions,
+    optionsName: 'migrationOptions',
+    reviews: migrationReviews,
+    comments: migrationComments,
+    adopted: 'import-as-migrated',
+    sections: [['背景', false], ['決定', true], ['結果', true], ['検討した案', false]],
+    concealed: ['移行', '取り込', 'migrat', 'VisitMigrated'],
+    later: [],
+  },
+  {
+    id: 'chapter-4/06',
+    number: 4,
+    pull: 5,
+    requested: externalSyncPrRequested,
+    subject: '予約サイトから届いたキャンセルを、どう記録するか',
+    decided: '予約サイトから届いた事実と、取り込み結果を分けて記録する',
+    file: 'docs/adr/4-external-cancellation.md',
+    session: '予約サイトのキャンセルの ADR',
+    ask: '予約サイトから届いたキャンセルをどう記録するかを決めたいです。ADR の叩き台を作ってください。',
+    presented: 'ADR の叩き台を作りました。記録の方法の案は3つです。',
+    options: externalSyncOptions,
+    optionsName: 'externalSyncOptions',
+    reviews: externalSyncReviews,
+    comments: externalSyncComments,
+    adopted: 'received-and-result',
+    sections: [['背景', false], ['決定', true], ['結果', true], ['検討した案', false]],
+    concealed: ['分けて', '取り込み結果', 'separate'],
+    later: [],
+  },
+  {
+    id: 'chapter-4/09',
+    number: 5,
+    pull: 6,
+    requested: auditLogPrRequested,
+    subject: '監査ログと業務イベントの役割を、どう分けるか',
+    decided: '監査ログで足りる領域と、業務イベントで残す領域を分ける',
+    file: 'docs/adr/5-audit-log-and-events.md',
+    session: '監査ログの ADR',
+    ask: '監査ログと業務イベントの役割をどう分けるかを決めたいです。ADR の叩き台を作ってください。',
+    presented: 'ADR の叩き台を作りました。役割の分け方の案は3つです。',
+    options: auditLogOptions,
+    optionsName: 'auditLogOptions',
+    reviews: auditLogReviews,
+    comments: auditLogComments,
+    adopted: 'split-then-generate',
+    sections: [['背景', false], ['決定', true], ['結果', true], ['検討した案', false]],
+    concealed: ['足りる領域', '過渡期', 'split'],
+    later: [],
+  },
+];
 const answered: readonly (readonly [string, string])[] = [
   ['support', inquiry],
   ['support', whyNotRecorded],
@@ -254,21 +460,21 @@ const chapter4Texts = [
   financeAnswer,
   financeThanks,
   migrateOldData,
-  migrationRecord,
+  migrationPrRequested,
   secondConsultation,
   siteGreeting,
   siteAsked,
   siteAnswer,
   siteThanks,
   externalSyncMigration,
-  externalSyncRecord,
+  externalSyncPrRequested,
   thirdConsultation,
   auditGreeting,
   auditAsked,
   auditAnswer,
   auditThanks,
   auditLogMigration,
-  auditLogRecord,
+  auditLogPrRequested,
   comparisonMade,
   chooseOne,
   takeHome,
@@ -477,27 +683,23 @@ describe('第1章から第4章とまとめの筋書き', () => {
     expect(found).toEqual(asked);
   });
 
-  it('折りたたむのは、演習の 2 ページと、タブが文書だけのページと、ADR 1 のページである', () => {
+  it('折りたたむのは、演習の 2 ページと、タブが文書だけのページと、ADR の 5 ページである', () => {
     const docsOnly = entries
       .filter(([, scenario]) => scenario.tabs.every((tab) => tab.kind === 'doc'))
       .map(([id]) => id);
     expect(docsOnly).toEqual([
       'chapter-1/02',
-      'chapter-2/03',
       'chapter-3/02',
       'chapter-3/03',
       'chapter-4/01',
-      'chapter-4/03',
       'chapter-4/04',
-      'chapter-4/06',
       'chapter-4/07',
-      'chapter-4/09',
       'chapter-4/10',
       'summary/01',
       'summary/02',
     ]);
     expect(entries.filter(([, scenario]) => scenario.chat.collapsed === true).map(([id]) => id).sort()).toEqual(
-      ['chapter-2/01', 'chapter-2/02', 'chapter-2/04', ...docsOnly].sort(),
+      ['chapter-2/02', 'chapter-2/04', ...adrCases.map((item) => item.id), ...docsOnly].sort(),
     );
   });
 
@@ -533,7 +735,7 @@ describe('第1章から第4章とまとめの筋書き', () => {
       prRequested,
       reviewCommented,
       reviewApproved,
-      tableRecord,
+      tablePrRequested,
       prSeen,
       prRemaining,
       thanks,
@@ -677,7 +879,7 @@ describe('第1章から第4章とまとめの筋書き', () => {
     it('ADR の 2 ページは、それまでの投稿を履歴に持ち、同僚が1件投稿する', () => {
       const expected: [string, readonly (readonly [string, string])[], string][] = [
         ['chapter-2/01', earlier, prRequested],
-        ['chapter-2/03', [...earlier, ['colleague', prRequested]], tableRecord],
+        ['chapter-2/03', [...earlier, ['colleague', prRequested]], tablePrRequested],
       ];
       for (const [id, history, post] of expected) {
         const scenario = lessonScenarios[id];
@@ -687,244 +889,291 @@ describe('第1章から第4章とまとめの筋書き', () => {
       }
     });
 
-    describe('ADR 1 は、参加者がエージェントと対話して案を決め、プルリクエストを提出して、同僚のレビューを受ける', () => {
-      const scenario = lessonScenarios['chapter-2/01'];
-      if (scenario === undefined) throw new Error('筋書きがありません');
-      const source = mdxOf('chapter-2/01');
-      const optionsSource = readFileSync(new URL('../adr/adr-options.ts', import.meta.url), 'utf8');
-      const optionIds = [
-        'append-in-update',
-        'write-to-log',
-        'add-visits-column',
-        'db-feature',
-        'rebuild-system',
-      ];
+    describe.each(adrCases)(
+      'ADR $number は、参加者がエージェントと対話して案を決め、プルリクエストを提出して、同僚のレビューを受ける',
+      (item) => {
+        const scenario = lessonScenarios[item.id];
+        if (scenario === undefined) throw new Error('筋書きがありません');
+        const source = mdxOf(item.id);
+        const optionIds = item.options.map((option) => option.id);
+        const others = optionIds.filter((id) => id !== item.adopted);
 
-      it('完了条件は、採用案のレビューが Approved になったことで、別の案のレビューでは満たさない', () => {
-        expect(scenario.done).toEqual({ name: 'option:reviewed', key: adoptedOption });
-        const fired = new Map<SignalName, Set<string>>();
-        record(fired, 'option:reviewed', 'write-to-log');
-        expect(isMet(fired, scenario.done ?? 'workspace:started')).toBe(false);
-        record(fired, 'option:reviewed', adoptedOption);
-        expect(isMet(fired, scenario.done ?? 'workspace:started')).toBe(true);
-      });
-
-      it('タブは、最初から表示するエージェントと、後から追加するプルリクエストの 2 つで、チャットは畳まれる', () => {
-        expect(scenario.tabs.map((tab) => [tab.key, tab.kind, tab.initial])).toEqual([
-          ['agent', 'agent', undefined],
-          ['memo', 'pr', false],
-        ]);
-        expect(scenario.chat.collapsed).toBe(true);
-      });
-
-      it('エージェントのタブは、導入の障害対応のエージェントのタブと同じ表題、ラベル、URL の形式、ファビコンを持つ', () => {
-        const intro = incidentScenario.tabs.find((tab) => tab.kind === 'agent');
-        const agent = scenario.tabs[0];
-        if (intro === undefined || agent === undefined) throw new Error('エージェントのタブがありません');
-        expect([agent.title, agent.label, agent.url, agent.favicon]).toEqual([
-          intro.title,
-          intro.label,
-          intro.url,
-          intro.favicon,
-        ]);
-        expect(scenario.agent?.brand).toBe(incidentScenario.agent?.brand);
-        expect(scenario.agent?.session).toBe('キャンセルの記録の ADR');
-      });
-
-      it('プルリクエストのタブは、表題と番号と作成者と、Approved の前後の ADR の表題を持つ', () => {
-        const tab = scenario.tabs[1];
-        if (tab?.kind !== 'pr') throw new Error('プルリクエストのタブがありません');
-        expect(tab.title).toBe('ADR 1: キャンセルの記録を、どこに、どう残すか');
-        expect(tab.config.title).toBe(tab.title);
-        expect([tab.config.owner, tab.config.name, tab.config.number, tab.config.status]).toEqual([
-          'clinic',
-          'clinic-api',
-          1,
-          'Open',
-        ]);
-        expect(tab.config.review).toMatchObject({
-          file: 'docs/adr/1-cancel-record.md',
-          author: 'you',
-          reviewer: 'colleague',
-          pendingTitle: 'キャンセルの記録を、どこに、どう残すか',
-          documentTitle: 'ADR 1: キャンセルの記録を、来院の更新と同じトランザクションで追記する',
-          draftLabel: 'コーディングエージェントが作成した叩き台',
-          description: '決定は「{name}」です。',
-          comments: adrReviews,
+        it('完了条件は、採用案のレビューが Approved になったことで、別の案のレビューでは満たさない', () => {
+          expect(scenario.done).toEqual({ name: 'option:reviewed', key: item.adopted });
+          const fired = new Map<SignalName, Set<string>>();
+          record(fired, 'option:reviewed', others[0] ?? '');
+          expect(isMet(fired, scenario.done ?? 'workspace:started')).toBe(false);
+          record(fired, 'option:reviewed', item.adopted);
+          expect(isMet(fired, scenario.done ?? 'workspace:started')).toBe(true);
         });
-        for (const word of ['トランザクション', '追記', 'record-in']) {
-          expect(`${tab.config.review?.pendingTitle}${tab.url}`).not.toContain(word);
-        }
-      });
 
-      it('エージェントの対話の設定は、依頼の文と発言と、5 つの案と採用案を持つ', () => {
-        const decision = scenario.agent?.decision;
-        if (decision === undefined) throw new Error('対話の設定がありません');
-        expect(scenario.agent?.stepDelayMs).toBe(incidentScenario.agent?.stepDelayMs);
-        expect(decision.request).toBe('キャンセルの記録をどう残すかを決めたいです。ADR の叩き台を作ってください。');
-        expect(decision.presented).toEqual({
-          tools: [{ name: 'Write', target: 'docs/adr/1-cancel-record.md' }],
-          text: 'ADR の叩き台を作りました。記録の残し方の案は5つです。',
-        });
-        expect(decision.question).toEqual({
-          first: 'どの案にしますか？',
-          again: '別の案を選んでください。どの案にしますか？',
-        });
-        expect(decision.choose).toBe('この案にする');
-        expect(decision.first).toEqual({
-          tools: [
-            { name: 'Edit', target: 'docs/adr/1-cancel-record.md' },
-            { name: 'Bash', target: 'gh pr create' },
-          ],
-          text: '「{name}」で ADR を書き、プルリクエストを作成しました。',
-        });
-        expect(decision.again).toEqual({
-          tools: [
-            { name: 'Edit', target: 'docs/adr/1-cancel-record.md' },
-            { name: 'Bash', target: 'git push' },
-          ],
-          text: '決定を「{name}」に書き換え、プルリクエストを更新しました。',
-        });
-        expect(decision.changesRequested).toBe('プルリクエストが Changes requested になりました。');
-        expect(decision.approved).toEqual({
-          tools: [{ name: 'Edit', target: 'docs/adr/1-cancel-record.md' }],
-          text: 'プルリクエストが Approved になりました。ADR に決定と結果を追記しました。',
-        });
-        expect(decision.options.map((option) => option.id)).toEqual(optionIds);
-        expect(decision.adopted).toBe(adoptedOption);
-      });
-
-      it('案のデータは、文書とエージェントの画面で同じものを参照し、評価と採用はエージェントの案に含まない', () => {
-        const decision = scenario.agent?.decision;
-        if (decision === undefined) throw new Error('対話の設定がありません');
-        expect(decision.options.map(({ id, name, merit, demerit, sequence }) => ({
-          id,
-          name,
-          merit,
-          demerit,
-          sequence,
-        }))).toEqual(cancelRecordOptions.map(({ id, name, merit, demerit, sequence }) => ({
-          id,
-          name,
-          merit,
-          demerit,
-          sequence,
-        })));
-        for (const option of decision.options) {
-          expect(Object.keys(option).sort(), option.id).toEqual(['demerit', 'id', 'merit', 'name', 'sequence']);
-        }
-      });
-
-      it('5 つの案すべてに図があり、採用案の図は決定の節の図とは別の、吹き出しのない図である', () => {
-        expect(cancelRecordOptions.map((option) => option.id)).toEqual(optionIds);
-        const sequenceIds = cancelRecordOptions.map((option) => option.sequence.id);
-        expect(new Set(sequenceIds).size).toBe(optionIds.length);
-        expect(cancelRecordOptions[0]?.sequence).not.toBe(cancelDecisionSequence);
-        expect(source).toContain('sequence={cancelDecisionSequence}');
-      });
-
-      it('プルリクエストのタブは、案を選んだ合図で追加し、別の案のレビューの合図では、エージェントのタブに未読の表示を付ける', () => {
-        const waiting = scenario.timeline.flatMap((event) => (event.when === undefined ? [] : [event]));
-        const tabEvents = waiting.flatMap((event) => (event.kind === 'tab' ? [event] : []));
-        expect(
-          tabEvents.filter((event) => event.when === 'option:chosen').map((
+        it('開いた時点で、同僚が「# dev」に、ADR のプルリクエストの依頼を 1 件投稿する', () => {
+          expect(opened(scenario)).toEqual([['colleague', item.requested]]);
+          const post = scenario.timeline.flatMap((
             event,
-          ) => [event.key, event.tab, event.action]),
-        )
-          .toEqual(optionIds.map((id) => [id, 'memo', 'open']));
-        expect(
-          tabEvents.filter((event) => event.when === 'option:reviewed').map((
+          ) => (event.at !== undefined && event.kind === 'post' ? [event.post] : []));
+          expect(post.map((first) => first.channel)).toEqual([devChannel]);
+          expect(scenario.chat.buttons).toEqual([]);
+          expect(scenario.reply).toBeUndefined();
+        });
+
+        it('タブは、最初から表示するエージェントと、後から追加するプルリクエストと文書で、チャットは畳まれる', () => {
+          expect(scenario.tabs.map((tab) => [tab.key, tab.kind, tab.initial])).toEqual([
+            ['agent', 'agent', undefined],
+            ['memo', 'pr', false],
+            ...item.later.map(([key]) => [key, 'doc', false]),
+          ]);
+          expect(scenario.tabs.slice(2).map((tab) => tab.title)).toEqual(item.later.map(([, title]) => title));
+          expect(scenario.chat.collapsed).toBe(true);
+        });
+
+        it('エージェントのタブは、導入の障害対応のエージェントのタブと同じ表題、ラベル、URL の形式、ファビコンを持つ', () => {
+          const intro = incidentScenario.tabs.find((tab) => tab.kind === 'agent');
+          const agent = scenario.tabs[0];
+          if (intro === undefined || agent === undefined) throw new Error('エージェントのタブがありません');
+          expect([agent.title, agent.label, agent.url, agent.favicon]).toEqual([
+            intro.title,
+            intro.label,
+            intro.url,
+            intro.favicon,
+          ]);
+          expect(scenario.agent?.brand).toBe(incidentScenario.agent?.brand);
+          expect(scenario.agent?.session).toBe(item.session);
+        });
+
+        it('プルリクエストのタブは、表題と番号と作成者と、Approved の前後の ADR の表題を持つ', () => {
+          const tab = scenario.tabs[1];
+          if (tab?.kind !== 'pr') throw new Error('プルリクエストのタブがありません');
+          expect(tab.title).toBe(`ADR ${item.number}: ${item.subject}`);
+          expect(tab.config.title).toBe(tab.title);
+          expect(tab.url).toBe(`https://code.internal.example/clinic/clinic-api/pull/${item.pull}`);
+          expect([tab.config.owner, tab.config.name, tab.config.number, tab.config.status]).toEqual([
+            'clinic',
+            'clinic-api',
+            item.pull,
+            'Open',
+          ]);
+          expect(tab.config.review).toMatchObject({
+            file: item.file,
+            author: 'you',
+            reviewer: 'colleague',
+            pendingTitle: item.subject,
+            documentTitle: `ADR ${item.number}: ${item.decided}`,
+            draftLabel: 'コーディングエージェントが作成した叩き台',
+            description: '決定は「{name}」です。',
+            comments: item.reviews,
+          });
+        });
+
+        it('Approved の前に表示する文は、決定の内容を含まない', () => {
+          const decision = scenario.agent?.decision;
+          const shown = [
+            item.requested,
+            item.subject,
+            item.file,
+            item.session,
+            decision?.request ?? '',
+            decision?.presented.text ?? '',
+          ];
+          for (const word of item.concealed) {
+            for (const text of shown) expect(text, word).not.toContain(word);
+          }
+        });
+
+        it('エージェントの対話の設定は、依頼の文と発言と、案と採用案を持つ', () => {
+          const decision = scenario.agent?.decision;
+          if (decision === undefined) throw new Error('対話の設定がありません');
+          expect(scenario.agent?.stepDelayMs).toBe(incidentScenario.agent?.stepDelayMs);
+          expect(decision.request).toBe(item.ask);
+          expect(decision.presented).toEqual({ tools: [{ name: 'Write', target: item.file }], text: item.presented });
+          expect(item.presented).toContain(`案は${optionIds.length}つです`);
+          expect(decision.question).toEqual({
+            first: 'どの案にしますか？',
+            again: '別の案を選んでください。どの案にしますか？',
+          });
+          expect(decision.choose).toBe('この案にする');
+          expect(decision.first).toEqual({
+            tools: [{ name: 'Edit', target: item.file }, { name: 'Bash', target: 'gh pr create' }],
+            text: '「{name}」で ADR を書き、プルリクエストを作成しました。',
+          });
+          expect(decision.again).toEqual({
+            tools: [{ name: 'Edit', target: item.file }, { name: 'Bash', target: 'git push' }],
+            text: '決定を「{name}」に書き換え、プルリクエストを更新しました。',
+          });
+          expect(decision.changesRequested).toBe('プルリクエストが Changes requested になりました。');
+          expect(decision.approved).toEqual({
+            tools: [{ name: 'Edit', target: item.file }],
+            text: 'プルリクエストが Approved になりました。ADR に決定と結果を追記しました。',
+          });
+          expect(decision.options.map((option) => option.id)).toEqual(optionIds);
+          expect(decision.adopted).toBe(item.adopted);
+        });
+
+        it('案のデータは、文書とエージェントの画面で同じものを参照し、評価と採用はエージェントの案に含まない', () => {
+          const decision = scenario.agent?.decision;
+          if (decision === undefined) throw new Error('対話の設定がありません');
+          expect(decision.options).toEqual(item.options.map(({ id, name, merit, demerit, sequence }) => ({
+            id,
+            name,
+            merit,
+            demerit,
+            ...(sequence === undefined ? {} : { sequence }),
+          })));
+          for (const option of decision.options) {
+            expect(Object.keys(option), option.id).not.toContain('marks');
+            expect(Object.keys(option), option.id).not.toContain('adopted');
+          }
+        });
+
+        it('プルリクエストのタブは、案を選んだ合図で追加し、別の案のレビューの合図では、エージェントのタブに未読の表示を付ける', () => {
+          const waiting = scenario.timeline.flatMap((event) => (event.when === undefined ? [] : [event]));
+          const tabEvents = waiting.flatMap((event) => (event.kind === 'tab' ? [event] : []));
+          expect(
+            tabEvents.filter((event) => event.when === 'option:chosen').map((
+              event,
+            ) => [event.key, event.tab, event.action]),
+          )
+            .toEqual(optionIds.map((id) => [id, 'memo', 'open']));
+          expect(
+            tabEvents.filter((event) => event.when === 'option:reviewed').map((
+              event,
+            ) => [event.key, event.tab, event.action]),
+          )
+            .toEqual(
+              optionIds.flatMap((id) =>
+                id === item.adopted ? item.later.map(([key]) => [id, key, 'add']) : [[id, 'agent', 'unseen']]
+              ),
+            );
+        });
+
+        it('レビューが表示されたとき、同僚が「# dev」に、採用案には承認の発言を、別の案にはコメントした発言を、案ごとの合図で 1 件ずつ出す', () => {
+          const waiting = scenario.timeline.flatMap((
             event,
-          ) => [event.key, event.tab, event.action]),
-        )
-          .toEqual(optionIds.filter((id) => id !== adoptedOption).map((id) => [id, 'agent', 'unseen']));
-      });
+          ) => (event.when === undefined || event.kind !== 'post' ? [] : [event]));
+          expect(waiting).toHaveLength(optionIds.length);
+          expect(waiting.map((event) => event.key)).toEqual(optionIds);
+          for (const event of waiting) {
+            expect(event.when).toBe('option:reviewed');
+            expect(event.post.actor).toBe('colleague');
+            expect(event.post.channel).toBe(devChannel);
+            expect(event.post.text).toBe(event.key === item.adopted ? reviewApproved : reviewCommented);
+          }
+        });
 
-      it('レビューが表示されたとき、同僚が「# dev」に、採用案には承認の発言を、別の案にはコメントした発言を、案ごとの合図で 1 件ずつ出す', () => {
-        const waiting = scenario.timeline.flatMap((
-          event,
-        ) => (event.when === undefined || event.kind !== 'post' ? [] : [event]));
-        expect(waiting).toHaveLength(optionIds.length);
-        expect(waiting.map((event) => event.key)).toEqual(optionIds);
-        for (const event of waiting) {
-          expect(event.when).toBe('option:reviewed');
-          expect(event.post.actor).toBe('colleague');
-          expect(event.post.channel).toBe(devChannel);
-          expect(event.post.text).toBe(event.key === adoptedOption ? reviewApproved : reviewCommented);
-        }
-      });
+        it('合図のキーが一致する案のときだけ、対応する発言を出す', () => {
+          for (const [key, text] of [[item.adopted, reviewApproved], [others[0] ?? '', reviewCommented]] as const) {
+            const posted: string[] = [];
+            const scheduler = createScheduler({ now: () => 0 });
+            scheduler.start(
+              [],
+              scenario.timeline.flatMap((event) =>
+                event.when === undefined || event.kind !== 'post'
+                  ? []
+                  : [{ when: event.when, key: event.key, run: () => posted.push(event.post.text) }]
+              ),
+            );
+            scheduler.signal('option:reviewed', key);
+            expect(posted).toEqual([text]);
+            scheduler.signal('option:chosen', key);
+            expect(posted).toEqual([text]);
+          }
+        });
 
-      it.each([['append-in-update', reviewApproved], ['db-feature', reviewCommented]] as const)(
-        '合図のキーが %s のときだけ、対応する発言を出す',
-        (key, text) => {
-          const posted: string[] = [];
-          const scheduler = createScheduler({ now: () => 0 });
-          scheduler.start(
-            [],
-            scenario.timeline.flatMap((event) =>
-              event.when === undefined || event.kind !== 'post'
-                ? []
-                : [{ when: event.when, key: event.key, run: () => posted.push(event.post.text) }]
-            ),
+        it('採用案も別の案も、それぞれ 2 つのコメントを持ち、「もう一度選んでもらえますか」の段落を含まない', () => {
+          expect(Object.keys(item.reviews)).toEqual(optionIds);
+          expect(item.reviews).toEqual(item.comments);
+          for (const id of optionIds) {
+            expect(item.reviews[id], id).toHaveLength(2);
+            expect(item.reviews[id]?.join(''), id).not.toContain('もう一度選んで');
+          }
+        });
+
+        it('採用案のコメントは、同じ意見であることと、欠点と、それでも優先したことを述べる', () => {
+          const [first, second] = item.reviews[item.adopted] ?? [];
+          expect(first).toBe(agreed);
+          expect(second).toMatch(/^この案にも欠点があって、.+。それでも、.+を優先しました$/);
+        });
+
+        it('別の案のコメントは、案の名前を受けてから、「ただ、」で不足する点を述べる', () => {
+          for (const id of others) {
+            const [first, second] = item.reviews[id] ?? [];
+            expect(first, id).toMatch(/案ですね。/);
+            expect(second, id).toMatch(/^ただ、/);
+          }
+        });
+
+        it('レビューのコメントは、MDX と案のデータの本文の文をそのまま含めない', () => {
+          const sentences = `${source}\n${adrOptionsSource}`.split(/[。\n]/).map((line) => line.trim()).filter((line) =>
+            line.length >= 12
           );
-          scheduler.signal('option:reviewed', key);
-          expect(posted).toEqual([text]);
-          scheduler.signal('option:chosen', key);
-          expect(posted).toEqual([text]);
-        },
-      );
+          for (const paragraph of Object.values(item.reviews).flat()) {
+            for (const sentence of sentences) expect(paragraph, sentence).not.toContain(sentence);
+          }
+        });
 
-      it('採用案も別の 5 つの案も、それぞれ 2 つのコメントを持ち、「もう一度選んでもらえますか」の段落を含まない', () => {
+        it('案のデータは、採用する案を 1 つだけ決め、MDX は案を選べる形で、節を縦に並べて部品を使う', () => {
+          expect(item.options.filter((option) => option.adopted === true).map((option) => option.id)).toEqual([
+            item.adopted,
+          ]);
+          expect(source).toMatch(/<AdrOptions\n\s+choosable\n/);
+          expect(source).toContain(`options={${item.optionsName}}`);
+          expect(source).not.toContain('AdrTabs');
+          const headings = [...source.matchAll(/<AdrPanel heading="([^"]+)"( locked)?/g)].map((match) => [
+            match[1],
+            match[2] !== undefined,
+          ]);
+          expect(headings).toEqual(item.sections);
+        });
+      },
+    );
+
+    describe('ADR の案とレビュー', () => {
+      const optionsSource = adrOptionsSource;
+
+      it('ADR 1 の採用案は、更新処理の中で追記する案である', () => {
         expect(adoptedOption).toBe('append-in-update');
-        expect(Object.keys(adrReviews)).toEqual(optionIds);
-        expect(adrReviews[adoptedOption]).toEqual(approvedComment);
-        for (const id of optionIds.filter((option) => option !== adoptedOption)) {
-          expect(adrReviews[id], id).toEqual(changesComments[id]);
-          expect(adrReviews[id]?.join(''), id).not.toContain('もう一度選んで');
+      });
+
+      it('ADR 1 の 5 つの案すべてに図があり、採用案の図は決定の節の図とは別の、吹き出しのない図である', () => {
+        const sequenceIds = cancelRecordOptions.map((option) => option.sequence.id);
+        expect(new Set(sequenceIds).size).toBe(cancelRecordOptions.length);
+        expect(cancelRecordOptions[0]?.sequence).not.toBe(cancelDecisionSequence);
+        expect(mdxOf('chapter-2/01')).toContain('sequence={cancelDecisionSequence}');
+      });
+
+      it('ADR 2 から ADR 5 の案は、図を持たない', () => {
+        for (const item of adrCases.slice(1)) {
+          expect(item.options.map((option) => option.sequence), item.id).toEqual(item.options.map(() => undefined));
         }
-        expect(Object.keys(changesComments)).toEqual(optionIds.filter((option) => option !== adoptedOption));
       });
 
       it('レビューのコメントが対象にする案の識別子は、案のデータの識別子と一致する', () => {
         const ids = [...optionsSource.matchAll(/id: '([a-z-]+)',/g)].map((match) => match[1]);
-        expect(Object.keys(adrReviews)).toEqual(ids);
+        expect(adrCases.flatMap((item) => Object.keys(item.reviews))).toEqual(ids);
+        expect(new Set(ids).size).toBe(ids.length);
       });
 
-      it('レビューのコメントは、MDX と案のデータの本文の文をそのまま含めない', () => {
-        const sentences = `${source}\n${optionsSource}`.split(/[。\n]/).map((line) => line.trim()).filter((line) =>
-          line.length >= 12
-        );
-        for (const paragraph of Object.values(adrReviews).flat()) {
-          for (const sentence of sentences) expect(paragraph, sentence).not.toContain(sentence);
-        }
+      it('プルリクエストの番号は、ADR 1、ADR 2、コードの変更、ADR 3、ADR 4、ADR 5 の順に 1 から並ぶ', () => {
+        const code = lessonScenarios['chapter-2/05']?.tabs[0];
+        if (code?.kind !== 'pr') throw new Error('プルリクエストのタブがありません');
+        expect([...adrCases.slice(0, 2).map((item) => item.pull), code.config.number]).toEqual([1, 2, 3]);
+        expect(adrCases.slice(2).map((item) => item.pull)).toEqual([4, 5, 6]);
       });
 
-      it('案のデータは、採用する案を 1 つだけ決め、MDX は案を選べる形で、節を縦に並べて部品を使う', () => {
-        expect(cancelRecordOptions.filter((option) => option.adopted === true).map((option) => option.id)).toEqual([
-          adoptedOption,
-        ]);
-        expect(source).toMatch(/<AdrOptions\n\s+choosable\n/);
-        expect(source).toContain('options={cancelRecordOptions}');
-        expect(source).not.toContain('AdrTabs');
-        const headings = [...source.matchAll(/<AdrPanel heading="([^"]+)"( locked)?/g)].map((match) => [
-          match[1],
-          match[2] !== undefined,
-        ]);
-        expect(headings).toEqual([['背景', false], ['決定', true], ['結果', true], ['検討した案', false]]);
+      it('ADR 2 の「3つの列を関数にたとえる」の文書は、採用案のレビューの後に追加する', () => {
+        const scenario = lessonScenarios['chapter-2/03'];
+        const explain = scenario?.tabs.find((tab) => tab.key === 'explain');
+        expect(explain?.initial).toBe(false);
+        expect(mdxOf('chapter-2/03')).toMatch(/<AdrRemark text="`target_state` を持つかどうかは、/);
       });
 
-      it('他の ADR のページは、案を選ぶ形にせず、節を縦に並べる', () => {
+      it('ADR 以外のページは、案を選ぶ形にしない', () => {
+        const adrIds = new Set(adrCases.map((item) => item.id));
         for (const [id, other] of entries) {
-          if (id === 'chapter-2/01') continue;
+          if (adrIds.has(id)) continue;
           expect(other.agent?.decision, id).toBeUndefined();
           expect(mdxOf(id), id).not.toContain('choosable');
           expect(mdxOf(id), id).not.toContain('AdrTabs');
-        }
-        const sections = (id: string): string[] =>
-          [...mdxOf(id).matchAll(/<AdrPanel heading="([^"]+)"/g)].map((match) => match[1] ?? '');
-        expect(sections('chapter-2/03')).toEqual(['背景', '決定', '列の対応', '結果', '検討した案']);
-        for (const id of ['chapter-4/03', 'chapter-4/06', 'chapter-4/09']) {
-          expect(sections(id), id).toEqual(['背景', '決定', '結果', '検討した案']);
         }
       });
     });
@@ -938,7 +1187,8 @@ describe('第1章から第4章とまとめの筋書き', () => {
         'editor:editor:visits.ts — clinic-api',
       ]);
       expect(summary(lessonScenarios['chapter-2/03'] as WorkspaceScenario)).toEqual([
-        'memo:doc:ADR 2: 出来事ごとの記録を、1つのテーブルにまとめる',
+        'agent:agent:Coding Agent',
+        'memo:pr:ADR 2: 出来事ごとの記録を、どのテーブルに、どう保存するか',
         'explain:doc:3つの列を関数にたとえる',
       ]);
       expect(summary(lessonScenarios['chapter-2/04'] as WorkspaceScenario)).toEqual([
@@ -997,7 +1247,7 @@ describe('第1章から第4章とまとめの筋書き', () => {
         context: 3,
       });
       expect(tab.config.status).toBe('Open');
-      expect(tab.config.number).toBe(2);
+      expect(tab.config.number).toBe(3);
       expect(opened(scenario as WorkspaceScenario)).toEqual([['colleague', prSeen], ['colleague', prRemaining]]);
     });
   });
@@ -1154,7 +1404,7 @@ describe('第1章から第4章とまとめの筋書き', () => {
             ['you', financeAnswer],
             ['finance', financeThanks],
             ['colleague', migrateOldData],
-            ['colleague', migrationRecord],
+            ['colleague', migrationPrRequested],
           ],
         },
         {
@@ -1171,14 +1421,14 @@ describe('第1章から第4章とまとめの筋書き', () => {
             ['you', financeAnswer],
             ['finance', financeThanks],
             ['colleague', migrateOldData],
-            ['colleague', migrationRecord],
+            ['colleague', migrationPrRequested],
             ['colleague', secondConsultation],
             ['support', siteGreeting],
             ['support', siteAsked],
             ['you', siteAnswer],
             ['support', siteThanks],
             ['colleague', externalSyncMigration],
-            ['colleague', externalSyncRecord],
+            ['colleague', externalSyncPrRequested],
           ],
         },
       ] as const,
@@ -1211,7 +1461,7 @@ describe('第1章から第4章とまとめの筋書き', () => {
     ] as const;
     const externalSyncAdrHistory = [
       ...migrationAdrHistory,
-      ['colleague', migrationRecord],
+      ['colleague', migrationPrRequested],
       ['colleague', secondConsultation],
       ['support', siteGreeting],
       ['support', siteAsked],
@@ -1221,7 +1471,7 @@ describe('第1章から第4章とまとめの筋書き', () => {
     ] as const;
     const auditLogAdrHistory = [
       ...externalSyncAdrHistory,
-      ['colleague', externalSyncRecord],
+      ['colleague', externalSyncPrRequested],
       ['colleague', thirdConsultation],
       ['it', auditGreeting],
       ['it', auditAsked],
@@ -1252,7 +1502,7 @@ describe('第1章から第4章とまとめの筋書き', () => {
       },
       {
         id: 'chapter-4/05',
-        history: [...migrationAdrHistory, ['colleague', migrationRecord], ['colleague', secondConsultation]],
+        history: [...migrationAdrHistory, ['colleague', migrationPrRequested], ['colleague', secondConsultation]],
         opened: [['support', siteGreeting], ['support', siteAsked]],
         answer: siteAnswer,
         follows: [['support', siteThanks], ['colleague', externalSyncMigration]],
@@ -1269,7 +1519,7 @@ describe('第1章から第4章とまとめの筋書き', () => {
       },
       {
         id: 'chapter-4/08',
-        history: [...externalSyncAdrHistory, ['colleague', externalSyncRecord], ['colleague', thirdConsultation]],
+        history: [...externalSyncAdrHistory, ['colleague', externalSyncPrRequested], ['colleague', thirdConsultation]],
         opened: [['it', auditGreeting], ['it', auditAsked]],
         answer: auditAnswer,
         follows: [['it', auditThanks], ['colleague', auditLogMigration]],
@@ -1341,46 +1591,22 @@ describe('第1章から第4章とまとめの筋書き', () => {
 
     it.each(
       [
-        {
-          id: 'chapter-4/03',
-          record: migrationRecord,
-          title: 'ADR 3: 業務イベントを導入する前のデータを、移行用のイベントとして取り込む',
-          history: migrationAdrHistory,
-        },
-        {
-          id: 'chapter-4/06',
-          record: externalSyncRecord,
-          title: 'ADR 4: 予約サイトから届いた事実と、取り込み結果を分けて記録する',
-          history: externalSyncAdrHistory,
-        },
-        {
-          id: 'chapter-4/09',
-          record: auditLogRecord,
-          title: 'ADR 5: 監査ログで足りる領域と、業務イベントで残す領域を分ける',
-          history: auditLogAdrHistory,
-        },
+        { id: 'chapter-4/03', history: migrationAdrHistory },
+        { id: 'chapter-4/06', history: externalSyncAdrHistory },
+        { id: 'chapter-4/09', history: auditLogAdrHistory },
       ] as const,
-    )(
-      '$id はページを開くと ADR にまとめたことを知らせる発言が「# dev」に流れ、承認できる ADR の文書タブを持つ',
-      (item) => {
-        const scenario = lessonScenarios[item.id];
-        if (scenario === undefined) throw new Error('筋書きがありません');
-        expect(history(item.id)).toEqual(item.history);
-        expect(opened(scenario)).toEqual([['colleague', item.record]]);
-        const post = scenario.timeline.flatMap((event) => (event.kind === 'post' ? [event.post] : []));
-        expect(post.map((opened) => opened.channel)).toEqual([devChannel]);
-        expect(summary(scenario)).toEqual([`memo:doc:${item.title}`]);
-        const tab = scenario.tabs[0];
-        expect(tab?.kind === 'doc' && tab.config.approvable).toBe(true);
-        expect(tab?.initial).not.toBe(false);
-        expect(scenario.reply).toBeUndefined();
-      },
-    );
+    )('$id は、直前のやり取りを履歴に持ち、エージェントとプルリクエストのタブを持つ', (item) => {
+      const scenario = lessonScenarios[item.id];
+      const adr = adrCases.find((page) => page.id === item.id);
+      if (scenario === undefined || adr === undefined) throw new Error('筋書きがありません');
+      expect(history(item.id)).toEqual(item.history);
+      expect(summary(scenario)).toEqual(['agent:agent:Coding Agent', `memo:pr:ADR ${adr.number}: ${adr.subject}`]);
+    });
 
     it('10 ページ目は、ADR 5 のページまでのやり取りを履歴に持ち、開いた時点で同僚と kosui が 1 件ずつ投稿する', () => {
       const scenario = lessonScenarios['chapter-4/10'];
       if (scenario === undefined) throw new Error('筋書きがありません');
-      expect(history('chapter-4/10')).toEqual([...auditLogAdrHistory, ['colleague', auditLogRecord]]);
+      expect(history('chapter-4/10')).toEqual([...auditLogAdrHistory, ['colleague', auditLogPrRequested]]);
       expect(opened(scenario)).toEqual([['colleague', comparisonMade], ['kosui', chooseOne]]);
       expect(summary(scenario)).toEqual(['memo:doc:3つのパターンの比較']);
     });

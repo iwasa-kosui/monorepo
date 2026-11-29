@@ -168,7 +168,6 @@ export type DocConfig = {
   readonly title: string;
   readonly updatedAt?: string;
   readonly updatedBy?: string;
-  readonly approvable?: boolean;
 };
 
 export type PrDiffConfig = {
@@ -358,7 +357,7 @@ export type AgentOption = {
   readonly name: string;
   readonly merit: string;
   readonly demerit: string;
-  readonly sequence: Sequence;
+  readonly sequence?: Sequence;
 };
 
 export type AgentToolLine = { readonly name: string; readonly target: string };

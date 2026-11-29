@@ -44,6 +44,9 @@ const label = merged
   data-view={view}
   aria-label={label}
 >
+  <div class="cfig-scroll-hint" aria-hidden="true">
+    横にスクロールできます →
+  </div>
   <div class="grid">
     <div class="col col-write">
       <div class="col-head">更新処理</div>
@@ -234,6 +237,11 @@ const label = merged
   --fig-small: var(--text-note);
   --fig-code: var(--text-note);
   container-type: inline-size;
+}
+@container (width < 34rem) {
+  .cfig-scroll-hint {
+    display: block;
+  }
 }
 .mono {
   font-family: var(--font-code);

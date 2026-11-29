@@ -86,7 +86,9 @@ export const posts = {
   ),
   reviewCommented: colleague('プルリクエストにコメントしました。見てもらえますか'),
   reviewApproved: colleague('プルリクエストを Approve しました。この案で進めます'),
-  tableRecord: colleague('記録を1つのテーブルにまとめる案も ADR にしました'),
+  tablePrRequested: colleague(
+    'キャンセル以外の出来事も記録するときに、テーブルをどう持つか、ADR にまとめてプルリクエストを出してもらえますか。叩き台は、今回もコーディングエージェントに作らせて大丈夫です',
+  ),
   prSeen: colleague('PR 見ました！差分、思ったより小さいですね'),
   prRemaining: colleague('足したあとに残る作業も書いておきます'),
   otherClinicFirst: support('お疲れ様です！別の病院さんから、また同じ問い合わせが来てて…'),
@@ -108,9 +110,11 @@ export const posts = {
   ),
   financeThanks: finance('なるほど、助かります！'),
   migrateOldData: colleague(
-    '古いデータについても、VisitMigrated のようなイベントを作って、イベントテーブルに取り込んでおいた方がいいですよ',
+    '業務イベントを入れる前のキャンセルが、数え直した件数に入っていませんね。古いデータをどう扱うか、決めておいた方がいいですよ',
   ),
-  migrationRecord: colleague('ADR 3 にまとめました。ざっと読んでもらえると助かります'),
+  migrationPrRequested: colleague(
+    '業務イベントを入れる前のデータをどう扱うか、ADR にまとめてプルリクエストを出してもらえますか。叩き台は、今回もコーディングエージェントに作らせて大丈夫です',
+  ),
   secondConsultation: colleague('2つ目は、カスタマーサポートからの相談です'),
   siteGreeting: support('すみません、また1件お願いします🙏'),
   siteAsked: support(
@@ -123,7 +127,9 @@ export const posts = {
   externalSyncMigration: colleague(
     '導入前に予約サイトから届いたキャンセルは、取り込みの記録に出てきません。ADR 3 のとおり VisitMigrated で取り込んでも、予約サイトから来たのか、いつ届いたのかは分からないままです',
   ),
-  externalSyncRecord: colleague('ADR 4 にまとめました。ざっと読んでもらえると助かります'),
+  externalSyncPrRequested: colleague(
+    '予約サイトから届いたキャンセルをどう記録するか、ほかの案とも比べて、ADR にまとめてプルリクエストを出してもらえますか。叩き台は、今回もコーディングエージェントに作らせて大丈夫です',
+  ),
   thirdConsultation: colleague('3つ目は、情シスからの相談です'),
   auditGreeting: infoSys('お疲れ様です、監査対応で確認させてください'),
   auditAsked: infoSys('監査ログに reserved → cancelled の変更は残ってるんですが、理由が載ってなくて。分かりますか？'),
@@ -132,7 +138,9 @@ export const posts = {
   auditLogMigration: colleague(
     '導入前の監査ログの変更は、業務イベントが無いので理由が分かりません。ADR 3 のとおり VisitMigrated で取り込んでも、監査ログに無い理由は埋まりません',
   ),
-  auditLogRecord: colleague('ADR 5 にまとめました。ざっと読んでもらえると助かります'),
+  auditLogPrRequested: colleague(
+    '監査ログと業務イベントの役割をどう分けるか、ほかの案とも比べて、ADR にまとめてプルリクエストを出してもらえますか。叩き台は、今回もコーディングエージェントに作らせて大丈夫です',
+  ),
   comparisonMade: colleague('3つを同じ軸で並べた表を作りました'),
   chooseOne: presenter('あなたが普段の業務で運用しているシステムに近いパターンを、1つ選んでみてください'),
   takeHome: colleague('時間の関係で、実装は持ち帰りにします'),
@@ -144,29 +152,6 @@ export const posts = {
   ),
   skipIfNone: presenter('答えたい質問が特に無ければ、足さなくて大丈夫です'),
 } as const satisfies Record<string, Post>;
-
-export const adrReviews: Readonly<Record<string, readonly string[]>> = {
-  'append-in-update': [
-    '同じ意見です。この案で進めます',
-    'この案にも欠点があって、記録の保存に不具合があると、来院のキャンセルも失敗します。それでも、問い合わせに答えられることと、記録を取りこぼさないことを優先しました',
-  ],
-  'write-to-log': [
-    'ログに出力する案ですね。DB の変更が不要なのは、この案の利点だと思います',
-    'ただ、ログの出力は、来院の更新と同じトランザクションに入れられません。更新だけが成功して、記録が残らないことがあります',
-  ],
-  'add-visits-column': [
-    'visits テーブルに列を追加する案ですね。テーブルが増えませんし、来院ごとのキャンセルが1回だけなら、これで足ります',
-    'ただ、同じ来院をもう一度キャンセルすると、前回の人と理由が上書きされます。visits テーブルの変更も必要になります',
-  ],
-  'db-feature': [
-    'DB の機能で自動的に記録する案ですね。更新処理ごとにコードを足さなくて済みますし、SQL で直接 UPDATE した変更も記録できます',
-    'ただ、自動で記録できるのは、変更の前後の値だけです。今回の問い合わせで聞かれた、キャンセルした人と理由は記録できません',
-  ],
-  'rebuild-system': [
-    'システム全体を作り直す案ですね。記録の実装が漏れる更新処理が無くなるのは、この案の利点だと思います',
-    'ただ、全機能を一度に移行するので、停止と不具合のリスクが大きくなります',
-  ],
-};
 
 export const replyButton = (label: string): readonly ChatButton[] => [{ name: 'reply', label, primary: true }];
 
@@ -231,18 +216,8 @@ export const documentTab = (key: string, title: string, path: string, config: Do
   config,
 });
 
-export const docTab = (
-  key: string,
-  title: string,
-  path: string,
-  approvable = false,
-): TabDefinition =>
-  documentTab(key, title, path, {
-    title,
-    updatedAt: '2026-11-09',
-    updatedBy: '同僚',
-    ...(approvable ? { approvable } : {}),
-  });
+export const docTab = (key: string, title: string, path: string): TabDefinition =>
+  documentTab(key, title, path, { title, updatedAt: '2026-11-09', updatedBy: '同僚' });
 
 export const agentTab = (key: string): TabDefinition => ({
   key,

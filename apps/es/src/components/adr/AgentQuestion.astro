@@ -125,6 +125,17 @@ const plain = (text: string): string => text.replaceAll('`', '');
     align-items: start;
   }
 }
+@container (max-width: 49.99rem) {
+  :global(.content)
+    :global(.scene[data-scenario])
+    .ask-panel
+    :global(.opt-content > .cfig.sequence) {
+    --fig-gutter: var(--space-4);
+    max-width: none;
+    margin-inline: calc(var(--space-4) * -1);
+    padding-left: var(--space-4);
+  }
+}
 .ask-list {
   grid-area: list;
   display: flex;
