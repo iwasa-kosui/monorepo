@@ -14,7 +14,7 @@ export type AdrPage = {
   readonly number: number;
   readonly pull: number;
   readonly subject: string;
-  readonly decided: string;
+  readonly decided: Readonly<Record<string, string>>;
   readonly file: string;
   readonly session: string;
   readonly request: string;
@@ -24,11 +24,20 @@ export type AdrPage = {
   readonly afterApproval?: readonly TabDefinition[];
 };
 
-export const adoptedOf = (options: readonly ChoosableOption[]): string => {
-  const adopted = options.filter((option) => option.adopted === true);
-  const [only] = adopted;
-  if (only === undefined || adopted.length !== 1) throw new Error('採用する案は、1つだけにします');
-  return only.id;
+export const adoptedOf = (options: readonly ChoosableOption[]): readonly string[] => {
+  const adopted = options.filter((option) => option.adopted === true).map((option) => option.id);
+  if (adopted.length === 0) throw new Error('採用する案が、1つもありません');
+  return adopted;
+};
+
+const documentTitlesOf = (page: AdrPage, adopted: readonly string[]): Readonly<Record<string, string>> => {
+  const extra = Object.keys(page.decided).filter((id) => !adopted.includes(id));
+  if (extra.length > 0) throw new Error(`decided の ${extra.join('、')} は、採用する案ではありません`);
+  return Object.fromEntries(adopted.map((id) => {
+    const decided = page.decided[id];
+    if (decided === undefined) throw new Error(`採用する案 ${id} の decided がありません`);
+    return [id, `ADR ${page.number}: ${decided}`];
+  }));
 };
 
 export const postsOfAdr = (page: Pick<AdrPage, 'history' | 'opened'>): readonly Post[] => [
@@ -55,9 +64,9 @@ export const adrScenario = (page: AdrPage): WorkspaceScenario => {
       when: 'option:reviewed',
       key: id,
       kind: 'post',
-      post: id === adopted ? posts.reviewApproved : posts.reviewCommented,
+      post: adopted.includes(id) ? posts.reviewApproved : posts.reviewCommented,
     },
-    ...(id === adopted
+    ...(adopted.includes(id)
       ? later.map((tab): TimelineEvent => ({
         when: 'option:reviewed',
         key: id,
@@ -75,7 +84,7 @@ export const adrScenario = (page: AdrPage): WorkspaceScenario => {
     label: page.label,
     history: page.history,
     collapsed: true,
-    done: { name: 'option:reviewed', key: adopted },
+    done: { any: adopted.map((key) => ({ name: 'option:reviewed', key })) },
     timeline: [...opening(page.opened), ...reviewEvents],
     tabs: [
       agentTab(agentTabKey),
@@ -97,7 +106,7 @@ export const adrScenario = (page: AdrPage): WorkspaceScenario => {
             file: page.file,
             author: 'you',
             reviewer: 'colleague',
-            documentTitle: `ADR ${page.number}: ${page.decided}`,
+            documentTitles: documentTitlesOf(page, adopted),
             pendingTitle: page.subject,
             draftLabel: 'コーディングエージェントが作成した叩き台',
             description: '決定は「{name}」です。',

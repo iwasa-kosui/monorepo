@@ -187,6 +187,7 @@ export const externalSyncOptions: readonly ChoosableOption[] = [
   {
     id: 'import-request',
     name: '「取り込み依頼作成」イベントとして記録する',
+    adopted: true,
     marks: ['○', '○', '×'],
     merit: '届いた内容をパースできなかった場合も、届いたことを残せます。',
     demerit: '予約システムが扱うエンティティに、取り込み依頼が増えます。',

@@ -15,7 +15,11 @@ import {
   migrationOptions,
   recordTableOptions,
 } from '../adr/adr-options';
-import { cancelDecisionSequence, externalCancelDecisionSequence } from '../figures/sequences';
+import {
+  cancelDecisionSequence,
+  externalCancelDecisionSequence,
+  externalImportRequestDecisionSequence,
+} from '../figures/sequences';
 import { evidenceScenario } from '../intro/evidence-scenario';
 import { incidentScenario } from '../intro/incident-scenario';
 import {
@@ -227,8 +231,8 @@ const externalSyncComments: AdrReviews = {
     'ただ、予約サイトから届いた内容が残りません。業務のルールを変えた後に、取り込み結果を計算し直せなくなります',
   ],
   'import-request': [
-    '「取り込み依頼作成」イベントとして記録する案ですね。届いた内容をパースできなかったときも、届いたことを残せます',
-    'ただ、予約システムが扱うエンティティに、取り込み依頼が増えます。パースに失敗した場合の扱いは、別の ADR で決めたいです',
+    agreed,
+    'この案にも欠点があって、予約システムが扱うエンティティに、取り込み依頼が増えます。それでも、届いた内容をパースできなかったときも、届いたことを残せることを優先しました',
   ],
 };
 const auditLogComments: AdrReviews = {
@@ -314,7 +318,7 @@ type AdrCase = {
   readonly pull: number;
   readonly requested: string;
   readonly subject: string;
-  readonly decided: string;
+  readonly decided: Readonly<Record<string, string>>;
   readonly file: string;
   readonly session: string;
   readonly ask: string;
@@ -323,7 +327,7 @@ type AdrCase = {
   readonly optionsName: string;
   readonly reviews: AdrReviews;
   readonly comments: AdrReviews;
-  readonly adopted: string;
+  readonly adopted: readonly string[];
   readonly sections: readonly (readonly [string, boolean])[];
   readonly concealed: readonly string[];
   readonly later: readonly (readonly [string, string])[];
@@ -336,7 +340,7 @@ const adrCases: readonly AdrCase[] = [
     pull: 1,
     requested: prRequested,
     subject: 'キャンセルの記録を、どこに、どう残すか',
-    decided: 'キャンセルの記録を、来院の更新と同じトランザクションで追記する',
+    decided: { 'append-in-update': 'キャンセルの記録を、来院の更新と同じトランザクションで追記する' },
     file: 'docs/adr/1-cancel-record.md',
     session: 'キャンセルの記録の ADR',
     ask: 'キャンセルの記録をどう残すかを決めたいです。ADR の叩き台を作ってください。',
@@ -345,7 +349,7 @@ const adrCases: readonly AdrCase[] = [
     optionsName: 'cancelRecordOptions',
     reviews: cancelRecordReviews,
     comments: cancelRecordComments,
-    adopted: 'append-in-update',
+    adopted: ['append-in-update'],
     sections: [['背景', false], ['決定', true], ['結果', true], ['検討した案', false]],
     concealed: ['トランザクション', '追記', 'record-in'],
     later: [],
@@ -356,7 +360,7 @@ const adrCases: readonly AdrCase[] = [
     pull: 2,
     requested: tablePrRequested,
     subject: '出来事ごとの記録を、どのテーブルに、どう保存するか',
-    decided: '出来事ごとの記録を、1つのテーブルにまとめる',
+    decided: { 'json-payload': '出来事ごとの記録を、1つのテーブルにまとめる' },
     file: 'docs/adr/2-record-table.md',
     session: '記録のテーブルの ADR',
     ask: 'キャンセル以外の出来事も記録するときに、テーブルをどう持つかを決めたいです。ADR の叩き台を作ってください。',
@@ -365,7 +369,7 @@ const adrCases: readonly AdrCase[] = [
     optionsName: 'recordTableOptions',
     reviews: recordTableReviews,
     comments: recordTableComments,
-    adopted: 'json-payload',
+    adopted: ['json-payload'],
     sections: [['背景', false], ['決定', true], ['列の対応', true], ['結果', true], ['検討した案', false]],
     concealed: ['1つのテーブル', '業務イベント', 'business_events'],
     later: [['explain', '3つの列を関数にたとえる']],
@@ -376,7 +380,7 @@ const adrCases: readonly AdrCase[] = [
     pull: 4,
     requested: migrationPrRequested,
     subject: '業務イベントを導入する前のデータを、どう扱うか',
-    decided: '業務イベントを導入する前のデータを、移行用のイベントとして取り込む',
+    decided: { 'import-as-migrated': '業務イベントを導入する前のデータを、移行用のイベントとして取り込む' },
     file: 'docs/adr/3-existing-data.md',
     session: '導入する前のデータの ADR',
     ask: '業務イベントを導入する前のデータをどう扱うかを決めたいです。ADR の叩き台を作ってください。',
@@ -385,7 +389,7 @@ const adrCases: readonly AdrCase[] = [
     optionsName: 'migrationOptions',
     reviews: migrationReviews,
     comments: migrationComments,
-    adopted: 'import-as-migrated',
+    adopted: ['import-as-migrated'],
     sections: [['背景', false], ['決定', true], ['結果', true], ['検討した案', false]],
     concealed: ['移行', '取り込', 'migrat', 'VisitMigrated'],
     later: [],
@@ -396,7 +400,10 @@ const adrCases: readonly AdrCase[] = [
     pull: 5,
     requested: externalSyncPrRequested,
     subject: '予約サイトから届いたキャンセルを、どう記録するか',
-    decided: '予約サイトから届いた事実と、取り込み結果を分けて記録する',
+    decided: {
+      'received-and-result': '予約サイトから届いた事実と、取り込み結果を分けて記録する',
+      'import-request': '予約サイトから届いた内容を、「取り込み依頼作成」イベントとして記録する',
+    },
     file: 'docs/adr/4-external-cancellation.md',
     session: '予約サイトのキャンセルの ADR',
     ask: '予約サイトから届いたキャンセルをどう記録するかを決めたいです。ADR の叩き台を作ってください。',
@@ -405,9 +412,9 @@ const adrCases: readonly AdrCase[] = [
     optionsName: 'externalSyncOptions',
     reviews: externalSyncReviews,
     comments: externalSyncComments,
-    adopted: 'received-and-result',
-    sections: [['背景', false], ['決定', true], ['結果', true], ['検討した案', false]],
-    concealed: ['分けて', '取り込み結果', 'separate'],
+    adopted: ['received-and-result', 'import-request'],
+    sections: [['背景', false], ['決定', true], ['結果', true], ['決定', true], ['結果', true], ['検討した案', false]],
+    concealed: ['分けて', '取り込み結果', 'separate', '取り込み依頼'],
     later: [],
   },
   {
@@ -416,7 +423,7 @@ const adrCases: readonly AdrCase[] = [
     pull: 6,
     requested: auditLogPrRequested,
     subject: '監査ログと業務イベントの役割を、どう分けるか',
-    decided: '監査ログで足りる領域と、業務イベントで残す領域を分ける',
+    decided: { 'split-then-generate': '監査ログで足りる領域と、業務イベントで残す領域を分ける' },
     file: 'docs/adr/5-audit-log-and-events.md',
     session: '監査ログの ADR',
     ask: '監査ログと業務イベントの役割をどう分けるかを決めたいです。ADR の叩き台を作ってください。',
@@ -425,7 +432,7 @@ const adrCases: readonly AdrCase[] = [
     optionsName: 'auditLogOptions',
     reviews: auditLogReviews,
     comments: auditLogComments,
-    adopted: 'split-then-generate',
+    adopted: ['split-then-generate'],
     sections: [['背景', false], ['決定', true], ['結果', true], ['検討した案', false]],
     concealed: ['足りる領域', '過渡期', 'split'],
     later: [],
@@ -896,15 +903,17 @@ describe('第1章から第4章とまとめの筋書き', () => {
         if (scenario === undefined) throw new Error('筋書きがありません');
         const source = mdxOf(item.id);
         const optionIds = item.options.map((option) => option.id);
-        const others = optionIds.filter((id) => id !== item.adopted);
+        const others = optionIds.filter((id) => !item.adopted.includes(id));
 
-        it('完了条件は、採用案のレビューが Approved になったことで、別の案のレビューでは満たさない', () => {
-          expect(scenario.done).toEqual({ name: 'option:reviewed', key: item.adopted });
-          const fired = new Map<SignalName, Set<string>>();
-          record(fired, 'option:reviewed', others[0] ?? '');
-          expect(isMet(fired, scenario.done ?? 'workspace:started')).toBe(false);
-          record(fired, 'option:reviewed', item.adopted);
-          expect(isMet(fired, scenario.done ?? 'workspace:started')).toBe(true);
+        it('完了条件は、採用案のどれかのレビューが Approved になったことで、別の案のレビューでは満たさない', () => {
+          expect(scenario.done).toEqual({ any: item.adopted.map((key) => ({ name: 'option:reviewed', key })) });
+          for (const adopted of item.adopted) {
+            const fired = new Map<SignalName, Set<string>>();
+            record(fired, 'option:reviewed', others[0] ?? '');
+            expect(isMet(fired, scenario.done ?? 'workspace:started'), adopted).toBe(false);
+            record(fired, 'option:reviewed', adopted);
+            expect(isMet(fired, scenario.done ?? 'workspace:started'), adopted).toBe(true);
+          }
         });
 
         it('開いた時点で、同僚が「# dev」に、ADR のプルリクエストの依頼を 1 件投稿する', () => {
@@ -958,7 +967,9 @@ describe('第1章から第4章とまとめの筋書き', () => {
             author: 'you',
             reviewer: 'colleague',
             pendingTitle: item.subject,
-            documentTitle: `ADR ${item.number}: ${item.decided}`,
+            documentTitles: Object.fromEntries(
+              item.adopted.map((id) => [id, `ADR ${item.number}: ${item.decided[id]}`]),
+            ),
             draftLabel: 'コーディングエージェントが作成した叩き台',
             description: '決定は「{name}」です。',
             comments: item.reviews,
@@ -1006,7 +1017,8 @@ describe('第1章から第4章とまとめの筋書き', () => {
             text: 'プルリクエストが Approved になりました。ADR に決定と結果を追記しました。',
           });
           expect(decision.options.map((option) => option.id)).toEqual(optionIds);
-          expect(decision.adopted).toBe(item.adopted);
+          expect(decision.adopted).toEqual(item.adopted);
+          expect(Object.keys(item.decided)).toEqual(item.adopted);
         });
 
         it('案のデータは、文書とエージェントの画面で同じものを参照し、評価と採用はエージェントの案に含まない', () => {
@@ -1041,7 +1053,7 @@ describe('第1章から第4章とまとめの筋書き', () => {
           )
             .toEqual(
               optionIds.flatMap((id) =>
-                id === item.adopted ? item.later.map(([key]) => [id, key, 'add']) : [[id, 'agent', 'unseen']]
+                item.adopted.includes(id) ? item.later.map(([key]) => [id, key, 'add']) : [[id, 'agent', 'unseen']]
               ),
             );
         });
@@ -1056,12 +1068,16 @@ describe('第1章から第4章とまとめの筋書き', () => {
             expect(event.when).toBe('option:reviewed');
             expect(event.post.actor).toBe('colleague');
             expect(event.post.channel).toBe(devChannel);
-            expect(event.post.text).toBe(event.key === item.adopted ? reviewApproved : reviewCommented);
+            expect(event.post.text).toBe(item.adopted.includes(event.key ?? '') ? reviewApproved : reviewCommented);
           }
         });
 
         it('合図のキーが一致する案のときだけ、対応する発言を出す', () => {
-          for (const [key, text] of [[item.adopted, reviewApproved], [others[0] ?? '', reviewCommented]] as const) {
+          const cases: readonly (readonly [string, string])[] = [
+            ...item.adopted.map((id) => [id, reviewApproved] as const),
+            [others[0] ?? '', reviewCommented],
+          ];
+          for (const [key, text] of cases) {
             const posted: string[] = [];
             const scheduler = createScheduler({ now: () => 0 });
             scheduler.start(
@@ -1089,9 +1105,11 @@ describe('第1章から第4章とまとめの筋書き', () => {
         });
 
         it('採用案のコメントは、同じ意見であることと、欠点と、それでも優先したことを述べる', () => {
-          const [first, second] = item.reviews[item.adopted] ?? [];
-          expect(first).toBe(agreed);
-          expect(second).toMatch(/^この案にも欠点があって、.+。それでも、.+を優先しました$/);
+          for (const id of item.adopted) {
+            const [first, second] = item.reviews[id] ?? [];
+            expect(first, id).toBe(agreed);
+            expect(second, id).toMatch(/^この案にも欠点があって、.+。それでも、.+を優先しました$/);
+          }
         });
 
         it('別の案のコメントは、案の名前を受けてから、「ただ、」で不足する点を述べる', () => {
@@ -1111,10 +1129,10 @@ describe('第1章から第4章とまとめの筋書き', () => {
           }
         });
 
-        it('案のデータは、採用する案を 1 つだけ決め、MDX は案を選べる形で、節を縦に並べて部品を使う', () => {
-          expect(item.options.filter((option) => option.adopted === true).map((option) => option.id)).toEqual([
+        it('案のデータは、採用する案を決め、MDX は案を選べる形で、節を縦に並べて部品を使う', () => {
+          expect(item.options.filter((option) => option.adopted === true).map((option) => option.id)).toEqual(
             item.adopted,
-          ]);
+          );
           expect(source).toMatch(/<AdrOptions\n\s+choosable\n/);
           expect(source).toContain(`options={${item.optionsName}}`);
           expect(source).not.toContain('AdrTabs');
@@ -1124,6 +1142,15 @@ describe('第1章から第4章とまとめの筋書き', () => {
           ]);
           expect(headings).toEqual(item.sections);
         });
+
+        it('採用案が 2 つ以上ある ADR だけ、「決定」と「結果」の節を採用案ごとに持つ', () => {
+          const perOption = [...source.matchAll(/<AdrPanel heading="([^"]+)" locked adopted="([^"]+)"/g)].map((
+            match,
+          ) => [match[2], match[1]]);
+          expect(perOption).toEqual(
+            item.adopted.length === 1 ? [] : item.adopted.flatMap((id) => [[id, '決定'], [id, '結果']]),
+          );
+        });
       },
     );
 
@@ -1131,7 +1158,7 @@ describe('第1章から第4章とまとめの筋書き', () => {
       const optionsSource = adrOptionsSource;
 
       it('ADR 1 の採用案は、更新処理の中で追記する案である', () => {
-        expect(adoptedOption).toBe('append-in-update');
+        expect(adoptedOption).toEqual(['append-in-update']);
       });
 
       it('ADR 1 の 5 つの案すべてに図があり、採用案の図は決定の節の図とは別の、吹き出しのない図である', () => {
@@ -1154,15 +1181,25 @@ describe('第1章から第4章とまとめの筋書き', () => {
         }
       });
 
-      it('ADR 4 の採用案の図は、決定の節の図と同じ流れで、吹き出しと枠のラベルだけが異なる', () => {
-        const adopted = externalSyncOptions.find((option) => option.adopted === true)?.sequence;
-        if (adopted === undefined) throw new Error('採用案がありません');
-        expect(adopted.lanes).toEqual(externalCancelDecisionSequence.lanes);
-        expect(adopted.steps.map((step) => [step.type, step.text])).toEqual(
-          externalCancelDecisionSequence.steps.map((step) => [step.type, step.text]),
+      it('ADR 4 の 2 つの採用案の図は、それぞれの決定の節の図と同じ流れで、吹き出しと枠のラベルだけが異なる', () => {
+        const decisions = [
+          ['received-and-result', 'externalCancelDecisionSequence', externalCancelDecisionSequence],
+          ['import-request', 'externalImportRequestDecisionSequence', externalImportRequestDecisionSequence],
+        ] as const;
+        expect(externalSyncOptions.filter((option) => option.adopted === true).map((option) => option.id)).toEqual(
+          decisions.map(([id]) => id),
         );
-        expect(adopted.frame?.label).toBe('トランザクション');
-        expect(mdxOf('chapter-4/06')).toContain('sequence={externalCancelDecisionSequence}');
+        for (const [id, name, decision] of decisions) {
+          const adopted = externalSyncOptions.find((option) => option.id === id)?.sequence;
+          if (adopted === undefined) throw new Error('採用案がありません');
+          expect(adopted.lanes, id).toEqual(decision.lanes);
+          expect(adopted.steps.map((step) => [step.type, step.text]), id).toEqual(
+            decision.steps.map((step) => [step.type, step.text]),
+          );
+          expect(decision.steps.some((step) => step.type !== 'divider' && step.callout !== undefined), id).toBe(true);
+          expect(mdxOf('chapter-4/06')).toContain(`sequence={${name}}`);
+        }
+        expect(externalSyncOptions[0]?.sequence.frame?.label).toBe('トランザクション');
       });
 
       it('ADR 2 の案の図は、Approved の前に、決定の節で定義する語を含まない', () => {
