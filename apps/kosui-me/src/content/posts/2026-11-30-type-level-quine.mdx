@@ -3,7 +3,7 @@ title: "TypeScriptの型推論結果で書くQuineのようなもの"
 ogTitle: "TypeScriptの\n型推論結果で書く\nQuineのようなもの"
 date: "2026-11-30T00:15:00+09:00"
 slug: "posts/2026/11/30/type-level-quine"
-description: "評価すると自分自身のソースコードと同じ文字列リテラル型になる、168バイトのTypeScriptの型を紹介します。Quineの基本形の一つである、データ部とロジック部による構成から始めて、型での実現方法と、型を評価するとJavaScriptになり、それを実行すると元のソースコードに戻る、循環するQuineを説明します。"
+description: "評価すると自分自身のソースコードと同じ文字列リテラル型になる、168バイトのTypeScriptの型を紹介します。型を評価するとJavaScriptになり、それを実行すると元に戻る、循環するQuineも作成しました。"
 themes: ["typescript"]
 private: false
 ---
@@ -45,19 +45,19 @@ YAPC::Tokyoの懇親会でお話しした方に「Quineは何が面白いのか�
 
 > **参考文献**: yoshi389111さん「[\[JavaScript\] Quine入門](https://qiita.com/yoshi389111/items/c263512e523deadc01d0)」（Qiita）。この節の基本形の説明と、「ロジック部」「データ部」という用語は、この記事に基づいています。
 
-Quineは、入力を受け取らず、自分自身のソースコードだけを出力するプログラムです（[Quine (computing) - Wikipedia](https://en.wikipedia.org/wiki/Quine_(computing))）。自分自身のソースファイルを読み込んで出力するプログラムは、Quineとは見なされません。
+Quineは、入力を受け取らず、自分自身のソースコードだけを出力するプログラムです。
 
-参考文献の記事は、ほとんどの言語で実現可能な方法を、Quineの基本形と位置づけています。その一つは、プログラムをロジック部とデータ部で構成し、データ部がロジック部と同じ内容を文字列として保持する形です。ロジック部は、データ部の文字列を2回出力します。1回目は、データ部を定義する文字列リテラルの表記としての出力です。2回目は、ロジック部そのものとしての出力です。
+基本形の一つは、プログラムをロジック部とデータ部で構成し、データ部がロジック部と同じ内容を文字列として保持する形です。ロジック部は、データ部の文字列を2回出力します。1回目は文字列リテラルの表記として、2回目はロジック部そのものとして出力します。
 
-次のJavaScriptのプログラムは、この形のQuineです。1行目がデータ部で、2行目がロジック部です。
+次のJavaScriptのプログラムは、この形のQuineです。
 
 <PartsCode segments={jsQuineSegments(jsQuine)} title="quine.js" />
 
-`data` は、1行目の末尾の改行と、2行目のロジック部を保持しています。ロジック部は、`const data = `、`JSON.stringify(data)`、`;`、`data` の順に連結して出力します。`JSON.stringify` が、文字列を二重引用符で囲み、改行を `\n` という表記に変換します。文字列リテラルの表記への変換を `JSON.stringify` に任せる方法も、参考文献の記事で紹介されています。
+文字列リテラルの表記への変換は、`JSON.stringify` が行っています。
 
 ## 作成したコード
 
-Claude Codeに、TypeScriptの型によるQuineの作成と、実行による検証を依頼しました。依頼を重ねて短くしたコードが、次の1行です。168バイトで、末尾に改行はありません。
+Claude Codeに依頼して作成したコードが、次の1行です。168バイトです。
 
 ```ts
 type Q=['"',"] extends [`${infer D}`,`${infer S}`]?`type Q=['${D}',${D}${S}${D}${S}`:never"] extends [`${infer D}`,`${infer S}`]?`type Q=['${D}',${D}${S}${D}${S}`:never
@@ -67,44 +67,23 @@ type Q=['"',"] extends [`${infer D}`,`${infer S}`]?`type Q=['${D}',${D}${S}${D}$
 
 ## 仕組み
 
-このコードも、データ部とロジック部で構成されています。先頭のタプルがデータ部で、タプルの直後の `extends` より後ろがロジック部です。
+このコードも、データ部とロジック部で構成されています。
 
 <PartsCode segments={typeQuineSegments(quine)} title="quine.ts" />
 
-template literal typeと `infer` については、記事の最後で補足します。
-
-データ部のタプルには、文字列が2つ含まれています。前の要素は、二重引用符1文字です。後ろの要素は、自身を閉じる二重引用符より後ろの部分、つまり、タプルを閉じる `]` とロジック部です。JavaScriptの例で、`data` が改行とロジック部を保持していたのと同じ構成です。
-
-ロジック部は、このタプルを `` [`${infer D}`,`${infer S}`] `` と照合して、2つの文字列を `D` と `S` として取得します。続いて、`type Q=['`、`D`、`',`、`D`、`S`、`D`、`S` の順に連結します。基本形と同じく、`S` は2回使用されます。1回目は二重引用符で囲んだデータ部として、2回目は `]` とロジック部そのものとしての使用です。
-
-この評価の流れを、次のアニメーションで示します。
+データ部は、二重引用符1文字と、自身より後ろの部分を文字列にしたものです。ロジック部は、この2つを `D` と `S` として取得し、`type Q=['`、`D`、`',`、`D`、`S`、`D`、`S` の順に連結します。基本形と同じく、`S` を2回使用します。
 
 <QuineWalkthrough client:visible code={quine} />
 
-JavaScriptの例では、`JSON.stringify` がデータ部を引用符付きの表記に変換していました。TypeScriptの型には、これに相当する機能がありません。`S` の中に `\"` と記述すると、評価結果では `\` が失われ、ソースコードと一致しなくなります。文字列を操作する組み込みの型は `Uppercase`、`Lowercase`、`Capitalize`、`Uncapitalize` の4つで、いずれも大文字と小文字を変換する型であり、二重引用符を作る手段にはなりません。そこで、二重引用符を `D` として分離し、連結の際に `S` の前後へ挿入しています。一方、`'` と `` ` `` は、二重引用符で囲んだ文字列の中にそのまま記述できます。
-
-なお、空白を除いて `never` を `0` に変えると、156バイトになります。
+TypeScriptの型には、`JSON.stringify` に相当する機能がありません。そこで、二重引用符を `D` として分離し、`S` の前後へ挿入しています。
 
 ## 検証
 
-次のプレイグラウンドは、ブラウザ上でTypeScriptを実行し、`Q` の型を表示します。コードを編集すると、型の表示と、ソースコードと一致するかどうかの判定が更新されます。
+次のプレイグラウンドは、ブラウザ上でTypeScriptを実行し、`Q` の型を表示します。
 
 <TypePlayground client:visible code={quine} typeName="Q" title="quine.ts" compareWithSource />
 
-エラーメッセージに表示される型は、二重引用符が `\"` と表示されるため、目視での比較には使用できません。そこで手元では、Compiler APIで `Q` の値を取得し、ファイルの内容と比較しました。
-
-```js
-const fs = require("fs");
-const ts = require("typescript");
-
-const program = ts.createProgram(["quine.ts"], { strict: true });
-const alias = program.getSourceFile("quine.ts").statements[0];
-const q = program.getTypeChecker().getTypeAtLocation(alias.name);
-
-console.log(q.value === fs.readFileSync("quine.ts", "utf8")); // true
-```
-
-TypeScript 5.9.3で実行すると `true` が表示されます。tsc 7.0.2でも、`Q` とソースコードの文字列リテラル型が等しいことを型検査で確認しました。
+TypeScript 5.9.3と7.0.2でも、評価結果がソースコードと一致することを確認しました。
 
 ## 循環するQuine
 
@@ -112,32 +91,30 @@ TypeScript 5.9.3で実行すると `true` が表示されます。tsc 7.0.2で�
 
 <RelayFigure title="型と値を往復する2つのプログラム" stages={relayStages} />
 
-2つのプログラムは、同じデータを保持しています。`S1` はTypeScriptのロジック部を、`S2` はJavaScriptのロジック部を文字列にしたものです。どちらのプログラムも、二重引用符と2つのデータを `['"',"…","…"]` という同じ並びで保持し、`D`、`S1`、`S2` として取得します。そして、自分のロジック部で、相手のプログラムを組み立てます。図では、データと、相手のプログラムを組み立てる部分を畳んで表示しています。
+2つのプログラムは、同じデータを保持しています。`S1` はTypeScriptのロジック部を、`S2` はJavaScriptのロジック部を文字列にしたものです。どちらも、自分のロジック部で相手のプログラムを組み立てます。
 
-型のQuineは、標準出力へ何も出力しないため、Quineのようなものと呼びました。この2つのプログラムは、型の評価結果を実行すると、ソースコードが標準出力へ出力されます。TypeScriptのファイルは314バイトで、JavaScriptのファイルは269バイトです。`console.log` は末尾に改行を付けて出力するため、TypeScriptのファイルは末尾に改行を置いています。
+型のQuineは、標準出力へ何も出力しないため、Quineのようなものと呼びました。この2つのプログラムは、型の評価結果を実行すると、ソースコードが標準出力へ出力されます。
 
-次のプレイグラウンドは、型の評価と、JavaScriptの実行を交互に行います。「結果をソースコードにする」を2回押すと、最初のソースコードに戻ります。
+次のプレイグラウンドで「結果をソースコードにする」を2回押すと、最初のソースコードに戻ります。
 
 <RelayPlayground client:visible typescript={relayTs} javascript={relayJs} />
 
 ## 補足: template literal typeと `infer`
 
-仕組みの説明で前提にした機能を補足します。
-
-template literal typeは、文字列リテラル型を組み合わせて、新しい文字列リテラル型を作る機能です。[TypeScript 4.1で追加されました](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-1.html#template-literal-types)。JavaScriptのテンプレートリテラルと同じ構文を、型の位置で使用します。
+template literal typeは、文字列リテラル型を組み合わせて、新しい文字列リテラル型を作る機能です（[TypeScript 4.1](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-1.html#template-literal-types)）。
 
 ```ts
 type Greeting = `Hello, ${"World"}`; // "Hello, World"
 ```
 
-`infer` は、conditional typeの `extends` の右側で使用するキーワードです。照合に成功すると、`infer` を記述した位置に当てはまった型を、型変数として取得できます（[Inferring Within Conditional Types](https://www.typescriptlang.org/docs/handbook/2/conditional-types.html#inferring-within-conditional-types)）。
+`infer` は、conditional typeの照合で、当てはまった型を型変数として取得するキーワードです（[Inferring Within Conditional Types](https://www.typescriptlang.org/docs/handbook/2/conditional-types.html#inferring-within-conditional-types)）。
 
 ```ts
 type Head<T> = T extends [infer H, ...unknown[]] ? H : never;
 type First = Head<[1, 2, 3]>; // 1
 ```
 
-`infer` は、template literal typeの中にも記述できます。`` `${infer D}` `` は文字列全体と一致し、取得した `D` は、別のtemplate literal typeの中でそのまま使用できます。Quineのロジック部は、この形でタプルの要素を取得しています。
+`infer` は、template literal typeの中にも記述できます。Quineのロジック部は、この形でタプルの要素を取得しています。
 
 ```ts
 type Wrap<T> = T extends [`${infer D}`] ? `<${D}>` : never;
