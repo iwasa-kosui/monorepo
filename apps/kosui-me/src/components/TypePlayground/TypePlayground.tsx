@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import type { TypeEvaluation } from './evaluateType';
-import type { TypeRequest, TypeResponse } from './protocol';
+import { evaluateInWorker } from './typeClient';
 
 interface TypePlaygroundProps {
   code: string;
@@ -10,6 +10,8 @@ interface TypePlaygroundProps {
   title?: string;
   /** 型が文字列リテラル型のとき、その値がソースコードと一致するかを表示する。 */
   compareWithSource?: boolean;
+  /** 型が文字列リテラル型のとき、その値をソースコードに置き換えるボタンを表示する。 */
+  applyResult?: boolean;
 }
 
 type Status = 'loading' | 'ready' | 'failed';
@@ -31,63 +33,40 @@ export const firstDifference = (a: string, b: string): number | null => {
 };
 
 export function TypePlayground(
-  { code: initialCode, typeName = 'Q', title, compareWithSource = false }: TypePlaygroundProps,
+  { code: initialCode, typeName = 'Q', title, compareWithSource = false, applyResult = false }: TypePlaygroundProps,
 ) {
   const [code, setCode] = useState(initialCode);
   const [status, setStatus] = useState<Status>('loading');
   const [version, setVersion] = useState<string | null>(null);
   const [evaluated, setEvaluated] = useState<{ source: string; evaluation: TypeEvaluation } | null>(null);
-  const workerRef = useRef<Worker | null>(null);
-  const latestRef = useRef<{ id: number; source: string }>({ id: 0, source: initialCode });
+  // 評価結果をソースコードに置き換えた回数。手で編集したら数え直す。
+  const [applied, setApplied] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    if (typeof Worker === 'undefined') {
-      setStatus('failed');
-      return;
-    }
-    let worker: Worker;
-    try {
-      worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' });
-    } catch {
-      setStatus('failed');
-      return;
-    }
-    workerRef.current = worker;
-    const fail = () => setStatus('failed');
-    worker.addEventListener('message', (event: MessageEvent<TypeResponse>) => {
-      const response = event.data;
-      // 入力の途中で出した古い依頼の結果は捨てる。
-      if (response.id !== latestRef.current.id) {
-        return;
-      }
-      if (response.type === 'error') {
-        fail();
-        return;
-      }
-      setVersion(response.version);
-      setEvaluated({ source: latestRef.current.source, evaluation: response.evaluation });
-      setStatus('ready');
-    });
-    worker.addEventListener('error', fail);
-    worker.addEventListener('messageerror', fail);
-    return () => {
-      worker.terminate();
-      workerRef.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
+    let cancelled = false;
     const timer = setTimeout(() => {
-      const worker = workerRef.current;
-      if (worker === null) {
-        return;
-      }
-      const id = latestRef.current.id + 1;
-      latestRef.current = { id, source: code };
-      worker.postMessage({ id, source: code, typeName } satisfies TypeRequest);
+      evaluateInWorker(code, typeName).then(
+        (outcome) => {
+          // 入力の途中で出した古い依頼の結果は捨てる。
+          if (cancelled) {
+            return;
+          }
+          setVersion(outcome.version);
+          setEvaluated({ source: code, evaluation: outcome.evaluation });
+          setStatus('ready');
+        },
+        () => {
+          if (!cancelled) {
+            setStatus('failed');
+          }
+        },
+      );
     }, debounceMs);
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [code, typeName]);
 
   // 折り返した行数に合わせて、入力欄の高さを決める。幅が変わると折り返しも変わるので、そのときも決め直す。
@@ -122,6 +101,14 @@ export function TypePlayground(
     ? firstDifference(evaluated.source, result.value)
     : null;
 
+  // 表示中の評価結果が、いまのソースコードに対するもので、ソースコードと異なるときだけ置き換えられる。
+  const applicable = status === 'ready' && evaluated !== null && evaluated.source === code && result?.kind === 'string'
+      && result.value !== code
+    ? result.value
+    : null;
+  const buttonClass =
+    'px-3 py-1 text-xs font-medium rounded-md border border-[#30363d] text-[#c9d1d9] hover:bg-[#21262d] disabled:opacity-40 disabled:cursor-not-allowed transition-colors';
+
   return (
     <div className='my-4 rounded-2xl overflow-hidden border border-[#30363d]'>
       <div className='bg-[#161b22] px-4 py-2 text-xs text-[#8b949e] border-b border-[#30363d] flex items-center justify-between gap-4'>
@@ -133,7 +120,10 @@ export function TypePlayground(
       <textarea
         ref={textareaRef}
         value={code}
-        onChange={(event) => setCode(event.target.value)}
+        onChange={(event) => {
+          setCode(event.target.value);
+          setApplied(0);
+        }}
         aria-label='TypeScriptのソースコード'
         spellCheck={false}
         autoCapitalize='off'
@@ -146,14 +136,34 @@ export function TypePlayground(
         <span>
           <span className='font-mono'>{typeName}</span> の型
         </span>
-        <button
-          type='button'
-          onClick={() => setCode(initialCode)}
-          disabled={code === initialCode}
-          className='shrink-0 px-3 py-1 text-xs font-medium rounded-md border border-[#30363d] text-[#c9d1d9] hover:bg-[#21262d] disabled:opacity-40 disabled:cursor-not-allowed transition-colors'
-        >
-          元に戻す
-        </button>
+        <span className='flex shrink-0 items-center gap-2'>
+          {applyResult && (
+            <button
+              type='button'
+              onClick={() => {
+                if (applicable !== null) {
+                  setCode(applicable);
+                  setApplied((count) => count + 1);
+                }
+              }}
+              disabled={applicable === null}
+              className={buttonClass}
+            >
+              型をソースコードにする
+            </button>
+          )}
+          <button
+            type='button'
+            onClick={() => {
+              setCode(initialCode);
+              setApplied(0);
+            }}
+            disabled={code === initialCode && applied === 0}
+            className={buttonClass}
+          >
+            元に戻す
+          </button>
+        </span>
       </div>
       <div className='bg-[#0d1117] px-4 py-3 text-sm min-h-[60px]' aria-live='polite'>
         {status === 'loading' && <div className='text-[#6e7681] italic'>TypeScriptを読み込み中...</div>}
@@ -175,6 +185,13 @@ export function TypePlayground(
                 {matches
                   ? `ソースコードと一致しています（${evaluated.source.length}文字）`
                   : `ソースコードと一致していません（${differsAt}文字目から異なります）`}
+              </div>
+            )}
+            {applyResult && applied > 0 && (
+              <div className={`mt-3 text-xs ${code === initialCode ? 'text-[#3fb950]' : 'text-[#8b949e]'}`}>
+                {code === initialCode
+                  ? `${applied}回で、最初のソースコードに戻りました`
+                  : `評価結果をソースコードにした回数: ${applied}回`}
               </div>
             )}
             {compareWithSource && result.kind === 'other' && (

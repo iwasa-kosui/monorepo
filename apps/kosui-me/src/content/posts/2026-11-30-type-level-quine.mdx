@@ -3,13 +3,17 @@ title: "TypeScriptの型推論結果で書くQuineのようなもの"
 ogTitle: "TypeScriptの\n型推論結果で書く\nQuineのようなもの"
 date: "2026-11-30T00:15:00+09:00"
 slug: "posts/2026/11/30/type-level-quine"
-description: "評価すると自分自身のソースコードと同じ文字列リテラル型になる、317バイトのTypeScriptの型を紹介します。Quineの一般的な構成であるデータ部とロジック部から始めて、二重引用符の扱いと、template literal typeの推論で文字列が分割される位置を説明します。"
+description: "評価すると自分自身のソースコードと同じ文字列リテラル型になる、168バイトのTypeScriptの型を紹介します。Quineの一般的な構成であるデータ部とロジック部から始めて、型での実現方法と、3回の評価で元のソースコードに戻る、循環するQuineを説明します。"
 themes: ["typescript"]
 private: false
 ---
 
+import { PartsCode } from '../../components/TypeLevelQuine/PartsCode';
 import { QuineWalkthrough } from '../../components/TypeLevelQuine/QuineWalkthrough';
+import { jsQuineSegments, typeQuineSegments } from '../../components/TypeLevelQuine/segments';
 import { TypePlayground } from '../../components/TypePlayground/TypePlayground';
+import cycleQuine from './2026-11-30-type-level-quine.cycle.quine.ts.txt?raw';
+import jsQuine from './2026-11-30-type-level-quine.quine.js.txt?raw';
 import quine from './2026-11-30-type-level-quine.quine.ts.txt?raw';
 
 YAPC::Tokyoの懇親会でお話しした方に「Quineは何が面白いのか？」と尋ねたところ、「アートに近い」という回答を得ました。当初はあまり理解できませんでしたが、A→B→C→…→Aのように循環するQuineの話を伺い、確かにそれは格好良いと感じました。実例として、Rubyから始まって128の言語を一周し、元のRubyのコードに戻る[Quine Relay](https://github.com/mame/quine-relay)があります。
@@ -24,10 +28,7 @@ Quineは、入力を受け取らず、自分自身のソースコードだけを
 
 次のJavaScriptのプログラムは、この構成のQuineです。1行目がデータ部で、2行目がロジック部です。
 
-```js
-const data = "const data = @;\nconsole.log(data.replace('@', JSON.stringify(data)));";
-console.log(data.replace('@', JSON.stringify(data)));
-```
+<PartsCode segments={jsQuineSegments(jsQuine)} title="quine.js" />
 
 ロジック部は、`data` を2回使用します。1回目は、出力するソースコードの本体としての使用です。2回目は、`@` の位置に挿入する、引用符で囲んだ文字列としての使用です。`JSON.stringify` が、文字列を二重引用符で囲み、改行を `\n` という表記に変換します。
 
@@ -35,29 +36,33 @@ console.log(data.replace('@', JSON.stringify(data)));
 
 ## 作成したコード
 
-Claude Codeに、TypeScriptの型によるQuineの作成と、実行による検証を依頼しました。作成されたコードが次の1行です。317バイトで、末尾に改行はありません。
+Claude Codeに、TypeScriptの型によるQuineの作成と、実行による検証を依頼しました。依頼を重ねて短くしたコードが、次の1行です。168バイトで、末尾に改行はありません。
 
 ```ts
-type Q=['"',"type Q=['#',@] extends [infer D extends string,infer S extends string]?S extends `${infer A}#${infer B}@${infer C}`?`${A}${D}${B}${D}${S}${D}${C}`:never:never"] extends [infer D extends string,infer S extends string]?S extends `${infer A}#${infer B}@${infer C}`?`${A}${D}${B}${D}${S}${D}${C}`:never:never
+type Q=['"',"] extends [`${infer D}`,`${infer S}`]?`type Q=['${D}',${D}${S}${D}${S}`:never"] extends [`${infer D}`,`${infer S}`]?`type Q=['${D}',${D}${S}${D}${S}`:never
 ```
 
 `Q` を評価すると、このファイルのソースコードと同じ文字列リテラル型になります。標準出力へ何かを出力するわけではないため、Quineのようなもの、と呼ぶことにします。
 
 ## 仕組み
 
-このコードも、データ部とロジック部で構成されています。先頭のタプルがデータ部で、タプルの直後の `extends` より後ろがロジック部です。template literal typeと `infer` については、記事の最後で補足します。
+このコードも、データ部とロジック部で構成されています。先頭のタプルがデータ部で、タプルの直後の `extends` より後ろがロジック部です。
 
-先頭のタプルには、文字列が2つ含まれています。前の要素は、二重引用符1文字です。後ろの要素は、プログラム全体を文字列にして、2か所を記号に置き換えたものです。`@` はこの文字列自身を挿入する位置を、`#` は二重引用符を挿入する位置を示します。
+<PartsCode segments={typeQuineSegments(quine)} title="quine.ts" />
 
-このタプルを `[infer D extends string,infer S extends string]` と照合して、2つの文字列を `D` と `S` として取得します。続いて、`S` を `${infer A}#${infer B}@${infer C}` で3つに分割し、`${A}${D}${B}${D}${S}${D}${C}` で再び連結します。つまり、`#` の位置に `D` を挿入し、`@` の位置に二重引用符で囲んだ `S` を挿入しています。
+template literal typeと `infer` については、記事の最後で補足します。
+
+データ部のタプルには、文字列が2つ含まれています。前の要素は、二重引用符1文字です。後ろの要素は、自身を閉じる二重引用符より後ろの部分、つまり、タプルを閉じる `]` とロジック部です。JavaScriptの例とは異なり、データ部はプログラム全体を保持しません。そのため、記号への置き換えは不要です。
+
+ロジック部は、このタプルを `` [`${infer D}`,`${infer S}`] `` と照合して、2つの文字列を `D` と `S` として取得します。続いて、`type Q=['`、`D`、`',`、`D`、`S`、`D`、`S` の順に連結します。`S` は2回使用されます。1回目は二重引用符で囲んだデータ部として、2回目は `]` とロジック部そのものとしての使用です。
 
 この評価の流れを、次のアニメーションで示します。
 
 <QuineWalkthrough client:visible code={quine} />
 
-JavaScriptの例では、`JSON.stringify` がデータ部を引用符付きの表記に変換していました。TypeScriptの型には、これに相当する機能がありません。`S` の中に `\"` と記述すると、評価結果では `\` が失われ、ソースコードと一致しなくなります。そこで、二重引用符を `D` として分離し、連結の際に `S` の前後へ挿入しています。一方、`'` と `` ` `` は、二重引用符で囲んだ文字列の中にそのまま記述できます。
+JavaScriptの例では、`JSON.stringify` がデータ部を引用符付きの表記に変換していました。TypeScriptの型には、これに相当する機能がありません。`S` の中に `\"` と記述すると、評価結果では `\` が失われ、ソースコードと一致しなくなります。文字列を操作する組み込みの型は `Uppercase`、`Lowercase`、`Capitalize`、`Uncapitalize` の4つで、いずれも大文字と小文字を変換する型であり、二重引用符を作る手段にはなりません。そこで、二重引用符を `D` として分離し、連結の際に `S` の前後へ挿入しています。一方、`'` と `` ` `` は、二重引用符で囲んだ文字列の中にそのまま記述できます。
 
-また、JavaScriptの例と同じく、`S` を分割するパターンも `S` に含まれるため、`#` と `@` は `S` の中に2回ずつ現れます。template literal typeの推論は、左から順に、区切りが最初に現れる位置で文字列を分割します（[実装時のPull Request](https://github.com/microsoft/TypeScript/pull/40336)に説明があります）。そのため、後方にあるパターン中の `#` と `@` ではなく、前方にある記号の位置で分割されます。
+なお、空白を除いて `never` を `0` に変えると、156バイトになります。
 
 ## 検証
 
@@ -80,6 +85,18 @@ console.log(q.value === fs.readFileSync("quine.ts", "utf8")); // true
 
 TypeScript 5.9.3で実行すると `true` が表示されます。tsc 7.0.2でも、`Q` とソースコードの文字列リテラル型が等しいことを型検査で確認しました。
 
+## 循環するQuine
+
+冒頭で触れた、循環するQuineも作成しました。次のコードは242バイトです。評価すると、2つ目のソースコードになります。2つ目を評価すると3つ目になり、3つ目を評価すると、最初のソースコードに戻ります。
+
+<PartsCode segments={typeQuineSegments(cycleQuine)} title="cycle.ts" />
+
+データ部のタプルに、`'ABC'` という要素を追加しました。ロジック部は、この文字列を `` `${infer H}${infer T}` `` と照合して、先頭の1文字 `H` と、残りの `T` に分割します。そして、`T`、`H` の順に連結して出力します。つまり、評価のたびに、この文字列が1文字ずつ回転します。`'ABC'` は `'BCA'`、`'CAB'` を経て、3回の評価で `'ABC'` に戻ります。文字列を5文字にすると、5回の評価で元に戻るQuineになります。
+
+次のプレイグラウンドで「型をソースコードにする」を押すと、評価結果がソースコードに置き換わります。3回押すと、最初のソースコードに戻ります。
+
+<TypePlayground client:visible code={cycleQuine} typeName="Q" title="cycle.ts" applyResult />
+
 ## 補足: template literal typeと `infer`
 
 仕組みの説明で前提にした機能を補足します。
@@ -97,16 +114,16 @@ type Head<T> = T extends [infer H, ...unknown[]] ? H : never;
 type First = Head<[1, 2, 3]>; // 1
 ```
 
-この2つを組み合わせると、文字列リテラル型を区切りの位置で分割できます。次の `Split` は、`.` の位置で文字列を2つに分割します。`.` が複数あっても、分割される位置は最初の `.` です。Quineの `S` が `#` と `@` を2回ずつ含んでいても成立するのは、この規則によります。
+`infer` は、template literal typeの中にも記述できます。`` `${infer D}` `` は文字列全体と一致し、取得した `D` は、別のtemplate literal typeの中でそのまま使用できます。Quineのロジック部は、この形でタプルの要素を取得しています。
 
 ```ts
-type Split<S extends string> = S extends `${infer A}.${infer B}` ? [A, B] : never;
-type R = Split<"a.b.c">; // ["a", "b.c"]
+type Wrap<T> = T extends [`${infer D}`] ? `<${D}>` : never;
+type W = Wrap<["x"]>; // "<x>"
 ```
 
-Quineで使用した `infer D extends string` は、取得する型変数に制約を付ける記法です。[TypeScript 4.7で追加されました](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-7.html#extends-constraints-on-infer-type-variables)。制約がない場合、`D` を `${D}` のようにtemplate literal typeの中で使用すると、型エラーになります。
+`infer` を2つ続けて記述すると、前の `infer` は1文字だけを取得し、後ろの `infer` が残りを取得します（[実装時のPull Request](https://github.com/microsoft/TypeScript/pull/40336)に説明があります）。循環するQuineは、この規則で文字列を回転させています。
 
 ```ts
-type Wrap<T> = T extends [infer D extends string] ? `<${D}>` : never;
-type W = Wrap<["x"]>; // "<x>"
+type Rotate<S extends string> = S extends `${infer H}${infer T}` ? `${T}${H}` : never;
+type R = Rotate<"ABC">; // "BCA"
 ```

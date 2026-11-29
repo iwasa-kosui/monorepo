@@ -24,8 +24,8 @@ describe('TypePlayground', () => {
     expect(screen.getByLabelText<HTMLTextAreaElement>('TypeScriptのソースコード').value).toBe(code);
   });
 
-  it('Worker が使えない環境では、読み込めなかったことを表示する', () => {
+  it('Worker が使えない環境では、読み込めなかったことを表示する', async () => {
     render(<TypePlayground code='type Q = 1' />);
-    expect(screen.getByText('TypeScriptを読み込めませんでした')).toBeTruthy();
+    expect(await screen.findByText('TypeScriptを読み込めませんでした')).toBeTruthy();
   });
 });

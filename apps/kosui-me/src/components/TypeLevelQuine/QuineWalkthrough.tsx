@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 
-import { decompose, type PieceKey } from './decompose';
+import { decompose } from './decompose';
 
 interface QuineWalkthroughProps {
   /** 記事の Quine のソースコード。 */
@@ -10,15 +10,18 @@ interface QuineWalkthroughProps {
 const intervalMs = 2200;
 
 // 断片ごとの色。Tailwind がクラスを拾えるように、文字列をそのまま書く。
-const pieceClass: Record<PieceKey, string> = {
-  A: 'bg-[#388bfd33] text-[#79c0ff]',
-  B: 'bg-[#a371f733] text-[#d2a8ff]',
-  C: 'bg-[#2ea04333] text-[#7ee787]',
-  D: 'bg-[#db6d2855] text-[#ffa657]',
-  S: 'bg-[#bb800933] text-[#e3b341]',
-};
-const markerClass = 'bg-[#f8514940] text-[#ff7b72]';
+const dClass = 'bg-[#db6d2855] text-[#ffa657]';
+const sClass = 'bg-[#bb800933] text-[#e3b341]';
+const literalClass = 'bg-[#388bfd33] text-[#79c0ff]';
+const classOf = (key: string | null): string => (key === 'D' ? dClass : key === 'S' ? sClass : literalClass);
 const fade = 'transition-opacity duration-500 motion-reduce:transition-none';
+
+/** このアニメーションが説明できる、template literal type の断片の並び。null はそのまま記述された文字列。 */
+const expectedKeys = [null, 'D', null, 'D', 'S', 'D', 'S'];
+
+/** 連結を始める手順。この手順で 1 つ目の断片を置く。 */
+const joinStart = 2;
+const lastStep = joinStart + expectedKeys.length;
 
 function Mono({ children }: { children: ReactNode }) {
   return <span className='font-mono text-[#e6edf3]'>{children}</span>;
@@ -32,45 +35,6 @@ function Row({ label, visible, children }: { label: ReactNode; visible: boolean;
     </div>
   );
 }
-
-const captions: ReactNode[] = [
-  <>
-    <Mono>Q</Mono> の定義です。評価は、先頭のタプルと <Mono>[infer D extends string,infer S extends string]</Mono>{' '}
-    の照合から始まります。
-  </>,
-  <>
-    タプルの前の要素が <Mono>D</Mono> に、後ろの要素が <Mono>S</Mono> になります。
-  </>,
-  <>
-    <Mono>S</Mono> を、最初の <Mono>#</Mono> と、その後の最初の <Mono>@</Mono> の位置で、<Mono>A</Mono>、<Mono>
-      B
-    </Mono>、<Mono>C</Mono> に分割します。
-  </>,
-  <>
-    分割した結果を <Mono>{'`${A}${D}${B}${D}${S}${D}${C}`'}</Mono> の順に連結します。最初は <Mono>A</Mono> です。
-  </>,
-  <>
-    <Mono>#</Mono> があった位置に、<Mono>D</Mono>、つまり二重引用符が挿入されます。
-  </>,
-  <>
-    続いて <Mono>B</Mono> です。
-  </>,
-  <>
-    <Mono>@</Mono> があった位置には、二重引用符で囲んだ <Mono>S</Mono> が挿入されます。最初に、開きの二重引用符です。
-  </>,
-  <>
-    <Mono>S</Mono> の全体です。<Mono>S</Mono> の中の <Mono>#</Mono> と <Mono>@</Mono> は、記号のまま残ります。
-  </>,
-  <>閉じの二重引用符です。</>,
-  <>
-    最後に <Mono>C</Mono> です。
-  </>,
-  <>連結した結果は、ソースコードと一致します。</>,
-];
-
-const lastStep = captions.length - 1;
-/** 連結を始める手順。この手順で 1 つ目の断片を置く。 */
-const joinStart = 3;
 
 export function QuineWalkthrough({ code }: QuineWalkthroughProps) {
   const parts = useMemo(() => decompose(code), [code]);
@@ -96,13 +60,54 @@ export function QuineWalkthrough({ code }: QuineWalkthroughProps) {
     return () => clearTimeout(timer);
   }, [playing, step]);
 
-  if (parts === null) {
+  const [dElement, sElement] = parts?.elements ?? [];
+  if (
+    parts === null
+    || parts.elements.length !== 2
+    || dElement === undefined
+    || sElement === undefined
+    || parts.pieces.length !== expectedKeys.length
+    || !parts.pieces.every((piece, index) => piece.key === expectedKeys[index])
+  ) {
     return null;
   }
+  const [head, , between] = parts.pieces;
+
+  const captions: ReactNode[] = [
+    <>
+      <Mono>Q</Mono> の定義です。評価は、先頭のタプルと <Mono>{'[`${infer D}`,`${infer S}`]'}</Mono>{' '}
+      の照合から始まります。
+    </>,
+    <>
+      タプルの前の要素が <Mono>D</Mono> に、後ろの要素が <Mono>S</Mono> になります。
+    </>,
+    <>
+      ロジック部のtemplate literal typeを、先頭から順に連結します。最初は、そのまま記述された <Mono>{head?.text}</Mono>
+      {' '}
+      です。
+    </>,
+    <>
+      <Mono>D</Mono>、つまり二重引用符です。
+    </>,
+    <>
+      そのまま記述された <Mono>{between?.text}</Mono> です。
+    </>,
+    <>
+      <Mono>S</Mono> を囲む、開きの二重引用符です。
+    </>,
+    <>
+      <Mono>S</Mono> です。ここまでで、データ部の後ろの要素の中身までが再現されます。
+    </>,
+    <>閉じの二重引用符です。</>,
+    <>
+      もう一度 <Mono>S</Mono> です。タプルを閉じる <Mono>]</Mono> と、ロジック部が再現されます。
+    </>,
+    <>連結した結果は、ソースコードと一致します。</>,
+  ];
 
   const placed = Math.max(0, Math.min(step - joinStart + 1, parts.pieces.length));
   const finished = step === lastStep;
-  const matches = parts.pieces.map((piece) => piece.text).join('') === code;
+  const matches = parts.output === code;
 
   const move = (next: number) => {
     setPlaying(false);
@@ -141,35 +146,24 @@ export function QuineWalkthrough({ code }: QuineWalkthroughProps) {
 
         <Row label='ソースコード' visible>
           {finished
-            ? parts.pieces.map((piece, index) => <span key={index} className={pieceClass[piece.key]}>{piece.text}
-            </span>)
+            ? parts.pieces.map((piece, index) => <span key={index} className={classOf(piece.key)}>{piece.text}</span>)
             : (
               <>
-                {parts.head}
-                <span className={step >= 1 ? pieceClass.D : undefined}>{parts.d}</span>
-                {parts.between}
-                <span className={step >= 1 ? pieceClass.S : undefined}>{parts.s}</span>
-                {parts.tail}
+                {code.slice(0, dElement.start)}
+                <span className={step >= 1 ? dClass : undefined}>{dElement.value}</span>
+                {code.slice(dElement.end, sElement.start)}
+                <span className={step >= 1 ? sClass : undefined}>{sElement.value}</span>
+                {code.slice(sElement.end)}
               </>
             )}
         </Row>
 
         <Row label={<Mono>D</Mono>} visible={step >= 1}>
-          <span className={pieceClass.D}>{parts.d}</span>
+          <span className={dClass}>{dElement.value}</span>
         </Row>
 
         <Row label={<Mono>S</Mono>} visible={step >= 1}>
-          {step >= 2
-            ? (
-              <>
-                <span className={pieceClass.A}>{parts.a}</span>
-                <span className={markerClass}>#</span>
-                <span className={pieceClass.B}>{parts.b}</span>
-                <span className={markerClass}>@</span>
-                <span className={pieceClass.C}>{parts.c}</span>
-              </>
-            )
-            : <span className={pieceClass.S}>{parts.s}</span>}
+          <span className={sClass}>{sElement.value}</span>
         </Row>
 
         <Row
@@ -178,11 +172,11 @@ export function QuineWalkthrough({ code }: QuineWalkthroughProps) {
               {parts.pieces.map((piece, index) => (
                 <span
                   key={index}
-                  className={`font-mono rounded-sm ${index < placed ? pieceClass[piece.key] : 'text-[#6e7681]'} ${
+                  className={`font-mono rounded-sm ${index < placed ? classOf(piece.key) : 'text-[#6e7681]'} ${
                     index === placed - 1 && !finished ? 'outline outline-1 outline-[#8b949e]' : ''
                   }`}
                 >
-                  {`\${${piece.key}}`}
+                  {piece.key === null ? piece.text : `\${${piece.key}}`}
                 </span>
               ))}
               <span className='ml-2'>の連結</span>
@@ -193,7 +187,7 @@ export function QuineWalkthrough({ code }: QuineWalkthroughProps) {
           {parts.pieces.map((piece, index) => (
             <span
               key={index}
-              className={`${fade} ${pieceClass[piece.key]} ${index < placed ? 'opacity-100' : 'opacity-0'}`}
+              className={`${fade} ${classOf(piece.key)} ${index < placed ? 'opacity-100' : 'opacity-0'}`}
             >
               {piece.text}
             </span>

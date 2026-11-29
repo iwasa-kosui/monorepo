@@ -56,6 +56,30 @@ describe('createTypeEvaluator', () => {
   });
 });
 
+const cycle = readFileSync(join(postsDirectory, '2026-11-30-type-level-quine.cycle.quine.ts.txt'), 'utf8');
+
+describe('記事の、循環するクワイン', () => {
+  it('3 回評価すると、最初のソースコードに戻る', () => {
+    const valueOf = (source: string): string => {
+      const { result, problems } = evaluate(source, 'Q');
+      expect(problems).toEqual([]);
+      if (result.kind !== 'string') {
+        throw new Error('文字列リテラル型ではない');
+      }
+      return result.value;
+    };
+    const second = valueOf(cycle);
+    const third = valueOf(second);
+    expect(new Set([cycle, second, third]).size).toBe(3);
+    expect(valueOf(third)).toBe(cycle);
+  });
+
+  it('記事に書いたバイト数と一致する', () => {
+    expect(Buffer.byteLength(quine)).toBe(168);
+    expect(Buffer.byteLength(cycle)).toBe(242);
+  });
+});
+
 describe('記事のクワイン', () => {
   it('型 Q の評価結果が、ファイルの内容と一致する', () => {
     expect(evaluate(quine, 'Q')).toEqual({ result: { kind: 'string', value: quine }, problems: [] });
