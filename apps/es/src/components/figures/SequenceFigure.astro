@@ -19,6 +19,36 @@ const edgeOf = (index: number): 'start' | 'end' | 'center' =>
     ? 'end'
     : 'center';
 
+const segmenter = new Intl.Segmenter('ja', { granularity: 'word' });
+const headHtml = (name: string): string =>
+  richHtml(name)
+    .split(/(<code>[^<]*<\/code>)/)
+    .map((part) =>
+      part.startsWith('<code>')
+        ? part.replace(/_/g, '_<wbr />')
+        : [...segmenter.segment(part)].map((item) => item.segment).join(
+          '<wbr />',
+        )
+    )
+    .join('');
+const emOf = (text: string): number =>
+  [...text].reduce(
+    (sum, char) => sum + (char.charCodeAt(0) < 256 ? 0.6 : 1),
+    0,
+  );
+const tokenEms = (name: string): number[] =>
+  name.split('`').flatMap((part, index) =>
+    index % 2 === 1
+      ? part.split(/(?<=_)/).map((token) => emOf(token) * 0.9)
+      : [...segmenter.segment(part)].map((item) => emOf(item.segment.trim()))
+  );
+const laneMin = Math.max(
+  8,
+  Math.ceil(
+    (Math.max(...lanes.flatMap((lane) => tokenEms(lane.name))) + 1.25) * 2,
+  ) / 2,
+);
+
 let order = 0;
 const slots = sequence.steps.map((step) => {
   const at = order++;
@@ -33,14 +63,14 @@ const slots = sequence.steps.map((step) => {
   class="cfig sequence"
   data-sequence-figure={sequence.id}
   aria-label={sequence.label}
-  style={`--lanes:${lanes.length}`}
+  style={`--lanes:${lanes.length};--lane-min:${laneMin}rem`}
 >
   <div class="canvas">
     <div class="heads" aria-hidden="true">
       {
         lanes.map((lane) => (
           <div class="head" data-kind={lane.kind}>
-            <span set:html={richHtml(lane.name).replace(/_/g, '_<wbr />')} />
+            <span set:html={headHtml(lane.name)} />
           </div>
         ))
       }
@@ -191,6 +221,56 @@ const slots = sequence.steps.map((step) => {
   </div>
 </section>
 
+<script>
+const mark = (figure: HTMLElement): void => {
+  const room = figure.scrollWidth - figure.clientWidth;
+  if (room <= 1) {
+    figure.dataset['scroll'] = 'none';
+    figure.removeAttribute('tabindex');
+    return;
+  }
+  figure.tabIndex = 0;
+  figure.dataset['scroll'] = figure.scrollLeft <= 1
+    ? 'start'
+    : figure.scrollLeft >= room - 1
+    ? 'end'
+    : 'middle';
+};
+
+const observer = new ResizeObserver((entries) => {
+  for (const entry of entries) {
+    const figure = entry.target.closest<HTMLElement>('[data-sequence-figure]');
+    if (figure !== null) mark(figure);
+  }
+});
+
+const registered = new WeakSet<HTMLElement>();
+const register = (figure: HTMLElement): void => {
+  if (registered.has(figure)) return;
+  registered.add(figure);
+  figure.addEventListener('scroll', () => mark(figure), { passive: true });
+  observer.observe(figure);
+  const canvas = figure.querySelector('.canvas');
+  if (canvas !== null) observer.observe(canvas);
+};
+const scan = (root: ParentNode): void => {
+  for (
+    const figure of root.querySelectorAll<HTMLElement>('[data-sequence-figure]')
+  ) register(figure);
+};
+
+scan(document);
+new MutationObserver((records) => {
+  for (const record of records) {
+    for (const node of record.addedNodes) {
+      if (!(node instanceof HTMLElement)) continue;
+      if (node.matches('[data-sequence-figure]')) register(node);
+      scan(node);
+    }
+  }
+}).observe(document.body, { childList: true, subtree: true });
+</script>
+
 <style>
 .cfig.sequence {
   word-break: auto-phrase;
@@ -199,16 +279,61 @@ const slots = sequence.steps.map((step) => {
   container-type: inline-size;
   gap: 0;
   padding-block: var(--space-2);
+  overflow-y: hidden;
+  --fig-end: var(--fig-gutter, 0px);
+  --fig-fade: 1.5rem;
+}
+.cfig.sequence[data-scroll="start"],
+.cfig.sequence[data-scroll="middle"],
+.cfig.sequence[data-scroll="end"] {
+  --fig-end: max(var(--fig-gutter, 0px), 1rem);
+}
+.cfig.sequence[data-scroll="start"] {
+  mask-image: linear-gradient(
+    to right,
+    #000 calc(100% - var(--fig-fade)),
+    transparent
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    #000 calc(100% - var(--fig-fade)),
+    transparent
+  );
+}
+.cfig.sequence[data-scroll="middle"] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fig-fade),
+    #000 calc(100% - var(--fig-fade)),
+    transparent
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fig-fade),
+    #000 calc(100% - var(--fig-fade)),
+    transparent
+  );
+}
+.cfig.sequence[data-scroll="end"] {
+  mask-image: linear-gradient(to right, transparent, #000 var(--fig-fade));
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fig-fade)
+  );
+}
+.cfig.sequence:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }
 .canvas {
   display: flex;
   flex-direction: column;
-  min-width: 0;
-}
-@container (max-width: 30rem) {
-  .canvas {
-    min-width: calc(var(--lanes) * 8rem);
-  }
+  box-sizing: border-box;
+  min-width: calc(var(--lanes) * var(--lane-min) + var(--fig-end));
+  padding-right: var(--fig-end);
 }
 
 .heads {
@@ -226,7 +351,8 @@ const slots = sequence.steps.map((step) => {
   font-size: var(--fig-label);
   line-height: var(--leading-tight);
   text-align: center;
-  overflow-wrap: anywhere;
+  word-break: keep-all;
+  overflow-wrap: normal;
 }
 .head[data-kind="person"] {
   border-radius: var(--radius-xl);
@@ -260,7 +386,7 @@ const slots = sequence.steps.map((step) => {
 .cfig .steps {
   position: relative;
   margin: 0;
-  padding: 0;
+  padding: var(--space-2) 0 var(--space-1);
   list-style: none;
 }
 .cfig .step {
@@ -272,8 +398,13 @@ const slots = sequence.steps.map((step) => {
   margin-top: 0;
 }
 
+.cfig .step[data-step="message"],
+.cfig .step[data-step="note"] {
+  padding-top: var(--space-2);
+}
 .label {
   position: relative;
+  padding-bottom: var(--space-2);
   left: calc(max(0.02, var(--min) - 1) * 100% / var(--lanes));
   width: calc(
     (
@@ -394,6 +525,9 @@ const slots = sequence.steps.map((step) => {
   align-items: center;
   min-height: 1.25rem;
 }
+.cfig .step[data-step="divider"] {
+  padding-block: var(--space-2);
+}
 .divider-line {
   position: absolute;
   top: 50%;
@@ -420,15 +554,16 @@ const slots = sequence.steps.map((step) => {
   pointer-events: none;
 }
 .cfig .step[data-frame-start] {
-  padding-top: 1.25rem;
+  padding-top: calc(1.25rem + var(--space-2) * 2);
 }
 .step[data-frame-start]::before {
+  top: var(--space-2);
   border-top: 1px solid var(--role-accent-strong);
   border-top-left-radius: var(--radius-md);
   border-top-right-radius: var(--radius-md);
 }
 .cfig .step[data-frame-end] {
-  padding-bottom: var(--space-1);
+  padding-bottom: var(--space-2);
 }
 .step[data-frame-end]::before {
   border-bottom: 1px solid var(--role-accent-strong);
@@ -437,7 +572,7 @@ const slots = sequence.steps.map((step) => {
 }
 .frame-tab {
   position: absolute;
-  top: 0;
+  top: var(--space-2);
   left: 0;
   border-top-left-radius: var(--radius-md);
   border-bottom-right-radius: var(--radius-md);

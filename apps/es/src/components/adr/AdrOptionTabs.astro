@@ -25,7 +25,13 @@ const keyOf = (option: AdrOption, index: number): string =>
   option.id ?? String(index);
 ---
 
-<div class="option-tabs" data-option-tabs>
+<div
+  class="option-tabs"
+  data-option-tabs
+  data-figure={options.some((option) => option.sequence !== undefined)
+  ? ''
+  : undefined}
+>
   <div
     class="option-tablist opt-list"
     role="tablist"
@@ -93,7 +99,13 @@ const keyOf = (option: AdrOption, index: number): string =>
   word-break: auto-phrase;
 }
 @container (min-width: 45rem) {
-  .option-tabs {
+  .option-tabs:not([data-figure]) {
+    grid-template-columns: minmax(11rem, 13rem) minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+}
+@container (min-width: 49rem) {
+  .option-tabs[data-figure] {
     grid-template-columns: minmax(11rem, 13rem) minmax(0, 1fr);
     gap: var(--space-5);
   }
