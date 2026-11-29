@@ -3,7 +3,7 @@ title: "TypeScriptの型推論結果で書くQuineのようなもの"
 ogTitle: "TypeScriptの\n型推論結果で書く\nQuineのようなもの"
 date: "2026-11-30T00:15:00+09:00"
 slug: "posts/2026/11/30/type-level-quine"
-description: "評価すると自分自身のソースコードと同じ文字列リテラル型になる、317バイトのTypeScriptの型を紹介します。データを2回使用する構成と、二重引用符の扱い、template literal typeの推論で文字列が分割される位置を説明します。"
+description: "評価すると自分自身のソースコードと同じ文字列リテラル型になる、317バイトのTypeScriptの型を紹介します。Quineの一般的な構成であるデータ部とロジック部から始めて、二重引用符の扱いと、template literal typeの推論で文字列が分割される位置を説明します。"
 themes: ["typescript"]
 private: false
 ---
@@ -15,6 +15,23 @@ import quine from './2026-11-30-type-level-quine.quine.ts.txt?raw';
 YAPC::Tokyoの懇親会でお話しした方に「Quineは何が面白いのか？」と尋ねたところ、「アートに近い」という回答を得ました。当初はあまり理解できませんでしたが、A→B→C→…→Aのように循環するQuineの話を伺い、確かにそれは格好良いと感じました。実例として、Rubyから始まって128の言語を一周し、元のRubyのコードに戻る[Quine Relay](https://github.com/mame/quine-relay)があります。
 
 私はQuineを書いたことはありませんが、先行事例が意外に少なそうな、型推論結果のQuineに取り組みたいと考えました。[型推論だけでWASMランタイムを実装できる](https://github.com/MichiganTypeScript/typescript-types-only-wasm-runtime)のですから、TypeScriptの強力な型推論があれば実現できるだろうと見込んでいました。
+
+## Quineの一般的な形
+
+Quineは、入力を受け取らず、自分自身のソースコードだけを出力するプログラムです（[Quine (computing) - Wikipedia](https://en.wikipedia.org/wiki/Quine_(computing))）。自分自身のソースファイルを読み込んで出力するプログラムは、Quineとは見なされません。
+
+多くのQuineは、データ部とロジック部の2つで構成されます。データ部は、プログラム全体のソースコードを文字列として保持します。ただし、データ部が自分自身を含むことはできないため、データ部が入る位置は記号に置き換えておきます。ロジック部は、その記号をデータ部自身の表記に置き換えて出力します。
+
+次のJavaScriptのプログラムは、この構成のQuineです。1行目がデータ部で、2行目がロジック部です。
+
+```js
+const data = "const data = @;\nconsole.log(data.replace('@', JSON.stringify(data)));";
+console.log(data.replace('@', JSON.stringify(data)));
+```
+
+ロジック部は、`data` を2回使用します。1回目は、出力するソースコードの本体としての使用です。2回目は、`@` の位置に挿入する、引用符で囲んだ文字列としての使用です。`JSON.stringify` が、文字列を二重引用符で囲み、改行を `\n` という表記に変換します。
+
+なお、`data` の中には `@` が2回現れます。データ部が入る位置を示す記号と、ロジック部の `'@'` です。文字列を指定した `replace` は最初の1つだけを置き換えるため、データ部が入る位置だけが置き換わります。
 
 ## 作成したコード
 
@@ -28,7 +45,7 @@ type Q=['"',"type Q=['#',@] extends [infer D extends string,infer S extends stri
 
 ## 仕組み
 
-template literal typeと `infer` については、記事の最後で補足します。
+このコードも、データ部とロジック部で構成されています。先頭のタプルがデータ部で、タプルの直後の `extends` より後ろがロジック部です。template literal typeと `infer` については、記事の最後で補足します。
 
 先頭のタプルには、文字列が2つ含まれています。前の要素は、二重引用符1文字です。後ろの要素は、プログラム全体を文字列にして、2か所を記号に置き換えたものです。`@` はこの文字列自身を挿入する位置を、`#` は二重引用符を挿入する位置を示します。
 
@@ -38,9 +55,9 @@ template literal typeと `infer` については、記事の最後で補足し�
 
 <QuineWalkthrough client:visible code={quine} />
 
-二重引用符を `D` として分離しているのは、`S` の中に `\"` と記述すると、評価結果では `\` が失われ、ソースコードと一致しなくなるためです。一方、`'` と `` ` `` は、二重引用符で囲んだ文字列の中にそのまま記述できます。
+JavaScriptの例では、`JSON.stringify` がデータ部を引用符付きの表記に変換していました。TypeScriptの型には、これに相当する機能がありません。`S` の中に `\"` と記述すると、評価結果では `\` が失われ、ソースコードと一致しなくなります。そこで、二重引用符を `D` として分離し、連結の際に `S` の前後へ挿入しています。一方、`'` と `` ` `` は、二重引用符で囲んだ文字列の中にそのまま記述できます。
 
-ところで、`S` を分割するパターンも `S` に含まれるため、`#` と `@` は `S` の中に2回ずつ現れます。template literal typeの推論は、左から順に、区切りが最初に現れる位置で文字列を分割します（[実装時のPull Request](https://github.com/microsoft/TypeScript/pull/40336)に説明があります）。そのため、後方にあるパターン中の `#` と `@` ではなく、前方にある記号の位置で分割されます。
+また、JavaScriptの例と同じく、`S` を分割するパターンも `S` に含まれるため、`#` と `@` は `S` の中に2回ずつ現れます。template literal typeの推論は、左から順に、区切りが最初に現れる位置で文字列を分割します（[実装時のPull Request](https://github.com/microsoft/TypeScript/pull/40336)に説明があります）。そのため、後方にあるパターン中の `#` と `@` ではなく、前方にある記号の位置で分割されます。
 
 ## 検証
 
