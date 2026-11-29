@@ -1,0 +1,2 @@
+const data = "\nconsole.log('const data = ' + JSON.stringify(data) + ';' + data);";
+console.log('const data = ' + JSON.stringify(data) + ';' + data);

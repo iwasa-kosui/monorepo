@@ -14,3 +14,7 @@ trim_trailing_whitespace = false
 [Makefile]
 indent_style = tab
 indent_size = 8
+
+# 末尾に改行を足すと自分自身と一致しなくなるファイル
+[*.{quine.ts,relay.js}.txt]
+insert_final_newline = false

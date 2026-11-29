@@ -1,0 +1,122 @@
+---
+title: "TypeScriptの型推論結果で書くQuineのようなもの"
+ogTitle: "TypeScriptの\n型推論結果で書く\nQuineのようなもの"
+date: "2026-11-30T00:15:00+09:00"
+slug: "posts/2026/11/30/type-level-quine"
+description: "評価すると自分自身のソースコードと同じ文字列リテラル型になる、168バイトのTypeScriptの型を紹介します。型を評価するとJavaScriptになり、それを実行すると元に戻る、循環するQuineも作成しました。"
+themes: ["typescript"]
+private: false
+---
+
+import { PartsCode } from '../../components/TypeLevelQuine/PartsCode';
+import { QuineWalkthrough } from '../../components/TypeLevelQuine/QuineWalkthrough';
+import { RelayFigure } from '../../components/TypeLevelQuine/RelayFigure';
+import { RelayPlayground } from '../../components/TypeLevelQuine/RelayPlayground';
+import { jsQuineSegments, typeQuineSegments } from '../../components/TypeLevelQuine/segments';
+import { TypeTestWorkbench } from '../../components/TypePlayground/TypeTestWorkbench';
+import YouTubeEmbed from '../../components/YouTubeEmbed.astro';
+import jsQuine from './2026-11-30-type-level-quine.quine.js.txt?raw';
+import quine from './2026-11-30-type-level-quine.quine.ts.txt?raw';
+import relayJs from './2026-11-30-type-level-quine.relay.js.txt?raw';
+import relayTs from './2026-11-30-type-level-quine.relay.ts.txt?raw';
+
+export const relayStages = [
+  {
+    label: 'TypeScriptの型',
+    description: 'conditional typeと infer で、タプルの要素を取得します。評価結果が、2 のプログラムになります。',
+    action: '評価',
+    code: relayTs,
+  },
+  {
+    label: 'JavaScript',
+    description: '分割代入で、配列の要素を取得します。実行すると、1 のソースコードを出力します。',
+    action: '実行',
+    code: relayJs,
+  },
+];
+
+YAPC::Tokyoの懇親会でお話しした方に「Quineは何が面白いのか？」と尋ねたところ、「アートに近い」という回答を得ました。当初はあまり理解できませんでしたが、A→B→C→…→Aのように循環するQuineの話を伺い、確かにそれは格好良いと感じました。実例として、Rubyから始まって128の言語を一周し、元のRubyのコードに戻る[Quine Relay](https://github.com/mame/quine-relay)があります。
+
+私はQuineを書いたことはありませんが、先行事例が意外に少なそうな、型推論結果のQuineに取り組みたいと考えました。[型推論だけでWASMランタイムを実装できる](https://github.com/MichiganTypeScript/typescript-types-only-wasm-runtime)のですから、TypeScriptの強力な型推論があれば実現できるだろうと見込んでいました。このランタイムを使用して、TypeScriptの型だけでDoomを動かした動画が公開されています。
+
+<YouTubeEmbed id="0mCsluv5FXA" title="TypeScript types can run DOOM" />
+
+## Quineの基本形
+
+> **参考文献**: yoshi389111さん「[\[JavaScript\] Quine入門](https://qiita.com/yoshi389111/items/c263512e523deadc01d0)」（Qiita）。この節の基本形の説明と、「ロジック部」「データ部」という用語は、この記事に基づいています。
+
+Quineは、入力を受け取らず、自分自身のソースコードだけを出力するプログラムです。
+
+基本形の一つは、プログラムをロジック部とデータ部で構成し、データ部がロジック部と同じ内容を文字列として保持する形です。ロジック部は、データ部の文字列を2回出力します。1回目は文字列リテラルの表記として、2回目はロジック部そのものとして出力します。
+
+次のJavaScriptのプログラムは、この形のQuineです。
+
+<PartsCode segments={jsQuineSegments(jsQuine)} title="quine.js" />
+
+文字列リテラルの表記への変換は、`JSON.stringify` が行っています。
+
+## 作成したコード
+
+Claude Codeに依頼して作成したコードが、次の1行です。168バイトです。
+
+```ts
+type Q=['"',"] extends [`${infer D}`,`${infer S}`]?`type Q=['${D}',${D}${S}${D}${S}`:never"] extends [`${infer D}`,`${infer S}`]?`type Q=['${D}',${D}${S}${D}${S}`:never
+```
+
+`Q` を評価すると、このファイルのソースコードと同じ文字列リテラル型になります。標準出力へ何かを出力するわけではないため、Quineのようなもの、と呼ぶことにします。
+
+## 仕組み
+
+このコードも、データ部とロジック部で構成されています。
+
+<PartsCode segments={typeQuineSegments(quine)} title="quine.ts" />
+
+データ部は、二重引用符1文字と、自身より後ろの部分を文字列にしたものです。ロジック部は、この2つを `D` と `S` として取得し、`type Q=['`、`D`、`',`、`D`、`S`、`D`、`S` の順に連結します。基本形と同じく、`S` を2回使用します。
+
+<QuineWalkthrough client:visible code={quine} />
+
+TypeScriptの型には、`JSON.stringify` に相当する機能がありません。そこで、二重引用符を `D` として分離し、`S` の前後へ挿入しています。
+
+## 検証
+
+`Q` がソースコードと一致することを、vitestの型のテストで検証します。`quine.ts` を編集すると、テストが再実行されます。
+
+<TypeTestWorkbench client:visible code={quine} />
+
+TypeScript 5.9.3と7.0.2でも、評価結果がソースコードと一致することを確認しました。
+
+## 循環するQuine
+
+冒頭で触れたQuine Relayは、複数の言語を経由して元のコードに戻ります。同じことを、TypeScriptの型とJavaScriptの2つで行いました。型 `Q` を評価すると、JavaScriptのプログラムになります。そのプログラムを実行すると、元のTypeScriptのソースコードが出力されます。
+
+<RelayFigure title="型と値を往復する2つのプログラム" stages={relayStages} />
+
+2つのプログラムは、同じデータを保持しています。`S1` はTypeScriptのロジック部を、`S2` はJavaScriptのロジック部を文字列にしたものです。どちらも、自分のロジック部で相手のプログラムを組み立てます。
+
+型のQuineは、標準出力へ何も出力しないため、Quineのようなものと呼びました。この2つのプログラムは、型の評価結果を実行すると、ソースコードが標準出力へ出力されます。
+
+次のプレイグラウンドで「結果をソースコードにする」を2回押すと、最初のソースコードに戻ります。
+
+<RelayPlayground client:visible typescript={relayTs} javascript={relayJs} />
+
+## 補足: template literal typeと `infer`
+
+template literal typeは、文字列リテラル型を組み合わせて、新しい文字列リテラル型を作る機能です（[TypeScript 4.1](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-1.html#template-literal-types)）。
+
+```ts
+type Greeting = `Hello, ${"World"}`; // "Hello, World"
+```
+
+`infer` は、conditional typeの照合で、当てはまった型を型変数として取得するキーワードです（[Inferring Within Conditional Types](https://www.typescriptlang.org/docs/handbook/2/conditional-types.html#inferring-within-conditional-types)）。
+
+```ts
+type Head<T> = T extends [infer H, ...unknown[]] ? H : never;
+type First = Head<[1, 2, 3]>; // 1
+```
+
+`infer` は、template literal typeの中にも記述できます。Quineのロジック部は、この形でタプルの要素を取得しています。
+
+```ts
+type Wrap<T> = T extends [`${infer D}`] ? `<${D}>` : never;
+type W = Wrap<["x"]>; // "<x>"
+```
