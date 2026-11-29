@@ -1,2 +1,2 @@
-const data = "const data = @;\nconsole.log(data.replace('@', JSON.stringify(data)));";
-console.log(data.replace('@', JSON.stringify(data)));
+const data = "\nconsole.log('const data = ' + JSON.stringify(data) + ';' + data);";
+console.log('const data = ' + JSON.stringify(data) + ';' + data);
