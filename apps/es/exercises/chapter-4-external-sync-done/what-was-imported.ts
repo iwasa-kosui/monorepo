@@ -16,4 +16,7 @@ importExternalCancellation(db, {
   reason: '来院前に回復したため',
 });
 
+reserveVisit(db, { visitId: 'visit-4', petName: 'モモ' });
+importExternalCancellation(db, { visitId: 'visit-4', operatedAt: '11月20日の朝', reason: '予定が変わったため' });
+
 console.table(findImportRecords(db));

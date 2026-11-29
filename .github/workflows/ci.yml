@@ -348,6 +348,10 @@ jobs:
           node-version: ${{ matrix.node-version }}
           check-latest: true
 
+      - name: Install exercise dependencies
+        working-directory: apps/es/exercises
+        run: npm ci
+
       - name: Check RED and GREEN of each snapshot
         run: node apps/es/scripts/check-exercises.ts
 

@@ -128,7 +128,10 @@ const keyOf = (option: AdrOption, index: number): string =>
 .opt-flag[data-badge="adopted"] {
   display: inline-block;
 }
-:global(.panel[data-choice="pending"]) .opt-flag[data-badge="adopted"] {
+:global(.panel[data-choice="pending"]) .opt-flag[data-badge="adopted"],
+:global(.panel[data-choice="confirmed"])
+  .option-tab:not([data-chosen])
+  .opt-flag[data-badge="adopted"] {
   display: none;
 }
 .option-tab[data-requested] .opt-flag[data-badge="requested"],

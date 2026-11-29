@@ -43,17 +43,19 @@ const summaryTableSql = `SELECT
 FROM daily_cancellation_counts AS c;`;
 
 const externalSyncSql = `SELECT
-  received.target_id AS visit_id,
-  received.event_at AS received_at,
-  received.payload ->> '$.operatedAt' AS operated_at,
-  received.payload ->> '$.reason' AS cancel_reason,
+  created.payload ->> '$.visitId' AS visit_id,
+  created.event_at AS received_at,
+  created.payload ->> '$.operatedAt' AS operated_at,
+  created.payload ->> '$.reason' AS cancel_reason,
   outcome.event_name AS result,
-  CASE WHEN outcome.event_name = 'ExternalCancellationRejected' THEN outcome.payload ->> '$.reason' END AS rejected_reason
-FROM business_events AS received
+  outcome.payload ->> '$.reason' AS rejected_reason
+FROM business_events AS created
 JOIN business_events AS outcome
-  ON outcome.payload ->> '$.receivedEventId' = received.event_id
-WHERE received.event_name = 'ExternalCancellationReceived'
-ORDER BY received.event_id;`;
+  ON outcome.target_type = 'ImportRequest'
+  AND outcome.target_id = created.target_id
+  AND outcome.event_name IN ('ImportRequestApplied', 'ImportRequestRejected')
+WHERE created.event_name = 'ImportRequestCreated'
+ORDER BY created.event_id;`;
 
 const auditLogSql = `SELECT
   a.id AS audit_log_id,
@@ -255,7 +257,7 @@ const migrationAdr: AdrPage = {
   number: 3,
   pull: 4,
   subject: '業務イベントを導入する前のデータを、どう扱うか',
-  decided: '業務イベントを導入する前のデータを、移行用のイベントとして取り込む',
+  decided: { 'import-as-migrated': '業務イベントを導入する前のデータを、移行用のイベントとして取り込む' },
   file: 'docs/adr/3-existing-data.md',
   session: '導入する前のデータの ADR',
   request: '業務イベントを導入する前のデータをどう扱うかを決めたいです。ADR の叩き台を作ってください。',
@@ -297,7 +299,10 @@ const externalSyncAdr: AdrPage = {
   number: 4,
   pull: 5,
   subject: '予約サイトから届いたキャンセルを、どう記録するか',
-  decided: '予約サイトから届いた事実と、取り込み結果を分けて記録する',
+  decided: {
+    'received-and-result': '予約サイトから届いた事実と、取り込み結果を分けて記録する',
+    'import-request': '予約サイトから届いた内容を、「取り込み依頼作成」イベントとして記録する',
+  },
   file: 'docs/adr/4-external-cancellation.md',
   session: '予約サイトのキャンセルの ADR',
   request: '予約サイトから届いたキャンセルをどう記録するかを決めたいです。ADR の叩き台を作ってください。',
@@ -338,7 +343,7 @@ const auditLogAdr: AdrPage = {
   number: 5,
   pull: 6,
   subject: '監査ログと業務イベントの役割を、どう分けるか',
-  decided: '監査ログで足りる領域と、業務イベントで残す領域を分ける',
+  decided: { 'split-then-generate': '監査ログで足りる領域と、業務イベントで残す領域を分ける' },
   file: 'docs/adr/5-audit-log-and-events.md',
   session: '監査ログの ADR',
   request: '監査ログと業務イベントの役割をどう分けるかを決めたいです。ADR の叩き台を作ってください。',

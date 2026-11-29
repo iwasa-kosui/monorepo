@@ -90,8 +90,13 @@ export const scenarioProblems = (scenario: WorkspaceScenario): string[] => {
     if (step.kind === 'tool') checkTab(step.open, `agent.steps[${index}]`);
   });
   const decision = scenario.agent?.decision;
-  if (decision !== undefined && !decision.options.some((option) => option.id === decision.adopted)) {
-    problems.push(`agent.decision の adopted ${decision.adopted} が options にありません`);
+  if (decision !== undefined) {
+    if (decision.adopted.length === 0) problems.push('agent.decision の adopted が空です');
+    for (const adopted of decision.adopted) {
+      if (!decision.options.some((option) => option.id === adopted)) {
+        problems.push(`agent.decision の adopted ${adopted} が options にありません`);
+      }
+    }
   }
 
   return problems;

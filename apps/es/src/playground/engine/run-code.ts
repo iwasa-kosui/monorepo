@@ -1,4 +1,5 @@
 import type { Database, SqlJsStatic } from 'sql.js';
+import * as zodMini from 'zod/mini';
 
 import { assert } from './assert.ts';
 import { createConsole } from './console.ts';
@@ -25,6 +26,7 @@ const createShims = (
   'node:assert/strict': assert,
   assert,
   'assert/strict': assert,
+  'zod/mini': zodMini,
 });
 
 export const runCode = async (options: {

@@ -181,7 +181,7 @@ export type PrReviewConfig = {
   readonly file: string;
   readonly author: string;
   readonly reviewer: string;
-  readonly documentTitle: string;
+  readonly documentTitles: Readonly<Record<string, string>>;
   readonly pendingTitle: string;
   readonly draftLabel: string;
   readonly description: string;
@@ -372,7 +372,7 @@ export type AgentDecision = {
   readonly question: AgentQuestion;
   readonly choose: string;
   readonly options: readonly AgentOption[];
-  readonly adopted: string;
+  readonly adopted: readonly string[];
   readonly first: AgentReply;
   readonly again: AgentReply;
   readonly changesRequested: string;

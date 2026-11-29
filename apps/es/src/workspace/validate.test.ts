@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { chapter4ExternalSyncAdr } from '../components/chapters/chapter-4';
 import { incidentScenario } from '../components/intro/incident-scenario';
 import type { WorkspaceScenario } from './scenario';
 import { assertScenario, scenarioProblems } from './validate';
@@ -28,6 +29,21 @@ describe('筋書きの検査', () => {
     expect(problems.join('\n')).toContain('ボタン reply');
     expect(problems.join('\n')).toContain('at と when のどちらか一方');
     expect(() => assertScenario(broken)).toThrow('問題があります');
+  });
+
+  it('採用案が 2 つある ADR の筋書きには問題がなく、案に無い採用案と、空の採用案を見つける', () => {
+    const { agent } = chapter4ExternalSyncAdr;
+    if (agent?.decision === undefined) throw new Error('対話の設定がありません');
+    expect(agent.decision.adopted).toHaveLength(2);
+    expect(scenarioProblems(chapter4ExternalSyncAdr)).toEqual([]);
+    const withAdopted = (adopted: readonly string[]): WorkspaceScenario => ({
+      ...chapter4ExternalSyncAdr,
+      agent: { ...agent, decision: { ...agent.decision, adopted } },
+    });
+    expect(scenarioProblems(withAdopted(['received-and-result', 'nowhere'])).join('\n')).toContain(
+      'adopted nowhere が options にありません',
+    );
+    expect(scenarioProblems(withAdopted([])).join('\n')).toContain('adopted が空です');
   });
 
   it('chat.channels に無いチャンネルを指す発言を見つける', () => {

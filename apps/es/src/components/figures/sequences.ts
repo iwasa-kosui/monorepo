@@ -154,6 +154,40 @@ export const externalCancelDecisionSequence: Sequence = {
   frame: { label: '同じトランザクション', from: 1, to: 7 },
 };
 
+export const externalImportRequestDecisionSequence: Sequence = {
+  id: 'external-import-request-decision',
+  label:
+    '予約サイトから届いた内容を、検証する前に取り込み依頼の業務イベントとして記録し、別のトランザクションで検証して、取り込み結果を記録する図',
+  lanes: externalCancelDecisionSequence.lanes,
+  steps: [
+    { type: 'message', from: 'site', to: 'app', text: 'キャンセルを送信', style: 'call' },
+    {
+      type: 'message',
+      from: 'app',
+      to: 'events',
+      text: '`ImportRequestCreated`（届いたままの内容）',
+      style: 'call',
+      callout: { tone: 'ok', label: '届いた事実', text: '検証できなくても、届いたことが残る' },
+    },
+    { type: 'note', lane: 'events', text: '対象は、来院ではなく、取り込み依頼' },
+    { type: 'note', lane: 'app', text: '届いた内容を検証する' },
+    { type: 'divider', text: 'キャンセルできた場合' },
+    { type: 'message', from: 'app', to: 'visits', text: 'キャンセル済みに更新', style: 'call' },
+    { type: 'message', from: 'app', to: 'events', text: '`VisitCancelled`', style: 'call' },
+    { type: 'message', from: 'app', to: 'events', text: '`ImportRequestApplied`', style: 'call' },
+    { type: 'divider', text: '検証に失敗した場合、キャンセルできなかった場合' },
+    {
+      type: 'message',
+      from: 'app',
+      to: 'events',
+      text: '`ImportRequestRejected`（理由）',
+      style: 'call',
+    },
+    { type: 'note', lane: 'visits', text: '状態は変えない' },
+  ],
+  frame: { label: '別のトランザクション', from: 3, to: 10 },
+};
+
 export const auditReasonSequence: Sequence = {
   id: 'audit-reason',
   label: '監査ログに残っている変更の理由を、回答できない流れの図',
@@ -471,23 +505,10 @@ export const externalResultOnlySequence: Sequence = {
 };
 
 export const externalImportRequestSequence: Sequence = {
+  ...externalImportRequestDecisionSequence,
   id: 'external-import-request',
-  label:
-    '予約サイトから届いた内容を、パースする前に「取り込み依頼作成」イベントとして記録し、パースできた場合に来院へ取り込む図',
-  lanes: externalCancelDecisionSequence.lanes,
-  steps: [
-    { type: 'message', from: 'site', to: 'app', text: 'キャンセルを送信', style: 'call' },
-    {
-      type: 'message',
-      from: 'app',
-      to: 'events',
-      text: '「取り込み依頼作成」（届いたままの内容）',
-      style: 'call',
-    },
-    { type: 'note', lane: 'events', text: '対象は、来院ではなく、取り込み依頼' },
-    { type: 'divider', text: '届いた内容をパースできた場合' },
-    { type: 'message', from: 'app', to: 'visits', text: '来院を特定して、キャンセルを取り込む', style: 'call' },
-  ],
+  steps: withoutCallouts(externalImportRequestDecisionSequence.steps),
+  frame: { label: 'トランザクション', from: 3, to: 10 },
 };
 
 const auditLanes: readonly Lane[] = [

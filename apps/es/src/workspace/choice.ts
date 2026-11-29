@@ -15,6 +15,7 @@ export type ReviewView = {
   readonly requested: readonly string[];
   readonly proposed: string | null;
   readonly approved: boolean;
+  readonly adopted: string | null;
 };
 
 export type ChosenDetail = {
@@ -48,15 +49,16 @@ export const requested = (decision: Decision, option: string): Decision =>
     ? { stage: 'reviewing', submitted: [...decision.submitted, option] }
     : decision;
 
-export const reviewed = (decision: Decision, adopted: string): Decision =>
+export const reviewed = (decision: Decision, adopted: readonly string[]): Decision =>
   decision.stage === 'reviewing'
-    ? { ...decision, stage: decision.submitted.at(-1) === adopted ? 'approved' : 'speaking' }
+    ? { ...decision, stage: adopted.includes(decision.submitted.at(-1) ?? '') ? 'approved' : 'speaking' }
     : decision;
 
-export const reviewViewOf = (decision: Decision, adopted: string): ReviewView => {
+export const reviewViewOf = (decision: Decision): ReviewView => {
   const waiting = decision.stage === 'reviewing';
   const approved = decision.stage === 'approved';
   const reviewedOptions = waiting ? decision.submitted.slice(0, -1) : decision.submitted;
+  const proposed = decision.submitted.at(-1) ?? null;
   return {
     state: waiting
       ? 'requested'
@@ -66,14 +68,12 @@ export const reviewViewOf = (decision: Decision, adopted: string): ReviewView =>
       ? 'none'
       : 'changes-requested',
     reviewed: reviewedOptions,
-    requested: reviewedOptions.filter((option) => option !== adopted),
-    proposed: decision.submitted.at(-1) ?? null,
+    requested: approved ? reviewedOptions.slice(0, -1) : reviewedOptions,
+    proposed,
     approved,
+    adopted: approved ? proposed : null,
   };
 };
-
-export const shownOption = (decision: Decision, adopted: string): string | null =>
-  decision.stage === 'approved' ? adopted : decision.submitted.at(-1) ?? null;
 
 export const inputOpen = (decision: Decision): boolean => decision.stage === 'idle';
 
@@ -115,5 +115,5 @@ export const firstChoosable = (ids: readonly string[], submitted: readonly strin
 
 export const chosenDetail = (chosen: string): ChosenDetail => ({ key: chosen });
 
-export const documentTitleOf = (review: PrReviewConfig, approved: boolean): string =>
-  approved ? review.documentTitle : review.pendingTitle;
+export const documentTitleOf = (review: PrReviewConfig, adopted: string | null): string =>
+  adopted === null ? review.pendingTitle : review.documentTitles[adopted] ?? review.pendingTitle;

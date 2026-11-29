@@ -171,25 +171,29 @@ export const externalSyncOptions: readonly ChoosableOption[] = [
     id: 'received-and-result',
     name: '届いた事実と取り込み結果を分けて記録する',
     adopted: true,
-    marks: ['○', '○', '○'],
-    merit: '反映できなかったキャンセルも追え、業務のルールを変えた後に取り込み結果を計算し直せます。',
-    demerit: '届いたキャンセル1件につき、行が2行増えます。',
+    marks: ['△', '○', '○'],
+    merit:
+      '診察が終わった来院に届いたキャンセルを理由と一緒に追え、業務のルールを変えた後に取り込み結果を計算し直せます。',
+    demerit:
+      '来院が見つからない場合や、届いた内容を検証できなかった場合は届いた事実が残らず、届いたキャンセル1件につき行が2行増えます。',
     sequence: externalReceivedAndResultSequence,
   },
   {
     id: 'result-only',
     name: '取り込み結果だけを記録する',
-    marks: ['○', '×', '○'],
+    marks: ['△', '×', '○'],
     merit: '届いたキャンセル1件につき1行で済みます。',
-    demerit: '届いた内容が残らないため、業務のルールを変えた後に取り込み結果を計算し直せません。',
+    demerit:
+      '届いた内容が残らないため、業務のルールを変えた後に取り込み結果を計算し直せず、来院が見つからない場合や検証できなかった場合は、届いたことも残りません。',
     sequence: externalResultOnlySequence,
   },
   {
     id: 'import-request',
     name: '「取り込み依頼作成」イベントとして記録する',
+    adopted: true,
     marks: ['○', '○', '×'],
-    merit: '届いた内容をパースできなかった場合も、届いたことを残せます。',
-    demerit: '予約システムが扱うエンティティに、取り込み依頼が増えます。',
+    merit: '届いた内容を検証できなかった場合や、来院が見つからない場合も、届いたことと理由を残せます。',
+    demerit: '予約システムが扱うエンティティに取り込み依頼が増え、届いたキャンセル1件につき行が2行か3行増えます。',
     sequence: externalImportRequestSequence,
   },
 ];

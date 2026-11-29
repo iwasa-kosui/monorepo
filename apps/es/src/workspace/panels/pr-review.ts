@@ -14,8 +14,8 @@ export type PrReviewHooks = {
 
 export const mountPrReview = (host: PanelHost<'pr'>, review: PrReviewConfig, hooks: PrReviewHooks): void => {
   const { panel, root } = host;
-  const adopted = host.scenario.agent?.decision?.adopted;
-  const names = new Map(host.scenario.agent?.decision?.options.map((option) => [option.id, plainName(option.name)]));
+  const options = host.scenario.agent?.decision?.options;
+  const names = new Map(options?.map((option) => [option.id, plainName(option.name)]));
   const optionsRoot = must<HTMLElement>(panel, '[data-option-tabs]');
   const tabs = mountOptionTabs(optionsRoot);
   const optionTabs = [...optionsRoot.querySelectorAll<HTMLElement>('[role="tab"][data-option-tab]')];
@@ -24,8 +24,9 @@ export const mountPrReview = (host: PanelHost<'pr'>, review: PrReviewConfig, hoo
   const timeline = must<HTMLElement>(panel, '[data-pr-timeline]');
   const reviewerState = must<HTMLElement>(panel, '[data-pr-reviewer-state]');
   const documentTitle = must<HTMLElement>(panel, '[data-pr-doc-title]');
-  if (adopted === undefined || optionTabs.length === 0) {
-    throw new Error('案の一覧に、案の識別子か、採用された案がありません');
+  const adoptedOnly = [...panel.querySelectorAll<HTMLElement>('[data-adopted]')];
+  if (options === undefined || optionTabs.length === 0) {
+    throw new Error('案の一覧に、案の識別子か、エージェントの案がありません');
   }
 
   const store = decisionStoreOf(root);
@@ -58,7 +59,7 @@ export const mountPrReview = (host: PanelHost<'pr'>, review: PrReviewConfig, hoo
 
   const render = (): void => {
     const decision = store.get();
-    const view = reviewViewOf(decision, adopted);
+    const view = reviewViewOf(decision);
     panel.dataset['choice'] = view.approved ? 'confirmed' : 'pending';
     draft.hidden = view.approved;
     description.textContent = fillName(review.description, nameOf(view.proposed));
@@ -69,13 +70,14 @@ export const mountPrReview = (host: PanelHost<'pr'>, review: PrReviewConfig, hoo
       optionTab.toggleAttribute('data-requested', view.requested.includes(id));
       optionTab.toggleAttribute('data-chosen', id === view.proposed);
     }
-    const shown = view.approved ? adopted : view.proposed;
+    for (const node of adoptedOnly) node.hidden = node.dataset['adopted'] !== view.adopted;
+    const shown = view.proposed;
     if (shown !== null && shown !== selected) {
       selected = shown;
       tabs.select(shown);
     }
-    documentTitle.textContent = documentTitleOf(review, view.approved);
-    const events = prEventsOf(decision, adopted);
+    documentTitle.textContent = documentTitleOf(review, view.adopted);
+    const events = prEventsOf(decision);
     const added = events.slice(rendered);
     rendered = events.length;
     const start = timeline.children.length;

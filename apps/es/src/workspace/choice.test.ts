@@ -23,11 +23,12 @@ import {
   reviewed,
   reviewLabels,
   reviewViewOf,
-  shownOption,
 } from './choice';
 import type { AgentDecision, AgentOption, PrReviewConfig } from './scenario';
 
 const adopted = 'append-in-update';
+const alsoAdopted = 'rebuild-system';
+const adoptedOptions = [adopted, alsoAdopted];
 
 const sequence = { id: 's', label: 'l', lanes: [], steps: [] };
 const option = (id: string, name: string): AgentOption => ({ id, name, merit: 'm', demerit: 'd', sequence });
@@ -37,7 +38,7 @@ const decision: AgentDecision = {
   question: { first: 'どの案にしますか？', again: '別の案を選んでください。どの案にしますか？' },
   choose: 'この案にする',
   options: [option(adopted, '更新処理の中で追記する'), option('add-visits-column', '`visits` に列を追加する')],
-  adopted,
+  adopted: adoptedOptions,
   first: {
     tools: [{ name: 'Edit', target: 'docs/adr/x.md' }, { name: 'Bash', target: 'gh pr create' }],
     text: '「{name}」を決定として ADR に書き、プルリクエストを作成しました。',
@@ -51,7 +52,7 @@ const decision: AgentDecision = {
 };
 
 const choosing: Decision = { stage: 'choosing', submitted: [] };
-const afterFirst = (option: string): Decision => reviewed(requested(choose(choosing, option), option), adopted);
+const afterFirst = (option: string): Decision => reviewed(requested(choose(choosing, option), option), adoptedOptions);
 
 describe('状態の遷移', () => {
   it('開始前から、送信で発言中になり、案を示し終えると案の選択待ちになる', () => {
@@ -82,13 +83,22 @@ describe('状態の遷移', () => {
     const again = presented(afterFirst('db-feature'));
     const second = requested(choose(again, 'write-to-log'), 'write-to-log');
     expect(second.submitted).toEqual(['db-feature', 'write-to-log']);
-    const third = reviewed(requested(choose(presented(reviewed(second, adopted)), adopted), adopted), adopted);
+    const third = reviewed(
+      requested(choose(presented(reviewed(second, adoptedOptions)), adopted), adopted),
+      adoptedOptions,
+    );
     expect(third).toEqual({ stage: 'approved', submitted: ['db-feature', 'write-to-log', adopted] });
+  });
+
+  it('採用案が 2 つあるときは、どちらの案のレビューでも Approved になる', () => {
+    for (const option of adoptedOptions) {
+      expect(afterFirst(option), option).toEqual({ stage: 'approved', submitted: [option] });
+    }
   });
 
   it('対応する段階でない呼び出しは、状態を変えない', () => {
     expect(presented(choosing)).toBe(choosing);
-    expect(reviewed(choosing, adopted)).toBe(choosing);
+    expect(reviewed(choosing, adoptedOptions)).toBe(choosing);
     expect(requested(choosing, 'db-feature')).toBe(choosing);
     expect(choose(initialDecision, 'db-feature')).toBe(initialDecision);
   });
@@ -124,36 +134,52 @@ describe('inputOpen', () => {
 
 describe('reviewViewOf', () => {
   it('何も提出していなければ none を返し、提案している案も無い', () => {
-    expect(reviewViewOf(choosing, adopted)).toEqual({
+    expect(reviewViewOf(choosing)).toEqual({
       state: 'none',
       reviewed: [],
       requested: [],
       proposed: null,
       approved: false,
+      adopted: null,
     });
   });
 
   it('提出して待っている間は requested を返し、いま提出した案のレビューを含めない', () => {
     const waiting = requested(choose(presented(afterFirst('db-feature')), 'write-to-log'), 'write-to-log');
-    expect(reviewViewOf(waiting, adopted)).toEqual({
+    expect(reviewViewOf(waiting)).toEqual({
       state: 'requested',
       reviewed: ['db-feature'],
       requested: ['db-feature'],
       proposed: 'write-to-log',
       approved: false,
+      adopted: null,
     });
   });
 
   it('採用案以外のレビューの後は changes-requested を返し、その案を Changes requested にする', () => {
-    const view = reviewViewOf(afterFirst('db-feature'), adopted);
+    const view = reviewViewOf(afterFirst('db-feature'));
     expect(view.state).toBe('changes-requested');
     expect(view.requested).toEqual(['db-feature']);
     expect(view.proposed).toBe('db-feature');
   });
 
-  it('採用案のレビューの後は approved を返す', () => {
-    const view = reviewViewOf(afterFirst(adopted), adopted);
-    expect(view).toEqual({ state: 'approved', reviewed: [adopted], requested: [], proposed: adopted, approved: true });
+  it('採用案のレビューの後は approved を返し、Approved になった案を採用案として返す', () => {
+    for (const option of adoptedOptions) {
+      expect(reviewViewOf(afterFirst(option)), option).toEqual({
+        state: 'approved',
+        reviewed: [option],
+        requested: [],
+        proposed: option,
+        approved: true,
+        adopted: option,
+      });
+    }
+  });
+
+  it('Approved の後も、それまでに Changes requested になった案を返す', () => {
+    const approved: Decision = { stage: 'approved', submitted: ['db-feature', alsoAdopted] };
+    expect(reviewViewOf(approved).requested).toEqual(['db-feature']);
+    expect(reviewViewOf(approved).adopted).toBe(alsoAdopted);
   });
 
   it('状態の表示は、Review requested、Changes requested、Approved の文言である', () => {
@@ -162,14 +188,6 @@ describe('reviewViewOf', () => {
       'changes-requested': 'Changes requested',
       approved: 'Approved',
     });
-  });
-});
-
-describe('shownOption', () => {
-  it('Approved の前は最後に提出した案を、Approved の後は採用案を返す', () => {
-    expect(shownOption(choosing, adopted)).toBeNull();
-    expect(shownOption(afterFirst('db-feature'), adopted)).toBe('db-feature');
-    expect(shownOption(afterFirst(adopted), adopted)).toBe(adopted);
   });
 });
 
@@ -243,7 +261,7 @@ describe('documentTitleOf', () => {
     file: 'docs/adr/x.md',
     author: 'you',
     reviewer: 'colleague',
-    documentTitle: '本来の表題',
+    documentTitles: { [adopted]: '本来の表題', [alsoAdopted]: 'もう1つの表題' },
     pendingTitle: '選ぶ前の表題',
     draftLabel: '叩き台',
     description: '決定は「{name}」です。',
@@ -252,8 +270,9 @@ describe('documentTitleOf', () => {
     comments: {},
   };
 
-  it('Approved の前は、決定の内容を含まない表題を、後は本来の表題を返す', () => {
-    expect(documentTitleOf(review, false)).toBe('選ぶ前の表題');
-    expect(documentTitleOf(review, true)).toBe('本来の表題');
+  it('Approved の前は、決定の内容を含まない表題を、後は Approved になった案の表題を返す', () => {
+    expect(documentTitleOf(review, null)).toBe('選ぶ前の表題');
+    expect(documentTitleOf(review, adopted)).toBe('本来の表題');
+    expect(documentTitleOf(review, alsoAdopted)).toBe('もう1つの表題');
   });
 });

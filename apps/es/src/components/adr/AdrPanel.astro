@@ -5,12 +5,20 @@ type Props = {
   readonly heading: string;
   readonly lead?: string;
   readonly locked?: boolean;
+  readonly adopted?: string;
 };
 
-const { heading, lead, locked = false } = Astro.props;
+const { heading, lead, locked = false, adopted } = Astro.props;
+if (adopted !== undefined && !locked) {
+  throw new Error('採用案ごとに表示する節は、locked にします');
+}
 ---
 
-<section class="adr-panel" data-locked={locked ? '' : undefined}>
+<section
+  class="adr-panel"
+  data-locked={locked ? '' : undefined}
+  data-adopted={adopted}
+>
   <h2 class="adr-heading">{heading}</h2>
   {lead !== undefined && <p class="adr-lead" set:html={richHtml(lead)} />}
   <slot />
