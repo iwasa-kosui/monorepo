@@ -3,45 +3,52 @@ title: "TypeScriptの型推論結果で書くQuineのようなもの"
 ogTitle: "TypeScriptの\n型推論結果で書く\nQuineのようなもの"
 date: "2026-11-30T00:15:00+09:00"
 slug: "posts/2026/11/30/type-level-quine"
-description: "評価すると自分自身のソースコードと同じ文字列リテラル型になる、317バイトのTypeScriptの型を紹介します。データを2回使う仕組みと、二重引用符の扱い、template literal typeの推論で文字列が切れる位置を説明します。"
+description: "評価すると自分自身のソースコードと同じ文字列リテラル型になる、317バイトのTypeScriptの型を紹介します。データを2回使用する構成と、二重引用符の扱い、template literal typeの推論で文字列が分割される位置を説明します。"
 themes: ["typescript"]
 private: false
 ---
 
+import { QuineWalkthrough } from '../../components/TypeLevelQuine/QuineWalkthrough';
 import { TypePlayground } from '../../components/TypePlayground/TypePlayground';
 import quine from './2026-11-30-type-level-quine.quine.ts.txt?raw';
 
-YAPC::Tokyoの懇親会でお話しした方に「Quineは何が面白いのか？」と聞いたところ、「アートに近い」という回答を得ました。最初はあまり理解できませんでしたが、A→B→C→…→Aのように循環していくQuineの話を聞いて、確かにそれはかっこいいと思いました。実例には、Rubyから始まって128の言語を一周し、元のRubyのコードに戻る[Quine Relay](https://github.com/mame/quine-relay)があります。
+YAPC::Tokyoの懇親会でお話しした方に「Quineは何が面白いのか？」と尋ねたところ、「アートに近い」という回答を得ました。当初はあまり理解できませんでしたが、A→B→C→…→Aのように循環するQuineの話を伺い、確かにそれは格好良いと感じました。実例として、Rubyから始まって128の言語を一周し、元のRubyのコードに戻る[Quine Relay](https://github.com/mame/quine-relay)があります。
 
-私はQuineを書いたことはありませんが、意外と先行事例が少なそうな、型推論結果のQuineをやってみたいと思いました。[型推論だけでWASMランタイムが作れる](https://github.com/MichiganTypeScript/typescript-types-only-wasm-runtime)のですから、TypeScriptの強力な型推論があればまあできるだろう、という見込みでした。
+私はQuineを書いたことはありませんが、先行事例が意外に少なそうな、型推論結果のQuineに取り組みたいと考えました。[型推論だけでWASMランタイムを実装できる](https://github.com/MichiganTypeScript/typescript-types-only-wasm-runtime)のですから、TypeScriptの強力な型推論があれば実現できるだろうと見込んでいました。
 
-## できたもの
+## 作成したコード
 
-Claude Codeに「TypeScriptの型パズルのクワインを書いてみて、ちゃんと実行もして確かめて」と頼んで書いてもらったのが、次の1行です。317バイトで、末尾に改行はありません。
+Claude Codeに、TypeScriptの型によるQuineの作成と、実行による検証を依頼しました。作成されたコードが次の1行です。317バイトで、末尾に改行はありません。
 
 ```ts
 type Q=['"',"type Q=['#',@] extends [infer D extends string,infer S extends string]?S extends `${infer A}#${infer B}@${infer C}`?`${A}${D}${B}${D}${S}${D}${C}`:never:never"] extends [infer D extends string,infer S extends string]?S extends `${infer A}#${infer B}@${infer C}`?`${A}${D}${B}${D}${S}${D}${C}`:never:never
 ```
 
-`Q` を評価すると、このファイルのソースコードと同じ文字列リテラル型になります。標準出力に何かを書き出すわけではないので、Quineのようなもの、と呼ぶことにします。
+`Q` を評価すると、このファイルのソースコードと同じ文字列リテラル型になります。標準出力へ何かを出力するわけではないため、Quineのようなもの、と呼ぶことにします。
 
 ## 仕組み
 
-先頭のタプルには、文字列が2つ入っています。前の要素は、二重引用符1文字です。後ろの要素は、プログラム全体を文字列にして、2か所を穴にしたものです。`@` はこの文字列自身が入る位置で、`#` は二重引用符が入る位置です。
+template literal typeと `infer` については、記事の最後で補足します。
 
-このタプルを `[infer D extends string,infer S extends string]` に当てて、2つの文字列に `D` と `S` という名前を付けます。続いて、`S` を `${infer A}#${infer B}@${infer C}` で3つに割り、`${A}${D}${B}${D}${S}${D}${C}` で組み立て直します。つまり、`#` に `D` を埋め、`@` に二重引用符で囲んだ `S` を埋めています。
+先頭のタプルには、文字列が2つ含まれています。前の要素は、二重引用符1文字です。後ろの要素は、プログラム全体を文字列にして、2か所を記号に置き換えたものです。`@` はこの文字列自身を挿入する位置を、`#` は二重引用符を挿入する位置を示します。
 
-二重引用符を `D` として別に持っているのは、`S` の中に `\"` と書くと、評価結果からは `\` が消えて、ソースコードと一致しなくなるためです。一方、`'` と `` ` `` は、二重引用符で囲んだ文字列の中にそのまま書けます。
+このタプルを `[infer D extends string,infer S extends string]` と照合して、2つの文字列を `D` と `S` として取得します。続いて、`S` を `${infer A}#${infer B}@${infer C}` で3つに分割し、`${A}${D}${B}${D}${S}${D}${C}` で再び連結します。つまり、`#` の位置に `D` を挿入し、`@` の位置に二重引用符で囲んだ `S` を挿入しています。
 
-ところで、`S` を割るパターンも `S` に含まれるので、`#` と `@` は `S` の中に2回ずつ現れます。template literal typeの推論は、左から順に、区切りが最初に現れる位置で文字列を切ります（[実装されたときのPull Request](https://github.com/microsoft/TypeScript/pull/40336)に説明があります）。そのため、後ろにあるパターンの中の `#` と `@` ではなく、前にある穴の位置で切れます。
+この評価の流れを、次のアニメーションで示します。
 
-## 確かめ方
+<QuineWalkthrough client:visible code={quine} />
 
-次のプレイグラウンドは、ブラウザの中でTypeScriptを動かして、`Q` の型を表示します。コードを書き換えると、型と、ソースコードと一致するかどうかの表示が変わります。
+二重引用符を `D` として分離しているのは、`S` の中に `\"` と記述すると、評価結果では `\` が失われ、ソースコードと一致しなくなるためです。一方、`'` と `` ` `` は、二重引用符で囲んだ文字列の中にそのまま記述できます。
+
+ところで、`S` を分割するパターンも `S` に含まれるため、`#` と `@` は `S` の中に2回ずつ現れます。template literal typeの推論は、左から順に、区切りが最初に現れる位置で文字列を分割します（[実装時のPull Request](https://github.com/microsoft/TypeScript/pull/40336)に説明があります）。そのため、後方にあるパターン中の `#` と `@` ではなく、前方にある記号の位置で分割されます。
+
+## 検証
+
+次のプレイグラウンドは、ブラウザ上でTypeScriptを実行し、`Q` の型を表示します。コードを編集すると、型の表示と、ソースコードと一致するかどうかの判定が更新されます。
 
 <TypePlayground client:visible code={quine} typeName="Q" title="quine.ts" compareWithSource />
 
-手元では、Compiler APIで `Q` の値を取り出して、ファイルの内容と比較しました。エラーメッセージに表示される型は、二重引用符が `\"` と表示されるので、目で見比べても一致しないためです。
+エラーメッセージに表示される型は、二重引用符が `\"` と表示されるため、目視での比較には使用できません。そこで手元では、Compiler APIで `Q` の値を取得し、ファイルの内容と比較しました。
 
 ```js
 const fs = require("fs");
@@ -54,4 +61,35 @@ const q = program.getTypeChecker().getTypeAtLocation(alias.name);
 console.log(q.value === fs.readFileSync("quine.ts", "utf8")); // true
 ```
 
-TypeScript 5.9.3で実行すると `true` が表示されます。tsc 7.0.2でも、`Q` とソースコードの文字列リテラル型が等しいことを型検査で確かめました。
+TypeScript 5.9.3で実行すると `true` が表示されます。tsc 7.0.2でも、`Q` とソースコードの文字列リテラル型が等しいことを型検査で確認しました。
+
+## 補足: template literal typeと `infer`
+
+仕組みの説明で前提にした機能を補足します。
+
+template literal typeは、文字列リテラル型を組み合わせて、新しい文字列リテラル型を作る機能です。[TypeScript 4.1で追加されました](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-1.html#template-literal-types)。JavaScriptのテンプレートリテラルと同じ構文を、型の位置で使用します。
+
+```ts
+type Greeting = `Hello, ${"World"}`; // "Hello, World"
+```
+
+`infer` は、conditional typeの `extends` の右側で使用するキーワードです。照合に成功すると、`infer` を記述した位置に当てはまった型を、型変数として取得できます（[Inferring Within Conditional Types](https://www.typescriptlang.org/docs/handbook/2/conditional-types.html#inferring-within-conditional-types)）。
+
+```ts
+type Head<T> = T extends [infer H, ...unknown[]] ? H : never;
+type First = Head<[1, 2, 3]>; // 1
+```
+
+この2つを組み合わせると、文字列リテラル型を区切りの位置で分割できます。次の `Split` は、`.` の位置で文字列を2つに分割します。`.` が複数あっても、分割される位置は最初の `.` です。Quineの `S` が `#` と `@` を2回ずつ含んでいても成立するのは、この規則によります。
+
+```ts
+type Split<S extends string> = S extends `${infer A}.${infer B}` ? [A, B] : never;
+type R = Split<"a.b.c">; // ["a", "b.c"]
+```
+
+Quineで使用した `infer D extends string` は、取得する型変数に制約を付ける記法です。[TypeScript 4.7で追加されました](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-7.html#extends-constraints-on-infer-type-variables)。制約がない場合、`D` を `${D}` のようにtemplate literal typeの中で使用すると、型エラーになります。
+
+```ts
+type Wrap<T> = T extends [infer D extends string] ? `<${D}>` : never;
+type W = Wrap<["x"]>; // "<x>"
+```
