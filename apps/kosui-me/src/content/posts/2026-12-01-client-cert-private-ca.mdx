@@ -25,11 +25,19 @@ Chrome Root Program の[ポリシー v1.8](https://googlechrome.github.io/chrome
 
 認証局各社は、ポリシーの期限より前に、クライアント認証の用途を含む証明書の発行を止める。DigiCert は [2027 年 3 月 1 日](https://knowledge.digicert.com/alerts/sunsetting-client-authentication-eku-from-digicert-public-tls-certificates)、Sectigo は [2027 年 2 月 10 日](https://www.sectigo.com/blog/chrome-root-program-clientauth-private-pki)を、発行を止める日として挙げている。
 
-そして、認証局は移行先としてプライベート CA を案内している。DigiCert は同じ告知の中で「Transition to Private PKI as a service」を選択肢に挙げている。日本でも、セコムトラストシステムズが[資料](https://www.nic.ad.jp/ja/materials/iw/sc-shizuoka/proceedings/c24/c24-ito-2.pdf)に次のように書いている。
+そして、認証局は移行先としてプライベート CA を案内している。DigiCert は同じ告知の中で「Transition to Private PKI as a service」を選択肢に挙げている。日本でも、セコムの IS 研究所の研究員が、Internet Week Showcase 2026 の[資料](https://www.nic.ad.jp/ja/materials/iw/sc-shizuoka/proceedings/c24/c24-ito-2.pdf)で、クライアント認証用の証明書の扱いを次のように紹介している。
 
 > クライアント認証を行う場合には、Public TrustedなPKIでなく、特定グループ向けのPKIを利用するのが基本方針とすべき
 
-私は、この方針そのものには理があると考えている。パブリック CA の枠組みは、ブラウザが世界中の Web サイトを信頼するためのものだ。特定の相手だけを認証するクライアント証明書がその枠組みに相乗りしていた状態は、確かに歪だった。
+しかし、この方針に本当に理はあるのか。私は甚だ疑問だ。
+
+そもそも、なぜルートプログラムは、クライアント証明書としての用途を除外したのか。Chrome Root Program は、[その理由](https://googlechrome.github.io/chromerootprogram/crp/moving-forward-together)として、攻撃面の縮小、単純化、イノベーションへの集中、公開の PKI と私的な PKI の分離の 4 つを挙げている。Chrome Root Program は、クライアント認証を次のように位置づけている。
+
+> Client authentication represents a private PKI use case that web browsers do not rely upon for website authentication.
+
+つまり、Chrome Root Program は、ブラウザが Web サイトの認証に使わない用途だからという理由で、クライアント認証を除外した。しかし、私が確認した範囲では、Chrome Root Program は、すでにクライアント証明書を使っている利用者への影響を、このページにもポリシーにも書いていない。CA/Browser Forum の公開メーリングリストでは、参加者が Chrome の判断を[「unilateral decision」](https://groups.google.com/a/groups.cabforum.org/g/public/c/RuuwHsMkeW0)と書いている。2025 年 3 月の CA/Browser Forum の会合の[議事録](https://cabforum.org/2025/03/27/minutes-of-the-f2f-64-meeting-in-tokyo-japan-scwg-march-26-27-2025/)にも、今の時点では代替手段がないという参加者の発言が残っている。
+
+そして、認証局の事業者は、これまで公然とユースケースを理解したうえで、クライアント証明書としての販売を続けてきた。DigiCert は、長年にわたって多くの組織がパブリックな TLS 証明書をサーバー認証とクライアント認証の両方に使ってきたことを、[自社のブログ](https://www.digicert.com/jp/blog/do-you-use-public-tls-certificates-for-mtls)に書いている。セコムトラストシステムズも、Apple と Microsoft のルートプログラムに準拠する「TLS クライアント認証証明書」を発行することを、[証明書ポリシー](https://repo1.secomtrust.net/spcpp/pfm20pub/archive/PfM20PUB-CP-0609.pdf)に定めている。エンドユーザーの数多くの端末に証明書がインストールされた今になって、事業者があるべき論を語ることに、果たして誠実さはあるだろうか。
 
 プライベート CA なら、認証局は Baseline Requirements を満たさなくていい。そうして様々な事業者がプライベート CA に切り替えていく。しかし、それは本質的な問題解決なのだろうか。ただ世の中にカオスが広がっているだけではないだろうか。
 
@@ -101,8 +109,6 @@ DigiCert 自身も、[次のように書いている](https://digicert.com/blog/
 これらは監査の種類が違うのであって、私はどの事業者が優れているかを言いたいのではない。問題は、利用者がこれらの事業者を同じ物差しで比べられないことだ。パブリック CA の時代には、ルートプログラムが共通の物差しを提供していた。利用者は、自分が依存している認証局の状態を、何もしなくても外から知ることができた。利用者は、プライベート CA への移行でその手段を失う。
 
 安易なプライベート CA への移行は、パブリック CA がこれまで外部から監査されることで担保してきた品質をかなぐり捨てることになる。
-
-私は、Baseline Requirements の個々の要件をそのままプライベート CA に持ち込むべきだと言いたいのではない。ブラウザのための要件が、クライアント認証にも必要だとは限らない。私が問題にしているのは、事業者が何を満たしていて何を満たしていないのかを、利用者が外から確認する手段を失うことだ。
 
 ## 「影響は組織の中で止まる」は本当か
 
