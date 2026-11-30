@@ -1,8 +1,6 @@
 import { lstat, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-const recoveryOperations = ['resume-source', 'release-pending-freeze', 'restart-failed-source'];
-const recoveryValues = ['destination_writes_not_enabled', 'destination_writes_reconciled'];
 const moveOperations = [
   'move-unfollowed-reposts-dry-run',
   'move-unfollowed-reposts',
@@ -38,7 +36,6 @@ const pushInvocation = (env, deferIdentity) => {
   if (
     env.GITHUB_REF !== 'refs/heads/main' || env.GITHUB_SHA !== codeSha || !shaPattern.test(codeSha ?? '')
     || env.IORI_OPERATION !== 'deploy-worker' || env.IORI_ENVIRONMENT !== 'production'
-    || Boolean(env.IORI_RECOVERY)
     || (!deferIdentity && !derived)
     || (derived && [
       [env.IORI_GENERATION, derived.generation],
@@ -62,8 +59,7 @@ export const parseWorkflowInvocation = (env, { deferIdentity = false, now = Date
   }
   if (env.GITHUB_EVENT_NAME === 'push') return pushInvocation(env, deferIdentity);
   const codeSha = env.MAIN_SHA;
-  const recoveryOperation = recoveryOperations.includes(operation);
-  const migrationSha = recoveryOperation ? env.IORI_MIGRATION_MAIN_SHA : env.IORI_MIGRATION_MAIN_SHA || codeSha;
+  const migrationSha = env.IORI_MIGRATION_MAIN_SHA || codeSha;
   if (
     env.GITHUB_EVENT_NAME !== 'workflow_dispatch' || env.GITHUB_REF !== 'refs/heads/main'
     || env.GITHUB_SHA !== codeSha || !/^[a-f0-9]{40}$/.test(codeSha ?? '')
@@ -73,14 +69,12 @@ export const parseWorkflowInvocation = (env, { deferIdentity = false, now = Date
       'put-worker-secrets',
       'put-bluesky-secrets',
       'put-twitterapi-secret',
-      'diagnose-source',
       'delete-rehearsal-d1',
       ...moveOperations,
       ...statsOperations,
       ...deleteBlockedDomainOperations,
       ...pruneOperations,
       ...bucketOperations,
-      ...recoveryOperations,
     ].includes(operation)
     || !['production', 'staging'].includes(env.IORI_ENVIRONMENT)
     || ([
@@ -94,7 +88,7 @@ export const parseWorkflowInvocation = (env, { deferIdentity = false, now = Date
     ]
       .includes(operation)
       && env.IORI_ENVIRONMENT !== 'production')
-    || (['diagnose-source', 'delete-rehearsal-d1'].includes(operation)
+    || (operation === 'delete-rehearsal-d1'
       ? Boolean(env.IORI_GENERATION) || Boolean(env.IORI_MIGRATION_RUN_ID)
       : [
           ...moveOperations,
@@ -110,11 +104,7 @@ export const parseWorkflowInvocation = (env, { deferIdentity = false, now = Date
       ? repostCreatedBefore(env.IORI_REPOST_CREATED_BEFORE_MS, now) === undefined
       : Boolean(env.IORI_REPOST_CREATED_BEFORE_MS))
     || (!['deploy-worker', 'put-worker-secrets', 'put-bluesky-secrets', 'put-twitterapi-secret'].includes(operation)
-      && !recoveryOperation
       && codeSha !== migrationSha)
-    || (operation === 'resume-source' && !recoveryValues.includes(env.IORI_RECOVERY))
-    || (!recoveryOperation && env.IORI_RECOVERY)
-    || (['release-pending-freeze', 'restart-failed-source'].includes(operation) && env.IORI_RECOVERY)
   ) throw new Error('Protected workflow invocation is invalid.');
   return Object.freeze({
     operation,

@@ -44,7 +44,7 @@ import {
   type TimelineItemsResolverByPostId,
 } from '../../../domain/timeline/timelineItem.ts';
 import { settleAll } from '../../../helper/settleAll.ts';
-import type { ActorResolverById } from '../../pg/actor/actorResolverById.ts';
+import type { ActorResolverById } from '../../d1/actor/actorResolverById.ts';
 
 export type OnDeleteDeps = Readonly<{
   remotePostResolverByUri: PostResolverByUri;

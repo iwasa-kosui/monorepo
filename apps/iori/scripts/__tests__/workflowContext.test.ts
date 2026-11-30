@@ -42,6 +42,13 @@ it('binds protected invocation to reviewed main and separates maintenance code f
     'Maintenance operation requires a separate review.',
   );
 });
+it('rejects a migration SHA that is not 40 hexadecimal digits', () => {
+  for (const sha of ['b'.repeat(39), 'b'.repeat(41), 'B'.repeat(40), 'g'.repeat(40)]) {
+    expect(() => parseWorkflowInvocation({ ...env, IORI_MIGRATION_MAIN_SHA: sha })).toThrow(
+      'Protected workflow invocation is invalid.',
+    );
+  }
+});
 it.each([
   'prepare-target',
   'estimate-source',
@@ -56,93 +63,6 @@ it.each([
     'Protected workflow invocation is invalid.',
   );
 });
-const frozenSha = 'b'.repeat(40);
-const recoveryEnv = (operation: string, recovery?: string) => ({
-  ...env,
-  IORI_OPERATION: operation,
-  IORI_MIGRATION_MAIN_SHA: frozenSha,
-  ...(recovery === undefined ? {} : { IORI_RECOVERY: recovery }),
-});
-it.each(['destination_writes_not_enabled', 'destination_writes_reconciled'])(
-  'accepts resume-source with recovery %s and a migration SHA different from the current main',
-  (recovery) => {
-    expect(parseWorkflowInvocation(recoveryEnv('resume-source', recovery))).toMatchObject({
-      operation: 'resume-source',
-      codeSha: env.MAIN_SHA,
-      migrationSha: frozenSha,
-      runId: env.IORI_MIGRATION_RUN_ID,
-    });
-  },
-);
-it.each([undefined, '', 'destination_writes_not_enabled ', 'Destination_writes_reconciled', 'reconciled', 'true'])(
-  'rejects resume-source with recovery %j',
-  (recovery) => {
-    expect(() => parseWorkflowInvocation(recoveryEnv('resume-source', recovery))).toThrow(
-      'Protected workflow invocation is invalid.',
-    );
-  },
-);
-it.each(['resume-source', 'release-pending-freeze', 'restart-failed-source'])(
-  'requires a 40 digit hex migration SHA for %s',
-  (operation) => {
-    const recovery = operation === 'resume-source' ? 'destination_writes_reconciled' : undefined;
-    const valid = recoveryEnv(operation, recovery);
-    expect(parseWorkflowInvocation(valid)).toMatchObject({ migrationSha: frozenSha });
-    for (const sha of [undefined, '', 'b'.repeat(39), 'B'.repeat(40), `${'b'.repeat(39)}g`, `${frozenSha}0`]) {
-      expect(() => parseWorkflowInvocation({ ...valid, IORI_MIGRATION_MAIN_SHA: sha })).toThrow();
-    }
-  },
-);
-it('accepts release-pending-freeze only without recovery and with a different migration SHA', () => {
-  expect(parseWorkflowInvocation(recoveryEnv('release-pending-freeze'))).toMatchObject({
-    operation: 'release-pending-freeze',
-    codeSha: env.MAIN_SHA,
-    migrationSha: frozenSha,
-  });
-  expect(parseWorkflowInvocation(recoveryEnv('release-pending-freeze', ''))).toMatchObject({ migrationSha: frozenSha });
-  for (const recovery of ['destination_writes_not_enabled', 'destination_writes_reconciled', 'x']) {
-    expect(() => parseWorkflowInvocation(recoveryEnv('release-pending-freeze', recovery))).toThrow(
-      'Protected workflow invocation is invalid.',
-    );
-  }
-});
-it.each(['resume-source', 'release-pending-freeze', 'restart-failed-source'])(
-  'keeps the common checks for %s',
-  (operation) => {
-    const valid = recoveryEnv(operation, operation === 'resume-source' ? 'destination_writes_reconciled' : undefined);
-    expect(() => parseWorkflowInvocation({ ...valid, GITHUB_REF: 'refs/heads/feature' })).toThrow();
-    expect(() => parseWorkflowInvocation({ ...valid, GITHUB_EVENT_NAME: 'push' })).toThrow();
-    expect(() => parseWorkflowInvocation({ ...valid, IORI_MIGRATION_RUN_ID: '../bad' })).toThrow();
-    expect(() => parseWorkflowInvocation({ ...valid, IORI_MIGRATION_RUN_ID: '' })).toThrow();
-    expect(() => parseWorkflowInvocation({ ...valid, IORI_ENVIRONMENT: 'development' })).toThrow();
-  },
-);
-it('accepts restart-failed-source only without recovery and with a different migration SHA', () => {
-  expect(parseWorkflowInvocation(recoveryEnv('restart-failed-source'))).toMatchObject({
-    operation: 'restart-failed-source',
-    codeSha: env.MAIN_SHA,
-    migrationSha: frozenSha,
-  });
-  expect(parseWorkflowInvocation(recoveryEnv('restart-failed-source', ''))).toMatchObject({ migrationSha: frozenSha });
-  for (const recovery of ['destination_writes_not_enabled', 'destination_writes_reconciled', 'x']) {
-    expect(() => parseWorkflowInvocation(recoveryEnv('restart-failed-source', recovery))).toThrow(
-      'Protected workflow invocation is invalid.',
-    );
-  }
-});
-it.each(['deploy-worker', 'put-worker-secrets', 'put-bluesky-secrets', 'put-twitterapi-secret'])(
-  'rejects a non-empty IORI_RECOVERY for %s',
-  (operation) => {
-    const valid = { ...operationEnv(operation), IORI_OPERATION: operation };
-    expect(parseWorkflowInvocation(valid)).toMatchObject({ operation });
-    expect(parseWorkflowInvocation({ ...valid, IORI_RECOVERY: '' })).toMatchObject({ operation });
-    for (const recovery of ['destination_writes_not_enabled', 'destination_writes_reconciled', 'x']) {
-      expect(() => parseWorkflowInvocation({ ...valid, IORI_RECOVERY: recovery })).toThrow(
-        'Protected workflow invocation is invalid.',
-      );
-    }
-  },
-);
 it.each(['deploy-worker', 'put-worker-secrets', 'put-bluesky-secrets', 'put-twitterapi-secret'])(
   'rejects an empty or missing generation and run ID for %s',
   operation => {
@@ -208,8 +128,6 @@ it.each([
   'put-bluesky-secrets',
   'put-twitterapi-secret',
   'delete-rehearsal-d1',
-  'resume-source',
-  'source',
   '',
 ])(
   'rejects a main push for the operation %j',
@@ -219,14 +137,13 @@ it.each([
     );
   },
 );
-it('rejects a push with a wrong ref, SHA, environment, recovery value or conflicting inputs', () => {
+it('rejects a push with a wrong ref, SHA, environment or conflicting inputs', () => {
   const invalid = [
     { GITHUB_REF: 'refs/heads/feature' },
     { GITHUB_SHA: 'b'.repeat(40) },
     { MAIN_SHA: '' },
     { IORI_ENVIRONMENT: 'staging' },
     { IORI_ENVIRONMENT: '' },
-    { IORI_RECOVERY: 'destination_writes_reconciled' },
     { IORI_GENERATION: 'other2026110' },
     { IORI_MIGRATION_RUN_ID: 'other' },
     { IORI_MIGRATION_MAIN_SHA: 'd'.repeat(40) },
@@ -261,12 +178,7 @@ it('rejects a push when the admission identity is missing, malformed or not for 
     );
   }
 });
-it('keeps rejecting the push event for every dispatch-only route even with an admission identity', () => {
-  for (const operation of ['resume-source']) {
-    expect(() => parseWorkflowInvocation({ ...env, IORI_OPERATION: operation, GITHUB_EVENT_NAME: 'push' })).toThrow(
-      'Protected workflow invocation is invalid.',
-    );
-  }
+it('rejects an event other than workflow_dispatch and push even with an admission identity', () => {
   expect(() =>
     parseWorkflowInvocation({
       ...env,

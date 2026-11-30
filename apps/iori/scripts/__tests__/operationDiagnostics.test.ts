@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({ config: vi.fn() }));
 vi.mock('../temporary-worker-config.mjs', () => ({ createDeploymentWorkerConfig: mocks.config }));
 
 const publicLine =
-  /^IORI_DIAG stage=[a-z-]{1,24} program=(?:ssh|rsync|node|none) exit=(?:\d{1,3}|none) signal=(?:[A-Z0-9]{1,12}|none) reason=[a-z0-9-]{1,40}$/;
+  /^IORI_DIAG stage=[a-z-]{1,24} program=(?:node|none) exit=(?:\d{1,3}|none) signal=(?:[A-Z0-9]{1,12}|none) reason=[a-z0-9-]{1,40}$/;
 const operationLine = (stage: string, reason: string) =>
   `IORI_DIAG stage=${stage} program=none exit=none signal=none reason=${reason}`;
 const operationFailure = (reason?: string, details?: unknown, message = 'fixture-secret-message') =>

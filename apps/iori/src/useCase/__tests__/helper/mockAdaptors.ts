@@ -5,7 +5,6 @@ import { RA as RAImpl } from '@iwasa-kosui/result';
 import { vi } from 'vitest';
 
 import type { OgpFetcher } from '../../../adaptor/ogp/ogpFetcher.ts';
-import type { LocalPostResolverByUri } from '../../../adaptor/pg/post/localPostResolverByUri.ts';
 import type { WebPushSender } from '../../../adaptor/webPush/webPush.ts';
 import type {
   Actor,
@@ -91,6 +90,7 @@ import type {
 } from '../../../domain/password/userPassword.ts';
 import type {
   LocalPost,
+  LocalPostResolverByUri,
   Post,
   PostCreated,
   PostCreatedStore,

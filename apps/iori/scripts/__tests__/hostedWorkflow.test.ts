@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -21,32 +21,6 @@ const baseEnv = (operation: string) => ({
   IORI_MIGRATION_RUN_ID: 'run1',
   IORI_OPERATION: operation,
 });
-it.each(['resume-source', 'release-pending-freeze', 'restart-failed-source', 'diagnose-source'])(
-  'materializes only the source SSH files for %s',
-  async operation => {
-    const runnerTemp = await createFixtureDirectory('iori-hosted-');
-    try {
-      const paths = await createWorkflowDirectory(runnerTemp);
-      const mapped = await materializeHostedValues({
-        ...baseEnv(operation),
-        ...(operation === 'diagnose-source'
-          ? { IORI_GENERATION: '', IORI_MIGRATION_RUN_ID: '' }
-          : { IORI_MIGRATION_MAIN_SHA: 'b'.repeat(40) }),
-        IORI_RECOVERY: operation === 'resume-source' ? 'destination_writes_reconciled' : '',
-        RUNNER_TEMP: runnerTemp,
-        IORI_PRIVATE_DIRECTORY: paths.base,
-        IORI_SOURCE_SSH_PRIVATE_KEY: 'synthetic-source-key',
-        IORI_SOURCE_SSH_KNOWN_HOSTS: 'synthetic-trusted-host',
-      });
-      expect((await readdir(join(paths.base, 'keys'))).sort()).toEqual(['source-key', 'source-known-hosts']);
-      expect(await readFile(mapped.IORI_SOURCE_SSH_IDENTITY_FILE!, 'utf8')).toBe('synthetic-source-key\n');
-      expect(mapped.IORI_SOURCE_SSH_PRIVATE_KEY).toBeUndefined();
-      expect(mapped.IORI_SOURCE_SSH_KNOWN_HOSTS).toBeUndefined();
-    } finally {
-      await rm(runnerTemp, { recursive: true, force: true });
-    }
-  },
-);
 it('hands a main push deploy-worker the generation, run ID and migration SHA taken from the admission identity', async () => {
   const runnerTemp = await createFixtureDirectory('iori-hosted-');
   try {
@@ -83,15 +57,6 @@ it('hands a main push deploy-worker the generation, run ID and migration SHA tak
     await rm(runnerTemp, { recursive: true, force: true });
   }
 });
-it('rejects the source operation on a main push', async () => {
-  await expect(
-    materializeHostedValues({
-      ...baseEnv('source'),
-      GITHUB_EVENT_NAME: 'push',
-      IORI_PRIVATE_DIRECTORY: '/not-inspected',
-    }),
-  ).rejects.toThrow('Invalid source invocation.');
-});
 it('rejects a retired operation before even examining any local secret path', async () => {
   await expect(
     materializeHostedValues({ ...baseEnv('replace-queue-consumer'), IORI_PRIVATE_DIRECTORY: '/not-inspected' }),
@@ -113,30 +78,30 @@ const captureStderr = () => {
 };
 it('relays only exact fixed-vocabulary diagnostic lines to the public log', async () => {
   const writes = captureStderr();
-  const accepted = 'IORI_DIAG stage=remote-check program=ssh exit=255 signal=none reason=ssh-auth-denied';
+  const accepted = 'IORI_DIAG stage=operation-check program=node exit=255 signal=none reason=command-failed';
   await publishChildDiagnostics([
-    'secret-user@secret-host.invalid: Permission denied (publickey).',
+    'secret-user@secret-host.invalid: Permission denied.',
     accepted,
     `${accepted} extra=/home/secret`,
     ` ${accepted}`,
-    'IORI_DIAG stage=remote-check program=ssh exit=255 signal=none reason=Secret_Value',
-    'IORI_DIAG stage=remote-check program=bash exit=1 signal=none reason=x',
-    'IORI_DIAG stage=remote-check program=ssh exit=1 signal=none reason=a/b',
-    '-----BEGIN OPENSSH PRIVATE KEY-----',
+    'IORI_DIAG stage=operation-check program=node exit=255 signal=none reason=Secret_Value',
+    'IORI_DIAG stage=operation-check program=bash exit=1 signal=none reason=x',
+    'IORI_DIAG stage=operation-check program=node exit=1 signal=none reason=a/b',
+    '-----BEGIN PRIVATE KEY-----',
   ].join('\n'));
   expect(writes).toEqual([`${accepted}\n`]);
 });
-it('prints a hosted diagnostic before the failure for an invalid source invocation', async () => {
+it('prints a hosted diagnostic before the failure for an invalid invocation', async () => {
   const writes = captureStderr();
   await expect(
     runHostedWorkflow('operate', {
-      ...baseEnv('source'),
+      ...baseEnv('deploy-worker'),
       GITHUB_EVENT_NAME: 'pull_request',
       IORI_PRIVATE_DIRECTORY: '/secret/private',
     }, new AbortController().signal),
-  ).rejects.toThrow('Invalid source invocation.');
+  ).rejects.toThrow('Protected workflow invocation is invalid.');
   expect(writes).toEqual([
-    'IORI_DIAG stage=hosted-invocation program=none exit=none signal=none reason=invalid-source-invocation\n',
+    'IORI_DIAG stage=hosted-invocation program=none exit=none signal=none reason=invalid-invocation\n',
   ]);
 });
 it('relays a failed child diagnostic and its hosted diagnostic without raw child output', async () => {
@@ -149,14 +114,14 @@ it('relays a failed child diagnostic and its hosted diagnostic without raw child
     await writeFile(
       script,
       [
-        'console.error(\'-----BEGIN OPENSSH PRIVATE KEY-----\');',
-        'console.error(\'IORI_DIAG stage=remote-check program=ssh exit=255 signal=none reason=ssh-auth-denied\');',
+        'console.error(\'-----BEGIN PRIVATE KEY-----\');',
+        'console.error(\'IORI_DIAG stage=operation-check program=node exit=255 signal=none reason=config-invalid\');',
         'process.exit(1);',
       ].join('\n'),
     );
     await expect(
       executeHostedOperation(
-        'deploy-source',
+        'operation',
         script,
         { IORI_PRIVATE_LOG_DIRECTORY: logs },
         new AbortController().signal,
@@ -164,8 +129,8 @@ it('relays a failed child diagnostic and its hosted diagnostic without raw child
       ),
     ).rejects.toThrow('Migration command failed');
     expect(writes).toEqual([
-      'IORI_DIAG stage=remote-check program=ssh exit=255 signal=none reason=ssh-auth-denied\n',
-      'IORI_DIAG stage=hosted-deploy-source program=node exit=1 signal=none reason=command-failed\n',
+      'IORI_DIAG stage=operation-check program=node exit=255 signal=none reason=config-invalid\n',
+      'IORI_DIAG stage=hosted-operation program=node exit=1 signal=none reason=command-failed\n',
     ]);
     expect(writes.join('')).not.toContain('PRIVATE KEY');
   } finally {

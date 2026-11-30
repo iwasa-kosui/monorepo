@@ -1,10 +1,7 @@
 import type { Actor } from '@fedify/vocab';
-import { isActor } from '@fedify/vocab';
-import { RA } from '@iwasa-kosui/result';
+import type { RA } from '@iwasa-kosui/result';
 
 import type { Username } from '../../domain/user/username.ts';
-import { Federation } from '../../federation.ts';
-import { singleton } from '../../helper/singleton.ts';
 
 export type RemoteActorLookupError = Readonly<{
   type: 'RemoteActorLookupError';
@@ -35,45 +32,3 @@ export type RemoteActorLookup = {
     identifier: Username;
   }) => RA<Actor, RemoteActorLookupError>;
 };
-
-const getInstance = singleton((): RemoteActorLookup => {
-  const lookup: RemoteActorLookup['lookup'] = async ({
-    request,
-    handle,
-    identifier,
-  }) => {
-    const ctx = Federation.getInstance().createContext(request, undefined);
-    const documentLoader = await ctx.getDocumentLoader({ identifier });
-    const result = await ctx.lookupObject(handle.trim(), { documentLoader });
-
-    if (!isActor(result)) {
-      return RA.err(
-        RemoteActorLookupError.create(
-          handle,
-          'Invalid actor handle or URL',
-          result,
-        ),
-      );
-    }
-
-    if (!result.id) {
-      return RA.err(
-        RemoteActorLookupError.create(handle, 'Could not resolve actor ID'),
-      );
-    }
-
-    if (!result.inboxId) {
-      return RA.err(
-        RemoteActorLookupError.create(handle, 'Could not resolve actor inbox'),
-      );
-    }
-
-    return RA.ok(result);
-  };
-
-  return { lookup };
-});
-
-export const FedifyRemoteActorLookup = {
-  getInstance,
-} as const;

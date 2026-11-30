@@ -1,9 +1,6 @@
-import { SOURCE_REJECTION_DETAILS, SOURCE_SSH_REASONS } from './source-transfer-protocol.mjs';
 import { isPreparationReason } from './target-preparation-diagnostics.mjs';
 
 const CUTOVER_REASONS = new Set([
-  ...SOURCE_SSH_REASONS,
-  ...SOURCE_REJECTION_DETAILS,
   'reviewed-main-required',
   'reviewed-checkout-mismatch',
   'reviewed-checkout-dirty',
@@ -18,7 +15,6 @@ const MESSAGE_REASONS = new Map([
   ['Reviewed main changed.', 'reviewed-main-changed'],
   ['Hosted job budget is exhausted.', 'job-budget-exhausted'],
   ['Reviewed Worker deployment failed; retain current state.', 'deploy-failed'],
-  ['Invalid source inputs.', 'config-invalid'],
   ['Target setup configuration is required.', 'config-invalid'],
   ['Target setup invocation is invalid.', 'config-invalid'],
   ['Protected workflow invocation is invalid.', 'config-invalid'],

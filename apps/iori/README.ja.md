@@ -78,53 +78,49 @@ ioriは、日々の思考を記録・整理するだけでなく、Fediverseを�
 
 - Node.js 24.x
 - pnpm
-- PostgreSQL 15+
+
+ローカルの Worker は、`wrangler dev` が提供するローカルの D1、R2、KV、Queues のエミュレーションで動作します。Cloudflare アカウントと外部のデータベースは必要ありません。
 
 ### インストール
 
-1. ワークスペースパッケージ `result` をビルド
+以下のコマンドは `apps/iori` ディレクトリで実行します。
+
+1. 依存関係をインストール
+
+```bash
+pnpm install
+```
+
+2. ワークスペースパッケージ `result` をビルド
 
 ```bash
 pnpm --filter result run build
 ```
 
-2. データベースを起動
+3. ローカルの D1 に D1 マイグレーションを適用
 
 ```bash
-pnpm compose:up
+pnpm d1:migrate:local
 ```
 
-3. 環境変数を設定
+このコマンドは、`drizzle-d1/` のマイグレーションをローカルの D1 データベース `iori-local` に適用します。
+
+4. ローカルの Worker を起動
 
 ```bash
-cp .env.example .env
-# .env を編集
+pnpm dev:worker
 ```
 
-必須の環境変数:
-
-| 変数           | 説明                                               |
-| -------------- | -------------------------------------------------- |
-| `DATABASE_URL` | PostgreSQL接続文字列                               |
-| `ORIGIN`       | サーバーのオリジンURL（例: `https://example.com`） |
-
-4. データベースマイグレーション
-
-```bash
-pnpm drizzle:push
-```
-
-5. 開発サーバー起動
-
-```bash
-pnpm dev
-```
+このコマンドは、クライアントのアセットをビルドしてから、`workers/iori/wrangler.local.jsonc` を指定して `wrangler dev` を起動します。ローカル用の設定では、`ORIGIN` を `http://localhost:8787` にしています。
 
 ## 開発
 
 ```bash
-# 開発サーバー起動
-pnpm dev
+# ローカルの Worker を起動
+pnpm dev:worker
+
+# ローカルの D1 にマイグレーションを適用
+pnpm d1:migrate:local
 
 # テスト実行
 pnpm test
@@ -150,7 +146,7 @@ src/
 ├── useCase/       # アプリケーションユースケース
 ├── ui/            # UIコンポーネント、ページ
 ├── federation.ts  # ActivityPub設定
-└── app.tsx        # エントリポイント
+└── worker.ts      # Worker のエントリポイント
 ```
 
 ## ドキュメント

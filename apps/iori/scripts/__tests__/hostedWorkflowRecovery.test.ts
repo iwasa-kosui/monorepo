@@ -50,8 +50,6 @@ const migrationDiagnostics = async (
       RUNNER_TEMP: runnerTemp,
       IORI_PRIVATE_DIRECTORY: paths.base,
       IORI_PRIVATE_LOG_DIRECTORY: paths.logs,
-      IORI_SOURCE_SSH_PRIVATE_KEY: 'synthetic-source-key',
-      IORI_SOURCE_SSH_KNOWN_HOSTS: 'synthetic-trusted-host',
     }, new AbortController().signal).then(() => undefined, (reason: unknown) => reason);
     return { error, writes, commands: vi.mocked(runMigrationCommand).mock.calls.length, mainCalls };
   } finally {

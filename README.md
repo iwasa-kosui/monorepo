@@ -40,13 +40,16 @@ pnpm exec tsc --noEmit
 # テスト
 pnpm test
 
-# 開発サーバー起動（アプリケーション）
+# 開発サーバー起動（apps/iori 以外のアプリケーション）
 pnpm dev
 ```
 
 ### apps/iori 固有のコマンド
 
 ```bash
+# 開発サーバー起動（wrangler による Cloudflare Workers のローカル実行）
+pnpm dev:worker
+
 # Lint
 pnpm lint
 pnpm lint:fix
@@ -54,15 +57,6 @@ pnpm lint:fix
 # フォーマット
 pnpm format
 pnpm format:check
-
-# データベース
-pnpm drizzle:push
-pnpm drizzle:generate
-pnpm drizzle:migrate
-
-# Docker Compose
-pnpm compose:up
-pnpm compose:down
 ```
 
 ## パッケージ詳細
@@ -77,7 +71,7 @@ Railway Oriented Programming をサポートする Result 型ライブラリで�
 
 ### apps/iori
 
-[Fedify](https://fedify.dev/) を使用した ActivityPub 対応のマイクロブログアプリケーションです。Hono + Drizzle ORM + PostgreSQL で構築されています。
+[Fedify](https://fedify.dev/) を使用した ActivityPub 対応のマイクロブログアプリケーションです。Hono と Drizzle ORM で構築され、Cloudflare Workers と D1 の上で動作します。
 
 ## 開発方針
 

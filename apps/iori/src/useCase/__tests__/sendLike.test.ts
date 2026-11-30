@@ -21,17 +21,6 @@ import {
   createMockUserResolver,
 } from './helper/mockAdaptors.ts';
 
-vi.mock('../../federation.ts', () => ({
-  Federation: {
-    getInstance: () => ({
-      createContext: () => ({
-        getDocumentLoader: vi.fn().mockResolvedValue({}),
-        lookupObject: vi.fn().mockResolvedValue(null),
-      }),
-    }),
-  },
-}));
-
 describe('SendLikeUseCase', () => {
   const createDeps = () => {
     const sessionResolver = createMockSessionResolver();

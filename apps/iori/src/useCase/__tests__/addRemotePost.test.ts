@@ -13,14 +13,6 @@ import type { PostId } from '../../domain/post/postId.ts';
 import type { TimelineItemId } from '../../domain/timeline/timelineItemId.ts';
 import type { UserId } from '../../domain/user/userId.ts';
 import { AddRemotePostUseCase } from '../addRemotePost.ts';
-
-vi.mock('../../env.ts', () => ({
-  Env: {
-    getInstance: () => ({
-      ORIGIN: 'https://example.com',
-    }),
-  },
-}));
 import {
   createMockActorResolverByUri,
   createMockLinkPreviewCreatedStore,

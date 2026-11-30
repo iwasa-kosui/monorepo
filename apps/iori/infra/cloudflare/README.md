@@ -2,9 +2,7 @@
 
 Terraform owns D1, the application, private transfer and private event archive R2 buckets, Fedify KV, Queues, the Queue consumer, and the opt-in Worker route. Wrangler owns Worker versions, bindings, Assets, observability, secrets, and D1 migrations. Do not put Worker versions, deployments, bindings or secret values in Terraform state.
 
-This Terraform stays in place until the old environment is shut down. After that, the plan is to manage these resources with Wrangler alone.
-
-Use the protected hosted workflow for Worker updates. The [operator execution guide](../../docs/operations/cloudflare-execution-guide.md) covers authentication, Environment protection, credential setup, source diagnostics, and one-operation-at-a-time workflow commands. The [cutover runbook](../../docs/operations/cloudflare-cutover-runbook.md) covers rollback to the old environment, retention, and operating signals. Creating a Draft PR does not provision resources.
+Use the protected hosted workflow for Worker updates. The [operator execution guide](../../docs/operations/cloudflare-execution-guide.md) covers authentication, Environment protection, credential setup, and one-operation-at-a-time workflow commands. The [cutover runbook](../../docs/operations/cloudflare-cutover-runbook.md) covers operating signals and the division of work between Terraform and Wrangler. Creating a Draft PR does not provision resources.
 
 ## Protected inputs and outputs
 
@@ -30,11 +28,9 @@ Dispatch supplies `main_sha`, `operation`, `environment`, `generation`, and `mig
 
 `delete-rehearsal-d1` receives only `CLOUDFLARE_ACCOUNT_ID` and `IORI_CLOUDFLARE_DEPLOY_API_TOKEN`. It deletes only the empty D1 databases `iori-production-prdrehearse1` to `iori-production-prdrehearse5`, and it runs only for the `production` Environment.
 
-The source deployment and the source recovery operations use `IORI_SOURCE_SSH_HOST`, `IORI_SOURCE_SSH_USER`, `IORI_SOURCE_SSH_PRIVATE_KEY`, and `IORI_SOURCE_SSH_KNOWN_HOSTS`. The key and pinned known-hosts values become private files. Do not bootstrap trust with `ssh-keyscan`, supply source database credentials to the runner, or recreate source `env.conf` during this deployment.
+A merge can start `Deploy iori Worker (main)`, which waits for `production` approval. Before merging, configure required reviewers, select Protected branches only (`protected_branches=true`, `custom_branch_policies=false`), and protect the repository's `main` branch. This Environment policy permits protected branches; the workflows separately enforce `refs/heads/main` and the latest reviewed main SHA. Do not create custom deployment branch policies. The Environment name alone does not enforce approval. The Worker operations in `deploy-iori-worker.yml` remain manual dispatches.
 
-The source deployment workflow `.github/workflows/deploy-iori.yml` for the old environment runs only by manual dispatch. It has no push trigger, so a merge does not start it. A merge can start `Deploy iori Worker (main)`, which waits for `production` approval. Before supplying source credentials and merging, configure required reviewers, select Protected branches only (`protected_branches=true`, `custom_branch_policies=false`), and protect the repository's `main` branch. This Environment policy permits protected branches; the workflows separately enforce `refs/heads/main` and the latest reviewed main SHA. Do not create custom deployment branch policies. The Environment name alone does not enforce approval. The Worker operations in `deploy-iori-worker.yml` remain manual dispatches.
-
-The API scopes must match the fixed operation, including the actual readback APIs. Normal Worker deploy may update the existing producer Queue through Wrangler; it must preserve the full verified Queue/consumer/route configuration. It has no state-apply, signing, source-control, or application-import step. See the [cutover runbook](../../docs/operations/cloudflare-cutover-runbook.md) for the capability and recovery boundaries.
+The API scopes must match the fixed operation, including the actual readback APIs. Normal Worker deploy may update the existing producer Queue through Wrangler; it must preserve the full verified Queue/consumer/route configuration. It has no state-apply, signing, or application-import step. See the [cutover runbook](../../docs/operations/cloudflare-cutover-runbook.md) for the capability boundaries.
 
 ## Local validation
 
