@@ -1,0 +1,64 @@
+<figure class="fig">
+<div class="fig-headline">フェイルオーバーの手順はどこまで自分の仕事か</div>
+<div class="fig-scroll">
+<svg viewBox="0 0 640 452" role="img" aria-labelledby="fig-apf-title fig-apf-desc">
+<title id="fig-apf-title">フェイルオーバーの手順の比較</title>
+<desc id="fig-apf-desc">左の列は Aurora がない構成で、6 つの手順をすべて自分で設計して運用します。1 つ目は障害の検知で、誤検知すると不要な切替が起きます。2 つ目は昇格の合意で、etcd などで多数決をとります。3 つ目は旧プライマリの隔離で、失敗するとスプリットブレインになります。4 つ目はスタンバイの昇格で、非同期なら未転送の WAL を失います。5 つ目は接続先の切替で、VIP、DNS、プロキシのいずれかを使います。6 つ目は旧プライマリの再構築で、終わるまで冗長性が落ちます。右の列は Aurora がある構成で、手順は 4 つです。障害の検知、リーダーの昇格、エンドポイントの更新は Aurora が行います。昇格直後はキャッシュが冷たく、エンドポイントの DNS の TTL は 5 秒ですが、クライアント側の保持に注意が必要です。4 つ目のアプリの再接続だけが運用者に残り、切れた接続の再試行を実装します。隔離と再構築の手順はありません。ストレージ層が旧ライターの書き込みを拒むためです。</desc>
+<text class="fig-t fig-mid fig-b" x="161" y="24">Aurora がない構成</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="161" y="45">すべて自分で設計して運用する</text>
+<text class="fig-t fig-mid fig-b fig-c-agent" x="479" y="24">Aurora がある構成</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="479" y="45">紫の手順は Aurora が行う</text>
+<rect class="fig-card" x="16" y="58" width="290" height="52" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-b" x="30" y="80">障害を検知</text>
+<text class="fig-t fig-t-xs fig-c-problem" x="30" y="100">誤検知すると不要な切替が起きる</text>
+<path class="fig-line fig-thick" d="M161 110L161 116"></path>
+<path class="fig-mk" d="M161 124L157 116L165 116Z"></path>
+<rect class="fig-card" x="16" y="124" width="290" height="52" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-b" x="30" y="146">昇格を合意</text>
+<text class="fig-t fig-t-xs fig-c-muted" x="30" y="166">etcd などで多数決をとる</text>
+<path class="fig-line fig-thick" d="M161 176L161 182"></path>
+<path class="fig-mk" d="M161 190L157 182L165 182Z"></path>
+<rect class="fig-card" x="16" y="190" width="290" height="52" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-b" x="30" y="212">旧プライマリを隔離</text>
+<text class="fig-t fig-t-xs fig-c-problem" x="30" y="232">失敗するとスプリットブレイン</text>
+<path class="fig-line fig-thick" d="M161 242L161 248"></path>
+<path class="fig-mk" d="M161 256L157 248L165 248Z"></path>
+<rect class="fig-card" x="16" y="256" width="290" height="52" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-b" x="30" y="278">スタンバイを昇格</text>
+<text class="fig-t fig-t-xs fig-c-problem" x="30" y="298">非同期なら未転送の WAL を失う</text>
+<path class="fig-line fig-thick" d="M161 308L161 314"></path>
+<path class="fig-mk" d="M161 322L157 314L165 314Z"></path>
+<rect class="fig-card" x="16" y="322" width="290" height="52" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-b" x="30" y="344">接続先を切替</text>
+<text class="fig-t fig-t-xs fig-c-muted" x="30" y="364">VIP・DNS・プロキシのいずれか</text>
+<path class="fig-line fig-thick" d="M161 374L161 380"></path>
+<path class="fig-mk" d="M161 388L157 380L165 380Z"></path>
+<rect class="fig-card" x="16" y="388" width="290" height="52" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-b" x="30" y="410">旧プライマリを再構築</text>
+<text class="fig-t fig-t-xs fig-c-problem" x="30" y="430">終わるまで冗長性が落ちる</text>
+<rect class="fig-card-agent" x="334" y="58" width="290" height="52" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-b" x="348" y="80">障害を検知</text>
+<text class="fig-t fig-t-xs fig-c-muted" x="348" y="100">Aurora が監視する</text>
+<path class="fig-line-agent fig-thick" d="M479 110L479 116"></path>
+<path class="fig-mk-agent" d="M479 124L475 116L483 116Z"></path>
+<rect class="fig-card-agent" x="334" y="124" width="290" height="52" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-b" x="348" y="146">リーダーを昇格</text>
+<text class="fig-t fig-t-xs fig-c-problem" x="348" y="166">昇格直後はキャッシュが冷たい</text>
+<path class="fig-line-agent fig-thick" d="M479 176L479 182"></path>
+<path class="fig-mk-agent" d="M479 190L475 182L483 182Z"></path>
+<rect class="fig-card-agent" x="334" y="190" width="290" height="52" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-b" x="348" y="212">エンドポイントを更新</text>
+<text class="fig-t fig-t-xs fig-c-problem" x="348" y="232">TTL は 5 秒。クライアントの保持に注意</text>
+<path class="fig-line-agent fig-thick" d="M479 242L479 248"></path>
+<path class="fig-mk-agent" d="M479 256L475 248L483 248Z"></path>
+<rect class="fig-card" x="334" y="256" width="290" height="52" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-b" x="348" y="278">アプリが再接続</text>
+<text class="fig-t fig-t-xs fig-c-problem" x="348" y="298">切れた接続の再試行を実装する</text>
+<rect class="fig-card-dash" x="334" y="322" width="290" height="118" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-mid fig-b" x="479" y="366">隔離と再構築の手順がない</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="479" y="391">ストレージ層が旧ライターの</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="479" y="411">書き込みを拒む</text>
+</svg>
+</div>
+<figcaption>赤字は、その手順で起きやすい問題です。右の列は同じボリュームを使って昇格するため、確定済みのデータを失わず、旧ライターの再構築もありません。</figcaption>
+</figure>

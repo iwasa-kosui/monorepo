@@ -1,0 +1,261 @@
+---
+title: "Aurora がない時代とある時代の PostgreSQL 運用を図で整理する"
+ogTitle: "Aurora がない時代と\nある時代の\nPostgreSQL 運用を\n図で整理する"
+date: "2026-11-29T12:00:00+09:00"
+slug: "2026/11/29/aurora-postgresql-operations"
+description: "Aurora がない構成とある構成で、PostgreSQL の運用の注意点がどう変わるかを図で整理します。WAL、フェイルオーバー、ローカルストレージ、I/O 課金、リーダーとライターの結合、vacuum を順に扱います。"
+themes: ["PostgreSQL", "SRE"]
+---
+
+Amazon Aurora は、PostgreSQL のうちストレージより下の層を作り替えました。WAL、checkpoint、レプリカの複製、バックアップはストレージ層の仕事になり、運用者の手を離れました。一方、MVCC、vacuum、接続、ロックは PostgreSQL のまま残っています。そこへ、ローカルストレージ、I/O 課金、リーダーとライターの結合という、Aurora の構造から来る注意点が加わりました。
+
+本レポートは、Aurora がない構成とある構成のそれぞれで、PostgreSQL の運用の何に気をつけるかを、図を中心に整理したものです。図は、公開されているドキュメントの説明から本レポートが描き起こしたものです。
+
+内容は 2026 年 11 月時点のものです。どこまでを一次情報で確認したかは、末尾の「確認できた範囲」に書いています。
+
+## 要点
+
+- Aurora で消えた仕事は、checkpoint と WAL の調整、WAL アーカイブと復元の基盤、レプリカへの全量コピー、ディスク容量の見積もり、昇格と隔離の制御です。いずれも Aurora のストレージ層と制御の仕組みが引き取りました
+- どちらの構成でも残る仕事は、vacuum と XID の周回、接続数とプーリング、ロックと DDL、クエリ計画と統計情報です
+- Aurora で増えた注意点は、ローカルストレージの枯渇、I/O の従量課金、リーダーとライターの結合、サポート期限とアップグレード、物理的な移行手段がないことです
+
+## 2 つの時代は今も並走している
+
+Aurora の PostgreSQL 互換エディションが一般提供されたのは 2017 年です。しかし、「Aurora がない時代」は過去になっていません。自前で運用する PostgreSQL も、RDS for PostgreSQL も、2010 年に PostgreSQL 9.0 で本体に入ったストリーミングレプリケーションの構造で、今も動いています。
+
+<Figure name="aurora-pg-timeline" />
+
+そこで本レポートでは、時代を年ではなく構造で分けます。
+
+- **Aurora がない構成**: 各ノードがデータの完全な複製を持ち、WAL を送って同期する構成です。自前の運用と RDS for PostgreSQL がこれに当たります。RDS はバックアップやパッチの適用を自動化しますが、checkpoint、WAL、レプリカの遅延の性質は自前の運用と変わりません
+- **Aurora がある構成**: 計算ノードとストレージを切り離し、複製をストレージ層に任せる構成です
+
+## 何が作り替えられたのか
+
+違いは一点に集約できます。データの複製を、データベースが WAL で行うか、ストレージが行うかです。
+
+<Figure name="aurora-pg-architecture" />
+
+Aurora がない構成では、プライマリがコミットのたびに WAL を fsync し、checkpoint でデータファイルへページを書き出します。スタンバイは、送られてきた WAL を再生して、自分のデータファイルを追従させます。
+
+Aurora がある構成では、ライターはログレコードだけをクラスターボリュームへ送ります。ボリュームは 3 つの AZ に 6 つのコピーを持ち、そのうち 4 つが応答した時点で書き込みが確定します。ページを組み立てるのはストレージ層で、AWS の説明によれば Aurora PostgreSQL は checkpoint を行いません。リーダーは同じボリュームからページを読みます。ライターからリーダーへ流れるログは、リーダーが自分のキャッシュを更新するためのもので、データの複製には使いません。
+
+この作り替えによって、運用の担い手は次のように移りました。
+
+| 仕事 | Aurora がない構成 | Aurora がある構成 |
+|---|---|---|
+| コミットの永続化 | ローカルの WAL を fsync する。同期レプリケーションは任意 | ログを 6 コピーへ送り、4 つの応答で確定する |
+| ページの書き出し | checkpoint と bgwriter がインスタンス上で行う | ストレージ層がログからページを組み立てる |
+| レプリカの作成 | `pg_basebackup` で全データをコピーする | インスタンスを足すだけで済む（最大 15 台） |
+| バックアップと PITR | ベースバックアップと WAL アーカイブを自前で保管する | S3 へ継続的に取得される。保持期間は 1〜35 日 |
+| クラッシュ後の復旧 | 最後の checkpoint 以降の WAL を再生する | ストレージ層がログを適用するため、起動時の再生待ちが短い |
+| 容量の確保 | ディスクを見積もり、拡張の作業を行う | ボリュームが自動で拡張する |
+| フェイルオーバー | Patroni などで検知、隔離、昇格を組み立てる | Aurora が検知、昇格、エンドポイントの更新を行う |
+
+## Aurora がない構成の注意点
+
+この構成では、運用者が WAL とディスクの面倒を最後まで見ます。事故の多くは、WAL が届かない、溜まる、欠ける、のどれかで起きます。
+
+### フェイルオーバーは自分で組み立てる
+
+PostgreSQL の本体は昇格の命令を持つだけで、誰をいつ昇格させるかは決めません。検知から再構築までの手順を、Patroni や repmgr などの仕組みと運用の手順で埋める必要があります。次の図の左の列が、その手順です。
+
+<Figure name="aurora-pg-failover" />
+
+非同期レプリケーションでは、プライマリが確定を返したのにスタンバイへ届いていないトランザクションが失われます。同期レプリケーションにすれば失いませんが、同期先が落ちるとコミットが止まります。そのため、同期先を複数置き、何台の応答で確定とするかを `synchronous_standby_names` で決めておきます。
+
+旧プライマリの隔離に失敗すると、2 台が同時に書き込みを受けるスプリットブレインになります。図の右の列は、後の節で扱います。
+
+見るもの: `pg_stat_replication` の `replay_lag`、`synchronous_standby_names`
+
+### WAL がディスクを埋める
+
+`archive_command` が失敗し続ける場合と、使われていないレプリケーションスロットが残る場合、WAL は削除されずに溜まります。`pg_wal` が満杯になると PostgreSQL は停止します。スロットには `max_slot_wal_keep_size` で上限をかけます。
+
+見るもの: `pg_stat_archiver` の `failed_count`、`pg_replication_slots`、ディスクの空き
+
+### checkpoint が性能を揺らす
+
+checkpoint の直後は、変更したページの全体を WAL に書きます。`full_page_writes` の動作です。そのため、WAL の量が周期的に跳ねます。checkpoint の間隔を短くすると書き込みが増え、長くするとクラッシュ後の復旧が延びます。`max_wal_size` と `checkpoint_timeout` で折り合いをつけます。
+
+見るもの: 要求によって起きた checkpoint の回数（`pg_stat_checkpointer`、16 以前は `pg_stat_bgwriter`）
+
+### バックアップは復元して初めて確かめられる
+
+任意の時点へ戻すには、ベースバックアップと、それ以降の WAL アーカイブが切れ目なく揃っている必要があります。WAL が 1 本欠けると、その先へは進めません。pgBackRest、Barman、WAL-G などで取得を自動化し、復元の試験を定期的に行います。復元にかかる時間は、データの量に比例します。
+
+### レプリカの追加と再構築に時間がかかる
+
+スタンバイを作るには、全データをコピーします。テラバイト級のデータでは、時間単位の作業になります。フェイルオーバーの後の旧プライマリは、`pg_rewind` で巻き戻すか、コピーを取り直します。その間は、冗長性が 1 台分落ちます。
+
+### スタンバイの長いクエリは WAL の再生と競合する
+
+既定では、WAL の再生が 30 秒待たされると、スタンバイ側のクエリがキャンセルされます。`hot_standby_feedback` を有効にするとキャンセルは減りますが、プライマリの vacuum が止まります。
+
+この構成の利点は、スタンバイごとに方針を変えられる点にあります。集計専用のスタンバイを分け、`max_standby_streaming_delay` を無制限にして遅延を許す、という選択ができます。
+
+### アップグレードと論理レプリケーション
+
+`pg_upgrade` はプライマリを短時間で上げられますが、スタンバイは作り直すことが多くなります。論理レプリケーションで新しいバージョンへ切り替える方法は、停止時間が短い代わりに、DDL とシーケンスの扱いに手順が要ります。
+
+論理レプリケーションのスロットは、16 以前ではスタンバイへ引き継がれず、フェイルオーバーで CDC が切れました。17 で、スロットをスタンバイへ同期する仕組みが入っています。
+
+## Aurora がある構成の注意点
+
+WAL とディスクの仕事は消えます。代わりに、インスタンスとボリュームの境界、ライターとリーダーの結合、従量課金という、構造から来る注意点が現れます。
+
+<Figure name="aurora-pg-storage-boundary" />
+
+### 一時ファイルはインスタンスに載る
+
+ボリュームが自動で拡張するため、ディスクの満杯は起きないと考えがちです。しかし、ソートやハッシュ結合が `work_mem` を超えたときの一時ファイル、インデックス作成の作業領域、ログファイルは、インスタンスのローカルストレージに置かれます。
+
+ローカルストレージの上限はインスタンスクラスで決まり、増やすにはクラスを上げます。NVMe を持つクラスでは、Optimized Reads によって一時領域が NVMe へ移ります。
+
+見るもの: `FreeLocalStorage`、`temp_file_limit`、`log_temp_files`
+
+### I/O が請求書に出る
+
+Standard 構成では、ストレージの容量に加えて、I/O の回数に課金されます。書き込みはログを 4KB 単位で数え、読み込みはキャッシュにないページをボリュームから読むたびに数えます。
+
+そのため、bloat したテーブルのスキャン、キャッシュに載りきらないデータ、大量の更新は、性能の問題であると同時に費用の問題になります。AWS は、I/O の費用が Aurora 全体の 25% を超える場合に、I/O-Optimized 構成を検討するよう案内しています。I/O-Optimized への切り替えは、30 日に 1 回までです。
+
+見るもの: `VolumeReadIOPs`、`VolumeWriteIOPs`、`BufferCacheHitRatio`
+
+### リーダーはライターから独立していない
+
+Aurora がない構成のスタンバイは、自分の複製を持っています。そのため、遅延を許せば長いクエリを守れました。Aurora のリーダーは、ライターと同じボリュームを読みます。この違いが、次の図の 2 本の矢印として現れます。
+
+<Figure name="aurora-pg-reader-coupling" />
+
+1 本目は、ライターからリーダーへのログです。リーダーはログの適用を長くは待てません。`max_standby_streaming_delay` の上限は 30 秒で、それを超えるとクエリがキャンセルされます。遅延が大きくなると、リーダー自体が再起動されます。
+
+2 本目は、リーダーからライターへの影響です。リーダーの最古のスナップショットは、ライターの vacuum を止める要因になります。AWS のドキュメントも、vacuum を妨げる要因の一つに、リーダー上の最古のクエリを挙げています。
+
+長い集計には `statement_timeout` を設けます。それでも必要な集計は、クローン、論理レプリケーションの先、データウェアハウスへ出します。
+
+見るもの: `AuroraReplicaLag`、リーダー側の `pg_stat_activity` の `xact_start`
+
+### フェイルオーバーで残るのはクライアント側
+
+フェイルオーバーの図の右の列のとおり、昇格は Aurora が行い、確定済みのデータは失いません。残る停止時間は、クライアントが新しいライターへつなぎ直すまでの時間です。
+
+クラスターエンドポイントの DNS の TTL は 5 秒です。しかし、JVM の DNS キャッシュやコネクションプールは、古い接続先を握り続けます。RDS Proxy を挟むか、AWS Advanced JDBC Wrapper のようにクラスターの構成を把握するドライバを使います。アプリケーションには、再試行を実装します。
+
+昇格の直後のライターは、キャッシュが冷えています。クラスターキャッシュ管理を使うと、昇格の候補のリーダーのキャッシュを、あらかじめ温めておけます。
+
+### バージョンの寿命は AWS が決める
+
+メジャーバージョンごとに、標準サポートの終了日が決まっています。過ぎると、延長サポートの料金がかかるか、アップグレードが必要になります。時期を自分で決められた構成との、大きな違いです。
+
+メジャーアップグレードは、停止を伴うインプレースか、Blue/Green デプロイで行います。Blue/Green デプロイは、論理レプリケーションで新しい環境を作るため、その制約を受けます。Aurora 固有のマイナーバージョンとパッチもあるので、メンテナンスウィンドウと適用の方針を決めておきます。
+
+### 物理的な移行手段がない
+
+OS にも、データファイルにも触れません。スーパーユーザーは使えず、拡張は AWS が対応したものに限られます。物理バックアップを持ち出す手段もありません。
+
+他の環境へ移す手段は、論理レプリケーション、`pg_dump`、AWS DMS になります。災害対策と移行の計画は、これを前提に立てます。
+
+### 復元は新しいクラスターになる
+
+PITR も、スナップショットからの復元も、既存のクラスターを上書きせず、新しいクラスターを作ります。エンドポイントが変わるため、接続先の切り替えを復旧の手順に含めます。
+
+クローンはコピーオンライトで作られ、データの量によらず短時間で用意できます。検証の環境や、長い集計を逃がす先として使えます。
+
+## どちらの構成でも変わらない注意点
+
+ストレージより上は、PostgreSQL のままです。Aurora へ移っても、次の問題は同じ形で起きます。なかでも vacuum を止める要因は、構成を問わず事故につながりやすい問題です。
+
+<Figure name="aurora-pg-xmin-horizon" />
+
+### vacuum を止める要因を残さない
+
+図の 4 つの要因は、どちらの構成にもあります。`idle_in_transaction_session_timeout` を設定し、使わないスロットは削除し、準備済みトランザクションが残っていないかを監視します。
+
+Aurora でも、XID の周回は起きます。AWS は、`MaximumUsedTransactionIDs` にアラームを置くよう勧めています。
+
+見るもの: `age(datfrozenxid)`、`pg_stat_activity` の `backend_xmin`、`pg_replication_slots`、`pg_prepared_xacts`
+
+### 接続はプロセスである
+
+PostgreSQL は、1 つの接続につき 1 つのプロセスを立てます。接続数の実質的な上限はメモリで決まり、Aurora でも `max_connections` の既定値はインスタンスのメモリの量から計算されます。アプリケーション側のプールだけで足りない場合は、PgBouncer か RDS Proxy を挟みます。
+
+見るもの: `pg_stat_activity` の状態別の件数、`DatabaseConnections`
+
+### DDL のロック待ちは後続を止める
+
+`ALTER TABLE` が排他ロックを待っている間、後から来たクエリもその後ろに並びます。長いトランザクションが 1 つあるだけで、テーブル全体が止まって見えます。DDL には `lock_timeout` を付け、失敗したら再試行します。
+
+排他ロックは、レプリカにも伝わります。スタンバイやリーダーで走っているクエリと競合すると、前の節で見たキャンセルが起きます。
+
+## 早見表
+
+### 観点ごとの注意点
+
+| 観点 | Aurora がない構成 | Aurora がある構成 |
+|---|---|---|
+| フェイルオーバー | 自前の HA 構成が要る。非同期ならデータを失い、隔離に失敗するとスプリットブレインになる | 確定済みのデータは失わない。クライアントの再接続とキャッシュの冷えが残る |
+| レプリカ | 独立した複製を持つ。遅延を許すかどうかを台ごとに選べる | 同じボリュームを読む。長いクエリは、キャンセル、再起動、ライターの bloat につながる |
+| ディスク | 満杯で停止する。WAL、スロット、アーカイブの失敗を監視する | ボリュームは自動で拡張する。ローカルストレージの枯渇を監視する |
+| バックアップ | 取得、保管、復元の試験を自前で行う | 自動で取得される。復元は新しいクラスターになる |
+| 費用 | サーバーとディスクの固定費が中心になる | I/O に従量課金がかかる。bloat やフルスキャンが請求に出る |
+| アップグレード | 時期も方法も自分で決める | サポート期限が AWS 側で決まる。インプレースか Blue/Green デプロイで行う |
+| 移行の手段 | 物理と論理のどちらも使える | 論理レプリケーション、`pg_dump`、AWS DMS に限られる |
+
+vacuum、XID の周回、接続数、ロック、クエリ計画には、どちらの構成でも同じ注意が要ります。
+
+### 監視する値
+
+| 知りたいこと | Aurora がない構成 | Aurora がある構成（CloudWatch） |
+|---|---|---|
+| レプリカの遅延 | `pg_stat_replication` の `replay_lag` | `AuroraReplicaLag` |
+| ディスクの残り | ファイルシステムの空き、`pg_wal` のサイズ | `FreeLocalStorage`、`VolumeBytesUsed` |
+| WAL の滞留 | `pg_stat_archiver` の `failed_count`、`pg_replication_slots` | `OldestReplicationSlotLag`、`TransactionLogsDiskUsage` |
+| XID の年齢 | `age(datfrozenxid)` | `MaximumUsedTransactionIDs` |
+| 接続数 | `pg_stat_activity` | `DatabaseConnections` |
+| I/O の量 | checkpoint の頻度、ディスクの IOPS | `VolumeReadIOPs`、`VolumeWriteIOPs` |
+| コミットの遅さ | WAL の fsync の時間（`pg_stat_wal`） | `CommitLatency` |
+
+左の列の SQL で見る値は、Aurora でもそのまま使えます。CloudWatch のメトリクスと組み合わせて見ます。
+
+## 確認できた範囲
+
+Aurora 固有の挙動のうち、次の項目は、2026 年 11 月に AWS の公式ドキュメントとブログで確認しました。
+
+- 6 コピーと 4 つの応答によるクォーラム、checkpoint を行わないこと
+- ローカルストレージの上限と Optimized Reads
+- リーダーのクエリのキャンセルと再起動、`max_standby_streaming_delay` の上限
+- vacuum を妨げる要因と `MaximumUsedTransactionIDs` の監視
+- エンドポイントの DNS の TTL
+- I/O の数え方と、I/O-Optimized を検討する目安
+- ボリュームの上限が 256TiB になったこと、PostgreSQL 18 への対応
+
+次の項目は、一般に知られている内容に基づいて書いており、今回は一次情報に当たっていません。
+
+- 2017 年以前の年表
+- 延長サポートの扱い
+- Blue/Green デプロイの方式
+- クローンの仕組みと、ボリュームの領域が縮む条件
+- PostgreSQL 本体の既定値と、バージョンごとの機能の違い
+
+上限の値、既定値、対応するバージョンは変わります。設計の際は、公式ドキュメントを確認してください。
+
+## 参考
+
+- [Amazon Aurora under the hood: quorum and correlated failure - AWS Database Blog](https://aws.amazon.com/blogs/database/amazon-aurora-under-the-hood-quorum-and-correlated-failure)
+- [Introducing the Aurora Storage Engine - AWS Database Blog](https://aws.amazon.com/blogs/database/introducing-the-aurora-storage-engine)
+- [Is Amazon RDS for PostgreSQL or Amazon Aurora PostgreSQL a better choice for me? - AWS Database Blog](https://aws.amazon.com/blogs/database/is-amazon-rds-for-postgresql-or-amazon-aurora-postgresql-a-better-choice-for-me)
+- [Performance and scaling for Amazon Aurora PostgreSQL - Amazon Aurora User Guide](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraPostgreSQL.Managing.html)
+- [Improving query performance for Aurora PostgreSQL with Aurora Optimized Reads - Amazon Aurora User Guide](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraPostgreSQL.optimized.reads.html)
+- [Manage long-running read queries on Amazon Aurora PostgreSQL-Compatible Edition - AWS Database Blog](https://aws.amazon.com/blogs/database/manage-long-running-read-queries-on-amazon-aurora-postgresql-compatible-edition)
+- [Why did my Amazon Aurora read replica fall behind and restart? - AWS Knowledge Center](https://aws.amazon.com/premiumsupport/knowledge-center/aurora-read-replica-restart/)
+- [Resolving identifiable vacuum blockers in Aurora PostgreSQL - Amazon Aurora User Guide](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Appendix.PostgreSQL.CommonDBATasks.Autovacuum_Monitoring.Resolving_Identifiableblockers.html)
+- [Aurora PostgreSQL の XID の周回への対処 - AWS re:Post](https://repost.aws/knowledge-center/aurora-postgresql-xid-wraparound)
+- [Fast failover with Amazon Aurora PostgreSQL - Amazon Aurora User Guide](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraPostgreSQL.BestPractices.FastFailover.html)
+- [Improve application availability on Amazon Aurora - AWS Database Blog](https://aws.amazon.com/blogs/database/improve-application-availability-on-amazon-aurora)
+- [Introduction to Aurora PostgreSQL cluster cache management - AWS Database Blog](https://aws.amazon.com/blogs/database/introduction-to-aurora-postgresql-cluster-cache-management)
+- [Planning I/O in Amazon Aurora - AWS Database Blog](https://aws.amazon.com/blogs/database/planning-i-o-in-amazon-aurora)
+- [Amazon Aurora I/O-Optimized の発表（2023 年 5 月）](https://aws.amazon.com/about-aws/whats-new/2023/05/amazon-aurora-i-o-optimized)
+- [Amazon Aurora PostgreSQL で最大 256TiB のストレージボリュームをサポート（2025 年 7 月）](https://aws.amazon.com/jp/about-aws/whats-new/2025/07/amazon-aurora-postgresql-database-clusters-256-tib-storage-volume/)
+- [Amazon Aurora now supports PostgreSQL major version 18（2026 年 6 月）](https://aws.amazon.com/about-aws/whats-new/2026/06/amazon-aurora-postgresql-major-version-18)
+- [Replication with Amazon Aurora PostgreSQL - Amazon Aurora User Guide](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraPostgreSQL.Replication.html)

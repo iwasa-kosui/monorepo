@@ -1,0 +1,31 @@
+<figure class="fig">
+<div class="fig-headline">リーダーとライターは互いに影響する</div>
+<div class="fig-scroll">
+<svg viewBox="0 0 640 372" role="img" aria-labelledby="fig-apr-title fig-apr-desc">
+<title id="fig-apr-title">Aurora のライターとリーダーの結合</title>
+<desc id="fig-apr-desc">上の箱はライター、下の箱はリーダーです。リーダーでは長時間の集計クエリが、開始時点のスナップショットを保持しています。左の矢印はライターからリーダーへのログの流れです。ログの適用が長いクエリと競合すると待ちますが、待ちの上限は max_standby_streaming_delay の 30 秒です。超えるとクエリがキャンセルされ、遅延が膨らむとリーダーが再起動されます。右の矢印はリーダーからライターへの流れで、リーダーの最古のスナップショットが伝わります。ライターの autovacuum は、それより新しい死んだ行を回収できず、テーブルが膨らみます。</desc>
+<rect class="fig-card-agent" x="16" y="16" width="608" height="86" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-mid fig-b" x="320" y="42">ライター</text>
+<text class="fig-t fig-t-xs fig-mid" x="320" y="65">autovacuum は、リーダーが見ている行を回収できない</text>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-problem" x="320" y="88">テーブルが膨らむ</text>
+<path class="fig-line-agent fig-thick" d="M40 102L40 264"></path>
+<path class="fig-mk-agent" d="M40 272L36 264L44 264Z"></path>
+<text class="fig-t fig-t-sm fig-b" x="54" y="134">ログを流す</text>
+<text class="fig-t fig-t-xs" x="54" y="158">適用が長いクエリと競合すると待つ</text>
+<text class="fig-t fig-t-xs" x="54" y="178">待ちの上限は 30 秒</text>
+<text class="fig-t fig-t-xs fig-c-muted" x="54" y="198">max_standby_streaming_delay</text>
+<text class="fig-t fig-t-xs fig-c-problem" x="54" y="224">超えるとクエリをキャンセル</text>
+<text class="fig-t fig-t-xs fig-c-problem" x="54" y="244">遅延が膨らむとリーダーを再起動</text>
+<path class="fig-line-problem fig-thick" d="M340 272L340 110"></path>
+<path class="fig-mk-problem" d="M340 102L336 110L344 110Z"></path>
+<text class="fig-t fig-t-sm fig-b" x="354" y="134">最古のスナップショットを伝える</text>
+<text class="fig-t fig-t-xs fig-c-problem" x="354" y="158">ライターは、それより新しい</text>
+<text class="fig-t fig-t-xs fig-c-problem" x="354" y="178">死んだ行を回収できない</text>
+<rect class="fig-card-agent" x="16" y="272" width="608" height="86" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-mid fig-b" x="320" y="298">リーダー</text>
+<text class="fig-t fig-t-xs fig-mid" x="320" y="321">長時間の集計クエリが、開始時点のスナップショットを保持する</text>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-problem" x="320" y="344">キャンセルか再起動</text>
+</svg>
+</div>
+<figcaption>リーダーはライターと同じページを読むため、互いに影響します。左の矢印はリーダーのクエリを止め、右の矢印はライターのテーブルを膨らませます。</figcaption>
+</figure>

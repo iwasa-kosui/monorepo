@@ -1,0 +1,40 @@
+<figure class="fig">
+<div class="fig-headline">自動で拡張するのはボリュームだけ</div>
+<div class="fig-scroll">
+<svg viewBox="0 0 640 430" role="img" aria-labelledby="fig-aps-title fig-aps-desc">
+<title id="fig-aps-title">DB インスタンスとクラスターボリュームの境界</title>
+<desc id="fig-aps-desc">上の箱は DB インスタンスです。メモリ上のバッファキャッシュと、ローカルストレージを持ちます。ローカルストレージには、一時ファイル、インデックス作成の作業領域、ログが置かれます。上限はインスタンスクラスで決まり、FreeLocalStorage で監視します。下の箱はクラスターボリュームです。テーブルとインデックスのページ、ログレコードを持ち、自動で拡張します。DROP や TRUNCATE で空いた領域は縮みますが、bloat は残り、容量として課金され続けます。VolumeBytesUsed で監視します。2 つの箱の間には矢印が 2 本あります。ボリュームからインスタンスへの矢印は読み込み I/O で、キャッシュにないページを読むたびに数えます。インスタンスからボリュームへの矢印は書き込み I/O で、ログを 4KB 単位で数えます。Standard 構成では、どちらも従量課金です。</desc>
+<rect class="fig-card" x="16" y="16" width="608" height="150" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-b" x="30" y="41">DB インスタンス</text>
+<rect class="fig-card-soft" x="30" y="54" width="280" height="98" rx="8"></rect>
+<text class="fig-t fig-t-sm fig-mid" x="170" y="100">バッファキャッシュ</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="170" y="122">メモリ</text>
+<rect class="fig-card-problem" x="330" y="54" width="280" height="98" rx="8"></rect>
+<text class="fig-t fig-t-sm fig-mid fig-b" x="470" y="78">ローカルストレージ</text>
+<text class="fig-t fig-t-xs fig-mid" x="470" y="100">一時ファイル、インデックス作成、ログ</text>
+<text class="fig-t fig-t-xs fig-mid" x="470" y="120">上限はインスタンスクラスで決まる</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="470" y="142">FreeLocalStorage</text>
+<path class="fig-line-agent fig-thick" d="M60 314L60 174"></path>
+<path class="fig-mk-agent" d="M60 166L56 174L64 174Z"></path>
+<text class="fig-t fig-t-xs fig-b" x="72" y="216">読み込み I/O</text>
+<text class="fig-t fig-t-xs fig-c-muted" x="72" y="236">キャッシュにないページを</text>
+<text class="fig-t fig-t-xs fig-c-muted" x="72" y="254">読むたびに数える</text>
+<path class="fig-line-agent fig-thick" d="M290 166L290 306"></path>
+<path class="fig-mk-agent" d="M290 314L286 306L294 306Z"></path>
+<text class="fig-t fig-t-xs fig-b" x="302" y="216">書き込み I/O</text>
+<text class="fig-t fig-t-xs fig-c-muted" x="302" y="236">ログを 4KB 単位で数える</text>
+<text class="fig-t fig-t-xs fig-end fig-c-muted" x="624" y="216">Standard 構成では</text>
+<text class="fig-t fig-t-xs fig-end fig-c-muted" x="624" y="236">どちらも従量課金</text>
+<rect class="fig-card-agent" x="16" y="276" width="608" height="140" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-end fig-b" x="610" y="301">クラスターボリューム</text>
+<rect class="fig-card" x="30" y="314" width="226" height="40" rx="8"></rect>
+<text class="fig-t fig-t-xs fig-mid" x="143" y="339">テーブルとインデックスのページ</text>
+<rect class="fig-card" x="270" y="314" width="150" height="40" rx="8"></rect>
+<text class="fig-t fig-t-xs fig-mid" x="345" y="339">ログレコード</text>
+<text class="fig-t fig-t-xs fig-end fig-c-muted" x="610" y="339">VolumeBytesUsed</text>
+<text class="fig-t fig-t-xs" x="30" y="380">自動で拡張する。DROP や TRUNCATE で空いた領域は縮む</text>
+<text class="fig-t fig-t-xs" x="30" y="400">bloat は残り、容量として課金され続ける</text>
+</svg>
+</div>
+<figcaption>一時ファイルは上のローカルストレージに置かれ、インスタンスクラスで上限が決まります。境界をまたぐ 2 本の矢印は、Standard 構成で I/O として課金されます。</figcaption>
+</figure>
