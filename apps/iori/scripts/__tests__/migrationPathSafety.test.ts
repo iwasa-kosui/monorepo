@@ -2,6 +2,7 @@ import { chmod, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+
 import { assertExternalMigrationRoot } from '../migration-path-safety.mjs';
 
 const directories: string[] = [];

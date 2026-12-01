@@ -1,3 +1,10 @@
+/**
+ * @param {typeof fetch} fetchRequest
+ * @param {string | URL} origin
+ * @param {string} path
+ * @param {number} expectedStatus
+ * @param {RequestInit} [init]
+ */
 const expectStatus = async (fetchRequest, origin, path, expectedStatus, init) => {
   const response = await fetchRequest(new URL(path, origin), init);
   if (response.status !== expectedStatus) {
@@ -6,6 +13,10 @@ const expectStatus = async (fetchRequest, origin, path, expectedStatus, init) =>
   return response;
 };
 
+/**
+ * @param {Response} response
+ * @param {string} path
+ */
 const expectJson = async (response, path) => {
   try {
     return await response.json();
@@ -14,6 +25,10 @@ const expectJson = async (response, path) => {
   }
 };
 
+/**
+ * @param {string | URL} origin
+ * @param {typeof fetch} [fetchRequest]
+ */
 export const runSmokeChecks = async (origin, fetchRequest = fetch) => {
   const health = await expectStatus(fetchRequest, origin, '/health', 200);
   if ((await health.text()).trim() !== 'OK') throw new Error('/health did not return OK');

@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+
 import { createDeploymentWorkerConfig } from './temporary-worker-config.mjs';
 
 const config = await createDeploymentWorkerConfig();
