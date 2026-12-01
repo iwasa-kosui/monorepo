@@ -52,6 +52,7 @@
     "eslint-plugin-simple-import-sort": "14.0.0",
     "eslint-plugin-unused-imports": "4.4.1",
     "fast-check": "4.11.0",
+    "globals": "17.14.0",
     "hyparquet": "1.33.1",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
@@ -78,9 +79,9 @@
     "test:ci": "vitest --run --project isolated && vitest --run --project shared --no-isolate",
     "build:workerd-test": "node scripts/build-workerd-test-bundle.mjs",
     "test:workerd": "pnpm run build:workerd-test && vitest --run --config vitest.workerd.config.ts",
-    "typecheck": "tsc",
-    "lint": "eslint src",
-    "lint:fix": "eslint src --fix",
+    "typecheck": "tsc && tsc -p tsconfig.scripts.json",
+    "lint": "eslint src scripts workerd-tests",
+    "lint:fix": "eslint src scripts workerd-tests --fix",
     "format": "dprint fmt",
     "format:check": "dprint check"
   }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { materializeWorkerBindings } from '../materialize-worker-bindings.mjs';
 
 const bindings = {

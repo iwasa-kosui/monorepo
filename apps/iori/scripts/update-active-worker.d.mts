@@ -1,5 +1,5 @@
-import type { ExpectedTarget } from './migration-target-contract.mjs';
 import type { InfrastructureCommand } from './infrastructure-command.mjs';
+import type { ExpectedTarget } from './migration-target-contract.mjs';
 export function updateActiveWorker(
   input: {
     expectedTarget: ExpectedTarget;

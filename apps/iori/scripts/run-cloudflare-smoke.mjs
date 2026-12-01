@@ -2,6 +2,19 @@ import { smokeRequestCause } from './smoke-diagnostics.mjs';
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 
+/**
+ * @typedef {{ path: string, equals?: unknown, type?: string, minLength?: number }} JsonRequirement
+ * @typedef {{
+ *   name: string,
+ *   path: string,
+ *   method?: string,
+ *   requiresSmokeQueueToken?: boolean,
+ *   expectedStatus: number,
+ *   expectedContentType: string,
+ *   json?: readonly JsonRequirement[],
+ * }} SmokeCheck
+ */
+
 const requiredBindings = {
   database: true,
   r2: true,
@@ -104,6 +117,10 @@ export const DEFAULT_STAGING_SMOKE_CHECKS = Object.freeze([
   },
 ]);
 
+/**
+ * @param {SmokeCheck} check
+ * @param {{ omitPath?: boolean, omitContentType?: boolean }} [options]
+ */
 const mandatoryCheck = (check, { omitPath = false, omitContentType = false } = {}) =>
   JSON.stringify({
     name: check.name,
@@ -119,6 +136,7 @@ const customizableCheckNames = new Set(['WebFinger', 'actor', 'outbox', 'upload 
 const mandatoryCheckNames = new Set(DEFAULT_STAGING_SMOKE_CHECKS.map((check) => check.name));
 const uuidPath = '[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
 
+/** @param {readonly SmokeCheck[]} checks */
 const validCustomizableRoutes = (checks) => {
   const byName = Object.fromEntries(checks.map((check) => [check.name, check]));
   const webFinger = byName.WebFinger?.path.match(/^\/\.well-known\/webfinger\?resource=acct:([^@/?#]+)@([^/?#]+)$/);
@@ -126,13 +144,15 @@ const validCustomizableRoutes = (checks) => {
   const outbox = byName.outbox?.path.match(/^\/users\/([^/?#]+)\/outbox$/);
   const upload = byName['upload retrieval'];
   const uploadMatch = upload?.path.match(new RegExp(`^/uploads/${uuidPath}\\.(gif|jpe?g|png|webp)$`, 'i'));
-  const expectedUploadContentType = uploadMatch === null || uploadMatch === undefined ? undefined : ({
-    gif: 'image/gif',
-    jpeg: 'image/jpeg',
-    jpg: 'image/jpeg',
-    png: 'image/png',
-    webp: 'image/webp',
-  })[uploadMatch[1].toLowerCase()];
+  const expectedUploadContentType = uploadMatch === null || uploadMatch === undefined
+    ? undefined
+    : (/** @type {Record<string, string>} */ ({
+      gif: 'image/gif',
+      jpeg: 'image/jpeg',
+      jpg: 'image/jpeg',
+      png: 'image/png',
+      webp: 'image/webp',
+    }))[uploadMatch[1].toLowerCase()];
   return webFinger !== null && webFinger !== undefined
     && actor !== null && actor !== undefined
     && outbox !== null && outbox !== undefined
@@ -141,14 +161,23 @@ const validCustomizableRoutes = (checks) => {
     && new RegExp(`^/api/og/articles/${uuidPath}$`, 'i').test(byName['OGP PNG']?.path ?? '');
 };
 
+/** @param {Response} response */
 const contentTypeOf = (response) =>
   response.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase() ?? null;
 
+/**
+ * @param {any} value
+ * @param {string} path
+ */
 const valueAt = (value, path) =>
   path.split('.').reduce((current, segment) => (
     current !== null && typeof current === 'object' && segment in current ? current[segment] : undefined
   ), value);
 
+/**
+ * @param {unknown} value
+ * @param {JsonRequirement} requirement
+ */
 const matchesJsonRequirement = (value, requirement) => {
   const actual = valueAt(value, requirement.path);
   if (Object.hasOwn(requirement, 'equals') && actual !== requirement.equals) return false;
@@ -160,6 +189,7 @@ const matchesJsonRequirement = (value, requirement) => {
   return requirement.minLength === undefined || typeof actual !== 'string' || actual.length >= requirement.minLength;
 };
 
+/** @param {string} hostname */
 const privateOrLocalHost = (hostname) =>
   hostname === 'localhost'
   || hostname === '::1'
@@ -169,6 +199,15 @@ const privateOrLocalHost = (hostname) =>
   || /^172\.(1[6-9]|2\d|3[01])\./.test(hostname)
   || /^fc|^fd|^fe80/i.test(hostname);
 
+/**
+ * @param {{
+ *   baseUrl: string,
+ *   expectedOrigin: string,
+ *   checks: readonly SmokeCheck[],
+ *   allowedHostname?: string,
+ *   allowLocalFixture?: boolean,
+ * }} input
+ */
 const validateInput = ({ baseUrl, expectedOrigin, checks, allowedHostname, allowLocalFixture = false }) => {
   const base = new URL(baseUrl);
   const expected = new URL(expectedOrigin);
@@ -216,6 +255,10 @@ const validateInput = ({ baseUrl, expectedOrigin, checks, allowedHostname, allow
   return { base, origin };
 };
 
+/**
+ * @param {Response} response
+ * @param {SmokeCheck} check
+ */
 const checkResponse = async (response, check) => {
   const contentType = contentTypeOf(response);
   if (response.status !== check.expectedStatus) {
@@ -240,6 +283,18 @@ const checkResponse = async (response, check) => {
 /**
  * Checks status, content type, and structural JSON only. SmokeResult stores
  * neither response bodies nor URLs, so it is safe to add to a workflow summary.
+ *
+ * @param {{
+ *   baseUrl: string,
+ *   expectedOrigin: string,
+ *   checks: readonly SmokeCheck[],
+ *   smokeQueueToken?: string,
+ *   allowedHostname?: string,
+ *   allowLocalFixture?: boolean,
+ *   fetchRequest?: typeof fetch,
+ *   timeoutMs?: number,
+ *   signal?: AbortSignal,
+ * }} input
  */
 export const runCloudflareSmoke = async (
   {
@@ -297,6 +352,11 @@ export const runCloudflareSmoke = async (
   return { ok: results.every((result) => result.ok), checks: results };
 };
 
+/**
+ * @param {{
+ *   checks: readonly { ok: boolean, name: string, status: number | null, contentType: string | null, failure?: string }[],
+ * }} result
+ */
 export const formatSmokeResult = (result) =>
   result.checks.map((check) =>
     [
@@ -307,6 +367,10 @@ export const formatSmokeResult = (result) =>
     ].join(' ')
   ).join('\n');
 
+/**
+ * @param {readonly string[]} argv
+ * @param {string} name
+ */
 const valueFor = (argv, name) => {
   const index = argv.indexOf(name);
   return index === -1 ? undefined : argv[index + 1];

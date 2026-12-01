@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { admissionFixture } from '../../src/testing/admissionFixture.ts';
 import { scheduledTasks } from '../../src/scheduled/scheduledTasks.ts';
+import { admissionFixture } from '../../src/testing/admissionFixture.ts';
 import { createDeploymentWorkerConfig, stripJsonc } from '../temporary-worker-config.mjs';
 
 const readAppFile = (path: string) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8');

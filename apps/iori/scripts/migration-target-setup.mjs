@@ -1,5 +1,5 @@
-import { createTargetIdentity } from './fresh-target.mjs';
 import { parseAdmission } from '../src/workerAdmission.ts';
+import { createTargetIdentity } from './fresh-target.mjs';
 import { migrationRunIdPattern } from './migration-target-contract.mjs';
 export const targetSetupConfiguration = (env) => {
   const required = (key) => {

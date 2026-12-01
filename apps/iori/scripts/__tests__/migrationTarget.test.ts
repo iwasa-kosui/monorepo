@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+
 import { admissionEnvironment, parseExpectedTarget } from '../migration-target-contract.mjs';
 import { targetSetupConfiguration } from '../migration-target-setup.mjs';
 import { expectedTargetFixture } from './migrationTargetFixture.js';

@@ -1,8 +1,9 @@
-import { parseAdmission } from '../src/workerAdmission.ts';
 import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+import { parseAdmission } from '../src/workerAdmission.ts';
 
 export const workerConfigTokens = [
   '__WORKER_NAME__',

@@ -1,10 +1,11 @@
-import { admissionFixture } from '../../src/testing/admissionFixture.ts';
+import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
+
+import { admissionFixture } from '../../src/testing/admissionFixture.ts';
 import { renderWorkerConfig } from '../render-worker-config.mjs';
 
 const execFileAsync = promisify(execFile);
