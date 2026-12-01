@@ -37,14 +37,6 @@ import {
   createMockUserResolver,
 } from './helper/mockAdaptors.ts';
 
-vi.mock('../../env.ts', () => ({
-  Env: {
-    getInstance: () => ({
-      ORIGIN: 'https://example.com',
-    }),
-  },
-}));
-
 describe('DeletePostUseCase', () => {
   const createDeps = () => {
     const sessionResolver = createMockSessionResolver();

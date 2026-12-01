@@ -1,6 +1,6 @@
 import { RA } from '@iwasa-kosui/result';
 
-import type { ActorResolverById } from '../adaptor/pg/actor/actorResolverById.ts';
+import type { ActorResolverById } from '../adaptor/d1/actor/actorResolverById.ts';
 import { ActorNotFoundError, UndoActorMismatchError } from '../domain/actor/actor.ts';
 import {
   EmojiReact,

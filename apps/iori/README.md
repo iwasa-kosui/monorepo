@@ -80,53 +80,49 @@ iori provides a "**second brain connected to collective intelligence**" — not 
 
 - Node.js 24.x
 - pnpm
-- PostgreSQL 15+
+
+The local Worker runs on the local D1, R2, KV, and Queues emulation of `wrangler dev`. It needs no Cloudflare account and no external database.
 
 ### Installation
 
-1. Build the workspace package `result`
+Run the following commands in the `apps/iori` directory.
+
+1. Install the dependencies
+
+```bash
+pnpm install
+```
+
+2. Build the workspace package `result`
 
 ```bash
 pnpm --filter result run build
 ```
 
-2. Start the database
+3. Apply the D1 migrations to the local database
 
 ```bash
-pnpm compose:up
+pnpm d1:migrate:local
 ```
 
-3. Configure environment variables
+This command applies the migrations in `drizzle-d1/` to the local D1 database `iori-local`.
+
+4. Start the local Worker
 
 ```bash
-cp .env.example .env
-# Edit .env
+pnpm dev:worker
 ```
 
-Required environment variables:
-
-| Variable       | Description                                     |
-| -------------- | ----------------------------------------------- |
-| `DATABASE_URL` | PostgreSQL connection string                    |
-| `ORIGIN`       | Server origin URL (e.g., `https://example.com`) |
-
-4. Run database migrations
-
-```bash
-pnpm drizzle:push
-```
-
-5. Start development server
-
-```bash
-pnpm dev
-```
+This command builds the client assets and then starts `wrangler dev` with `workers/iori/wrangler.local.jsonc`. The local configuration sets `ORIGIN` to `http://localhost:8787`.
 
 ## Development
 
 ```bash
-# Start development server
-pnpm dev
+# Start the local Worker
+pnpm dev:worker
+
+# Apply D1 migrations to the local database
+pnpm d1:migrate:local
 
 # Run tests
 pnpm test
@@ -152,7 +148,7 @@ src/
 ├── useCase/       # Application use cases
 ├── ui/            # UI components, pages
 ├── federation.ts  # ActivityPub configuration
-└── app.tsx        # Entry point
+└── worker.ts      # Worker entry point
 ```
 
 ## Documentation
