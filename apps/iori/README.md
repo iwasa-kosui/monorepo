@@ -124,20 +124,19 @@ pnpm dev:worker
 # Apply D1 migrations to the local database
 pnpm d1:migrate:local
 
-# Run tests
-pnpm test
-
-# Lint & Format
-pnpm lint:fix
-pnpm format
-
-# Type check
-pnpm exec tsc --noEmit
-
-# Production build
+# Build the result workspace package
 pnpm --filter result run build
+
+# Checks to run before opening a Pull Request
+pnpm typecheck
+pnpm lint
+pnpm format:check
+pnpm test:ci
+pnpm test:workerd
 pnpm build
 ```
+
+To fix lint and formatting errors, run `pnpm lint:fix` and `pnpm format`.
 
 ## Architecture
 

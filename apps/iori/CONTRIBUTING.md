@@ -13,12 +13,15 @@ Follow the Setup section of [README.md](README.md) to install the dependencies a
 Run these commands, as listed in the Development section of the README, and fix any failures:
 
 ```bash
-pnpm exec tsc --noEmit
-pnpm lint:fix
-pnpm format
-pnpm test
+pnpm typecheck
+pnpm lint
+pnpm format:check
+pnpm test:ci
+pnpm test:workerd
 pnpm build
 ```
+
+To fix lint and formatting errors, run `pnpm lint:fix` and `pnpm format`.
 
 ## Commit Messages
 

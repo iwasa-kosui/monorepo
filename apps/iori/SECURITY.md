@@ -24,4 +24,4 @@ iori has no tagged releases yet. Only the latest `main` branch is supported.
 
 ## Response
 
-iori is maintained by one person. Reports are handled on a best-effort basis, and there is no guaranteed response time.
+iori is maintained by one person. The maintainer handles reports on a best-effort basis, and there is no guaranteed response time.

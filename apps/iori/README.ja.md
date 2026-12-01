@@ -122,20 +122,19 @@ pnpm dev:worker
 # ローカルの D1 にマイグレーションを適用
 pnpm d1:migrate:local
 
-# テスト実行
-pnpm test
-
-# Lint & Format
-pnpm lint:fix
-pnpm format
-
-# 型チェック
-pnpm exec tsc --noEmit
-
-# 本番ビルド
+# result ワークスペースパッケージをビルド
 pnpm --filter result run build
+
+# Pull Request を出す前に実行するチェック
+pnpm typecheck
+pnpm lint
+pnpm format:check
+pnpm test:ci
+pnpm test:workerd
 pnpm build
 ```
+
+Lint とフォーマットのエラーは、`pnpm lint:fix` と `pnpm format` で直せます。
 
 ## アーキテクチャ
 
