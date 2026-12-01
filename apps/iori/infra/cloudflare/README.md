@@ -42,4 +42,4 @@ terraform init -backend=false -input=false -lockfile=readonly
 terraform validate
 ```
 
-Use the pinned provider and lockfile. CI runs the same three commands as its Terraform validate step. See the [migration design](../../../../docs/superpowers/specs/2026-08-16-iori-cloudflare-complete-migration-design.md) for ownership and acceptance conditions.
+Use the pinned provider and lockfile. CI runs the same three commands as its Terraform validate step.
