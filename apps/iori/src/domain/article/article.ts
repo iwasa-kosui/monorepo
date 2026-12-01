@@ -160,8 +160,8 @@ export type ArticleResolver = Agg.Resolver<ArticleId, Article | undefined>;
 export type ArticleResolverByRootPostId = Agg.Resolver<{ rootPostId: PostId }, Article | undefined>;
 export type ArticlesResolverByAuthorActorId = Agg.Resolver<{ actorId: ActorId }, Article[]>;
 export type PublishedArticlesWithAuthorResolver = Agg.Resolver<
-  void,
-  Readonly<{ articles: readonly Article[]; authorUsername: Username | null }>
+  Readonly<{ authorUsername?: Username }>,
+  Readonly<{ articles: readonly Readonly<{ article: Article; authorUsername: Username }>[] }>
 >;
 
 export type ArticleNotFoundError = Readonly<{

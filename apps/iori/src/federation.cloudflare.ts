@@ -50,6 +50,7 @@ import { createD1PostResolverByUri } from './adaptor/d1/post/postResolverByUri.t
 import { createD1PostsResolverByActorId } from './adaptor/d1/post/postsResolverByActorId.ts';
 import { createD1RemotePostUpserter } from './adaptor/d1/post/remotePostUpserter.ts';
 import { createD1ThreadResolver } from './adaptor/d1/post/threadResolver.ts';
+import { createD1RegistrationModeResolver } from './adaptor/d1/registration/registrationModeResolver.ts';
 import { createD1RelayResolver } from './adaptor/d1/relay/relayResolver.ts';
 import { createD1RelayResolverByActorUri } from './adaptor/d1/relay/relayResolverByActorUri.ts';
 import { createD1UserResolverByUsername } from './adaptor/d1/user/userResolverByUsername.ts';
@@ -222,6 +223,7 @@ export const createCloudflareFederationRuntime = async (
     instanceActorKeyPairsResolver: createD1InstanceActorKeyPairsResolver(db),
   });
 
+  const registrationModeResolver = createD1RegistrationModeResolver(db);
   const instanceStatsResolver = createCachedInstanceStatsResolver(
     createD1InstanceStatsResolver(db),
     createKvInstanceStatsSnapshotStore(env.FEDIFY_KV),
@@ -230,7 +232,12 @@ export const createCloudflareFederationRuntime = async (
   );
   federationBuilder.setNodeInfoDispatcher(
     '/nodeinfo/2.1',
-    async () => buildNodeInfo(IORI_VERSION, (await instanceStatsResolver.resolve()).val),
+    async () =>
+      buildNodeInfo(
+        IORI_VERSION,
+        (await instanceStatsResolver.resolve()).val,
+        (await registrationModeResolver.resolve()).val,
+      ),
   );
   federationBuilder.setObjectDispatcher(Note, '/users/{identifier}/posts/{id}', objectDispatcher.ofNote);
   federationBuilder.setObjectDispatcher(Article, '/users/{identifier}/articles/{id}', objectDispatcher.ofArticle);

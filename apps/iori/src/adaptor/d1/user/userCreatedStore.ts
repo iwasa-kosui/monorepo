@@ -7,7 +7,7 @@ import { domainEventsTable, usersTable } from '../schema.ts';
 
 const singleAdminUniqueViolation = 'UNIQUE constraint failed: users.role';
 
-const isSingleAdminUniqueViolation = (error: unknown): boolean => {
+export const isSingleAdminUniqueViolation = (error: unknown): boolean => {
   for (let current = error; current instanceof Error; current = current.cause) {
     if (current.message.includes(singleAdminUniqueViolation)) return true;
   }

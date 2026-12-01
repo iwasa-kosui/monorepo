@@ -70,10 +70,7 @@ export const BLUESKY_TIMELINE_ENABLED_VALUE = 'enabled';
 export const BLUESKY_TIMELINE_LOGIN_FAILURE_SCOPE = BLUESKY_CREDENTIAL_LOGIN_FAILURE_SCOPE;
 
 export const resolveBlueskyTimelineConfig = (
-  env: Pick<
-    IoriWorkerEnv,
-    'IORI_BLUESKY_TIMELINE' | 'BLUESKY_IDENTIFIER' | 'BLUESKY_APP_PASSWORD' | 'BLUESKY_CREDENTIAL_KEY'
-  >,
+  env: Pick<IoriWorkerEnv, 'IORI_BLUESKY_TIMELINE' | 'BLUESKY_CREDENTIAL_KEY'>,
 ): BlueskyRuntimeConfig | undefined =>
   env.IORI_BLUESKY_TIMELINE === BLUESKY_TIMELINE_ENABLED_VALUE ? resolveBlueskyRuntimeConfig(env) : undefined;
 

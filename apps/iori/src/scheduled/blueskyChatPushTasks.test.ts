@@ -29,7 +29,6 @@ const ALICE = UserId.orThrow('00000000-0000-4000-8000-000000000001');
 const BOB = UserId.orThrow('00000000-0000-4000-8000-000000000002');
 const accountOf = (userId: UserId): BlueskyAccountConfig => ({
   userId,
-  envCredentials: undefined,
   credentialKey: VALID_KEY,
 });
 const SUMMARY = { skipped: null, fetched: 1, notified: 1, pushed: 1 };
@@ -37,7 +36,7 @@ const SUMMARY = { skipped: null, fetched: 1, notified: 1, pushed: 1 };
 describe('collectBlueskyChatPushTask', () => {
   it.each([
     [{}],
-    [{ IORI_BLUESKY_TIMELINE: 'disabled', BLUESKY_IDENTIFIER: 'id', BLUESKY_APP_PASSWORD: 'pw' }],
+    [{ IORI_BLUESKY_TIMELINE: 'disabled', BLUESKY_CREDENTIAL_KEY: VALID_KEY }],
     [{ IORI_BLUESKY_TIMELINE: 'enabled' }],
   ])('無効な設定 %j のときは、DB にも fetch にも触れず、無効であることをログに出す', async (env) => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);

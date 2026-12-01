@@ -22,10 +22,10 @@ const contextFor = (env: Partial<IoriWorkerEnv>): ScheduledTaskContext => ({
   waitUntil: () => undefined,
 });
 
+const VALID_KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
 const OWNER_ID = '00000000-0000-4000-8000-000000000001';
 const OTHER_ID = '00000000-0000-4000-8000-000000000002';
 
-/** 環境変数の資格情報の持ち主（kosui）と、もう 1 人のユーザーがいる D1 */
 const newFixture = () => {
   const fixture = createSqliteD1Fixture();
   fixtures.push(fixture);
@@ -34,16 +34,25 @@ const newFixture = () => {
   return fixture;
 };
 
+const linkBlueskyAccount = (fixture: ReturnType<typeof newFixture>, userId: string) => {
+  fixture.sqlite.prepare(
+    'INSERT INTO bluesky_credentials(userId,identifier,did,handle,appPasswordCiphertext,appPasswordIv,keyVersion,chatPermitted,verifiedAt,updatedAt) VALUES (?,?,?,?,?,?,?,?,?,?)',
+  ).run(userId, 'old.example', 'did:plc:old', 'old.example', 'ciphertext', 'iv', 1, 1, 1, 1);
+  fixture.sqlite.prepare(
+    'INSERT INTO bluesky_sessions(userId,did,handle,pdsUrl,accessJwt,refreshJwt,updatedAt) VALUES (?,?,?,?,?,?,?)',
+  ).run(userId, 'did:plc:old', 'old.example', 'https://pds.example.net', 'access', 'refresh', Date.now());
+};
+
 describe('毎分の cron', () => {
   const enabledEnv = (fixture: ReturnType<typeof newFixture>): Partial<IoriWorkerEnv> => ({
     DB: fixture.binding,
     IORI_BLUESKY_TIMELINE: 'enabled',
-    BLUESKY_IDENTIFIER: 'env.example.com',
-    BLUESKY_APP_PASSWORD: 'env-app-password',
+    BLUESKY_CREDENTIAL_KEY: VALID_KEY,
   });
 
   it('切り替えの印があるあいだは、タイムラインと通知の取り込みで Bluesky を呼ばない', async () => {
     const fixture = newFixture();
+    linkBlueskyAccount(fixture, OWNER_ID);
     insertBlueskyAccountSwitch(fixture.sqlite, OWNER_ID, { startedAt: Date.now() });
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
@@ -57,6 +66,7 @@ describe('毎分の cron', () => {
 
   it('印が無ければ、取り込みは Bluesky を呼ぶ', async () => {
     const fixture = newFixture();
+    linkBlueskyAccount(fixture, OWNER_ID);
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 401 }));

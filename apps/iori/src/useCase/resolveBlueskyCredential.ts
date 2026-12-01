@@ -7,7 +7,6 @@ import type { BlueskyCredentialCipherFactory } from '../ports/blueskyCredentialC
 
 export type BlueskyCredentialResolution =
   | Readonly<{ source: 'settings'; credentials: BlueskyCredentials; stored: BlueskyStoredCredential }>
-  | Readonly<{ source: 'secret'; credentials: BlueskyCredentials }>
   | Readonly<{ source: 'none'; credentials: undefined }>;
 
 export type ResolveBlueskyCredentialUseCase = Readonly<{
@@ -17,12 +16,11 @@ export type ResolveBlueskyCredentialUseCase = Readonly<{
 type Deps = Readonly<{
   storedResolver: BlueskyStoredCredentialResolver;
   cipherFor: BlueskyCredentialCipherFactory | undefined;
-  envCredentials: BlueskyCredentials | undefined;
   onDecryptFailed: () => void;
 }>;
 
 const create = (
-  { storedResolver, cipherFor, envCredentials, onDecryptFailed }: Deps,
+  { storedResolver, cipherFor, onDecryptFailed }: Deps,
 ): ResolveBlueskyCredentialUseCase => {
   const fromSettings = async (): Promise<BlueskyCredentialResolution | undefined> => {
     if (cipherFor === undefined) return undefined;
@@ -46,9 +44,7 @@ const create = (
   const run = async (): Promise<BlueskyCredentialResolution> => {
     const settings = await fromSettings();
     if (settings !== undefined) return settings;
-    return envCredentials === undefined
-      ? { source: 'none', credentials: undefined }
-      : { source: 'secret', credentials: envCredentials };
+    return { source: 'none', credentials: undefined };
   };
 
   return { run };

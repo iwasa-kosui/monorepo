@@ -21,7 +21,7 @@ import { Instant } from '../domain/instant/instant.ts';
 import type { Argon2idDerive } from '../domain/password/argon2idDerive.ts';
 import { Password } from '../domain/password/password.ts';
 import { UserId } from '../domain/user/userId.ts';
-import type { BlueskyClientError, BlueskyCredentials } from '../ports/blueskyClient.ts';
+import type { BlueskyClientError } from '../ports/blueskyClient.ts';
 import type { BlueskyCredentialVerifier } from '../ports/blueskyCredentialVerifier.ts';
 import { createBlueskyCredentialRegisteredStore } from '../runtime/blueskyCredential.ts';
 import { RegisterBlueskyCredentialUseCase } from './registerBlueskyCredential.ts';
@@ -46,11 +46,6 @@ const session = (overrides: Partial<BlueskySession> = {}): BlueskySession => ({
   ...overrides,
 });
 
-const envSession = (overrides: Partial<BlueskySession> = {}): BlueskySession =>
-  session({ accessJwt: 'env-access', refreshJwt: 'env-refresh', ...overrides });
-
-const ENV_CREDENTIALS: BlueskyCredentials = { identifier: 'env.example.com', appPassword: 'env-app-password' };
-
 const loginError: BlueskyClientError = {
   type: 'BlueskyClientError',
   kind: 'auth',
@@ -67,7 +62,6 @@ const setup = async (options: {
   key?: string | undefined;
   login?: BlueskyCredentialVerifier['login'];
   chat?: boolean | null;
-  env?: BlueskyCredentials;
   logout?: BlueskyCredentialVerifier['logout'];
 } = {}) => {
   const fixture = createSqliteD1Fixture();
@@ -101,7 +95,6 @@ const setup = async (options: {
   const storedResolver = createD1BlueskyStoredCredentialResolver(db, USER_ID);
   const useCase = RegisterBlueskyCredentialUseCase.create({
     cipherFor,
-    envCredentials: options.env,
     verifyCurrentPassword: VerifyCurrentPasswordUseCase.create({
       userPasswordResolver: createD1UserPasswordResolver(db),
       argon2idDerive: fakeDerive,
@@ -259,57 +252,6 @@ describe('RegisterBlueskyCredentialUseCase', () => {
     expect(result).toMatchObject({ ok: false, err: { type: 'BlueskyDidMismatch' } });
   });
 
-  describe('比べる DID が settings にも bluesky_sessions にも無いとき', () => {
-    const loginBy =
-      (envResult: () => ReturnType<BlueskyCredentialVerifier['login']>): BlueskyCredentialVerifier['login'] =>
-      async (credentials) => credentials.identifier === ENV_CREDENTIALS.identifier ? envResult() : RA.ok(session());
-
-    it('env の資格情報でログインして得た DID と違えば、保存せず DidMismatch にする', async () => {
-      const t = await setup({
-        env: ENV_CREDENTIALS,
-        login: loginBy(async () => RA.ok(envSession({ did: 'did:plc:env' }))),
-      });
-
-      const result = await t.useCase.run(t.input);
-
-      expect(result).toMatchObject({ ok: false, err: { type: 'BlueskyDidMismatch' } });
-      expect(t.verifier.login).toHaveBeenCalledWith(ENV_CREDENTIALS);
-      expect(t.credentialRows()).toEqual([]);
-      expect(t.sessionRows()).toEqual([]);
-    });
-
-    it('env の DID と同じなら登録でき、env で作ったセッションは bluesky_sessions に保存しない', async () => {
-      const t = await setup({ env: ENV_CREDENTIALS, login: loginBy(async () => RA.ok(envSession())) });
-
-      const result = await t.useCase.run(t.input);
-
-      expect(result.ok).toBe(true);
-      expect(t.credentialRows()).toHaveLength(1);
-      expect(t.sessionRows()).toMatchObject([{ accessJwt: 'new-access', refreshJwt: 'new-refresh' }]);
-    });
-
-    it('env でのログインに失敗したら、DID を比べずに登録できる', async () => {
-      const t = await setup({ env: ENV_CREDENTIALS, login: loginBy(async () => RA.err(loginError)) });
-
-      const result = await t.useCase.run(t.input);
-
-      expect(result.ok).toBe(true);
-      expect(t.credentialRows()).toHaveLength(1);
-      expect(t.verifier.logout).not.toHaveBeenCalled();
-    });
-
-    it('settings の行か bluesky_sessions の行があれば、env でログインしない', async () => {
-      const t = await setup({ env: ENV_CREDENTIALS });
-      await t.seedSession('did:plc:alice');
-
-      const result = await t.useCase.run(t.input);
-
-      expect(result.ok).toBe(true);
-      expect(t.verifier.login).toHaveBeenCalledTimes(1);
-      expect(t.verifier.login).not.toHaveBeenCalledWith(ENV_CREDENTIALS);
-    });
-  });
-
   describe('検証のために作ったセッションの片付け', () => {
     it('DID が違って拒むときは、新しい資格情報のセッションを logout する', async () => {
       const t = await setup();
@@ -320,37 +262,6 @@ describe('RegisterBlueskyCredentialUseCase', () => {
       expect(result).toMatchObject({ ok: false, err: { type: 'BlueskyDidMismatch' } });
       expect(t.verifier.logout).toHaveBeenCalledTimes(1);
       expect(t.verifier.logout).toHaveBeenCalledWith(session());
-    });
-
-    it('env でログインしていたときは、新しい資格情報と env のセッションの両方を logout する', async () => {
-      const t = await setup({
-        env: ENV_CREDENTIALS,
-        login: async (credentials) =>
-          credentials.identifier === ENV_CREDENTIALS.identifier
-            ? RA.ok(envSession({ did: 'did:plc:env' }))
-            : RA.ok(session()),
-      });
-
-      const result = await t.useCase.run(t.input);
-
-      expect(result).toMatchObject({ ok: false, err: { type: 'BlueskyDidMismatch' } });
-      expect(t.verifier.logout).toHaveBeenCalledTimes(2);
-      expect(t.verifier.logout).toHaveBeenCalledWith(session());
-      expect(t.verifier.logout).toHaveBeenCalledWith(envSession({ did: 'did:plc:env' }));
-    });
-
-    it('DID が一致して登録に進むときは、env のセッションだけを logout する', async () => {
-      const t = await setup({
-        env: ENV_CREDENTIALS,
-        login: async (credentials) =>
-          credentials.identifier === ENV_CREDENTIALS.identifier ? RA.ok(envSession()) : RA.ok(session()),
-      });
-
-      const result = await t.useCase.run(t.input);
-
-      expect(result.ok).toBe(true);
-      expect(t.verifier.logout).toHaveBeenCalledTimes(1);
-      expect(t.verifier.logout).toHaveBeenCalledWith(envSession());
     });
 
     it('logout が失敗しても、応答は DidMismatch のままにする', async () => {

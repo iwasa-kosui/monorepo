@@ -513,7 +513,7 @@ export const BlueskyCredentialSection = () => {
             : <p class={mutedTextClass}>登録するにはサーバーの設定が必要です。</p>)}
           {!purging && state.status.source === 'settings' && (
             <button type='button' class={secondaryButtonClass} disabled={submitting} onClick={handleDelete}>
-              登録を消してサーバーの secret に戻す
+              登録を消す
             </button>
           )}
           {!state.status.registrable && error !== undefined && (

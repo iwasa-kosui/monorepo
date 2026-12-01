@@ -7,6 +7,7 @@ import { createIoriApp } from '../../../../appFactory.tsx';
 import { Instant } from '../../../../domain/instant/instant.ts';
 import { MediaId } from '../../../../domain/mediaUpload/mediaId.ts';
 import { MediaUpload } from '../../../../domain/mediaUpload/mediaUpload.ts';
+import { nobleArgon2idDerive } from '../../../../domain/password/argon2idDerive.ts';
 import type { PostVersionsResolverByPostId } from '../../../../domain/post/post.ts';
 import { PostInteractions } from '../../../../domain/postInteraction/postInteractions.ts';
 import { UserId } from '../../../../domain/user/userId.ts';
@@ -34,7 +35,9 @@ import { BlueskyChatUseCases } from '../../../../useCase/blueskyChat.ts';
 import { ChangeDigestTopicEnabledUseCase } from '../../../../useCase/changeDigestTopicEnabled.ts';
 import { ChangeDigestTopicMaterialWindowUseCase } from '../../../../useCase/changeDigestTopicMaterialWindow.ts';
 import { ChangeFeedSourceEnabledUseCase } from '../../../../useCase/changeFeedSourceEnabled.ts';
+import { ChangeRegistrationModeUseCase } from '../../../../useCase/changeRegistrationMode.ts';
 import { ClearNotificationsUseCase } from '../../../../useCase/clearNotifications.ts';
+import { CreateAccountByAdminUseCase } from '../../../../useCase/createAccountByAdmin.ts';
 import { CreateBlockUseCase } from '../../../../useCase/createBlock.ts';
 import { CreateBookmarkUseCase } from '../../../../useCase/createBookmark.ts';
 import { CreateMuteUseCase } from '../../../../useCase/createMute.ts';
@@ -50,6 +53,7 @@ import { FetchRemoteContextUseCase } from '../../../../useCase/fetchRemoteContex
 import { FetchRemoteOutboxUseCase } from '../../../../useCase/fetchRemoteOutbox.ts';
 import { FetchReplyNotesRecursiveUseCase } from '../../../../useCase/fetchReplyNotesRecursive.ts';
 import { GetPostInteractionsUseCase } from '../../../../useCase/getPostInteractions.ts';
+import { GetRegistrationModeUseCase } from '../../../../useCase/getRegistrationMode.ts';
 import { notifyMentions } from '../../../../useCase/helper/notifyMentions.ts';
 import { IsInstanceAdmin } from '../../../../useCase/isInstanceAdmin.ts';
 import { LikeBlueskyPostUseCase } from '../../../../useCase/likeBlueskyPost.ts';
@@ -207,6 +211,8 @@ import { createD1PushSubscriptionCreatedStore } from '../../../d1/pushSubscripti
 import { createD1PushSubscriptionResolverByEndpoint } from '../../../d1/pushSubscription/pushSubscriptionResolverByEndpoint.ts';
 import { createD1PushSubscriptionsResolverByUserId } from '../../../d1/pushSubscription/pushSubscriptionsResolverByUserId.ts';
 import { createD1RecommendableArticlesResolverByFetchedSince } from '../../../d1/recommendation/recommendableArticlesResolverByFetchedSince.ts';
+import { createD1RegistrationModeChangedStore } from '../../../d1/registration/registrationModeChangedStore.ts';
+import { createD1RegistrationModeResolver } from '../../../d1/registration/registrationModeResolver.ts';
 import { createD1AcceptedRelaysResolver } from '../../../d1/relay/acceptedRelaysResolver.ts';
 import { createD1AllRelaysResolver } from '../../../d1/relay/allRelaysResolver.ts';
 import { createD1RelayResolverByActorUri } from '../../../d1/relay/relayResolverByActorUri.ts';
@@ -222,6 +228,7 @@ import { createD1TimelineItemDeletedStore } from '../../../d1/timeline/timelineI
 import { createD1TimelineItemResolverByRepostId } from '../../../d1/timeline/timelineItemResolverByRepostId.ts';
 import { createD1TimelineItemsResolverByActorIds } from '../../../d1/timeline/timelineItemsResolverByActorIds.ts';
 import { createD1TimelineSearchCandidatesResolver } from '../../../d1/timelineSearch/timelineSearchCandidatesResolver.ts';
+import { createD1LocalAccountRegisteredStore } from '../../../d1/user/localAccountRegisteredStore.ts';
 import { createD1UserResolver } from '../../../d1/user/userResolver.ts';
 import { createD1UserResolverByUsername } from '../../../d1/user/userResolverByUsername.ts';
 import { createD1UserPreferencesResolverByUserId } from '../../../d1/userPreferences/userPreferencesResolverByUserId.ts';
@@ -230,6 +237,7 @@ import { createStatusAssembler } from '../../../mastodon/statusAssembler.ts';
 import { htmlToPlainText } from '../../../text/htmlToPlainText.ts';
 import { createMastodonAuthn } from '../../mastodonAuthn.ts';
 import { createWorkerIoriActionsRouter } from '../../workerIoriActionsRouter.ts';
+import { createWorkerIoriAdminRouter } from '../../workerIoriAdminRouter.ts';
 import { createWorkerIoriBlueskyRouter } from '../../workerIoriBlueskyRouter.ts';
 import { createWorkerIoriDigestRouter } from '../../workerIoriDigestRouter.ts';
 import { createWorkerIoriFediverseConversationsRouter } from '../../workerIoriFediverseConversationsRouter.ts';
@@ -308,6 +316,7 @@ export const setupReadApi = (
   const digestTopicEmbeddedStore = createD1DigestTopicEmbeddedStore(db);
   const sessionResolver = harness.memory.sessionResolver as never;
   const userResolver = createD1UserResolver(db);
+  const isInstanceAdmin = IsInstanceAdmin.create({ userResolver });
   const postResolver = createD1PostResolver(db);
   const repostResolver = createD1RepostResolver(db);
   const timelineItemCreatedStore = createD1TimelineItemCreatedStore(db);
@@ -893,6 +902,28 @@ export const setupReadApi = (
           directMessageNotificationsReadMarker: createD1DirectMessageNotificationsReadMarker(db),
           createPostUseCase,
           sendReplyUseCase,
+          createContext,
+        }),
+      );
+      root.route(
+        '/api',
+        createWorkerIoriAdminRouter({
+          authn,
+          isInstanceAdmin,
+          getRegistrationModeUseCase: GetRegistrationModeUseCase.create({
+            isInstanceAdmin,
+            registrationModeResolver: createD1RegistrationModeResolver(db),
+          }),
+          changeRegistrationModeUseCase: ChangeRegistrationModeUseCase.create({
+            isInstanceAdmin,
+            registrationModeChangedStore: createD1RegistrationModeChangedStore(db),
+          }),
+          createAccountByAdminUseCase: CreateAccountByAdminUseCase.create({
+            isInstanceAdmin,
+            userResolverByUsername: createD1UserResolverByUsername(db),
+            localAccountRegisteredStore: createD1LocalAccountRegisteredStore(db),
+            argon2idDerive: nobleArgon2idDerive,
+          }),
           createContext,
         }),
       );

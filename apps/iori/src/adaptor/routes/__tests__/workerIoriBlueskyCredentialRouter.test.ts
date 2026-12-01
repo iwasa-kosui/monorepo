@@ -78,9 +78,6 @@ const setup = async (
     }),
   );
   const env = { BLUESKY_CREDENTIAL_KEY: KEY, ...options.env };
-  const envCredentials = env.BLUESKY_IDENTIFIER !== undefined && env.BLUESKY_APP_PASSWORD !== undefined
-    ? { identifier: env.BLUESKY_IDENTIFIER, appPassword: env.BLUESKY_APP_PASSWORD }
-    : undefined;
   const app = new Hono().route(
     '/api',
     createWorkerIoriBlueskyCredentialRouter({
@@ -88,12 +85,10 @@ const setup = async (
         verifyAccessTokenUseCase: harness.memory.useCases.verifyAccessTokenUseCase,
         sessionResolver: harness.memory.sessionResolver as never,
       }),
-      // 本番と同じく、env の資格情報はオーナー（最初にログインした kosui）にだけ渡す
       forUser: async (userId) =>
         createBlueskyCredentialRuntimePorts(
           {
             userId,
-            envCredentials: userId === issued.userId ? envCredentials : undefined,
             credentialKey: env.BLUESKY_CREDENTIAL_KEY,
           },
           fixture.db,
@@ -179,14 +174,6 @@ describe('認証とユーザーごとの資格情報', () => {
     ]);
   });
 
-  it('env の資格情報はオーナーにだけ使い、ほかのユーザーには secret を見せない', async () => {
-    const t = await setup({ env: { BLUESKY_IDENTIFIER: 'env.example.com', BLUESKY_APP_PASSWORD: 'env-secret' } });
-    const bob = await t.anotherUser();
-
-    expect(await (await t.send('GET')).json()).toMatchObject({ source: 'secret' });
-    expect(await (await bob.send('GET')).json()).toMatchObject({ source: 'none' });
-  });
-
   it('ほかのユーザーの DELETE は、ログイン中のユーザーの登録を消さない', async () => {
     const t = await setup();
     const bob = await t.anotherUser();
@@ -216,18 +203,16 @@ describe('GET /api/iori/v1/bluesky/credential', () => {
     });
   });
 
-  it('env の資格情報だけのときは secret を返し、handle と did は保存済みのセッションから取る', async () => {
-    const t = await setup({
-      env: { BLUESKY_CREDENTIAL_KEY: undefined, BLUESKY_IDENTIFIER: 'env.example.com', BLUESKY_APP_PASSWORD: 'x' },
-    });
+  it('鍵が無ければ registrable を false にし、保存済みのセッションがあっても none を返す', async () => {
+    const t = await setup({ env: { BLUESKY_CREDENTIAL_KEY: undefined } });
     t.seedCurrent('did:plc:env', 'env.example.com');
 
     const response = await t.send('GET');
 
     expect(await response.json()).toEqual({
-      source: 'secret',
-      handle: 'env.example.com',
-      did: 'did:plc:env',
+      source: 'none',
+      handle: null,
+      did: null,
       chatPermitted: null,
       verifiedAt: null,
       registrable: false,
@@ -235,7 +220,7 @@ describe('GET /api/iori/v1/bluesky/credential', () => {
   });
 
   it('登録後は settings を返し、アプリパスワードを含めない', async () => {
-    const t = await setup({ env: { BLUESKY_IDENTIFIER: 'env.example.com', BLUESKY_APP_PASSWORD: 'env-secret' } });
+    const t = await setup();
     expect((await t.put(t.validBody)).status).toBe(200);
 
     const response = await t.send('GET');
@@ -249,7 +234,6 @@ describe('GET /api/iori/v1/bluesky/credential', () => {
       registrable: true,
     });
     expect(text).not.toContain('abcd-efgh-ijkl-mnop');
-    expect(text).not.toContain('env-secret');
   });
 });
 
@@ -347,15 +331,15 @@ describe('PUT /api/iori/v1/bluesky/credential', () => {
 });
 
 describe('DELETE /api/iori/v1/bluesky/credential', () => {
-  it('登録と保存済みのセッションを消し、env の資格情報があれば secret を返す', async () => {
-    const t = await setup({ env: { BLUESKY_IDENTIFIER: 'env.example.com', BLUESKY_APP_PASSWORD: 'env-secret' } });
+  it('登録と保存済みのセッションを消し、none を返す', async () => {
+    const t = await setup();
     expect((await t.put(t.validBody)).status).toBe(200);
 
     const response = await t.send('DELETE');
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      source: 'secret',
+      source: 'none',
       handle: null,
       did: null,
       chatPermitted: null,
@@ -389,22 +373,6 @@ describe('切り替え中の PUT と DELETE', () => {
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({ error: 'switch_in_progress' });
     expect(t.sqlite.prepare('SELECT * FROM bluesky_credentials').all()).toHaveLength(1);
-  });
-
-  it('DELETE は secret の DID が現在の DID と違えば 409 env_account_differs で、何も消さない', async () => {
-    const t = await setup({
-      env: { BLUESKY_IDENTIFIER: 'env.example.com', BLUESKY_APP_PASSWORD: 'env-secret' },
-      fetch: () => json({ ...sessionBody, did: 'did:plc:env', handle: 'env.example.com' }),
-    });
-    t.seedStoredCredential('did:plc:alice');
-    t.seedCurrent('did:plc:alice', 'alice.bsky.social');
-
-    const response = await t.send('DELETE');
-
-    expect(response.status).toBe(409);
-    expect(await response.json()).toEqual({ error: 'env_account_differs' });
-    expect(t.sqlite.prepare('SELECT * FROM bluesky_credentials').all()).toHaveLength(1);
-    expect(t.sqlite.prepare('SELECT accessJwt FROM bluesky_sessions').all()).toEqual([{ accessJwt: 'old' }]);
   });
 });
 

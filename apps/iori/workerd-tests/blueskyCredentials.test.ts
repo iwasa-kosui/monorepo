@@ -177,7 +177,6 @@ describe('アプリパスワードの登録', () => {
       cipherFor,
       useCase: RegisterBlueskyCredentialUseCase.create({
         cipherFor,
-        envCredentials: undefined,
         verifyCurrentPassword: VerifyCurrentPasswordUseCase.create({
           userPasswordResolver: createD1UserPasswordResolver(db),
           argon2idDerive: fakeDerive,

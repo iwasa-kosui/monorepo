@@ -12,7 +12,6 @@ import { ResolveBlueskyCredentialUseCase } from './resolveBlueskyCredential.ts';
 
 const keyOf = (fill: number): string => btoa(String.fromCharCode(...new Uint8Array(32).fill(fill)));
 const cipherFor = createAesGcmCipherFactory({ key: keyOf(1), aadOf: blueskyCredentialAad })!;
-const envCredentials = { identifier: 'env.example.com', appPassword: 'env-app-password' };
 
 const STORED_DID = 'did:plc:stored';
 
@@ -34,14 +33,12 @@ const storedWith = async (appPassword: string, encryptedBy = cipherFor): Promise
 const setup = (options: {
   stored?: BlueskyStoredCredential;
   cipherFor?: typeof cipherFor | undefined;
-  env?: typeof envCredentials | undefined;
 }) => {
   const resolve = vi.fn(() => RA.ok(options.stored));
   const onDecryptFailed = vi.fn();
   const useCase = ResolveBlueskyCredentialUseCase.create({
     storedResolver: { resolve },
     cipherFor: 'cipherFor' in options ? options.cipherFor : cipherFor,
-    envCredentials: options.env,
     onDecryptFailed,
   });
   return { useCase, resolve, onDecryptFailed };
@@ -49,7 +46,7 @@ const setup = (options: {
 
 describe('ResolveBlueskyCredentialUseCase', () => {
   it('鍵があり、保存済みの行を復号できれば、それを優先する', async () => {
-    const t = setup({ stored: await storedWith('stored-app-password'), env: envCredentials });
+    const t = setup({ stored: await storedWith('stored-app-password') });
 
     const resolution = await t.useCase.run();
 
@@ -58,23 +55,23 @@ describe('ResolveBlueskyCredentialUseCase', () => {
     expect(t.onDecryptFailed).not.toHaveBeenCalled();
   });
 
-  it('復号に失敗したら記録して env の資格情報に戻る', async () => {
+  it('復号に失敗したら記録して、資格情報なしにする', async () => {
     const other = createAesGcmCipherFactory({ key: keyOf(2), aadOf: blueskyCredentialAad })!;
-    const t = setup({ stored: await storedWith('stored-app-password', other), env: envCredentials });
+    const t = setup({ stored: await storedWith('stored-app-password', other) });
 
     const resolution = await t.useCase.run();
 
-    expect(resolution).toEqual({ source: 'secret', credentials: envCredentials });
+    expect(resolution).toEqual({ source: 'none', credentials: undefined });
     expect(t.onDecryptFailed).toHaveBeenCalledTimes(1);
   });
 
-  it('行の DID を書き換えた暗号文は復号できず、env の資格情報に戻る', async () => {
+  it('行の DID を書き換えた暗号文は復号できず、資格情報なしにする', async () => {
     const stored = await storedWith('stored-app-password');
-    const t = setup({ stored: { ...stored, did: 'did:plc:other' }, env: envCredentials });
+    const t = setup({ stored: { ...stored, did: 'did:plc:other' } });
 
     const resolution = await t.useCase.run();
 
-    expect(resolution).toEqual({ source: 'secret', credentials: envCredentials });
+    expect(resolution).toEqual({ source: 'none', credentials: undefined });
     expect(t.onDecryptFailed).toHaveBeenCalledTimes(1);
   });
 });

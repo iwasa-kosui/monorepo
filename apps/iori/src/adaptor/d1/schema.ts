@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 import { embeddingBlob } from './embeddingColumn.ts';
 
@@ -455,6 +455,8 @@ export const articlesTable = sqliteTable('articles', {
 }, (table) => [
   index('articles_author_actor_id_idx').on(table.authorActorId),
   index('articles_root_post_id_idx').on(table.rootPostId),
+  index('articles_status_published_at_idx').on(table.status, table.publishedAt),
+  index('articles_author_user_id_status_published_at_idx').on(table.authorUserId, table.status, table.publishedAt),
   uniqueIndex('article_root_post_unique').on(table.rootPostId),
 ]);
 
@@ -593,6 +595,14 @@ export const userPreferencesTable = sqliteTable('user_preferences', {
   createdAt: timestamp().notNull(),
   updatedAt: timestamp().notNull(),
 });
+
+export const registrationPolicyTable = sqliteTable('registration_policy', {
+  id: integer('id').primaryKey(),
+  mode: text('mode').notNull(),
+  updatedAt: timestamp().notNull(),
+}, (table) => [
+  check('registration_policy_single_row', sql`${table.id} = 1`),
+]);
 
 export const digestsTable = sqliteTable('digests', {
   digestId: text('digestId').primaryKey(),
@@ -1011,6 +1021,7 @@ export const schema = {
   feedEntriesTable,
   digestSubscriptionsTable,
   userPreferencesTable,
+  registrationPolicyTable,
   digestsTable,
   digestTopicsTable,
   digestRequestUsagesTable,
