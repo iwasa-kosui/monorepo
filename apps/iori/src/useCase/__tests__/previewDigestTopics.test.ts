@@ -73,6 +73,7 @@ const setup = (
     topicRelevanceJudge?: TopicRelevanceJudge;
     sleep?: (ms: number) => Promise<void>;
     timeZone?: string;
+    now?: Instant;
   } = {},
 ) => {
   const resolveTopics = vi.fn(() => RA.ok(topics));
@@ -88,7 +89,7 @@ const setup = (
     topicAssignmentPolicy: options.topicAssignmentPolicy,
     topicRelevanceJudge: options.topicRelevanceJudge,
     sleep: options.sleep,
-    now: () => NOW,
+    now: () => options.now ?? NOW,
   });
   return { useCase, resolveTopics, resolveArticles, resolveItems };
 };
@@ -131,6 +132,36 @@ describe('PreviewDigestTopicsUseCase', () => {
     expect(resolveItems).toHaveBeenCalledWith({
       userId: USER_ID,
       digestDateFrom: '2026-11-08',
+      limit: MAX_PREVIEW_DIGEST_ITEMS + 1,
+    });
+  });
+
+  it('America/New_York の夏時間が始まった翌日の 0 時台でも、digestDays 日分の暦日だけ遡る', async () => {
+    const { useCase, resolveItems } = setup([], {
+      timeZone: 'America/New_York',
+      now: Instant.orThrow(Date.UTC(2026, 2, 9, 4, 30)),
+    });
+
+    await useCase.run({ userId: USER_ID, candidateHours: 1, digestDays: 2, limit: 1 });
+
+    expect(resolveItems).toHaveBeenCalledWith({
+      userId: USER_ID,
+      digestDateFrom: '2026-03-08',
+      limit: MAX_PREVIEW_DIGEST_ITEMS + 1,
+    });
+  });
+
+  it('Asia/Tokyo では、月をまたぐ日数でも暦日で遡る', async () => {
+    const { useCase, resolveItems } = setup([], {
+      timeZone: 'Asia/Tokyo',
+      now: Instant.orThrow(Date.UTC(2026, 2, 8, 15, 30)),
+    });
+
+    await useCase.run({ userId: USER_ID, candidateHours: 1, digestDays: 14, limit: 1 });
+
+    expect(resolveItems).toHaveBeenCalledWith({
+      userId: USER_ID,
+      digestDateFrom: '2026-02-24',
       limit: MAX_PREVIEW_DIGEST_ITEMS + 1,
     });
   });

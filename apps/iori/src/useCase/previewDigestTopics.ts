@@ -18,7 +18,6 @@ import type { GetInstanceSettingsUseCase } from './getInstanceSettings.ts';
 import type { UseCase } from './useCase.ts';
 
 const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
 export const MAX_PREVIEW_CANDIDATES = 3000;
 export const MAX_PREVIEW_DIGEST_ITEMS = 600;
 export const JEV_MODEL = 'typesafe/jev';
@@ -142,7 +141,7 @@ const create = ({
       }),
       digestTopicItemsResolverByUserIdAndDigestDateFrom.resolve({
         userId,
-        digestDateFrom: Instant.toLocalDate(Instant.addDuration(startedAt, -(digestDays - 1) * DAY_MS), timeZone),
+        digestDateFrom: Instant.addDaysToLocalDate(Instant.toLocalDate(startedAt, timeZone), -(digestDays - 1)),
         limit: maxDigestItems + 1,
       }),
     ]);

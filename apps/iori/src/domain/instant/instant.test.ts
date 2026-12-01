@@ -28,6 +28,19 @@ describe('Instant.toLocalDate', () => {
   });
 });
 
+describe('Instant.addDaysToLocalDate', () => {
+  it('日数を引いて、月と年をまたぐ', () => {
+    expect(Instant.addDaysToLocalDate('2026-11-09', -13)).toBe('2026-10-27');
+    expect(Instant.addDaysToLocalDate('2027-01-02', -2)).toBe('2026-12-31');
+    expect(Instant.addDaysToLocalDate('2028-03-01', -1)).toBe('2028-02-29');
+  });
+
+  it('0 日ならそのままで、正の日数なら進める', () => {
+    expect(Instant.addDaysToLocalDate('2026-11-09', 0)).toBe('2026-11-09');
+    expect(Instant.addDaysToLocalDate('2026-12-31', 1)).toBe('2027-01-01');
+  });
+});
+
 describe('Instant.toLocalDateTime', () => {
   it('Asia/Tokyo の日付と時刻を返し、0 時は 24 時にしない', () => {
     expect(Instant.toLocalDateTime(at(2026, 10, 4, 0, 0), 'Asia/Tokyo')).toBe('2026-11-04 09:00');

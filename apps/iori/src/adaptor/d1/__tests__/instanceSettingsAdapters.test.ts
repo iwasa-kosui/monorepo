@@ -68,6 +68,21 @@ describe('インスタンス設定の Resolver と Store', () => {
     ).toEqual([{ eventName: 'instanceSettings.saved' }, { eventName: 'instanceSettings.saved' }]);
   });
 
+  it('実行環境が受け付けない time_zone が保存されていても、UTC の設定を返す', async () => {
+    const { fixture, resolver } = setup();
+    fixture.sqlite.prepare(
+      'INSERT INTO instance_settings(id, site_name, site_description, about_text, time_zone, locale, updated_at) VALUES (1, ?, ?, ?, ?, ?, ?)',
+    ).run('Site', '', '', 'Not/AZone', 'ja', 0);
+
+    expect((await resolver.resolve()).val).toEqual({
+      siteName: 'Site',
+      siteDescription: '',
+      aboutText: '',
+      timeZone: 'UTC',
+      locale: 'ja',
+    });
+  });
+
   it('id が 1 以外の行は入れられない', () => {
     const { fixture } = setup();
 
