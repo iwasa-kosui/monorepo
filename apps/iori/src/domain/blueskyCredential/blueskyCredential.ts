@@ -60,7 +60,7 @@ export type BlueskyCredentialRemovedStore = Readonly<{
   delete: () => RA<void, BlueskyAccountSwitchInProgress>;
 }>;
 
-export type BlueskyCredentialSource = 'settings' | 'secret' | 'none';
+export type BlueskyCredentialSource = 'settings' | 'none';
 
 export type BlueskyCredentialView = Readonly<{
   source: BlueskyCredentialSource;

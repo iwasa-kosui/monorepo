@@ -21,7 +21,6 @@ import {
 } from '../adaptor/d1/blueskyCrosspost/blueskySessionStore.ts';
 import type { IoriD1Db } from '../adaptor/d1/client.ts';
 import { runBatchChanges } from '../adaptor/d1/runBatch.ts';
-import { createD1AdminUsersResolver } from '../adaptor/d1/user/adminUsersResolver.ts';
 import { createD1UserPasswordResolver } from '../adaptor/d1/userPassword/userPasswordResolver.ts';
 import { BlueskyAccountSwitchInProgress } from '../domain/blueskyAccountSwitch/blueskyAccountSwitch.ts';
 import {
@@ -48,49 +47,27 @@ export const BLUESKY_CREDENTIAL_LOGIN_FAILURE_SCOPE = 'timeline';
 export type { BlueskyCredentials };
 
 export type BlueskyRuntimeConfig = Readonly<{
-  envCredentials: BlueskyCredentials | undefined;
   credentialKey: string | undefined;
 }>;
 
-export const resolveBlueskyCredentials = (
-  env: Pick<IoriWorkerEnv, 'BLUESKY_IDENTIFIER' | 'BLUESKY_APP_PASSWORD'>,
-): BlueskyCredentials | undefined => {
-  const identifier = env.BLUESKY_IDENTIFIER?.trim();
-  const appPassword = env.BLUESKY_APP_PASSWORD?.trim();
-  return identifier === undefined || identifier === '' || appPassword === undefined || appPassword === ''
-    ? undefined
-    : { identifier, appPassword };
-};
-
 export const resolveBlueskyRuntimeConfig = (
-  env: Pick<IoriWorkerEnv, 'BLUESKY_IDENTIFIER' | 'BLUESKY_APP_PASSWORD' | 'BLUESKY_CREDENTIAL_KEY'>,
+  env: Pick<IoriWorkerEnv, 'BLUESKY_CREDENTIAL_KEY'>,
 ): BlueskyRuntimeConfig | undefined => {
-  const envCredentials = resolveBlueskyCredentials(env);
   const rawKey = env.BLUESKY_CREDENTIAL_KEY;
-  const credentialKey = decodeAesGcmKey(rawKey) === undefined ? undefined : rawKey;
-  if (credentialKey === undefined && (rawKey?.trim() ?? '') !== '') {
+  if (rawKey !== undefined && decodeAesGcmKey(rawKey) !== undefined) return { credentialKey: rawKey };
+  if ((rawKey?.trim() ?? '') !== '') {
     console.warn(JSON.stringify({ event: 'bluesky_credential_key_invalid' }));
   }
-  return envCredentials === undefined && credentialKey === undefined ? undefined : { envCredentials, credentialKey };
+  return undefined;
 };
 
 const createCipherFor = (credentialKey: string | undefined) =>
   createAesGcmCipherFactory({ key: credentialKey, aadOf: blueskyCredentialAad });
 
-/**
- * 1 人のユーザーの Bluesky のアカウントを動かすための設定。
- * 環境変数の資格情報（BLUESKY_IDENTIFIER）は、ユーザーごとの設定ができる前からある管理者のものなので、userId の昇順で先頭の管理者にだけ渡す
- */
 export type BlueskyAccountConfig = Readonly<{
   userId: UserId;
-  envCredentials: BlueskyCredentials | undefined;
   credentialKey: string | undefined;
 }>;
-
-const resolveOwnerUserId = async (db: IoriD1Db): Promise<UserId | undefined> => {
-  const admins = await createD1AdminUsersResolver(db).resolve();
-  return admins.ok ? admins.val[0]?.id : undefined;
-};
 
 export type BlueskyAccounts = Readonly<{
   /** そのユーザーのアカウントの設定 */
@@ -102,27 +79,19 @@ export type BlueskyAccounts = Readonly<{
 }>;
 
 export const createBlueskyAccounts = (config: BlueskyRuntimeConfig, db: IoriD1Db): BlueskyAccounts => {
-  let owner: Promise<UserId | undefined> | undefined;
-  const ownerUserId = () => owner ??= resolveOwnerUserId(db);
   const configFor = async (userId: UserId): Promise<BlueskyAccountConfig> => ({
     userId,
-    envCredentials: config.envCredentials !== undefined && await ownerUserId() === userId
-      ? config.envCredentials
-      : undefined,
     credentialKey: config.credentialKey,
   });
   return {
     configFor,
     isLinked: async (userId) => {
-      if ((await configFor(userId)).envCredentials !== undefined) return true;
       const stored = await createD1BlueskyStoredCredentialResolver(db, userId).resolve();
       return stored.ok && stored.val !== undefined;
     },
     linkedConfigs: async () => {
-      const userIds = new Set(await createD1BlueskyLinkedUserIdsResolver(db).resolve());
-      const owner = config.envCredentials === undefined ? undefined : await ownerUserId();
-      if (owner !== undefined) userIds.add(owner);
-      return Promise.all([...userIds].map(configFor));
+      const userIds = await createD1BlueskyLinkedUserIdsResolver(db).resolve();
+      return Promise.all(userIds.map(configFor));
     },
   };
 };
@@ -166,7 +135,6 @@ const createResolveCredential = (account: BlueskyAccountConfig, db: IoriD1Db) =>
   ResolveBlueskyCredentialUseCase.create({
     storedResolver: createD1BlueskyStoredCredentialResolver(db, account.userId),
     cipherFor: createCipherFor(account.credentialKey),
-    envCredentials: account.envCredentials,
     onDecryptFailed: logDecryptFailed,
   });
 
@@ -177,6 +145,27 @@ export const createBlueskyCredentialResolver = (
   const resolveCredential = createResolveCredential(account, db);
   return async () => (await resolveCredential.run()).credentials;
 };
+
+export const createEnvBlueskyCredentialImporter = (
+  account: BlueskyAccountConfig,
+  db: IoriD1Db,
+  deps: Readonly<{ fetch?: typeof fetch }> = {},
+): RegisterBlueskyCredentialUseCase =>
+  RegisterBlueskyCredentialUseCase.create({
+    cipherFor: createCipherFor(account.credentialKey),
+    verifyCurrentPassword: { run: async () => RA.ok(undefined) },
+    verifier: createBlueskyCredentialVerifier({ fetch: deps.fetch, now: Instant.now }),
+    storedResolver: createD1BlueskyStoredCredentialResolver(db, account.userId),
+    linkedUserIdResolver: createD1BlueskyCredentialUserIdResolverByDid(db),
+    sessionResolver: createD1BlueskySessionResolver(db, account.userId),
+    registeredStore: createBlueskyCredentialRegisteredStore(
+      db,
+      account.userId,
+      BLUESKY_CREDENTIAL_LOGIN_FAILURE_SCOPE,
+    ),
+    accountSwitchResolver: createD1BlueskyAccountSwitchResolver(db, account.userId),
+    now: Instant.now,
+  });
 
 export type BlueskyCredentialRuntimePorts = Readonly<{
   getBlueskyCredentialUseCase: GetBlueskyCredentialUseCase;
@@ -205,14 +194,12 @@ export const createBlueskyCredentialRuntimePorts = (
   });
   const getCredential = GetBlueskyCredentialUseCase.create({
     resolveCredential: createResolveCredential(account, db),
-    sessionResolver,
     registrable: cipherFor !== undefined,
   });
   return {
     getBlueskyCredentialUseCase: getCredential,
     registerBlueskyCredentialUseCase: RegisterBlueskyCredentialUseCase.create({
       cipherFor,
-      envCredentials: account.envCredentials,
       verifyCurrentPassword,
       verifier,
       storedResolver,
@@ -226,13 +213,9 @@ export const createBlueskyCredentialRuntimePorts = (
       removedStore: createBlueskyCredentialRemovedStore(db, userId),
       getCredential,
       accountSwitchResolver,
-      storedResolver,
-      envCredentials: account.envCredentials,
-      verifier,
     }),
     switchBlueskyAccountUseCase: SwitchBlueskyAccountUseCase.create({
       cipherFor,
-      envCredentials: account.envCredentials,
       verifyCurrentPassword,
       verifier,
       storedResolver,

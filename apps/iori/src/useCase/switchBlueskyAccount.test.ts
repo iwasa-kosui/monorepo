@@ -23,7 +23,7 @@ import { Instant } from '../domain/instant/instant.ts';
 import type { Argon2idDerive } from '../domain/password/argon2idDerive.ts';
 import { Password } from '../domain/password/password.ts';
 import { UserId } from '../domain/user/userId.ts';
-import type { BlueskyClientError, BlueskyCredentials } from '../ports/blueskyClient.ts';
+import type { BlueskyClientError } from '../ports/blueskyClient.ts';
 import type { BlueskyCredentialVerifier } from '../ports/blueskyCredentialVerifier.ts';
 import { SwitchBlueskyAccountUseCase } from './switchBlueskyAccount.ts';
 import { VerifyCurrentPasswordUseCase } from './verifyCurrentPassword.ts';
@@ -48,8 +48,6 @@ const session = (overrides: Partial<BlueskySession> = {}): BlueskySession => ({
   ...overrides,
 });
 
-const ENV_CREDENTIALS: BlueskyCredentials = { identifier: 'env.example.com', appPassword: 'env-app-password' };
-
 const loginError: BlueskyClientError = {
   type: 'BlueskyClientError',
   kind: 'auth',
@@ -66,7 +64,6 @@ const setup = async (options: {
   key?: string | undefined;
   login?: BlueskyCredentialVerifier['login'];
   chat?: boolean | null;
-  env?: BlueskyCredentials;
 } = {}) => {
   const fixture = createSqliteD1Fixture();
   fixtures.push(fixture);
@@ -93,7 +90,6 @@ const setup = async (options: {
   };
   const useCase = SwitchBlueskyAccountUseCase.create({
     cipherFor: createAesGcmCipherFactory({ key: 'key' in options ? options.key : KEY, aadOf: blueskyCredentialAad }),
-    envCredentials: options.env,
     verifyCurrentPassword: VerifyCurrentPasswordUseCase.create({
       userPasswordResolver: createD1UserPasswordResolver(db),
       argon2idDerive: fakeDerive,
@@ -387,20 +383,5 @@ describe('SwitchBlueskyAccountUseCase の成功', () => {
 
     expect(second).toMatchObject({ ok: false, err: { type: 'BlueskyAccountSwitchInProgress' } });
     expect(t.snapshot()).toEqual(before);
-  });
-
-  it('いまの DID を env の資格情報でのログインで決め、その session は保存せず logout する', async () => {
-    const envSession = session({ did: 'did:plc:prev', handle: 'env.example.com', accessJwt: 'env-access' });
-    const t = await setup({
-      env: ENV_CREDENTIALS,
-      login: async (credentials) =>
-        credentials.identifier === ENV_CREDENTIALS.identifier ? RA.ok(envSession) : RA.ok(session()),
-    });
-
-    const result = await t.useCase.run(t.input);
-
-    expect(result).toMatchObject({ ok: true, val: { state: 'purging', fromDid: 'did:plc:prev' } });
-    expect(t.verifier.logout).toHaveBeenCalledWith(envSession);
-    expect(t.snapshot().sessions).toMatchObject([{ accessJwt: 'new-access' }]);
   });
 });

@@ -7,7 +7,7 @@ const ACCOUNT_SWITCH_PATH = '/api/iori/v1/bluesky/account-switch';
 const ACCOUNT_SWITCH_PREVIEW_PATH = `${ACCOUNT_SWITCH_PATH}/preview`;
 
 const credentialStatusZodType = z.object({
-  source: z.enum(['settings', 'secret', 'none']),
+  source: z.enum(['settings', 'none']),
   handle: z.string().nullable(),
   did: z.string().nullable(),
   chatPermitted: z.boolean().nullable(),
@@ -91,7 +91,6 @@ export const blueskyCredentialLoadFailureMessage = (_error: unknown): string =>
   'Bluesky の連携の状態を読み込めませんでした。';
 
 const DELETE_FAILURE_MESSAGES: Readonly<Record<string, string>> = {
-  env_account_differs: 'サーバーの secret のアカウントがいまのアカウントと違うため、登録を消せません。',
   switch_in_progress: SWITCH_IN_PROGRESS_MESSAGE,
 };
 
@@ -142,8 +141,6 @@ export const blueskyCredentialSourceLabel = (source: BlueskyCredentialStatus['so
   switch (source) {
     case 'settings':
       return '設定画面で登録';
-    case 'secret':
-      return 'サーバーの secret';
     case 'none':
       return '未設定';
   }

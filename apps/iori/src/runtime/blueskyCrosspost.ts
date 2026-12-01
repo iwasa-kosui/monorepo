@@ -36,10 +36,7 @@ export const BLUESKY_CROSSPOST_ENABLED_VALUE = 'enabled';
 export type BlueskyCrosspostConfig = BlueskyRuntimeConfig;
 
 export const resolveBlueskyCrosspostConfig = (
-  env: Pick<
-    IoriWorkerEnv,
-    'IORI_BLUESKY_CROSSPOST' | 'BLUESKY_IDENTIFIER' | 'BLUESKY_APP_PASSWORD' | 'BLUESKY_CREDENTIAL_KEY'
-  >,
+  env: Pick<IoriWorkerEnv, 'IORI_BLUESKY_CROSSPOST' | 'BLUESKY_CREDENTIAL_KEY'>,
 ): BlueskyCrosspostConfig | undefined =>
   env.IORI_BLUESKY_CROSSPOST === BLUESKY_CROSSPOST_ENABLED_VALUE ? resolveBlueskyRuntimeConfig(env) : undefined;
 

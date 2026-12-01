@@ -8,6 +8,7 @@ import {
 } from './aiAgentBotTasks.ts';
 import { purgeBlueskyAccountSwitchTask } from './blueskyAccountSwitchTasks.ts';
 import { collectBlueskyChatPushTask } from './blueskyChatPushTasks.ts';
+import { importBlueskyCredentialFromEnvTask } from './blueskyCredentialImportTasks.ts';
 import { retryBlueskyCrosspostsTask } from './blueskyCrosspostTasks.ts';
 import { collectBlueskyNotificationsTask, expireBlueskyNotificationReceiptsTask } from './blueskyNotificationTasks.ts';
 import { collectBlueskyTimelineTask, expireBlueskyTimelineTask } from './blueskyTimelineTasks.ts';
@@ -49,7 +50,8 @@ export const scheduledTasks: ScheduledTaskTable = {
   ],
   '* * * * *': [
     // アカウントを切り替えている途中のユーザーは、それぞれのタスクの中で飛ばす
-    collectBlueskyTimelineTask,
+    importBlueskyCredentialFromEnvTask,
+    { ...collectBlueskyTimelineTask, after: importBlueskyCredentialFromEnvTask.name },
     { ...collectBlueskyNotificationsTask, after: collectBlueskyTimelineTask.name },
     { ...collectBlueskyChatPushTask, after: collectBlueskyNotificationsTask.name },
     purgeBlueskyAccountSwitchTask,
