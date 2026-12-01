@@ -1187,6 +1187,18 @@ describe('iori のダイジェスト API', () => {
         expect(response.status).toBe(404);
       });
 
+      it('廃止した種類の情報源は管理者が指定しても 404 にし、何も変えない', async () => {
+        const t = setupReadApi();
+        const me = await t.signIn('write:accounts');
+        seedRetiredSource(t);
+
+        const response = await patch(t, RETIRED_SOURCE_ID, me.bearer, { enabled: false });
+
+        expect(response.status).toBe(404);
+        expect(await response.json()).toEqual({ error: 'Feed source not found' });
+        expect(rowOf(t, RETIRED_SOURCE_ID)).toMatchObject({ enabled: 1 });
+      });
+
       it.each([
         ['何も渡さない', {}],
         ['enabled が真偽値でない', { enabled: 'maybe' }],
