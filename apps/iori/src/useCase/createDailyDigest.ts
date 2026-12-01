@@ -45,7 +45,7 @@ import {
 import type { UserId } from '../domain/user/userId.ts';
 import type { TextGenerator } from '../ports/textGenerator.ts';
 import { runWithConcurrency } from './collectFeedEntries.ts';
-import type { EnsureDefaultDigestTopicsUseCase } from './ensureDefaultDigestTopics.ts';
+import type { EmbedPendingDigestTopicsUseCase } from './embedPendingDigestTopics.ts';
 import { fetchArticleBodyText } from './helper/fetchArticleBodyText.ts';
 import type { UseCase } from './useCase.ts';
 
@@ -141,7 +141,7 @@ type Deps = Readonly<{
   digestHeadersResolverByUserIdAndDigestDate: DigestHeadersResolverByUserIdAndDigestDate;
   latestDigestHeaderResolverByUserId: LatestDigestHeaderResolverByUserId;
   digestItemUrlsResolverByUserId: DigestItemUrlsResolverByUserId;
-  ensureDefaultDigestTopicsUseCase: EnsureDefaultDigestTopicsUseCase;
+  embedPendingDigestTopicsUseCase: EmbedPendingDigestTopicsUseCase;
   radarFeedEntriesResolverByFetchedSince: RadarFeedEntriesResolverByFetchedSince;
   hatenaTrendsResolverByFetchedSince: HatenaTrendsResolverByFetchedSince;
   timelineLinkTrendsResolverByUserId: TimelineLinkTrendsResolverByUserId;
@@ -255,7 +255,7 @@ const create = ({
   digestHeadersResolverByUserIdAndDigestDate,
   latestDigestHeaderResolverByUserId,
   digestItemUrlsResolverByUserId,
-  ensureDefaultDigestTopicsUseCase,
+  embedPendingDigestTopicsUseCase,
   radarFeedEntriesResolverByFetchedSince,
   hatenaTrendsResolverByFetchedSince,
   timelineLinkTrendsResolverByUserId,
@@ -340,8 +340,8 @@ const create = ({
       if (subscription.val !== undefined && !subscription.val.enabled) return RA.ok(skipped());
     }
 
-    const ensured = await ensureDefaultDigestTopicsUseCase.run({ userId });
-    const enabledTopics = ensured.val.topics.filter((topic) => topic.enabled);
+    const embedded = await embedPendingDigestTopicsUseCase.run({ userId });
+    const enabledTopics = embedded.val.topics.filter((topic) => topic.enabled);
     const topics = enabledTopics.filter((topic) => topic.embedding !== null);
     if (topics.length === 0) {
       console.warn('iori digest: no enabled topic has an embedding, so generation was skipped.', {

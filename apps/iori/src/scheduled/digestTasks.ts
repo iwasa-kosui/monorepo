@@ -11,7 +11,6 @@ import { createD1DigestXPostsRemovedStore } from '../adaptor/d1/digest/digestXPo
 import { createD1LatestDigestHeaderResolverByUserId } from '../adaptor/d1/digest/latestDigestHeaderResolverByUserId.ts';
 import { createD1DigestRequestUsageRecorder } from '../adaptor/d1/digestRequest/digestRequestUsageRecorder.ts';
 import { createD1DigestSubscriptionResolverByUserId } from '../adaptor/d1/digestSubscription/digestSubscriptionResolverByUserId.ts';
-import { createD1DigestTopicCreatedStore } from '../adaptor/d1/digestTopic/digestTopicCreatedStore.ts';
 import { createD1DigestTopicEmbeddedStore } from '../adaptor/d1/digestTopic/digestTopicEmbeddedStore.ts';
 import { createD1DigestTopicsResolverByUserId } from '../adaptor/d1/digestTopic/digestTopicsResolverByUserId.ts';
 import { createD1HatenaTrendsResolverByFetchedSince } from '../adaptor/d1/feedEntry/hatenaTrendsResolverByFetchedSince.ts';
@@ -33,7 +32,7 @@ import { AI_AGENT_BOT_ENABLED_VALUE } from '../runtime/aiAgentBot.ts';
 import { createDigestDmSender, createDigestPostDeleter } from '../runtime/digestDm.ts';
 import { createWorkerRuntimePorts } from '../runtime/workerRuntime.ts';
 import { CreateDailyDigestUseCase } from '../useCase/createDailyDigest.ts';
-import { EnsureDefaultDigestTopicsUseCase } from '../useCase/ensureDefaultDigestTopics.ts';
+import { EmbedPendingDigestTopicsUseCase } from '../useCase/embedPendingDigestTopics.ts';
 import { ExpireDigestsUseCase } from '../useCase/expireDigests.ts';
 import { RemoveExpiredDigestXPostsUseCase } from '../useCase/removeExpiredDigestXPosts.ts';
 import { RequestDigestUseCase } from '../useCase/requestDigest.ts';
@@ -66,9 +65,8 @@ export const createDigestSendingUseCases = (env: IoriWorkerEnv, deps: DigestSend
     digestHeadersResolverByUserIdAndDigestDate: createD1DigestHeadersResolverByUserIdAndDigestDate(db),
     latestDigestHeaderResolverByUserId: createD1LatestDigestHeaderResolverByUserId(db),
     digestItemUrlsResolverByUserId: createD1DigestItemUrlsResolverByUserId(db),
-    ensureDefaultDigestTopicsUseCase: EnsureDefaultDigestTopicsUseCase.create({
+    embedPendingDigestTopicsUseCase: EmbedPendingDigestTopicsUseCase.create({
       digestTopicsResolverByUserId: createD1DigestTopicsResolverByUserId(db),
-      digestTopicCreatedStore: createD1DigestTopicCreatedStore(db),
       digestTopicEmbeddedStore: createD1DigestTopicEmbeddedStore(db),
       textEmbedder: workersAi === undefined ? undefined : createWorkersAiEmbedder(workersAi),
       now,
