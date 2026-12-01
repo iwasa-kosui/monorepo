@@ -1,12 +1,11 @@
+import type { InstanceSettings } from './domain/instanceSettings/instanceSettings.ts';
 import { layoutStyle, tailwindConfigScript } from './layoutAssets.ts';
 import { speculationRulesScript } from './ui/api/speculationRules.ts';
 import { renderBottomNav, renderSidebar } from './workerPageNav.tsx';
 
-export const SITE_DESCRIPTION = 'A microblog by kosui';
-
 type WorkerPage = Readonly<{
   entry: string;
-  title: string;
+  title?: string;
   private?: boolean;
 }>;
 
@@ -16,47 +15,47 @@ export type WorkerPageIdentity = Readonly<{
 }>;
 
 const staticPages = new Map<string, WorkerPage>([
-  ['/', { entry: 'home', title: 'blog.kosui.me' }],
-  ['/about', { entry: 'about', title: 'About | blog.kosui.me' }],
-  ['/articles', { entry: 'articles', title: 'Articles | blog.kosui.me' }],
-  ['/bookmarks', { entry: 'bookmarks', title: 'Bookmarks | blog.kosui.me', private: true }],
-  ['/federated', { entry: 'federatedTimeline', title: 'Federated timeline | blog.kosui.me', private: true }],
-  ['/feeds', { entry: 'blueskyFeeds', title: 'フィード | blog.kosui.me', private: true }],
-  ['/follow', { entry: 'follow', title: 'Follow | blog.kosui.me' }],
-  ['/likes', { entry: 'likedPosts', title: 'Liked posts | blog.kosui.me' }],
-  ['/messages', { entry: 'messages', title: 'メッセージ | blog.kosui.me', private: true }],
-  ['/notifications', { entry: 'notifications', title: 'Notifications | blog.kosui.me' }],
-  ['/search', { entry: 'search', title: '検索 | blog.kosui.me' }],
-  ['/settings', { entry: 'settings', title: '設定 | blog.kosui.me', private: true }],
-  ['/settings/passkeys', { entry: 'settingsPasskeys', title: 'パスキー | blog.kosui.me', private: true }],
-  ['/sign-in', { entry: 'signIn', title: 'Sign in | blog.kosui.me' }],
-  ['/sign-up', { entry: 'signUp', title: 'Sign up | blog.kosui.me' }],
-  ['/x', { entry: 'xPosts', title: 'X | blog.kosui.me', private: true }],
+  ['/', { entry: 'home' }],
+  ['/about', { entry: 'about', title: 'About' }],
+  ['/articles', { entry: 'articles', title: 'Articles' }],
+  ['/bookmarks', { entry: 'bookmarks', title: 'Bookmarks', private: true }],
+  ['/federated', { entry: 'federatedTimeline', title: 'Federated timeline', private: true }],
+  ['/feeds', { entry: 'blueskyFeeds', title: 'フィード', private: true }],
+  ['/follow', { entry: 'follow', title: 'Follow' }],
+  ['/likes', { entry: 'likedPosts', title: 'Liked posts' }],
+  ['/messages', { entry: 'messages', title: 'メッセージ', private: true }],
+  ['/notifications', { entry: 'notifications', title: 'Notifications' }],
+  ['/search', { entry: 'search', title: '検索' }],
+  ['/settings', { entry: 'settings', title: '設定', private: true }],
+  ['/settings/passkeys', { entry: 'settingsPasskeys', title: 'パスキー', private: true }],
+  ['/sign-in', { entry: 'signIn', title: 'Sign in' }],
+  ['/sign-up', { entry: 'signUp', title: 'Sign up' }],
+  ['/x', { entry: 'xPosts', title: 'X', private: true }],
 ]);
 
 const pageForPath = (pathname: string): WorkerPage | undefined => {
   const exact = staticPages.get(pathname);
   if (exact !== undefined) return exact;
   if (/^\/remote-users\/[^/]+\/?$/.test(pathname)) {
-    return { entry: 'remoteUser', title: 'Profile | blog.kosui.me' };
+    return { entry: 'remoteUser', title: 'Profile' };
   }
   if (/^\/messages\/fediverse\/[^/]+\/?$/.test(pathname) || /^\/messages\/(?!fediverse\/?$)[^/]+\/?$/.test(pathname)) {
-    return { entry: 'messages', title: 'メッセージ | blog.kosui.me', private: true };
+    return { entry: 'messages', title: 'メッセージ', private: true };
   }
   if (/^\/bluesky\/profile\/[^/]+\/?$/.test(pathname)) {
-    return { entry: 'blueskyProfile', title: 'Bluesky profile | blog.kosui.me', private: true };
+    return { entry: 'blueskyProfile', title: 'Bluesky profile', private: true };
   }
   if (/^\/(?:users\/[^/]+\/)?posts\/[^/]+\/?$/.test(pathname)) {
-    return { entry: 'localPost', title: 'Post | blog.kosui.me' };
+    return { entry: 'localPost', title: 'Post' };
   }
   if (/^\/users\/[^/]+\/articles\/[^/]+\/?$/.test(pathname) || /^\/articles\/[^/]+\/?$/.test(pathname)) {
-    return { entry: 'articleDetail', title: 'Article | blog.kosui.me' };
+    return { entry: 'articleDetail', title: 'Article' };
   }
   if (/^\/users\/[^/]+\/?$/.test(pathname)) {
-    return { entry: 'localUser', title: 'Profile | blog.kosui.me' };
+    return { entry: 'localUser', title: 'Profile' };
   }
   if (/^\/bluesky\/profile\/did:[a-z]+:[^/]+\/post\/[^/]+\/?$/.test(pathname)) {
-    return { entry: 'blueskyPost', title: 'Bluesky | blog.kosui.me', private: true };
+    return { entry: 'blueskyPost', title: 'Bluesky', private: true };
   }
   return undefined;
 };
@@ -66,7 +65,8 @@ const escapeHtml = (value: string): string =>
 
 export const createWorkerPageFallback = async (
   request: Request,
-  identity?: WorkerPageIdentity,
+  identity: WorkerPageIdentity | undefined,
+  loadSettings: () => Promise<InstanceSettings>,
 ): Promise<Response | undefined> => {
   if (request.method !== 'GET' && request.method !== 'HEAD') return undefined;
   const page = pageForPath(new URL(request.url).pathname);
@@ -75,11 +75,14 @@ export const createWorkerPageFallback = async (
   if (page.private === true && !isLoggedIn) {
     return new Response(null, { status: 302, headers: { Location: '/sign-in', 'Cache-Control': 'no-store' } });
   }
+  const settings = await loadSettings();
+  const title = page.title === undefined ? settings.siteName : `${page.title} | ${settings.siteName}`;
+  const description = settings.siteDescription === '' ? settings.siteName : settings.siteDescription;
   const [sidebar, bottomNav] = isLoggedIn
     ? await Promise.all([renderSidebar(isLoggedIn), renderBottomNav(isLoggedIn)])
     : ['', ''];
   const html = `<!doctype html>
-<html lang="en">
+<html lang="${settings.locale}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -88,11 +91,11 @@ export const createWorkerPageFallback = async (
     <link rel="manifest" href="/manifest.json">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="apple-mobile-web-app-title" content="iori">
+    <meta name="apple-mobile-web-app-title" content="${escapeHtml(settings.siteName)}">
     <link rel="apple-touch-icon" href="/icon-192.png">
     <meta name="theme-color" content="#1a1918">
-    <title>${escapeHtml(page.title)}</title>
-    <meta name="description" content="${SITE_DESCRIPTION}">${
+    <title>${escapeHtml(title)}</title>
+    <meta name="description" content="${escapeHtml(description)}">${
     page.private === true ? '\n    <meta name="robots" content="noindex">' : ''
   }
     <script src="https://cdn.tailwindcss.com"></script>
@@ -115,7 +118,7 @@ export const createWorkerPageFallback = async (
     <main class="max-w-2xl mx-auto px-6 py-8 relative">
       <div id="root" class="h-full flex flex-col" data-is-logged-in="${String(isLoggedIn)}" data-user-id="${
     escapeHtml(identity?.userId ?? '')
-  }"></div>
+  }" data-site-name="${escapeHtml(settings.siteName)}"></div>
     </main>
     ${bottomNav}
   </body>

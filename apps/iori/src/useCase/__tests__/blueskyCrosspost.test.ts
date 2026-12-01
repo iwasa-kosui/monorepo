@@ -1287,6 +1287,7 @@ describe('投稿者ごとの Bluesky アカウント', () => {
 describe('createBlueskyThumbnailFetcher', () => {
   const fetcherFor = (response: Response | Error) =>
     createBlueskyThumbnailFetcher({
+      origin: 'https://iori.example.invalid',
       fetch: vi.fn(async () => {
         if (response instanceof Error) throw response;
         return response;
@@ -1331,7 +1332,10 @@ describe('createBlueskyThumbnailFetcher', () => {
     const fetchStub = vi.fn(async () =>
       new Response(null, { status: 302, headers: { location: 'https://127.0.0.1/a.png', 'content-type': 'image/png' } })
     );
-    const fetcher = createBlueskyThumbnailFetcher({ fetch: fetchStub as unknown as typeof fetch });
+    const fetcher = createBlueskyThumbnailFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchStub as unknown as typeof fetch,
+    });
 
     expect(await fetcher.fetch('https://example.com/a.png')).toBeUndefined();
     expect(fetchStub).toHaveBeenCalledWith(
@@ -1344,7 +1348,10 @@ describe('createBlueskyThumbnailFetcher', () => {
     '%s は取得しない',
     async (url) => {
       const fetchStub = vi.fn();
-      const fetcher = createBlueskyThumbnailFetcher({ fetch: fetchStub as unknown as typeof fetch });
+      const fetcher = createBlueskyThumbnailFetcher({
+        origin: 'https://iori.example.invalid',
+        fetch: fetchStub as unknown as typeof fetch,
+      });
       expect(await fetcher.fetch(url)).toBeUndefined();
       expect(fetchStub).not.toHaveBeenCalled();
     },

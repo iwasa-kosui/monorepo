@@ -43,7 +43,9 @@ describe('createOgpFetcher charset', () => {
       bytesOf('<html><head><title>', NIHONGO_SJIS, '</title></head></html>'),
       'text/html; charset=Shift_JIS',
     );
-    const data = await createOgpFetcher({ fetch: asFetch(fetchMock) }).fetch('https://example.com/page');
+    const data = await createOgpFetcher({ origin: 'https://iori.example.invalid', fetch: asFetch(fetchMock) }).fetch(
+      'https://example.com/page',
+    );
     expect(data.title).toBe('日本語');
   });
 });
@@ -56,7 +58,9 @@ describe('createOgpFetcher size limit', () => {
         headers: { ...HTML_HEADERS, 'Content-Length': String(FIVE_MIB + 1) },
       })
     );
-    const data = await createOgpFetcher({ fetch: asFetch(fetchMock) }).fetch('https://example.com/page');
+    const data = await createOgpFetcher({ origin: 'https://iori.example.invalid', fetch: asFetch(fetchMock) }).fetch(
+      'https://example.com/page',
+    );
     expect(data).toEqual(empty);
   });
 });
@@ -68,7 +72,9 @@ describe('createOgpFetcher redirects', () => {
       .mockResolvedValueOnce(redirect('https://example.com/3'))
       .mockResolvedValueOnce(redirect('https://example.com/4'))
       .mockResolvedValueOnce(new Response(page('Arrived'), { status: 200, headers: HTML_HEADERS }));
-    const data = await createOgpFetcher({ fetch: asFetch(fetchMock) }).fetch('https://example.com/1');
+    const data = await createOgpFetcher({ origin: 'https://iori.example.invalid', fetch: asFetch(fetchMock) }).fetch(
+      'https://example.com/1',
+    );
     expect(data.title).toBe('Arrived');
     expect(fetchMock).toHaveBeenCalledTimes(4);
     for (const [, init] of fetchMock.mock.calls) {
@@ -83,7 +89,9 @@ describe('createOgpFetcher redirects', () => {
       .mockResolvedValueOnce(redirect('https://example.com/4'))
       .mockResolvedValueOnce(redirect('https://example.com/5'))
       .mockResolvedValueOnce(new Response(page('Never'), { status: 200, headers: HTML_HEADERS }));
-    const data = await createOgpFetcher({ fetch: asFetch(fetchMock) }).fetch('https://example.com/1');
+    const data = await createOgpFetcher({ origin: 'https://iori.example.invalid', fetch: asFetch(fetchMock) }).fetch(
+      'https://example.com/1',
+    );
     expect(data).toEqual(empty);
     expect(fetchMock).toHaveBeenCalledTimes(4);
     for (const [, init] of fetchMock.mock.calls) {
@@ -100,7 +108,9 @@ describe('createOgpFetcher redirects', () => {
           { status: 200, headers: HTML_HEADERS },
         ),
       );
-    const data = await createOgpFetcher({ fetch: asFetch(fetchMock) }).fetch('https://example.com/short');
+    const data = await createOgpFetcher({ origin: 'https://iori.example.invalid', fetch: asFetch(fetchMock) }).fetch(
+      'https://example.com/short',
+    );
     expect(data.imageUrl).toBe('https://cdn.example.net/img/og.png');
     expect(data.faviconUrl).toBe('https://cdn.example.net/dir/icon.png');
   });
@@ -109,7 +119,9 @@ describe('createOgpFetcher redirects', () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(redirect('https://cdn.example.net/article'))
       .mockResolvedValueOnce(new Response(page('Moved'), { status: 200, headers: HTML_HEADERS }));
-    const data = await createOgpFetcher({ fetch: asFetch(fetchMock) }).fetch('https://example.com/short');
+    const data = await createOgpFetcher({ origin: 'https://iori.example.invalid', fetch: asFetch(fetchMock) }).fetch(
+      'https://example.com/short',
+    );
     expect(data.faviconUrl).toBe('https://cdn.example.net/favicon.ico');
   });
 });
@@ -121,26 +133,34 @@ describe('createOgpFetcher content type and status', () => {
     const fetchMock = vi.fn(async () =>
       new Response(stream, { status: 200, headers: { 'Content-Type': 'application/pdf' } })
     );
-    const data = await createOgpFetcher({ fetch: asFetch(fetchMock) }).fetch('https://example.com/doc.pdf');
+    const data = await createOgpFetcher({ origin: 'https://iori.example.invalid', fetch: asFetch(fetchMock) }).fetch(
+      'https://example.com/doc.pdf',
+    );
     expect(data).toEqual(empty);
     expect(cancel).toHaveBeenCalledTimes(1);
   });
 
   it('accepts application/xhtml+xml', async () => {
     const fetchMock = htmlFetch(page('Xhtml'), 'application/xhtml+xml');
-    const data = await createOgpFetcher({ fetch: asFetch(fetchMock) }).fetch('https://example.com/page');
+    const data = await createOgpFetcher({ origin: 'https://iori.example.invalid', fetch: asFetch(fetchMock) }).fetch(
+      'https://example.com/page',
+    );
     expect(data.title).toBe('Xhtml');
   });
 
   it('accepts a Content-Type with different letter case', async () => {
     const fetchMock = htmlFetch(page('Mixed case'), 'Text/HTML; charset=utf-8');
-    const data = await createOgpFetcher({ fetch: asFetch(fetchMock) }).fetch('https://example.com/page');
+    const data = await createOgpFetcher({ origin: 'https://iori.example.invalid', fetch: asFetch(fetchMock) }).fetch(
+      'https://example.com/page',
+    );
     expect(data.title).toBe('Mixed case');
   });
 
   it('returns empty data for a failing status', async () => {
     const fetchMock = vi.fn(async () => new Response(page('Gone'), { status: 404, headers: HTML_HEADERS }));
-    const data = await createOgpFetcher({ fetch: asFetch(fetchMock) }).fetch('https://example.com/page');
+    const data = await createOgpFetcher({ origin: 'https://iori.example.invalid', fetch: asFetch(fetchMock) }).fetch(
+      'https://example.com/page',
+    );
     expect(data).toEqual(empty);
   });
 
@@ -148,7 +168,9 @@ describe('createOgpFetcher content type and status', () => {
     'does not fetch %s',
     async (url) => {
       const fetchMock = vi.fn();
-      const data = await createOgpFetcher({ fetch: asFetch(fetchMock) }).fetch(url);
+      const data = await createOgpFetcher({ origin: 'https://iori.example.invalid', fetch: asFetch(fetchMock) }).fetch(
+        url,
+      );
       expect(data).toEqual(empty);
       expect(fetchMock).not.toHaveBeenCalled();
     },
@@ -166,7 +188,9 @@ describe('createOgpFetcher timeout', () => {
       });
       return Promise.resolve(new Response(stream, { status: 200, headers: HTML_HEADERS }));
     });
-    const pending = createOgpFetcher({ fetch: asFetch(fetchMock) }).fetch('https://example.com/page');
+    const pending = createOgpFetcher({ origin: 'https://iori.example.invalid', fetch: asFetch(fetchMock) }).fetch(
+      'https://example.com/page',
+    );
     await vi.advanceTimersByTimeAsync(4999);
     let settled = false;
     void pending.then(() => {

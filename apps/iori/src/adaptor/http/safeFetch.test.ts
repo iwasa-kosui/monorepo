@@ -24,7 +24,10 @@ describe('createSafeFetcher blocked targets', () => {
     ['not a url', 'invalid_url'],
   ])('rejects %s without fetching', async (url, reason) => {
     const fetchMock = vi.fn();
-    const result = await createSafeFetcher({ fetch: fetchMock as unknown as typeof fetch }).fetchText(url, options);
+    const result = await createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchText(url, options);
     expect(result).toMatchObject({ ok: false, err: { type: 'SafeFetchError', reason } });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -41,7 +44,10 @@ describe('createSafeFetcher fetching', () => {
         },
       })
     );
-    const result = await createSafeFetcher({ fetch: fetchMock as unknown as typeof fetch }).fetchText(
+    const result = await createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchText(
       'https://example.com/feed',
       { ...options, headers: { 'If-None-Match': '"old"' } },
     );
@@ -60,14 +66,17 @@ describe('createSafeFetcher fetching', () => {
       'https://example.com/feed',
       expect.objectContaining({
         redirect: 'manual',
-        headers: { 'User-Agent': 'iori-digest/1.0 (+https://blog.kosui.me)', 'If-None-Match': '"old"' },
+        headers: { 'User-Agent': 'iori/1.0 (+https://iori.example.invalid)', 'If-None-Match': '"old"' },
       }),
     );
   });
 
   it('returns ok with status 304 and no body', async () => {
     const fetchMock = vi.fn(async () => new Response(null, { status: 304 }));
-    const result = await createSafeFetcher({ fetch: fetchMock as unknown as typeof fetch }).fetchText(
+    const result = await createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchText(
       'https://example.com/feed',
       options,
     );
@@ -77,7 +86,10 @@ describe('createSafeFetcher fetching', () => {
 
   it('returns an error for a failing status', async () => {
     const fetchMock = vi.fn(async () => new Response('x', { status: 503 }));
-    const result = await createSafeFetcher({ fetch: fetchMock as unknown as typeof fetch }).fetchText(
+    const result = await createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchText(
       'https://example.com/feed',
       options,
     );
@@ -88,7 +100,10 @@ describe('createSafeFetcher fetching', () => {
     const fetchMock = vi.fn(async () => {
       throw new Error('connection reset');
     });
-    const result = await createSafeFetcher({ fetch: fetchMock as unknown as typeof fetch }).fetchText(
+    const result = await createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchText(
       'https://example.com/feed',
       options,
     );
@@ -102,7 +117,10 @@ describe('createSafeFetcher redirects', () => {
       .mockResolvedValueOnce(redirect('/moved'))
       .mockResolvedValueOnce(redirect('https://cdn.example.net/final', 301))
       .mockResolvedValueOnce(textResponse('ok'));
-    const result = await createSafeFetcher({ fetch: fetchMock as unknown as typeof fetch }).fetchText(
+    const result = await createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchText(
       'https://example.com/feed',
       options,
     );
@@ -116,7 +134,10 @@ describe('createSafeFetcher redirects', () => {
 
   it('fails when the redirects exceed the limit', async () => {
     const fetchMock = vi.fn(async () => redirect('https://example.com/again'));
-    const result = await createSafeFetcher({ fetch: fetchMock as unknown as typeof fetch }).fetchText(
+    const result = await createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchText(
       'https://example.com/feed',
       { ...options, maxRedirects: 2 },
     );
@@ -132,7 +153,10 @@ describe('createSafeFetcher redirects', () => {
     'https://nas.local/admin',
   ])('rejects a redirect to %s without requesting it', async (location) => {
     const fetchMock = vi.fn().mockResolvedValueOnce(redirect(location));
-    const result = await createSafeFetcher({ fetch: fetchMock as unknown as typeof fetch }).fetchText(
+    const result = await createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchText(
       'https://example.com/feed',
       options,
     );
@@ -142,7 +166,10 @@ describe('createSafeFetcher redirects', () => {
 
   it('fails on a redirect without Location', async () => {
     const fetchMock = vi.fn(async () => new Response(null, { status: 302 }));
-    const result = await createSafeFetcher({ fetch: fetchMock as unknown as typeof fetch }).fetchText(
+    const result = await createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchText(
       'https://example.com/feed',
       options,
     );
@@ -160,7 +187,10 @@ describe('createSafeFetcher size limit', () => {
       },
     });
     const fetchMock = vi.fn(async () => new Response(stream, { status: 200 }));
-    const result = await createSafeFetcher({ fetch: fetchMock as unknown as typeof fetch }).fetchText(
+    const result = await createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchText(
       'https://example.com/feed',
       options,
     );
@@ -170,7 +200,10 @@ describe('createSafeFetcher size limit', () => {
 
   it('fails early when Content-Length exceeds maxBytes', async () => {
     const fetchMock = vi.fn(async () => textResponse('x', { headers: { 'Content-Length': '999999' } }));
-    const result = await createSafeFetcher({ fetch: fetchMock as unknown as typeof fetch }).fetchText(
+    const result = await createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchText(
       'https://example.com/feed',
       options,
     );
@@ -179,7 +212,10 @@ describe('createSafeFetcher size limit', () => {
 
   it('accepts a body of exactly maxBytes', async () => {
     const fetchMock = vi.fn(async () => textResponse('a'.repeat(1024)));
-    const result = await createSafeFetcher({ fetch: fetchMock as unknown as typeof fetch }).fetchText(
+    const result = await createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchText(
       'https://example.com/feed',
       options,
     );
@@ -195,7 +231,10 @@ describe('createSafeFetcher timeout', () => {
         init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
       })
     );
-    const pending = createSafeFetcher({ fetch: fetchMock as unknown as typeof fetch }).fetchText(
+    const pending = createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchText(
       'https://example.com/feed',
       { ...options, timeoutMs: 50 },
     );
@@ -213,7 +252,10 @@ describe('createSafeFetcher timeout', () => {
       });
       return Promise.resolve(new Response(stream, { status: 200 }));
     });
-    const pending = createSafeFetcher({ fetch: fetchMock as unknown as typeof fetch }).fetchText(
+    const pending = createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchText(
       'https://example.com/feed',
       { ...options, timeoutMs: 50 },
     );
@@ -231,7 +273,10 @@ describe('createSafeFetcher timeout', () => {
         init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
       });
     });
-    const pending = createSafeFetcher({ fetch: fetchMock as unknown as typeof fetch }).fetchText(
+    const pending = createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchText(
       'https://example.com/feed',
       { ...options, timeoutMs: 50 },
     );
@@ -251,7 +296,10 @@ describe('createSafeFetcher fetchBytes', () => {
       },
     });
     const fetchMock = vi.fn(async () => new Response(stream, { status: 200 }));
-    const result = await createSafeFetcher({ fetch: fetchMock as unknown as typeof fetch }).fetchBytes(
+    const result = await createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchBytes(
       'https://example.com/a.png',
       options,
     );
@@ -269,7 +317,10 @@ describe('createSafeFetcher acceptContentType', () => {
     const fetchMock = vi.fn(async () =>
       new Response(stream, { status: 200, headers: { 'Content-Type': 'text/html' } })
     );
-    const result = await createSafeFetcher({ fetch: fetchMock as unknown as typeof fetch }).fetchBytes(
+    const result = await createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchBytes(
       'https://example.com/a.png',
       { ...options, acceptContentType: onlyImages },
     );
@@ -281,7 +332,10 @@ describe('createSafeFetcher acceptContentType', () => {
     const fetchMock = vi.fn(async () =>
       new Response(new Uint8Array([1]), { status: 200, headers: { 'Content-Type': 'image/png' } })
     );
-    const result = await createSafeFetcher({ fetch: fetchMock as unknown as typeof fetch }).fetchBytes(
+    const result = await createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchBytes(
       'https://example.com/a.png',
       { ...options, acceptContentType: onlyImages },
     );
@@ -295,7 +349,10 @@ describe('createSafeFetcher acceptContentType', () => {
       .mockResolvedValueOnce(
         new Response(new Uint8Array([1]), { status: 200, headers: { 'Content-Type': 'image/png' } }),
       );
-    const result = await createSafeFetcher({ fetch: fetchMock as unknown as typeof fetch }).fetchBytes(
+    const result = await createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchBytes(
       'https://example.com/a.png',
       { ...options, acceptContentType: accept },
     );
@@ -306,7 +363,10 @@ describe('createSafeFetcher acceptContentType', () => {
   it('does not judge the content type of an error status', async () => {
     const accept = vi.fn(() => false);
     const fetchMock = vi.fn(async () => new Response('x', { status: 503 }));
-    const result = await createSafeFetcher({ fetch: fetchMock as unknown as typeof fetch }).fetchText(
+    const result = await createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchText(
       'https://example.com/page',
       { ...options, acceptContentType: accept },
     );

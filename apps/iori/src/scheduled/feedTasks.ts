@@ -33,7 +33,7 @@ const createTwitterApiIoClientOf = (env: IoriWorkerEnv): TwitterApiIoClient | un
   return apiKey === undefined || apiKey === ''
     ? undefined
     : createTwitterApiIoClient({
-      safeFetcher: createSafeFetcher(),
+      safeFetcher: createSafeFetcher({ origin: env.ORIGIN }),
       apiKey,
       sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       now: Instant.now,
@@ -79,7 +79,7 @@ export const createFeedUseCases = (env: IoriWorkerEnv) => {
       feedEntryBookmarkCountUpdatedStore: createD1FeedEntryBookmarkCountUpdatedStore(db),
       feedEntryExpiredStore: createD1FeedEntryExpiredStore(db),
       feedEntryMaxGuidResolverByFeedSourceId: createD1FeedEntryMaxGuidResolverByFeedSourceId(db),
-      safeFetcher: createSafeFetcher(),
+      safeFetcher: createSafeFetcher({ origin: env.ORIGIN }),
       twitterApiIoClient: createTwitterApiIoClientOf(env),
       now,
     }),
@@ -89,13 +89,13 @@ export const createFeedUseCases = (env: IoriWorkerEnv) => {
       feedSourceFetchedStore: createD1FeedSourceFetchedStore(db),
       feedSourceFetchFailedStore: createD1FeedSourceFetchFailedStore(db),
       feedEntryCollectedStore: createD1FeedEntryCollectedStore(db),
-      safeFetcher: createSafeFetcher(),
+      safeFetcher: createSafeFetcher({ origin: env.ORIGIN }),
       now,
     }),
     refreshHatenaBookmarkCounts: RefreshHatenaBookmarkCountsUseCase.create({
       feedEntriesResolverByFetchedSinceExcludingKinds: createD1FeedEntriesResolverByFetchedSinceExcludingKinds(db),
       feedEntryBookmarkCountUpdatedStore: createD1FeedEntryBookmarkCountUpdatedStore(db),
-      safeFetcher: createSafeFetcher(),
+      safeFetcher: createSafeFetcher({ origin: env.ORIGIN }),
       sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       now,
     }),

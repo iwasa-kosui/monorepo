@@ -1,8 +1,7 @@
 export const OG_IMAGE_WIDTH = 1200;
 export const OG_IMAGE_HEIGHT = 630;
-export const OG_IMAGE_FOOTER_TEXT = 'blog.kosui.me';
 
-export const buildOgImageElement = (title: string) => {
+export const buildOgImageElement = (title: string, siteName: string) => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const element: any = {
     type: 'div',
@@ -94,7 +93,7 @@ export const buildOgImageElement = (title: string) => {
           type: 'div',
           props: {
             style: { position: 'absolute', bottom: 50, fontSize: 24, color: '#7A746E' },
-            children: OG_IMAGE_FOOTER_TEXT,
+            children: siteName,
           },
         },
       ],

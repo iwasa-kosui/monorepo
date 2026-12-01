@@ -97,7 +97,7 @@ describe('runCloudflareSmoke', () => {
       'health',
       'healthz',
       'readyz',
-      'static asset',
+      'web app manifest',
       'auth rejection',
       'WebFinger',
       'actor',

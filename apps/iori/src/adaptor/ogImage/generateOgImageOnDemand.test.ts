@@ -36,6 +36,7 @@ const setup = (
   const run = generateOgImageOnDemand({
     store: { get, put, delete: vi.fn(async () => undefined) },
     resolvePublishedTitle,
+    loadSiteName: async () => 'My Site',
     loadFont,
     render,
     now: () => clock.time,
@@ -74,8 +75,8 @@ describe('generateOgImageOnDemand', () => {
     expect(response.headers.get('Content-Type')).toBe('image/png');
     expect(response.headers.get('Cache-Control')).toBe('public, max-age=3600');
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(png);
-    expect(loadFont).toHaveBeenCalledWith('日本語のタイトルblog.kosui.me');
-    expect(render).toHaveBeenCalledWith({ title: '日本語のタイトル', fontData });
+    expect(loadFont).toHaveBeenCalledWith('日本語のタイトルMy Site');
+    expect(render).toHaveBeenCalledWith({ title: '日本語のタイトル', siteName: 'My Site', fontData });
     expect(put).toHaveBeenCalledWith({ key: articleId, body: png, contentType: 'image/png' });
   });
 

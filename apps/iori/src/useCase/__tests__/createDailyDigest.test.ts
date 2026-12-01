@@ -1085,7 +1085,9 @@ describe('CreateDailyDigestUseCase: あなたへのおすすめ', () => {
     const fetchMock = vi.fn();
     const t = setup({
       textGenerator: generator,
-      fetchText: createSafeFetcher({ fetch: fetchMock as unknown as typeof fetch }).fetchText,
+      fetchText:
+        createSafeFetcher({ origin: 'https://iori.example.invalid', fetch: fetchMock as unknown as typeof fetch })
+          .fetchText,
     });
     t.addInterest('kosui_post', KOSUI_REF, basis(0));
     t.addEntry(t.sources.rss, 'Private', { url: 'https://10.0.0.1/a', embedding: basis(0) });

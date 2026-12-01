@@ -87,6 +87,7 @@ export const ARCHIVE_PLAIN_EVENT_NAMES = [
   'follow.followAccepted',
   'follow.followRequested',
   'follow.undoFollowingProcessed',
+  'instanceSettings.saved',
   'interestSource.contentChanged',
   'interestSource.created',
   'interestSource.deleted',
