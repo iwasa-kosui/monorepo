@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { RETIRED_FEED_SOURCE_KIND } from '../../../domain/feedSource/feedSource.ts';
 import { Instant } from '../../../domain/instant/instant.ts';
 import { createD1HatenaTrendsResolverByFetchedSince } from '../feedEntry/hatenaTrendsResolverByFetchedSince.ts';
 import { createD1RadarFeedEntriesResolverByFetchedSince } from '../feedEntry/radarFeedEntriesResolverByFetchedSince.ts';
@@ -78,7 +79,7 @@ describe('HatenaTrendsResolverByFetchedSince の x_user', () => {
   it('x_user の情報源の記事は、ブックマーク数があっても返さない', async () => {
     const { addFeedSource, addEntry, resolveTrends } = setup();
     const hotentry = addFeedSource('hatena_hotentry');
-    const xUser = addFeedSource('x_user');
+    const xUser = addFeedSource(RETIRED_FEED_SOURCE_KIND);
     addEntry(hotentry, { url: 'https://example.com/kept', count: 10 });
     addEntry(xUser, { url: 'https://x.com/jack/status/1', count: 500 });
 

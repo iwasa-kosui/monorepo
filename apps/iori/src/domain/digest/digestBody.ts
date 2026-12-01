@@ -1,4 +1,3 @@
-import type { DigestXPost } from './digest.ts';
 import type { TrendCandidate } from './digestMaterial.ts';
 
 export type DigestBodyRadar = Readonly<{ title: string; url: string }>;
@@ -110,10 +109,6 @@ const topicsSection = (topics: ReadonlyArray<DigestSummaryBodyTopic>): string =>
     'トピック別のダイジェスト',
     topics.map((topic) => escapeHtml(topic.name)),
   );
-
-// X と提携していない手段で取った投稿なので、まとめ本文とは別の返信 DM に分ける
-export const buildXPostsDmHtml = (xPosts: ReadonlyArray<DigestXPost>): string =>
-  section('X の投稿', xPosts.map(({ username, title, url }) => `${escapeHtml(`@${username}`)} ${link(title, url)}`));
 
 export const buildSummaryDmHtml = ({
   radar,

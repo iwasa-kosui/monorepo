@@ -7,7 +7,7 @@ import {
   FeedEntry,
   type FeedEntryBookmarkCountUpdatedStore,
 } from '../domain/feedEntry/feedEntry.ts';
-import type { FeedSourceKind } from '../domain/feedSource/feedSource.ts';
+import { type FeedSourceKind, RETIRED_FEED_SOURCE_KIND } from '../domain/feedSource/feedSource.ts';
 import { Instant } from '../domain/instant/instant.ts';
 import type { UseCase } from './useCase.ts';
 
@@ -20,11 +20,11 @@ export const BOOKMARK_COUNT_MAX_REQUEST_URL_LENGTH = 8_000;
 export const BOOKMARK_COUNT_MAX_TARGET_URL_LENGTH = 2_000;
 export const BOOKMARK_COUNT_REQUEST_INTERVAL_MS = 3_000;
 const FETCH_OPTIONS = { timeoutMs: 10_000, maxBytes: 256 * 1024, maxRedirects: 3 } as const;
-const EXCLUDED_KINDS: ReadonlyArray<FeedSourceKind> = [
+const EXCLUDED_KINDS: ReadonlyArray<FeedSourceKind | typeof RETIRED_FEED_SOURCE_KIND> = [
   'hatena_hotentry',
   'hatena_entrylist',
   'thoughtworks_radar',
-  'x_user',
+  RETIRED_FEED_SOURCE_KIND,
 ];
 const DAY_MS = 24 * 60 * 60 * 1000;
 

@@ -29,7 +29,6 @@ import { createWorkerIoriInstanceSettingsRouter } from './adaptor/routes/workerI
 import { createWorkerIoriPreferencesRouter } from './adaptor/routes/workerIoriPreferencesRouter.ts';
 import { createWorkerIoriSearchRouter } from './adaptor/routes/workerIoriSearchRouter.ts';
 import { createWorkerIoriSummaryRouter } from './adaptor/routes/workerIoriSummaryRouter.ts';
-import { createWorkerIoriXPostsRouter } from './adaptor/routes/workerIoriXPostsRouter.ts';
 import { createWorkerMastodonAccountsRouter } from './adaptor/routes/workerMastodonAccountsRouter.ts';
 import { createWorkerMastodonAppsRouter } from './adaptor/routes/workerMastodonAppsRouter.ts';
 import { createWorkerMastodonCoreRouter } from './adaptor/routes/workerMastodonCoreRouter.ts';
@@ -304,7 +303,6 @@ export default {
         app.route('/api', createWorkerIoriDigestRouter({ ...runtime.digest, authn }));
         app.route('/api', createWorkerIoriPreferencesRouter({ ...runtime.preferences, authn }));
         app.route('/api', createWorkerIoriInstanceSettingsRouter({ ...runtime.instanceSettings, authn }));
-        app.route('/api', createWorkerIoriXPostsRouter({ ...runtime.digest, authn }));
         app.route(
           '/api',
           createWorkerIoriBlueskyRouter({
@@ -361,11 +359,11 @@ export default {
       serveAsset: (assetRequest) => fetchAsset(env, assetRequest.url),
       servePage: async (pageRequest) => {
         const identity = await pageIdentity(pageRequest, runtime);
-        // 所有者以外には /x とメッセージの存在を見せないため、404 と同じく undefined を返す。
+        // 所有者以外にはメッセージの存在を見せないため、404 と同じく undefined を返す。
         // Bluesky のプロフィールとフィードは、ユーザーごとに自分のアカウントで見るのでだれにでも返す。
         const pathname = new URL(pageRequest.url).pathname;
         if (
-          (pathname === '/x' || /^\/messages(?:\/|$)/.test(pathname))
+          /^\/messages(?:\/|$)/.test(pathname)
           && identity.isLoggedIn
           && !(await runtime.digest.isInstanceAdmin(identity.userId))
         ) return undefined;
