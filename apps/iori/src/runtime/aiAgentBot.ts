@@ -128,7 +128,7 @@ export const createAiAgentBotCapabilities = (
   bot: Bot,
   context: Readonly<{ request: Request; ctx: RequestContext<unknown> }>,
   materials: AiAgentBotMaterialSources,
-  safeFetcher: SafeFetcher = createSafeFetcher(),
+  safeFetcher: SafeFetcher = createSafeFetcher({ origin: new URL(context.request.url).origin }),
 ): AiAgentBotCapabilities => {
   const { mastodon, socialActions, core } = runtime;
   const viewer = { currentActorId: bot.actor.id, onlyVisibleToViewer: true } as const;

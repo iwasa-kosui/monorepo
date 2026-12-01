@@ -52,7 +52,7 @@ export const DEFAULT_STAGING_SMOKE_CHECKS = Object.freeze([
     ],
   },
   {
-    name: 'static asset',
+    name: 'web app manifest',
     path: '/manifest.json',
     expectedStatus: 200,
     expectedContentType: 'application/json',

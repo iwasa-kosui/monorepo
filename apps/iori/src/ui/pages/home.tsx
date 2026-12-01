@@ -5,6 +5,7 @@ import { render } from 'hono/jsx/dom';
 import type { Status } from '../../adaptor/mastodon/entities.ts';
 import type { PostDestination } from '../../domain/post/postDestination.ts';
 import { safeUrl } from '../../helper/safeUrl.ts';
+import { readSiteName } from '../api/instanceSettings.ts';
 import { fetchPublicTimeline, fetchVerifyCredentials, updateProfile } from '../api/mastodonClient.ts';
 import { profileHeaderUrl } from '../api/profileHeader.ts';
 import { displayStatus } from '../api/status.ts';
@@ -900,7 +901,7 @@ const ServerTimeline = () => {
       <FediverseReplyModal dialog={reply} />
       <div class='flex items-center justify-between mb-2'>
         <h1 class='text-2xl font-bold text-charcoal dark:text-white'>
-          blog.kosui.me
+          {readSiteName(document, location.hostname)}
         </h1>
         <div class='flex items-center gap-4'>
           <a

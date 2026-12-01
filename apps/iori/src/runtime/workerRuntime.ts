@@ -75,6 +75,8 @@ import { createD1UndoFollowingProcessedStore } from '../adaptor/d1/follow/undoFo
 import { createD1PostImageCreatedStore } from '../adaptor/d1/image/postImageCreatedStore.ts';
 import { createD1PostImagesResolverByPostId } from '../adaptor/d1/image/postImagesResolver.ts';
 import { createD1InstanceStatsResolver } from '../adaptor/d1/instance/instanceStatsResolver.ts';
+import { createD1InstanceSettingsResolver } from '../adaptor/d1/instanceSettings/instanceSettingsResolver.ts';
+import { createD1InstanceSettingsSavedStore } from '../adaptor/d1/instanceSettings/instanceSettingsSavedStore.ts';
 import { createD1LikedPostIdsResolverByActorIdWithPagination } from '../adaptor/d1/like/likedPostIdsResolverByActorIdWithPagination.ts';
 import { createD1LikeResolver } from '../adaptor/d1/like/likeResolver.ts';
 import { createD1LocalLikeCreatedStore } from '../adaptor/d1/like/localLikeCreatedStore.ts';
@@ -171,7 +173,7 @@ import { createD1TimelineItemDeletedStore } from '../adaptor/d1/timeline/timelin
 import { createD1TimelineItemResolverByRepostId } from '../adaptor/d1/timeline/timelineItemResolverByRepostId.ts';
 import { createD1TimelineItemsResolverByActorIds } from '../adaptor/d1/timeline/timelineItemsResolverByActorIds.ts';
 import { createD1TimelineSearchCandidatesResolver } from '../adaptor/d1/timelineSearch/timelineSearchCandidatesResolver.ts';
-import { createD1AdminExistsResolver } from '../adaptor/d1/user/adminUsersResolver.ts';
+import { createD1AdminExistsResolver, createD1AdminUsersResolver } from '../adaptor/d1/user/adminUsersResolver.ts';
 import { createD1UserCreatedStore } from '../adaptor/d1/user/userCreatedStore.ts';
 import { createD1UserResolver } from '../adaptor/d1/user/userResolver.ts';
 import { createD1UserResolverByUsername } from '../adaptor/d1/user/userResolverByUsername.ts';
@@ -233,6 +235,7 @@ import { FinishPasskeyRegistrationUseCase } from '../useCase/finishPasskeyRegist
 import { GetArticleForEditUseCase } from '../useCase/getArticleForEdit.ts';
 import { GetArticlesUseCase } from '../useCase/getArticles.ts';
 import { GetArticleWithThreadUseCase } from '../useCase/getArticleWithThread.ts';
+import { GetInstanceSettingsUseCase } from '../useCase/getInstanceSettings.ts';
 import { GetMediaUploadUseCase } from '../useCase/getMediaUpload.ts';
 import { GetPostInteractionsUseCase } from '../useCase/getPostInteractions.ts';
 import { createGetTimelineUseCase } from '../useCase/getTimeline.ts';
@@ -272,6 +275,7 @@ import { UnpublishArticleUseCase } from '../useCase/unpublishArticle.ts';
 import { UpdateArticleBodyUseCase } from '../useCase/updateArticleBody.ts';
 import { UpdateAvatarUseCase } from '../useCase/updateAvatar.ts';
 import { UpdateHeaderUseCase } from '../useCase/updateHeader.ts';
+import { UpdateInstanceSettingsUseCase } from '../useCase/updateInstanceSettings.ts';
 import { UpdateMediaDescriptionUseCase } from '../useCase/updateMediaDescription.ts';
 import { UpdatePostUseCase } from '../useCase/updatePost.ts';
 import { UpdateProfileUseCase } from '../useCase/updateProfile.ts';
@@ -343,6 +347,7 @@ export const createWorkerRuntimePorts = async (
   const articleResolver = createD1ArticleResolver(db);
   const articleBodyResolver = createD1ArticleBodyResolver(db);
   const isInstanceAdmin = IsInstanceAdmin.create({ userResolver });
+  const instanceSettingsResolver = createD1InstanceSettingsResolver(db);
   const articleBodyWrittenStore = createD1ArticleBodyWrittenStore(db);
   const likeResolver = createD1LikeResolver(db);
   const bookmarkResolver = createD1BookmarkResolver(db);
@@ -779,7 +784,7 @@ export const createWorkerRuntimePorts = async (
         postImageCreatedStore: createD1PostImageCreatedStore(db),
         timelineItemCreatedStore,
         linkPreviewCreatedStore: createD1LinkPreviewCreatedStore(db),
-        ogpFetcher: createOgpFetcher(),
+        ogpFetcher: createOgpFetcher({ origin: env.ORIGIN }),
         acceptedRelaysResolver: createD1AcceptedRelaysResolver(db),
         postQuotesResolver: createD1PostQuotesResolverByPostIds(db),
         scheduleBlueskyCrosspost: blueskyCrosspost?.schedule,
@@ -1005,6 +1010,18 @@ export const createWorkerRuntimePorts = async (
       }),
       allRelaysResolver: createD1AllRelaysResolver(db),
       isInstanceAdmin,
+    },
+    instanceSettings: {
+      getInstanceSettingsUseCase: GetInstanceSettingsUseCase.create({
+        instanceSettingsResolver,
+        origin: env.ORIGIN,
+        defaultTimeZone: env.DEFAULT_TIME_ZONE,
+      }),
+      updateInstanceSettingsUseCase: UpdateInstanceSettingsUseCase.create({
+        isInstanceAdmin,
+        instanceSettingsSavedStore: createD1InstanceSettingsSavedStore(db),
+      }),
+      adminUsersResolver: createD1AdminUsersResolver(db),
     },
     core: {
       signUpUseCase: createSignUpUseCase({

@@ -19,11 +19,12 @@
   },
   "assets": {
     "binding": "ASSETS",
-    "run_worker_first": ["/*", "!/static/*", "!/manifest.json", "!/favicon.ico", "!/icon-192.png", "!/icon-512.png"],
+    "run_worker_first": ["/*", "!/static/*", "!/favicon.ico", "!/icon-192.png", "!/icon-512.png"],
     "directory": "../../dist",
   },
   "vars": {
     "ORIGIN": "__ORIGIN__",
+    "DEFAULT_TIME_ZONE": "__DEFAULT_TIME_ZONE__",
     "IORI_ADMISSION_MODE": "__IORI_ADMISSION_MODE__",
     "IORI_ADMISSION_IDENTITY": "__IORI_ADMISSION_IDENTITY__",
     "VAPID_SUBJECT": "__VAPID_SUBJECT__",

@@ -22,11 +22,12 @@ const values = {
   __R2_EVENT_ARCHIVE_BUCKET_NAME__: 'iori-event-archive-fixture',
   __QUEUE_NAME__: 'iori-fedify-fixture',
   __ORIGIN__: 'https://iori.example.invalid',
+  __DEFAULT_TIME_ZONE__: 'Asia/Tokyo',
   __VAPID_SUBJECT__: 'mailto:admin@example.invalid',
 };
 
 const template =
-  `// Keep this JSONC comment.\n{\n  "name": "__WORKER_NAME__",\n  "account_id": "__ACCOUNT_ID__",\n  "database_id": "__D1_DATABASE_ID__",\n  "namespace_id": "__KV_NAMESPACE_ID__",\n  "bucket_name": "__R2_BUCKET_NAME__",\n  "event_archive_bucket_name": "__R2_EVENT_ARCHIVE_BUCKET_NAME__",\n  "queue": "__QUEUE_NAME__",\n  "origin": "__ORIGIN__",\n  "mode": "__IORI_ADMISSION_MODE__",\n  "identity": "__IORI_ADMISSION_IDENTITY__",\n  "subject": "__VAPID_SUBJECT__",\n}\n`;
+  `// Keep this JSONC comment.\n{\n  "name": "__WORKER_NAME__",\n  "account_id": "__ACCOUNT_ID__",\n  "database_id": "__D1_DATABASE_ID__",\n  "namespace_id": "__KV_NAMESPACE_ID__",\n  "bucket_name": "__R2_BUCKET_NAME__",\n  "event_archive_bucket_name": "__R2_EVENT_ARCHIVE_BUCKET_NAME__",\n  "queue": "__QUEUE_NAME__",\n  "origin": "__ORIGIN__",\n  "timeZone": "__DEFAULT_TIME_ZONE__",\n  "mode": "__IORI_ADMISSION_MODE__",\n  "identity": "__IORI_ADMISSION_IDENTITY__",\n  "subject": "__VAPID_SUBJECT__",\n}\n`;
 
 describe('renderWorkerConfig', () => {
   it('rejects unresolved or missing token values', () => {

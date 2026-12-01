@@ -463,6 +463,13 @@
       "when": 1796089229261,
       "tag": "0065_user_role",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "6",
+      "when": 1796111499169,
+      "tag": "0066_instance_settings",
+      "breakpoints": true
     }
   ]
 }

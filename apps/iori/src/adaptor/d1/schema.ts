@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { check, index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 import { embeddingBlob } from './embeddingColumn.ts';
 
@@ -594,6 +594,18 @@ export const userPreferencesTable = sqliteTable('user_preferences', {
   updatedAt: timestamp().notNull(),
 });
 
+export const instanceSettingsTable = sqliteTable('instance_settings', {
+  id: integer('id').primaryKey(),
+  siteName: text('site_name').notNull(),
+  siteDescription: text('site_description').notNull(),
+  aboutText: text('about_text').notNull(),
+  timeZone: text('time_zone').notNull(),
+  locale: text('locale').notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+}, (table) => [
+  check('instance_settings_singleton', sql`${table.id} = 1`),
+]);
+
 export const digestsTable = sqliteTable('digests', {
   digestId: text('digestId').primaryKey(),
   userId: text('userId').notNull().references(() => usersTable.userId),
@@ -1011,6 +1023,7 @@ export const schema = {
   feedEntriesTable,
   digestSubscriptionsTable,
   userPreferencesTable,
+  instanceSettingsTable,
   digestsTable,
   digestTopicsTable,
   digestRequestUsagesTable,

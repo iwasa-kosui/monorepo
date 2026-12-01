@@ -54,11 +54,11 @@ const workerPaths = [
   '/readyz',
   '/static',
   '/sw.js',
+  '/manifest.json',
 ];
 const assetPaths = [
   '/static/home.js',
   '/static/chunks/x-abc.js',
-  '/manifest.json',
   '/favicon.ico',
   '/icon-192.png',
   '/icon-512.png',
@@ -82,6 +82,7 @@ const fixtureEnvironment = {
   R2_EVENT_ARCHIVE_BUCKET_NAME: 'iori-event-archive-fixture',
   QUEUE_NAME: 'iori-fedify-fixture',
   ORIGIN: 'https://iori.example.invalid',
+  DEFAULT_TIME_ZONE: 'Asia/Tokyo',
   VAPID_SUBJECT: 'mailto:admin@example.invalid',
   IORI_WORKER_BINDINGS_PATH: '',
   IORI_REQUIRE_TERRAFORM_BINDINGS: 'false',

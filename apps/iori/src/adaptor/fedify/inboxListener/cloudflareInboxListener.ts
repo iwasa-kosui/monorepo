@@ -277,7 +277,7 @@ export const createCloudflareInboxListener = (db: IoriD1Db, config: CloudflareIn
         blockResolver,
         linkPreviewCreatedStore: createD1LinkPreviewCreatedStore(db),
         linkPreviewsResolver: createD1LinkPreviewsResolverByPostId(db),
-        ogpFetcher: createOgpFetcher(),
+        ogpFetcher: createOgpFetcher({ origin }),
       }),
       fetchReplyNotesRecursiveUseCase: FetchReplyNotesRecursiveUseCase.create({
         origin,
@@ -326,7 +326,7 @@ export const createCloudflareInboxListener = (db: IoriD1Db, config: CloudflareIn
         linkPreviewsResolver: createD1LinkPreviewsResolverByPostId(db),
         linkPreviewCreatedStore: createD1LinkPreviewCreatedStore(db),
         linkPreviewsDeletedStore: createD1LinkPreviewsDeletedStore(db),
-        ogpFetcher: createOgpFetcher(),
+        ogpFetcher: createOgpFetcher({ origin }),
         localPostResolverByUri,
         mentionNotificationCreatedStore: createD1MentionNotificationCreatedStore(db),
         mentionNotificationResolver: createD1MentionNotificationResolverByRecipientAndMentionPostId(db),

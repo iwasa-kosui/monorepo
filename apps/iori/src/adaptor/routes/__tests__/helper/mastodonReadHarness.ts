@@ -49,6 +49,7 @@ import { EditDigestTopicUseCase } from '../../../../useCase/editDigestTopic.ts';
 import { FetchRemoteContextUseCase } from '../../../../useCase/fetchRemoteContext.ts';
 import { FetchRemoteOutboxUseCase } from '../../../../useCase/fetchRemoteOutbox.ts';
 import { FetchReplyNotesRecursiveUseCase } from '../../../../useCase/fetchReplyNotesRecursive.ts';
+import { GetInstanceSettingsUseCase } from '../../../../useCase/getInstanceSettings.ts';
 import { GetPostInteractionsUseCase } from '../../../../useCase/getPostInteractions.ts';
 import { GetXFeedEntriesUseCase } from '../../../../useCase/getXFeedEntries.ts';
 import { notifyMentions } from '../../../../useCase/helper/notifyMentions.ts';
@@ -82,6 +83,7 @@ import { UndoLikeUseCase } from '../../../../useCase/undoLike.ts';
 import { UndoRepostUseCase } from '../../../../useCase/undoRepost.ts';
 import { UndoRepostBlueskyPostUseCase } from '../../../../useCase/undoRepostBlueskyPost.ts';
 import { UnlikeBlueskyPostUseCase } from '../../../../useCase/unlikeBlueskyPost.ts';
+import { UpdateInstanceSettingsUseCase } from '../../../../useCase/updateInstanceSettings.ts';
 import { UpdatePostUseCase } from '../../../../useCase/updatePost.ts';
 import { VotePollUseCase } from '../../../../useCase/votePoll.ts';
 import { createMastodonSeed } from '../../../d1/__tests__/mastodonSeed.ts';
@@ -156,6 +158,8 @@ import { createD1FollowResolver } from '../../../d1/follow/followResolver.ts';
 import { createD1UndoFollowingProcessedStore } from '../../../d1/follow/undoFollowingProcessedStore.ts';
 import { createD1PostImageCreatedStore } from '../../../d1/image/postImageCreatedStore.ts';
 import { createD1PostImagesResolverByPostId } from '../../../d1/image/postImagesResolver.ts';
+import { createD1InstanceSettingsResolver } from '../../../d1/instanceSettings/instanceSettingsResolver.ts';
+import { createD1InstanceSettingsSavedStore } from '../../../d1/instanceSettings/instanceSettingsSavedStore.ts';
 import { createD1LikedPostIdsResolverByActorIdWithPagination } from '../../../d1/like/likedPostIdsResolverByActorIdWithPagination.ts';
 import { createD1LikeResolver } from '../../../d1/like/likeResolver.ts';
 import { createD1LocalLikeCreatedStore } from '../../../d1/like/localLikeCreatedStore.ts';
@@ -236,6 +240,7 @@ import { createWorkerIoriActionsRouter } from '../../workerIoriActionsRouter.ts'
 import { createWorkerIoriBlueskyRouter } from '../../workerIoriBlueskyRouter.ts';
 import { createWorkerIoriDigestRouter } from '../../workerIoriDigestRouter.ts';
 import { createWorkerIoriFediverseConversationsRouter } from '../../workerIoriFediverseConversationsRouter.ts';
+import { createWorkerIoriInstanceSettingsRouter } from '../../workerIoriInstanceSettingsRouter.ts';
 import { createWorkerIoriPreferencesRouter } from '../../workerIoriPreferencesRouter.ts';
 import { createWorkerIoriSearchRouter } from '../../workerIoriSearchRouter.ts';
 import { createWorkerIoriSummaryRouter } from '../../workerIoriSummaryRouter.ts';
@@ -909,6 +914,21 @@ export const setupReadApi = (
           saveUserPreferencesUseCase: SaveUserPreferencesUseCase.create({
             userPreferencesResolverByUserId,
             userPreferencesSavedStore: createD1UserPreferencesSavedStore(db),
+          }),
+        }),
+      );
+      root.route(
+        '/api',
+        createWorkerIoriInstanceSettingsRouter({
+          authn,
+          getInstanceSettingsUseCase: GetInstanceSettingsUseCase.create({
+            instanceSettingsResolver: createD1InstanceSettingsResolver(db),
+            origin: ORIGIN,
+            defaultTimeZone: 'Asia/Tokyo',
+          }),
+          updateInstanceSettingsUseCase: UpdateInstanceSettingsUseCase.create({
+            isInstanceAdmin: IsInstanceAdmin.create({ userResolver: createD1UserResolver(db) }),
+            instanceSettingsSavedStore: createD1InstanceSettingsSavedStore(db),
           }),
         }),
       );

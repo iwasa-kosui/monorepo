@@ -4,7 +4,7 @@ export const SMOKE_ITEM_WORDS = Object.freeze({
   health: 'health',
   healthz: 'healthz',
   readyz: 'readyz',
-  'static asset': 'asset',
+  'web app manifest': 'manifest',
   'auth rejection': 'auth',
   WebFinger: 'webfinger',
   actor: 'actor',

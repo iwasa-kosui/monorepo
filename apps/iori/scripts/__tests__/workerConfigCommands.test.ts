@@ -22,6 +22,7 @@ const fixtureEnvironment = (directory: string, options: { rejectQueueProducer?: 
   R2_EVENT_ARCHIVE_BUCKET_NAME: 'iori-event-archive-fixture',
   QUEUE_NAME: 'iori-fedify-fixture',
   ORIGIN: 'https://iori.example.invalid',
+  DEFAULT_TIME_ZONE: 'Asia/Tokyo',
   VAPID_SUBJECT: 'mailto:admin@example.invalid',
   IORI_FAKE_PNPM_LOG: join(directory, 'pnpm.log'),
   IORI_FAKE_PNPM_COMMAND_LOG: join(directory, 'pnpm-command.log'),

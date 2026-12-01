@@ -4,13 +4,13 @@ import { BLUESKY_MAX_THUMB_BYTES } from './blueskyPostRecord.ts';
 
 const FETCH_TIMEOUT_MS = 5000;
 
-type ThumbnailFetcherDeps = Readonly<{ fetch?: typeof fetch }>;
+type ThumbnailFetcherDeps = Readonly<{ origin: string; fetch?: typeof fetch }>;
 
 const mimeTypeOf = (contentType: string | undefined): string | undefined =>
   contentType?.split(';')[0]?.trim().toLowerCase();
 
-export const createBlueskyThumbnailFetcher = (deps: ThumbnailFetcherDeps = {}): BlueskyThumbnailFetcher => {
-  const safeFetcher = createSafeFetcher({ fetch: deps.fetch });
+export const createBlueskyThumbnailFetcher = (deps: ThumbnailFetcherDeps): BlueskyThumbnailFetcher => {
+  const safeFetcher = createSafeFetcher({ origin: deps.origin, fetch: deps.fetch });
   return {
     fetch: async (url) => {
       try {

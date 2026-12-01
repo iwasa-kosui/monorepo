@@ -4,6 +4,7 @@ import { render } from 'hono/jsx/dom';
 import type { Account, Status } from '../../adaptor/mastodon/entities.ts';
 import { safeUrl } from '../../helper/safeUrl.ts';
 import { openFediverseConversation } from '../api/fediverseConversationClient.ts';
+import { readSiteName } from '../api/instanceSettings.ts';
 import {
   failureMessage,
   fetchAccountStatuses,
@@ -82,7 +83,7 @@ export const LocalUserPage = ({
           href='/'
           class='text-2xl font-bold text-charcoal dark:text-white hover:text-terracotta dark:hover:text-terracotta-light transition-colors'
         >
-          blog.kosui.me
+          {readSiteName(document, location.hostname)}
         </a>
         <a
           href='/about'

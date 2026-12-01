@@ -119,8 +119,8 @@ const decodeHtmlEntities = (text: string): string => {
 /**
  * OGPフェッチャーのインスタンスを作成する
  */
-export const createOgpFetcher = (deps: Readonly<{ fetch?: typeof fetch }> = {}): OgpFetcher => {
-  const safeFetcher = createSafeFetcher({ fetch: deps.fetch });
+export const createOgpFetcher = (deps: Readonly<{ origin: string; fetch?: typeof fetch }>): OgpFetcher => {
+  const safeFetcher = createSafeFetcher({ origin: deps.origin, fetch: deps.fetch });
 
   const fetchOgp = async (url: string): Promise<OgpData> => {
     try {

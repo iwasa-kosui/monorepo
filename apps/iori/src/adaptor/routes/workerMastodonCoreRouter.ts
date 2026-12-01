@@ -6,9 +6,9 @@ import type { AccountStatsResolverByActorId } from '../../domain/actor/accountSt
 import type { ActorResolverByUserId } from '../../domain/actor/actor.ts';
 import type { InstanceStatsResolver } from '../../domain/instance/instanceStats.ts';
 import { Scope } from '../../domain/oauth/scope.ts';
-import type { User, UserResolver, UserResolverByUsername } from '../../domain/user/user.ts';
+import type { AdminUsersResolver, User, UserResolver } from '../../domain/user/user.ts';
 import type { UserId } from '../../domain/user/userId.ts';
-import type { Username } from '../../domain/user/username.ts';
+import type { GetInstanceSettingsUseCase } from '../../useCase/getInstanceSettings.ts';
 import type { UpdateProfileUseCase } from '../../useCase/updateProfile.ts';
 import { defaultImageUrls } from '../mastodon/defaultImages.ts';
 import type { Account, CredentialAccount, ExtendedDescription, Preferences } from '../mastodon/entities.ts';
@@ -22,7 +22,8 @@ import { getMastodonPrincipal, type MastodonAuthEnv, type MastodonAuthn } from '
 export type WorkerMastodonCoreRouterDeps = Readonly<{
   authn: MastodonAuthn;
   userResolver: UserResolver;
-  userResolverByUsername: UserResolverByUsername;
+  adminUsersResolver: AdminUsersResolver;
+  getInstanceSettingsUseCase: GetInstanceSettingsUseCase;
   actorResolverByUserId: ActorResolverByUserId;
   accountStatsResolver: AccountStatsResolverByActorId;
   instanceStatsResolver: InstanceStatsResolver;
@@ -30,9 +31,6 @@ export type WorkerMastodonCoreRouterDeps = Readonly<{
   createContext: (request: Request) => RequestContext<unknown>;
   instance: Readonly<{
     domain: string;
-    title: string;
-    description: string;
-    contactUsername: Username;
     vapidPublicKey: string | undefined;
     translationEnabled?: boolean;
   }>;
@@ -73,7 +71,8 @@ const languages = [{ code: 'ja', name: 'Japanese' }, { code: 'en', name: 'Englis
 export const createWorkerMastodonCoreRouter = ({
   authn,
   userResolver,
-  userResolverByUsername,
+  adminUsersResolver,
+  getInstanceSettingsUseCase,
   actorResolverByUserId,
   accountStatsResolver,
   instanceStatsResolver,
@@ -117,24 +116,29 @@ export const createWorkerMastodonCoreRouter = ({
   };
 
   const resolveContactAccount = async (requestUrl: string): Promise<Account | null> => {
-    const user = await userResolverByUsername.resolve(instance.contactUsername);
-    if (!user.ok || user.val === undefined) {
+    const admins = await adminUsersResolver.resolve();
+    const [admin] = admins.val;
+    if (admin === undefined) {
       return null;
     }
-    const lookup = await resolveAccount(user.val, requestUrl);
+    const lookup = await resolveAccount(admin, requestUrl);
     return lookup.kind === 'ok' ? lookup.account : null;
   };
 
-  const instanceProps = async (requestUrl: string) => ({
-    domain: instance.domain,
-    title: instance.title,
-    description: instance.description,
-    ioriVersion: IORI_VERSION,
-    contactAccount: await resolveContactAccount(requestUrl),
-    stats: (await instanceStatsResolver.resolve()).val,
-    vapidPublicKey: instance.vapidPublicKey ?? null,
-    translationEnabled: instance.translationEnabled ?? false,
-  });
+  const instanceProps = async (requestUrl: string) => {
+    const settings = (await getInstanceSettingsUseCase.run()).val;
+    return {
+      domain: instance.domain,
+      title: settings.siteName,
+      description: settings.siteDescription,
+      languages: [settings.locale],
+      ioriVersion: IORI_VERSION,
+      contactAccount: await resolveContactAccount(requestUrl),
+      stats: (await instanceStatsResolver.resolve()).val,
+      vapidPublicKey: instance.vapidPublicKey ?? null,
+      translationEnabled: instance.translationEnabled ?? false,
+    };
+  };
 
   const respondWithCredentials = async (c: Context<MastodonAuthEnv>, userId: UserId | undefined) => {
     if (userId === undefined) {
@@ -212,10 +216,11 @@ export const createWorkerMastodonCoreRouter = ({
       const ids = [...(c.req.queries('id[]') ?? []), ...(c.req.queries('id') ?? [])];
       return c.json(ids.map((id) => ({ id, accounts: [] })));
     })
-    .get(
-      '/v1/instance/translation_languages',
-      (c) => c.json(instance.translationEnabled === true ? { und: ['ja'] } : {}),
-    )
+    .get('/v1/instance/translation_languages', async (c) => {
+      if (instance.translationEnabled !== true) return c.json({});
+      const settings = (await getInstanceSettingsUseCase.run()).val;
+      return c.json({ und: [settings.locale] });
+    })
     .get('/v1/instance/extended_description', (c) => c.json(extendedDescription))
     .get('/v1/instance/languages', (c) => c.json(languages))
     .get('/v1/trends/statuses', (c) => c.json([]))

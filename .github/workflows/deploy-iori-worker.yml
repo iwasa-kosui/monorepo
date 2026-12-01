@@ -153,6 +153,7 @@ jobs:
           CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
           IORI_ADMISSION_IDENTITY: ${{ secrets.IORI_ADMISSION_IDENTITY }}
           ORIGIN: ${{ secrets.ORIGIN }}
+          DEFAULT_TIME_ZONE: Asia/Tokyo
           VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.IORI_CLOUDFLARE_DEPLOY_API_TOKEN }}
       - name: Remove this job's private directory

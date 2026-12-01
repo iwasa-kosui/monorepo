@@ -265,7 +265,7 @@ const makeEnv = (
   FEDIFY_QUEUE: { send, sendBatch: async () => undefined },
   ASSETS: {
     fetch: async (input: RequestInfo | URL) =>
-      new URL(String(input)).pathname === '/manifest.json'
+      new URL(String(input)).pathname === '/favicon.ico'
         ? new Response('{}', { status: 200 })
         : new Response('Not Found', { status: 404 }),
   },

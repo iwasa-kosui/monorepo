@@ -34,6 +34,7 @@ const props = {
   domain: 'iori.example',
   title: 'iori',
   description: 'A single user server',
+  languages: ['ja'],
   ioriVersion: '1.2.3',
   contactAccount,
   vapidPublicKey: 'BKey',
@@ -64,6 +65,13 @@ describe('buildInstanceV2', () => {
 
     expect(InstanceV2Schema.safeParse(instance).success).toBe(true);
     expect(instance.configuration).not.toHaveProperty('vapid');
+  });
+});
+
+describe('languages', () => {
+  it('v1 と v2 の languages に、渡された言語だけを入れる', () => {
+    expect(buildInstanceV1(props).languages).toEqual(['ja']);
+    expect(buildInstanceV2(props).languages).toEqual(['ja']);
   });
 });
 

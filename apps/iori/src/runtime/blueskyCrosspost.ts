@@ -87,7 +87,7 @@ export const createBlueskyCrosspostUseCases = (
     crosspostDeletedStore,
     timelineItemsDeletedStore,
     uploads: createPostImageR2ObjectStore({ bucket: env.UPLOADS }),
-    thumbnailFetcher: createBlueskyThumbnailFetcher({ fetch: deps.fetch }),
+    thumbnailFetcher: createBlueskyThumbnailFetcher({ origin: env.ORIGIN, fetch: deps.fetch }),
     clientFor,
     origin: env.ORIGIN,
     now,

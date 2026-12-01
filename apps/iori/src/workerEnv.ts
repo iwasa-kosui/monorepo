@@ -10,6 +10,7 @@ export type IoriWorkerEnv = Readonly<{
   ASSETS?: Fetcher;
   AI?: Ai;
   ORIGIN: string;
+  DEFAULT_TIME_ZONE?: string;
   VAPID_PUBLIC_KEY?: string;
   VAPID_PRIVATE_KEY?: string;
   VAPID_SUBJECT: string;
