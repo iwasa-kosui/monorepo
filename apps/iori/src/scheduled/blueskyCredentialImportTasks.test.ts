@@ -125,6 +125,7 @@ describe('importBlueskyCredentialFromEnvTask', () => {
       event: 'bluesky_credential_import_skipped',
       userId: ADMIN_ID,
       reason: 'BlueskyAccountLinkedElsewhere',
+      action: expect.any(String),
     });
   });
 
@@ -141,6 +142,36 @@ describe('importBlueskyCredentialFromEnvTask', () => {
     expect(JSON.parse(t.warn.mock.calls[0]![0] as string)).toMatchObject({
       event: 'bluesky_credential_import_skipped',
       reason: 'BlueskyLoginFailed',
+      action: expect.any(String),
     });
+  });
+
+  it('取り込みに成功した後に管理者が登録を消しても、次の実行では行を作り直さない', async () => {
+    const t = setup();
+    await t.run(ENV);
+    t.sqlite.prepare('DELETE FROM bluesky_credentials').run();
+    t.sqlite.prepare('DELETE FROM bluesky_sessions').run();
+    t.fetchSpy.mockClear();
+
+    await t.run(ENV);
+
+    expect(t.fetchSpy).not.toHaveBeenCalled();
+    expect(t.credentialRows()).toEqual([]);
+    expect(t.info).toHaveBeenCalledOnce();
+  });
+
+  it('登録の処理が例外で終わっても、次の分にはログインを繰り返さない', async () => {
+    const t = setup();
+    t.sqlite.exec(
+      'CREATE TRIGGER fail_credential_insert BEFORE INSERT ON bluesky_credentials BEGIN SELECT RAISE(ABORT, \'forced failure\'); END',
+    );
+
+    await expect(t.run(ENV)).rejects.toThrow();
+    const calls = t.fetchSpy.mock.calls.length;
+    await t.run(ENV);
+
+    expect(calls).toBeGreaterThan(0);
+    expect(t.fetchSpy).toHaveBeenCalledTimes(calls);
+    expect(t.credentialRows()).toEqual([]);
   });
 });
