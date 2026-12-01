@@ -306,7 +306,6 @@ const deploymentsUrl =
 describe('put-bluesky-secrets', () => {
   it('patches only the two Bluesky secrets through secrets-bulk without calling wrangler', async () => {
     const env = blueskyEnvironment({
-      TWITTERAPI_IO_API_KEY: 'twitterapi-io-key-value-for-fixture',
       VAPID_SUBJECT: 'mailto:iori@example.com',
     });
     const { calls, stages, requests, patches, sleep, written, error } = await runBluesky(env);
@@ -336,12 +335,10 @@ describe('put-bluesky-secrets', () => {
         'VAPID_PUBLIC_KEY',
         'VAPID_PRIVATE_KEY',
         'SMOKE_QUEUE_TOKEN',
-        'TWITTERAPI_IO_API_KEY',
         'VAPID_SUBJECT',
         env.VAPID_PUBLIC_KEY,
         env.VAPID_PRIVATE_KEY,
         env.SMOKE_QUEUE_TOKEN,
-        env.TWITTERAPI_IO_API_KEY,
       ]
     ) expect(patch.body).not.toContain(leaked);
     expect(sleep).not.toHaveBeenCalled();
@@ -446,70 +443,5 @@ describe('put-bluesky-secrets', () => {
     const env = blueskyEnvironment();
     const { error, stages } = await runBluesky(env, { reads: [deployments(oldVersion)], sleepFails: true });
     expectDiagnostic(stages.at(-1)!, error, 'aborted', env);
-  });
-});
-
-const twitterapiKey = 'twitterapi-io-key-value-for-fixture';
-const twitterapiEnvironment = (overrides: Record<string, string> = {}): Record<string, string> =>
-  environment({ TWITTERAPI_IO_API_KEY: twitterapiKey, ...overrides });
-const runTwitterapi = (env: Record<string, string>, options: Parameters<typeof runBluesky>[1] = {}) =>
-  runBluesky(env, { ...options, operation: 'put-twitterapi-secret' });
-const twitterapiLeak = { stage: 'put-twitterapi-put', secretValues: [twitterapiKey] };
-const expectTwitterapiDiagnostic = (stage: string, error: unknown, reason: string, env: Record<string, string>) => {
-  expectDiagnostic(stage, error, reason, env);
-  expect(operationFailureLines(stage, error).join('\n')).not.toContain(twitterapiKey);
-};
-
-describe('put-twitterapi-secret', () => {
-  it('patches only TWITTERAPI_IO_API_KEY through secrets-bulk without calling wrangler', async () => {
-    const env = twitterapiEnvironment({
-      BLUESKY_IDENTIFIER: 'iori.example.com',
-      BLUESKY_APP_PASSWORD: 'abcd-efgh-ijkl-mnop',
-      VAPID_SUBJECT: 'mailto:iori@example.com',
-    });
-    const { calls, stages, requests, patches, sleep, written, error } = await runTwitterapi(env);
-    expect(error).toBeUndefined();
-    expect(calls).toEqual([]);
-    expect(stages).toEqual(['put-twitterapi', 'put-twitterapi-read', 'put-twitterapi-put']);
-    expect(requests.map(request => [request.method, request.url])).toEqual([
-      ['GET', deploymentsUrl],
-      ['PATCH', patchUrl],
-      ['GET', deploymentsUrl],
-    ]);
-    expect(patches).toHaveLength(1);
-    const [patch] = patches;
-    expect(patch.headers).toEqual({
-      Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`,
-      'Content-Type': 'application/merge-patch+json',
-    });
-    expect(JSON.parse(patch.body!)).toEqual({
-      secrets: { TWITTERAPI_IO_API_KEY: { type: 'secret_text', name: 'TWITTERAPI_IO_API_KEY', text: twitterapiKey } },
-    });
-    for (
-      const leaked of [
-        'VAPID_PUBLIC_KEY',
-        'VAPID_PRIVATE_KEY',
-        'SMOKE_QUEUE_TOKEN',
-        'BLUESKY_IDENTIFIER',
-        'BLUESKY_APP_PASSWORD',
-        'VAPID_SUBJECT',
-        env.VAPID_PUBLIC_KEY,
-        env.VAPID_PRIVATE_KEY,
-        env.SMOKE_QUEUE_TOKEN,
-        env.BLUESKY_IDENTIFIER,
-        env.BLUESKY_APP_PASSWORD,
-      ]
-    ) expect(patch.body).not.toContain(leaked);
-    expect(sleep).not.toHaveBeenCalled();
-    expectNoLeak(env, written, error, { ...twitterapiLeak, secretValues: [twitterapiKey, ...blueskyValues] });
-  });
-  it('maps a PATCH network error to secrets-bulk-failed without leaking the value', async () => {
-    const env = twitterapiEnvironment();
-    const { calls, patches, reads, stages, error, written } = await runTwitterapi(env, { patch: { throws: true } });
-    expect(calls).toEqual([]);
-    expect(patches).toHaveLength(1);
-    expect(reads).toHaveLength(1);
-    expectTwitterapiDiagnostic(stages.at(-1)!, error, 'secrets-bulk-failed', env);
-    expectNoLeak(env, written, error, twitterapiLeak);
   });
 });

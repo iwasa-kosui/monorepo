@@ -68,7 +68,6 @@ export const parseWorkflowInvocation = (env, { deferIdentity = false, now = Date
       'deploy-worker',
       'put-worker-secrets',
       'put-bluesky-secrets',
-      'put-twitterapi-secret',
       'delete-rehearsal-d1',
       ...moveOperations,
       ...statsOperations,
@@ -80,7 +79,6 @@ export const parseWorkflowInvocation = (env, { deferIdentity = false, now = Date
     || ([
       'delete-rehearsal-d1',
       'put-bluesky-secrets',
-      'put-twitterapi-secret',
       ...moveOperations,
       ...statsOperations,
       ...deleteBlockedDomainOperations,
@@ -103,7 +101,7 @@ export const parseWorkflowInvocation = (env, { deferIdentity = false, now = Date
     || (moveOperations.includes(operation)
       ? repostCreatedBefore(env.IORI_REPOST_CREATED_BEFORE_MS, now) === undefined
       : Boolean(env.IORI_REPOST_CREATED_BEFORE_MS))
-    || (!['deploy-worker', 'put-worker-secrets', 'put-bluesky-secrets', 'put-twitterapi-secret'].includes(operation)
+    || (!['deploy-worker', 'put-worker-secrets', 'put-bluesky-secrets'].includes(operation)
       && codeSha !== migrationSha)
   ) throw new Error('Protected workflow invocation is invalid.');
   return Object.freeze({

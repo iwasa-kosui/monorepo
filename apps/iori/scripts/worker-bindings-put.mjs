@@ -12,7 +12,7 @@ import { vapidKeyPairMatches } from './vapid-origin-check.mjs';
 import { parseWorkflowInvocation, workflowTimeBudget } from './workflow-context.mjs';
 
 const appRoot = new URL('..', import.meta.url).pathname;
-const OPTIONAL_SECRET_NAMES = Object.freeze(['BLUESKY_IDENTIFIER', 'BLUESKY_APP_PASSWORD', 'TWITTERAPI_IO_API_KEY']);
+const OPTIONAL_SECRET_NAMES = Object.freeze(['BLUESKY_IDENTIFIER', 'BLUESKY_APP_PASSWORD']);
 const SECRET_NAMES = Object.freeze([
   'VAPID_PUBLIC_KEY',
   'VAPID_PRIVATE_KEY',
@@ -25,10 +25,6 @@ const SECRETS_BULK_OPERATIONS = Object.freeze({
     stagePrefix: 'put-bluesky-secrets',
     secretNames: Object.freeze(['BLUESKY_IDENTIFIER', 'BLUESKY_APP_PASSWORD']),
     optionalSecretNames: Object.freeze(['BLUESKY_CREDENTIAL_KEY']),
-  }),
-  'put-twitterapi-secret': Object.freeze({
-    stagePrefix: 'put-twitterapi',
-    secretNames: Object.freeze(['TWITTERAPI_IO_API_KEY']),
   }),
 });
 const SECRETS_BULK_VERIFY_ATTEMPTS = 5;

@@ -17,10 +17,10 @@ const env = {
   IORI_OPERATION: 'deploy-worker',
 };
 const operationEnv = (operation: string) =>
-  operation === 'put-bluesky-secrets' || operation === 'put-twitterapi-secret'
+  operation === 'put-bluesky-secrets'
     ? { ...env, IORI_ENVIRONMENT: 'production' }
     : env;
-it.each(['put-bluesky-secrets', 'put-twitterapi-secret'])('accepts %s only for production', operation => {
+it.each(['put-bluesky-secrets'])('accepts %s only for production', operation => {
   const invocation = { ...env, IORI_OPERATION: operation };
   expect(parseWorkflowInvocation({ ...invocation, IORI_ENVIRONMENT: 'production' })).toMatchObject({
     operation,
@@ -63,7 +63,7 @@ it.each([
     'Protected workflow invocation is invalid.',
   );
 });
-it.each(['deploy-worker', 'put-worker-secrets', 'put-bluesky-secrets', 'put-twitterapi-secret'])(
+it.each(['deploy-worker', 'put-worker-secrets', 'put-bluesky-secrets'])(
   'rejects an empty or missing generation and run ID for %s',
   operation => {
     const invocation = { ...operationEnv(operation), IORI_OPERATION: operation };
@@ -126,7 +126,6 @@ it('checks only the event, ref, SHA and operation of a push while the identity i
 it.each([
   'put-worker-secrets',
   'put-bluesky-secrets',
-  'put-twitterapi-secret',
   'delete-rehearsal-d1',
   '',
 ])(

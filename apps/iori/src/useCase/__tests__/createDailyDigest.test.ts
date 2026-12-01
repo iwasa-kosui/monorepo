@@ -15,12 +15,10 @@ import { createD1DigestTopicEmbeddedStore } from '../../adaptor/d1/digestTopic/d
 import { createD1DigestTopicsResolverByUserId } from '../../adaptor/d1/digestTopic/digestTopicsResolverByUserId.ts';
 import { createD1HatenaTrendsResolverByFetchedSince } from '../../adaptor/d1/feedEntry/hatenaTrendsResolverByFetchedSince.ts';
 import { createD1RadarFeedEntriesResolverByFetchedSince } from '../../adaptor/d1/feedEntry/radarFeedEntriesResolverByFetchedSince.ts';
-import { createD1XPostsResolverByFetchedSince } from '../../adaptor/d1/feedEntry/xPostsResolverByFetchedSince.ts';
 import { createD1InstanceSettingsResolver } from '../../adaptor/d1/instanceSettings/instanceSettingsResolver.ts';
 import { createD1TimelineLinkTrendsResolverByUserId } from '../../adaptor/d1/linkPreview/timelineLinkTrendsResolverByUserId.ts';
 import { createD1InterestVectorsResolverByUserId } from '../../adaptor/d1/recommendation/interestVectorsResolverByUserId.ts';
 import { createD1RecommendableArticlesResolverByFetchedSince } from '../../adaptor/d1/recommendation/recommendableArticlesResolverByFetchedSince.ts';
-import { createD1UserResolver } from '../../adaptor/d1/user/userResolver.ts';
 import { createSafeFetcher, type SafeFetcher } from '../../adaptor/http/safeFetch.ts';
 import {
   Digest,
@@ -29,9 +27,9 @@ import {
   type DigestTrigger,
 } from '../../domain/digest/digest.ts';
 import { DigestId } from '../../domain/digest/digestId.ts';
-import type { XPostsResolverByFetchedSince } from '../../domain/digest/digestMaterial.ts';
 import { defaultDigestTopics } from '../../domain/digestTopic/defaultDigestTopics.ts';
 import { TopicAssignmentPolicy } from '../../domain/digestTopic/topicAssignment.ts';
+import { RETIRED_FEED_SOURCE_KIND } from '../../domain/feedSource/feedSource.ts';
 import { Instant } from '../../domain/instant/instant.ts';
 import { EMBEDDING_DIMENSIONS } from '../../domain/interestSource/embedding.ts';
 import { float32ToBytes } from '../../domain/interestSource/embeddingBytes.ts';
@@ -47,7 +45,6 @@ import {
 } from '../createDailyDigest.ts';
 import { EnsureDefaultDigestTopicsUseCase } from '../ensureDefaultDigestTopics.ts';
 import { GetInstanceSettingsUseCase } from '../getInstanceSettings.ts';
-import { IsInstanceAdmin } from '../isInstanceAdmin.ts';
 import { getInstanceSettingsWithTimeZone } from './helper/instanceSettingsStub.ts';
 
 const NOW = Instant.orThrow(Date.UTC(2026, 10, 4, 21, 30));
@@ -91,7 +88,6 @@ const setup = (
     fetchText?: SafeFetcher['fetchText'];
     digestCreatedStore?: (db: IoriD1Db) => DigestCreatedStore;
     topicAssignmentPolicy?: TopicAssignmentPolicy;
-    isInstanceAdmin?: IsInstanceAdmin;
     failSummary?: boolean;
     failReplyAt?: ReadonlyArray<number>;
     getInstanceSettingsUseCase?: (db: IoriD1Db) => GetInstanceSettingsUseCase;
@@ -111,9 +107,6 @@ const setup = (
   const digestTopicsResolverByUserId = createD1DigestTopicsResolverByUserId(db);
   const digestCreatedStore = (options.digestCreatedStore ?? createD1DigestCreatedStore)(db);
   const storeCalls: Array<ReadonlyArray<unknown>> = [];
-  const resolveXPosts = vi.fn<XPostsResolverByFetchedSince['resolve']>(
-    createD1XPostsResolverByFetchedSince(db).resolve,
-  );
   const dms: SentDm[] = [];
   let replyCount = 0;
   const digestDmSender: DigestDmSender = {
@@ -147,9 +140,6 @@ const setup = (
     radarFeedEntriesResolverByFetchedSince: createD1RadarFeedEntriesResolverByFetchedSince(db),
     hatenaTrendsResolverByFetchedSince: createD1HatenaTrendsResolverByFetchedSince(db),
     timelineLinkTrendsResolverByUserId: createD1TimelineLinkTrendsResolverByUserId(db),
-    xPostsResolverByFetchedSince: { resolve: resolveXPosts },
-    isInstanceAdmin: options.isInstanceAdmin
-      ?? IsInstanceAdmin.create({ userResolver: createD1UserResolver(db) }),
     interestVectorsResolverByUserId: createD1InterestVectorsResolverByUserId(db),
     recommendableArticlesResolverByFetchedSince: createD1RecommendableArticlesResolverByFetchedSince(db),
     safeFetcher: { fetchText },
@@ -306,7 +296,6 @@ const setup = (
     dms,
     fetchText,
     storeCalls,
-    resolveXPosts,
     useCase,
     sources,
     addSource,
@@ -1524,7 +1513,6 @@ describe('CreateDailyDigestUseCase: 作る条件', () => {
       topics: 0,
       items: 0,
       trends: 0,
-      xPosts: 0,
       summarized: 0,
       recommendation: {
         materials: 0,
@@ -2072,187 +2060,52 @@ describe('CreateDailyDigestUseCase: プロンプトインジェクション', ()
   });
 });
 
-describe('CreateDailyDigestUseCase: X の投稿', () => {
+describe('CreateDailyDigestUseCase: 廃止した種類の情報源の投稿', () => {
   const POST_TEXT = 'secret-x-post-text';
   const USERNAME = 'secret_x_user';
 
-  const addXSource = (t: ReturnType<typeof setup>, username: string, enabled = true) => {
+  const addRetiredSource = (t: ReturnType<typeof setup>) => {
     const feedSourceId = t.seed.uuid();
     t.fixture.sqlite.prepare(
       'INSERT INTO feed_sources(feedSourceId,kind,url,title,enabled,createdAt) VALUES (?,?,?,?,?,?)',
-    ).run(feedSourceId, 'x_user', `https://x.com/${username}`, `@${username}`, enabled ? 1 : 0, 1);
-    return { feedSourceId, username };
+    ).run(feedSourceId, RETIRED_FEED_SOURCE_KIND, `https://x.com/${USERNAME}`, `@${USERNAME}`, 1, 1);
+    return feedSourceId;
   };
-  let postCounter = 0;
-  const addXPost = (
-    t: ReturnType<typeof setup>,
-    source: ReturnType<typeof addXSource>,
-    text: string,
-    options: EntryOptions = {},
-  ) => {
-    postCounter += 1;
-    return t.addEntry(source.feedSourceId, text, {
-      url: `https://x.com/${source.username}/status/${postCounter}`,
-      description: text,
-      ...options,
-    });
-  };
-  const storedFeedEntryIds = (t: ReturnType<typeof setup>, digestId?: string): string[] =>
-    (t.all(
-      `SELECT x.feedEntryId FROM digest_x_posts x JOIN digests d ON d.digestId = x.digestId ${
-        digestId === undefined ? '' : `WHERE d.digestId = '${digestId}'`
-      } ORDER BY x.rank`,
-    ) as Array<{ feedEntryId: string }>).map((row) => row.feedEntryId);
   const dump = (t: ReturnType<typeof setup>, query: string): string => JSON.stringify(t.all(query));
 
-  it('有効な x_user の投稿の feedEntryId だけを、まとめの digest に保存する', async () => {
-    const t = setup();
-    const source = addXSource(t, USERNAME);
-    const post = addXPost(t, source, POST_TEXT, { fetchedAt: NOW - 2 * HOUR });
-
-    const result = await t.run();
-
-    expect(result.xPosts).toBe(1);
-    expect(storedFeedEntryIds(t, result.digestId)).toEqual([post.feedEntryId]);
-    expect(t.all('SELECT * FROM digest_x_posts')).toEqual([
-      { digestId: result.digestId, rank: 1, feedEntryId: post.feedEntryId },
-    ]);
-  });
-
-  it('直前の日の digest の createdAt より後に取得した投稿だけを保存する', async () => {
-    const t = setup();
-    const source = addXSource(t, 'user_a');
-    t.clock.value = (NOW - 12 * HOUR) as typeof NOW;
-    await t.run('scheduled');
-    t.clock.value = NOW;
-    addXPost(t, source, 'older post', { fetchedAt: NOW - 13 * HOUR });
-    const newer = addXPost(t, source, 'newer post', { fetchedAt: NOW - 11 * HOUR });
-
-    const result = await t.run('scheduled');
-
-    expect(storedFeedEntryIds(t, result.digestId)).toEqual([newer.feedEntryId]);
-  });
-
-  it('所有者でないユーザーのまとめには、X の投稿を引かず、feedEntryId も保存しない', async () => {
-    const t = setup({ isInstanceAdmin: async () => false });
-    addXPost(t, addXSource(t, USERNAME), POST_TEXT, { fetchedAt: NOW - 2 * HOUR });
-
-    const result = await t.run('requested');
-
-    expect(result.xPosts).toBe(0);
-    expect(t.resolveXPosts).not.toHaveBeenCalled();
-    expect(storedFeedEntryIds(t)).toEqual([]);
-  });
-
-  it('投稿が 10 件を超え、関心の材料があれば、関心に近い投稿を先に選び、足りない分を新しい順に足す', async () => {
-    const t = setup();
-    const source = addXSource(t, 'user_a');
-    t.addInterest('own_post', 'post-1', basis(0));
-    const one = addXPost(t, source, 'near one', { embedding: basis(0), publishedAt: NOW - 5 * HOUR });
-    const two = addXPost(t, source, 'near two', { embedding: basis(0), publishedAt: NOW - 6 * HOUR });
-    const far = [];
-    for (let i = 1; i <= 10; i += 1) {
-      far.push(addXPost(t, source, `far ${i}`, { embedding: basis(1), publishedAt: NOW - i * 1000 }));
-    }
-
-    const result = await t.run();
-
-    expect(result.xPosts).toBe(10);
-    expect(storedFeedEntryIds(t)).toEqual([
-      one.feedEntryId,
-      two.feedEntryId,
-      ...far.slice(0, 8).map((post) => post.feedEntryId),
-    ]);
-  });
-
-  it('投稿の返信を最後に 1 通、まとめを親にして送り、その postId をまとめの digest の xPostsPostId に保存する', async () => {
-    const t = setup();
-    const post = addXPost(t, addXSource(t, USERNAME), POST_TEXT, { fetchedAt: NOW - 2 * HOUR });
-    t.addEntries(t.sources.rss, 'News', 3);
-
-    const result = await t.run();
-
-    const [summary, topic, xPosts] = t.dms;
-    expect(t.dms).toHaveLength(3);
-    expect(topic!.html).toContain('News 1');
-    expect(xPosts).toMatchObject({ kind: 'reply', parentPostId: summary!.postId });
-    expect(xPosts!.html).toContain(`@${USERNAME}`);
-    expect(xPosts!.html).toContain(POST_TEXT);
-    expect(xPosts!.html).toContain(post.url);
-    expect(t.digestOf('summary')).toMatchObject({ postId: summary!.postId, xPostsPostId: xPosts!.postId });
-    expect(t.digestOf('genai')!.xPostsPostId).toBeNull();
-    expect(result.xPosts).toBe(1);
-  });
-
-  it('投稿の返信の送信に失敗したら、まとめとトピックは保存し、xPostsPostId も feedEntryId も保存しない', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const t = setup({ failReplyAt: [1] });
-    addXPost(t, addXSource(t, USERNAME), POST_TEXT, { fetchedAt: NOW - 2 * HOUR });
-    t.addEntries(t.sources.rss, 'News', 3);
-
-    const result = await t.run();
-
-    expect(result).toMatchObject({ status: 'created', topics: 1, xPosts: 0 });
-    expect(t.dms.map((dm) => dm.kind)).toEqual(['summary', 'reply']);
-    expect(t.digestOf('summary')!.xPostsPostId).toBeNull();
-    expect(storedFeedEntryIds(t)).toEqual([]);
-    expect(error).toHaveBeenCalledWith(
-      'iori digest: sending the X posts DM failed.',
-      expect.objectContaining({ errorMessage: 'reply down' }),
-    );
-  });
-
-  it('まとめとトピックの DM、digest の項目と trends、digest 以外の domain event には、投稿の本文もユーザー名も URL も feedEntryId も入れない', async () => {
-    const t = setup();
-    const source = addXSource(t, USERNAME);
-    const post = addXPost(t, source, POST_TEXT, { embedding: basis(0), fetchedAt: NOW - 2 * HOUR });
-    t.addInterest('own_post', 'post-1', basis(0));
-    t.addEntries(t.sources.rss, 'News', 3);
-
-    const result = await t.run();
-
-    expect(result).toMatchObject({ topics: 1, xPosts: 1 });
-    expect(t.htmlOf('genai')).toContain('News 1');
-    const stored = [
-      t.summaryHtml(),
-      t.htmlOf('genai'),
-      dump(t, 'SELECT * FROM digests'),
-      dump(t, 'SELECT * FROM digest_items'),
-      dump(t, 'SELECT * FROM digest_trends'),
-      dump(t, 'SELECT eventName, eventPayload, aggregateState FROM domain_events WHERE aggregateName <> \'digest\''),
-    ].join('\n');
-    for (const secret of [POST_TEXT, USERNAME, post.url, 'x.com', post.feedEntryId]) {
-      expect(stored.includes(secret), secret).toBe(false);
-    }
-  });
-
-  it('digest の domain event には、投稿の feedEntryId だけを入れ、本文もユーザー名も URL も入れない', async () => {
-    const t = setup();
-    const post = addXPost(t, addXSource(t, USERNAME), POST_TEXT, { fetchedAt: NOW - 2 * HOUR });
-
-    await t.run();
-
-    const event = dump(t, 'SELECT eventPayload, aggregateState FROM domain_events WHERE aggregateName = \'digest\'');
-    expect(event).toContain(post.feedEntryId);
-    for (const secret of [POST_TEXT, USERNAME, post.url, 'x.com']) expect(event.includes(secret), secret).toBe(false);
-  });
-
-  it('投稿の本文を、要約の AI に渡さず、ログにも出さない', async () => {
+  it('残っている投稿を、返信の DM にも、digest にも、domain event にも、要約の AI にも、ログにも出さない', async () => {
     const { generator, calls } = createStubTextGenerator(() => '要約');
     const t = setup({ textGenerator: generator });
     const logs = (['log', 'info', 'warn', 'error', 'debug'] as const).map((method) =>
       vi.spyOn(console, method).mockImplementation(() => undefined)
     );
-    const source = addXSource(t, USERNAME);
-    addXPost(t, source, POST_TEXT, { embedding: basis(0), fetchedAt: NOW - 2 * HOUR });
+    const post = t.addEntry(addRetiredSource(t), POST_TEXT, {
+      url: `https://x.com/${USERNAME}/status/1`,
+      description: POST_TEXT,
+      embedding: basis(0),
+      fetchedAt: NOW - 2 * HOUR,
+    });
+    t.addInterest('own_post', 'post-1', basis(0));
     t.addEntries(t.sources.rss, 'News', 3);
 
-    await t.run();
+    const result = await t.run();
 
-    expect(JSON.stringify(calls)).not.toContain(POST_TEXT);
-    expect(JSON.stringify(calls)).not.toContain(USERNAME);
-    expect(JSON.stringify(logs.flatMap((log) => log.mock.calls))).not.toContain(POST_TEXT);
-    expect(JSON.stringify(logs.flatMap((log) => log.mock.calls))).not.toContain(USERNAME);
+    expect(result).toMatchObject({ status: 'created', topics: 1 });
+    expect(t.dms.map((dm) => dm.kind)).toEqual(['summary', 'reply']);
+    expect(t.digestOf('summary')!.xPostsPostId).toBeNull();
+    const stored = [
+      ...t.dms.map((dm) => dm.html),
+      dump(t, 'SELECT * FROM digests'),
+      dump(t, 'SELECT * FROM digest_items'),
+      dump(t, 'SELECT * FROM digest_trends'),
+      dump(t, 'SELECT * FROM digest_x_posts'),
+      dump(t, 'SELECT eventName, eventPayload, aggregateState FROM domain_events WHERE aggregateName <> \'feedEntry\''),
+      JSON.stringify(calls),
+      JSON.stringify(logs.flatMap((log) => log.mock.calls)),
+    ].join('\n');
+    for (const secret of [POST_TEXT, USERNAME, post.url, 'x.com', post.feedEntryId]) {
+      expect(stored.includes(secret), secret).toBe(false);
+    }
   });
 });
 

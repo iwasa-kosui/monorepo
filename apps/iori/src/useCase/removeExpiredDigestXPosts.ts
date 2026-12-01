@@ -7,7 +7,7 @@ import {
 } from '../domain/digest/digest.ts';
 import { Instant } from '../domain/instant/instant.ts';
 import type { PostId } from '../domain/post/postId.ts';
-import { X_USER_RETENTION_DAYS } from './fetchXUserItems.ts';
+import { X_USER_RETENTION_DAYS } from './collectFeedEntries.ts';
 import type { UseCase } from './useCase.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;

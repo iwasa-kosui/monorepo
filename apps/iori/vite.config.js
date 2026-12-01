@@ -25,7 +25,6 @@ export default defineConfig({
         federatedTimeline: './src/ui/pages/federatedTimeline.tsx',
         search: './src/ui/pages/search.tsx',
         settings: './src/ui/pages/settings.tsx',
-        xPosts: './src/ui/pages/xPosts.tsx',
         blueskyProfile: './src/ui/pages/blueskyProfile.tsx',
         messages: './src/ui/pages/messages.tsx',
         blueskyFeeds: './src/ui/pages/blueskyFeeds.tsx',

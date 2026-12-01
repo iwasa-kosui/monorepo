@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ActorId } from '../../../domain/actor/actorId.ts';
+import { RETIRED_FEED_SOURCE_KIND } from '../../../domain/feedSource/feedSource.ts';
 import { Instant } from '../../../domain/instant/instant.ts';
 import {
   createD1AiAgentBotFollowBackAttemptedStore,
@@ -73,7 +74,7 @@ describe('createD1PopularArticlesResolverByFetchedSince', () => {
       );
     addSource('rss', 'rss', 'Tech Blog');
     addSource('hot', 'hatena_hotentry', 'はてなブックマーク');
-    addSource('x', 'x_user', '@someone');
+    addSource('x', RETIRED_FEED_SOURCE_KIND, '@someone');
     addSource('off', 'rss', 'Disabled', 0);
     addEntry('rss', 'https://example.com/a', 120, NOW);
     addEntry('hot', 'https://example.com/a', 150, NOW);

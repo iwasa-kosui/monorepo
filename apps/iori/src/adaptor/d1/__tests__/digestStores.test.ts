@@ -21,7 +21,6 @@ const createDigest = (
     userId: options.userId ?? UserId.generate(),
     digestDate: '2026-11-05',
     postId: PostId.generate(),
-    xPostsPostId: options.xPostsPostId === undefined ? PostId.generate() : options.xPostsPostId,
     trigger: 'scheduled',
     topicKey: options.topicKey ?? 'summary',
     items: [
@@ -45,10 +44,11 @@ const createDigest = (
       },
     ],
     trends: [{ kind: 'hatena', rank: 1, url: 'https://example.com/h', title: 'H', count: 1 }],
-    xPostFeedEntryIds: ['x-1', 'x-2'],
   }, options.createdAt ?? now);
   if (!created.ok) throw new Error('unexpected');
-  return created.val;
+  const xPostsPostId = options.xPostsPostId === undefined ? PostId.generate() : options.xPostsPostId;
+  const aggregateState = { ...created.val.aggregateState, xPostsPostId };
+  return { ...created.val, aggregateState, eventPayload: aggregateState };
 };
 
 describe('digest stores', () => {

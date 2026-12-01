@@ -16,13 +16,11 @@ import { createD1DigestTopicEmbeddedStore } from '../adaptor/d1/digestTopic/dige
 import { createD1DigestTopicsResolverByUserId } from '../adaptor/d1/digestTopic/digestTopicsResolverByUserId.ts';
 import { createD1HatenaTrendsResolverByFetchedSince } from '../adaptor/d1/feedEntry/hatenaTrendsResolverByFetchedSince.ts';
 import { createD1RadarFeedEntriesResolverByFetchedSince } from '../adaptor/d1/feedEntry/radarFeedEntriesResolverByFetchedSince.ts';
-import { createD1XPostsResolverByFetchedSince } from '../adaptor/d1/feedEntry/xPostsResolverByFetchedSince.ts';
 import { createD1InstanceSettingsResolver } from '../adaptor/d1/instanceSettings/instanceSettingsResolver.ts';
 import { createD1TimelineLinkTrendsResolverByUserId } from '../adaptor/d1/linkPreview/timelineLinkTrendsResolverByUserId.ts';
 import { createD1InterestVectorsResolverByUserId } from '../adaptor/d1/recommendation/interestVectorsResolverByUserId.ts';
 import { createD1RecommendableArticlesResolverByFetchedSince } from '../adaptor/d1/recommendation/recommendableArticlesResolverByFetchedSince.ts';
 import { createD1AdminUsersResolver } from '../adaptor/d1/user/adminUsersResolver.ts';
-import { createD1UserResolver } from '../adaptor/d1/user/userResolver.ts';
 import { createSafeFetcher } from '../adaptor/http/safeFetch.ts';
 import { createWorkersAiEmbedder } from '../adaptor/workersAi/workersAiEmbedder.ts';
 import type { WorkersAiRunner } from '../adaptor/workersAi/workersAiRunner.ts';
@@ -39,7 +37,6 @@ import { CreateDailyDigestUseCase } from '../useCase/createDailyDigest.ts';
 import { EnsureDefaultDigestTopicsUseCase } from '../useCase/ensureDefaultDigestTopics.ts';
 import { ExpireDigestsUseCase } from '../useCase/expireDigests.ts';
 import { GetInstanceSettingsUseCase } from '../useCase/getInstanceSettings.ts';
-import { IsInstanceAdmin } from '../useCase/isInstanceAdmin.ts';
 import { RemoveExpiredDigestXPostsUseCase } from '../useCase/removeExpiredDigestXPosts.ts';
 import { RequestDigestUseCase } from '../useCase/requestDigest.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
@@ -90,8 +87,6 @@ export const createDigestSendingUseCases = (env: IoriWorkerEnv, deps: DigestSend
     radarFeedEntriesResolverByFetchedSince: createD1RadarFeedEntriesResolverByFetchedSince(db),
     hatenaTrendsResolverByFetchedSince: createD1HatenaTrendsResolverByFetchedSince(db),
     timelineLinkTrendsResolverByUserId: createD1TimelineLinkTrendsResolverByUserId(db),
-    xPostsResolverByFetchedSince: createD1XPostsResolverByFetchedSince(db),
-    isInstanceAdmin: IsInstanceAdmin.create({ userResolver: createD1UserResolver(db) }),
     interestVectorsResolverByUserId: createD1InterestVectorsResolverByUserId(db),
     recommendableArticlesResolverByFetchedSince: createD1RecommendableArticlesResolverByFetchedSince(db),
     safeFetcher: createSafeFetcher({ origin: env.ORIGIN }),

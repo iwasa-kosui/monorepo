@@ -2,7 +2,6 @@ import { RA } from '@iwasa-kosui/result';
 
 import { type ParsedFeedItem, parseFeed } from '../adaptor/feed/parseFeed.ts';
 import type { SafeFetcher } from '../adaptor/http/safeFetch.ts';
-import type { TwitterApiIoClient } from '../adaptor/twitterApiIo/twitterApiIoClient.ts';
 import {
   type FeedEntriesResolverByFeedSourceIdAndGuids,
   type FeedEntriesResolverByFetchedBefore,
@@ -12,22 +11,23 @@ import {
   type FeedEntryCollected,
   type FeedEntryCollectedStore,
   type FeedEntryExpiredStore,
-  type FeedEntryMaxGuidResolverByFeedSourceId,
 } from '../domain/feedEntry/feedEntry.ts';
 import {
   FeedSource,
   type FeedSourceFetchedStore,
   type FeedSourceFetchFailedStore,
   type FeedSourceKind,
+  feedSourceKinds,
   type FeedSourcesResolverByEnabled,
+  RETIRED_FEED_SOURCE_KIND,
 } from '../domain/feedSource/feedSource.ts';
 import { Instant } from '../domain/instant/instant.ts';
 import type { FeedItemFetcher } from './feedItemFetcher.ts';
-import { createXUserItemsFetcher, X_USER_RETENTION_DAYS } from './fetchXUserItems.ts';
 import type { UseCase } from './useCase.ts';
 
 export const FEED_FETCH_CONCURRENCY = 4;
 export const FEED_RETENTION_DAYS = 90;
+export const X_USER_RETENTION_DAYS = 7;
 const FETCH_OPTIONS = { timeoutMs: 10_000, maxBytes: 2 * 1024 * 1024, maxRedirects: 3 } as const;
 const EXPIRE_BATCH_SIZE = 100;
 const EXPIRE_MAX_BATCHES = 20;
@@ -35,14 +35,14 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 type ExpireRule = Readonly<{
   days: number;
-  kinds?: ReadonlyArray<FeedSourceKind>;
-  excludedKinds?: ReadonlyArray<FeedSourceKind>;
+  kinds?: ReadonlyArray<FeedSourceKind | typeof RETIRED_FEED_SOURCE_KIND>;
+  excludedKinds?: ReadonlyArray<FeedSourceKind | typeof RETIRED_FEED_SOURCE_KIND>;
   purgeEvents?: boolean;
 }>;
 
 const EXPIRE_RULES: ReadonlyArray<ExpireRule> = [
-  { days: FEED_RETENTION_DAYS, excludedKinds: ['thoughtworks_radar', 'x_user'] },
-  { days: X_USER_RETENTION_DAYS, kinds: ['x_user'], purgeEvents: true },
+  { days: FEED_RETENTION_DAYS, excludedKinds: ['thoughtworks_radar', RETIRED_FEED_SOURCE_KIND] },
+  { days: X_USER_RETENTION_DAYS, kinds: [RETIRED_FEED_SOURCE_KIND], purgeEvents: true },
 ];
 
 type Input = void;
@@ -62,9 +62,7 @@ type Deps = Readonly<{
   feedEntryCollectedStore: FeedEntryCollectedStore;
   feedEntryBookmarkCountUpdatedStore: FeedEntryBookmarkCountUpdatedStore;
   feedEntryExpiredStore: FeedEntryExpiredStore;
-  feedEntryMaxGuidResolverByFeedSourceId: FeedEntryMaxGuidResolverByFeedSourceId;
   safeFetcher: Pick<SafeFetcher, 'fetchText'>;
-  twitterApiIoClient?: TwitterApiIoClient;
   now: () => Instant;
 }>;
 
@@ -105,7 +103,7 @@ type CollectorDeps = Pick<
   | 'now'
 >;
 
-export const createFeedSourceCollector = ({
+const createFeedSourceCollector = ({
   feedEntriesResolverByFeedSourceIdAndGuids,
   feedSourceFetchedStore,
   feedSourceFetchFailedStore,
@@ -173,9 +171,7 @@ const create = ({
   feedEntryCollectedStore,
   feedEntryBookmarkCountUpdatedStore,
   feedEntryExpiredStore,
-  feedEntryMaxGuidResolverByFeedSourceId,
   safeFetcher,
-  twitterApiIoClient,
   now,
 }: Deps): CollectFeedEntriesUseCase => {
   const { collectSource, recordFailure } = createFeedSourceCollector({
@@ -203,13 +199,9 @@ const create = ({
     return { source, items: parsed.val, retentionDays: FEED_RETENTION_DAYS, validators };
   };
 
-  const fetchXUser: FeedItemFetcher | undefined = twitterApiIoClient === undefined
-    ? undefined
-    : createXUserItemsFetcher({ twitterApiIoClient, feedEntryMaxGuidResolverByFeedSourceId, now });
-
   const fetcherOf = (kind: FeedSourceKind): FeedItemFetcher | undefined => {
-    if (kind === 'thoughtworks_radar') return undefined;
-    return kind === 'x_user' ? fetchXUser : fetchRss;
+    if (!(feedSourceKinds as ReadonlyArray<string>).includes(kind)) return undefined;
+    return kind === 'thoughtworks_radar' ? undefined : fetchRss;
   };
 
   const expireOldEntries = async (): Promise<number> => {
@@ -237,7 +229,6 @@ const create = ({
   };
 
   const run = async (): RA<Ok, Err> => {
-    // x_user の取得は最悪 500 秒かかり、途中で打ち切られても 7 日の削除は走らせる
     const expired = await expireOldEntries();
     const resolved = await feedSourcesResolverByEnabled.resolve({ enabled: true });
     const sources = resolved.val.filter((source) => fetcherOf(source.kind) !== undefined);
@@ -254,11 +245,7 @@ const create = ({
         await recordFailure(source, error);
       }
     };
-    // twitterapi.io は top-up 前のアカウントを 5 秒に 1 リクエストに制限するため、x_user は並列にしない
-    await Promise.all([
-      runWithConcurrency(sources.filter((source) => source.kind !== 'x_user'), FEED_FETCH_CONCURRENCY, collectOne),
-      runWithConcurrency(sources.filter((source) => source.kind === 'x_user'), 1, collectOne),
-    ]);
+    await runWithConcurrency(sources, FEED_FETCH_CONCURRENCY, collectOne);
     return RA.ok({ sources: sources.length, failed, collected, expired });
   };
 

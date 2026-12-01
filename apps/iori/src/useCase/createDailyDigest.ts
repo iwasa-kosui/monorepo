@@ -18,7 +18,6 @@ import {
 import {
   buildSummaryDmHtml,
   buildTopicDmHtml,
-  buildXPostsDmHtml,
   type DigestBodyReason,
   type DigestBodyRecommendation,
 } from '../domain/digest/digestBody.ts';
@@ -27,11 +26,8 @@ import type {
   HatenaTrendsResolverByFetchedSince,
   RadarFeedEntriesResolverByFetchedSince,
   TimelineLinkTrendsResolverByUserId,
-  XPost,
-  XPostsResolverByFetchedSince,
 } from '../domain/digest/digestMaterial.ts';
 import { normalizeDigestUrl } from '../domain/digest/digestUrl.ts';
-import { selectXPosts } from '../domain/digest/xPostSelection.ts';
 import type { DigestSubscriptionResolverByUserId } from '../domain/digestSubscription/digestSubscription.ts';
 import type { StoredDigestTopic } from '../domain/digestTopic/digestTopic.ts';
 import { assignTopics, TopicAssignmentPolicy } from '../domain/digestTopic/topicAssignment.ts';
@@ -52,7 +48,6 @@ import { runWithConcurrency } from './collectFeedEntries.ts';
 import type { EnsureDefaultDigestTopicsUseCase } from './ensureDefaultDigestTopics.ts';
 import type { GetInstanceSettingsUseCase } from './getInstanceSettings.ts';
 import { fetchArticleBodyText } from './helper/fetchArticleBodyText.ts';
-import type { IsInstanceAdmin } from './isInstanceAdmin.ts';
 import type { UseCase } from './useCase.ts';
 
 export const DIGEST_SUMMARY_MODEL = '@cf/deepseek-ai/deepseek-v4.1-flash-1017';
@@ -75,8 +70,6 @@ const TOPIC_MIN_ITEMS = 3;
 const TOPICS_PER_DAY_LIMIT = 4;
 export const TRENDS_LIMIT = 10;
 const RADAR_LIMIT = 1;
-export const X_POSTS_LIMIT = 10;
-const X_POSTS_CANDIDATE_LIMIT = 300;
 const HOUR_MS = 60 * 60 * 1000;
 export const MATERIAL_WINDOW_MS = 24 * HOUR_MS;
 
@@ -92,7 +85,6 @@ type Ok = Readonly<{
   topics: number;
   items: number;
   trends: number;
-  xPosts: number;
   summarized: number;
   skippedReason?: string;
   recommendation: Readonly<{
@@ -154,8 +146,6 @@ type Deps = Readonly<{
   radarFeedEntriesResolverByFetchedSince: RadarFeedEntriesResolverByFetchedSince;
   hatenaTrendsResolverByFetchedSince: HatenaTrendsResolverByFetchedSince;
   timelineLinkTrendsResolverByUserId: TimelineLinkTrendsResolverByUserId;
-  xPostsResolverByFetchedSince: XPostsResolverByFetchedSince;
-  isInstanceAdmin: IsInstanceAdmin;
   interestVectorsResolverByUserId: InterestVectorsResolverByUserId;
   recommendableArticlesResolverByFetchedSince: RecommendableArticlesResolverByFetchedSince;
   safeFetcher: Pick<SafeFetcher, 'fetchText'>;
@@ -271,8 +261,6 @@ const create = ({
   radarFeedEntriesResolverByFetchedSince,
   hatenaTrendsResolverByFetchedSince,
   timelineLinkTrendsResolverByUserId,
-  xPostsResolverByFetchedSince,
-  isInstanceAdmin,
   interestVectorsResolverByUserId,
   recommendableArticlesResolverByFetchedSince,
   safeFetcher,
@@ -334,7 +322,6 @@ const create = ({
       topics: 0,
       items: 0,
       trends: 0,
-      xPosts: 0,
       summarized: 0,
       recommendation: {
         materials: 0,
@@ -389,23 +376,17 @@ const create = ({
       since,
     );
 
-    const ownsDigest = await isInstanceAdmin(userId);
-    const [radarEntries, hatenaTrends, timelineTrends, xPostCandidates, interestVectors, pastUrls, recommendable] =
-      await Promise.all([
-        radarFeedEntriesResolverByFetchedSince.resolve({ fetchedSince: since, limit: RADAR_LIMIT }),
-        hatenaTrendsResolverByFetchedSince.resolve({ fetchedSince: since, limit: TRENDS_LIMIT }),
-        timelineLinkTrendsResolverByUserId.resolve({ userId, createdSince: since, limit: TRENDS_LIMIT }),
-        ownsDigest
-          ? xPostsResolverByFetchedSince.resolve({ fetchedSince: since, limit: X_POSTS_CANDIDATE_LIMIT })
-          : RA.ok<ReadonlyArray<XPost>>([]),
-        interestVectorsResolverByUserId.resolve(userId),
-        digestItemUrlsResolverByUserId.resolve({ userId, excludingDigestIds: [] }),
-        recommendableArticlesResolverByFetchedSince.resolve({ fetchedSince }),
-      ]);
+    const [radarEntries, hatenaTrends, timelineTrends, interestVectors, pastUrls, recommendable] = await Promise.all([
+      radarFeedEntriesResolverByFetchedSince.resolve({ fetchedSince: since, limit: RADAR_LIMIT }),
+      hatenaTrendsResolverByFetchedSince.resolve({ fetchedSince: since, limit: TRENDS_LIMIT }),
+      timelineLinkTrendsResolverByUserId.resolve({ userId, createdSince: since, limit: TRENDS_LIMIT }),
+      interestVectorsResolverByUserId.resolve(userId),
+      digestItemUrlsResolverByUserId.resolve({ userId, excludingDigestIds: [] }),
+      recommendableArticlesResolverByFetchedSince.resolve({ fetchedSince }),
+    ]);
     const radar = radarEntries.val[0];
 
     const materials = interestVectors.val;
-    const xPosts = selectXPosts({ posts: xPostCandidates.val, materials, now: startedAt, limit: X_POSTS_LIMIT });
     const pastUrlSet = new Set(pastUrls.val.map(normalizeDigestUrl));
     const candidates = uniqueByNormalizedUrl(recommendable.val, since)
       .filter((candidate) => !pastUrlSet.has(normalizeDigestUrl(candidate.url)));
@@ -520,7 +501,6 @@ const create = ({
     const summaryPostId = summarySent.val;
 
     const sentTopics: Array<Readonly<{ selection: TopicSelection; postId: PostId }>> = [];
-    let replyFailed = false;
     for (const selection of chosen) {
       const reply = await digestDmSender.sendReply({
         ownerUserId: userId,
@@ -539,24 +519,9 @@ const create = ({
           topicKey: selection.topic.topicKey,
           errorMessage: reply.err,
         });
-        replyFailed = true;
         break;
       }
       sentTopics.push({ selection, postId: reply.val });
-    }
-
-    let xPostsPostId: PostId | null = null;
-    if (!replyFailed && xPosts.length > 0) {
-      const reply = await digestDmSender.sendReply({
-        ownerUserId: userId,
-        parentPostId: summaryPostId,
-        html: buildXPostsDmHtml(xPosts),
-      });
-      if (reply.ok) {
-        xPostsPostId = reply.val;
-      } else {
-        console.error('iori digest: sending the X posts DM failed.', { digestDate, errorMessage: reply.err });
-      }
     }
 
     const createdEvents: DigestCreated[] = [];
@@ -565,7 +530,6 @@ const create = ({
         userId,
         digestDate,
         postId,
-        xPostsPostId: null,
         trigger,
         topicKey: selection.topic.topicKey,
         items: selection.items.map((item, index) => ({
@@ -578,7 +542,6 @@ const create = ({
           reasonInterestSourceId: item.reasonInterestSourceId,
         })),
         trends: [],
-        xPostFeedEntryIds: [],
       }, now());
       if (!created.ok) return created;
       createdEvents.push(created.val);
@@ -587,7 +550,6 @@ const create = ({
       userId,
       digestDate,
       postId: summaryPostId,
-      xPostsPostId,
       trigger,
       topicKey: SUMMARY_DIGEST_TOPIC_KEY,
       items: [],
@@ -595,7 +557,6 @@ const create = ({
         ...hatenaTrends.val.map((trend, index) => ({ kind: 'hatena' as const, rank: index + 1, ...trend })),
         ...timelineTrends.val.map((trend, index) => ({ kind: 'timeline_link' as const, rank: index + 1, ...trend })),
       ],
-      xPostFeedEntryIds: xPostsPostId === null ? [] : xPosts.map((post) => post.feedEntryId),
     }, now());
     if (!summaryCreated.ok) return summaryCreated;
     createdEvents.push(summaryCreated.val);
@@ -603,11 +564,7 @@ const create = ({
     try {
       await digestCreatedStore.store(...createdEvents);
     } catch (error) {
-      const sentPostIds = [
-        summaryPostId,
-        ...sentTopics.map(({ postId }) => postId),
-        ...(xPostsPostId === null ? [] : [xPostsPostId]),
-      ];
+      const sentPostIds = [summaryPostId, ...sentTopics.map(({ postId }) => postId)];
       const storeFailed = DigestStoreFailedError.create(sentPostIds, error);
       console.error('iori digest: storing the digests failed after the DMs were sent.', {
         postIds: sentPostIds,
@@ -627,7 +584,6 @@ const create = ({
       topics: sentTopics.length,
       items: sentTopics.reduce((total, { selection }) => total + selection.items.length, 0),
       trends: summaryDigest.trends.length,
-      xPosts: xPostsPostId === null ? 0 : xPosts.length,
       summarized,
       recommendation: {
         materials: materials.length,

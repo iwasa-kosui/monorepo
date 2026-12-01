@@ -11,7 +11,6 @@ const payload = () => ({
   userId: UserId.generate(),
   digestDate: '2026-11-05',
   postId: PostId.generate(),
-  xPostsPostId: PostId.generate() as PostId | null,
   trigger: 'scheduled' as const,
   topicKey: 'summary',
   items: [{
@@ -24,18 +23,17 @@ const payload = () => ({
     reasonInterestSourceId: null,
   }],
   trends: [{ kind: 'hatena' as const, rank: 1, url: 'https://example.com/h', title: 'H', count: 10 }],
-  xPostFeedEntryIds: ['x-1', 'x-2'],
 });
 
 const digestOf = (overrides: Partial<ReturnType<typeof payload>> = {}) => {
   const created = Digest.create({ ...payload(), ...overrides }, now);
   if (!created.ok) throw new Error('unexpected');
-  return created.val.aggregateState;
+  return { ...created.val.aggregateState, xPostsPostId: PostId.generate() as PostId | null };
 };
 
 describe('Digest', () => {
   describe('create', () => {
-    it('DM の postId と X 投稿の返信の postId を持つ digest を digest.created として返す', () => {
+    it('DM の postId を持つ digest を、X 投稿の返信の postId を持たない状態で digest.created として返す', () => {
       const input = payload();
 
       const created = Digest.create(input, now);
@@ -45,12 +43,8 @@ describe('Digest', () => {
       expect(created.val).toMatchObject({
         aggregateName: 'digest',
         eventName: 'digest.created',
-        aggregateState: { postId: input.postId, xPostsPostId: input.xPostsPostId, createdAt: now },
+        aggregateState: { postId: input.postId, xPostsPostId: null, createdAt: now },
       });
-    });
-
-    it('X 投稿の返信が無い digest は xPostsPostId を null にできる', () => {
-      expect(digestOf({ xPostsPostId: null }).xPostsPostId).toBeNull();
     });
   });
 
