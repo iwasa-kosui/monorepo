@@ -118,7 +118,7 @@ export const createWorkerPageFallback = async (
     <main class="max-w-2xl mx-auto px-6 py-8 relative">
       <div id="root" class="h-full flex flex-col" data-is-logged-in="${String(isLoggedIn)}" data-user-id="${
     escapeHtml(identity?.userId ?? '')
-  }" data-site-name="${escapeHtml(settings.siteName)}"></div>
+  }" data-site-name="${escapeHtml(settings.siteName)}" data-time-zone="${escapeHtml(settings.timeZone)}"></div>
     </main>
     ${bottomNav}
   </body>

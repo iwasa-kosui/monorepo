@@ -15,7 +15,7 @@ import { parseTranslationOutput } from '../domain/aiTranslation/translationOutpu
 import {
   type AiTranslationUsageRecorder,
   DAILY_TRANSLATION_LIMIT,
-  secondsUntilNextJstDay,
+  secondsUntilNextDay,
 } from '../domain/aiTranslation/usageLimit.ts';
 import { Instant } from '../domain/instant/instant.ts';
 import { PostNotFoundError, type PostsWithAuthorResolverByPostIds } from '../domain/post/post.ts';
@@ -23,6 +23,7 @@ import type { PostId } from '../domain/post/postId.ts';
 import type { UserId } from '../domain/user/userId.ts';
 import type { AiError } from '../ports/aiError.ts';
 import type { TextGenerator } from '../ports/textGenerator.ts';
+import type { GetInstanceSettingsUseCase } from './getInstanceSettings.ts';
 import type { UseCase } from './useCase.ts';
 
 export const TRANSLATION_MODEL = '@cf/deepseek-ai/deepseek-v4.1-flash-1017';
@@ -109,6 +110,7 @@ type Deps = Readonly<{
   postsWithAuthorResolverByPostIds: PostsWithAuthorResolverByPostIds;
   postTranslationStore: PostTranslationStore;
   aiTranslationUsageRecorder: AiTranslationUsageRecorder;
+  getInstanceSettingsUseCase: GetInstanceSettingsUseCase;
   textGenerator?: TextGenerator;
   translationTimeoutMs?: number;
   htmlToPlainText: (html: string, maxChars: number) => string;
@@ -118,6 +120,7 @@ const create = ({
   postsWithAuthorResolverByPostIds,
   postTranslationStore,
   aiTranslationUsageRecorder,
+  getInstanceSettingsUseCase,
   textGenerator,
   translationTimeoutMs = TRANSLATION_TIMEOUT_MS,
   htmlToPlainText,
@@ -174,7 +177,8 @@ const create = ({
     }
 
     const now = Instant.now();
-    const day = Instant.toJstDate(now);
+    const { timeZone } = (await getInstanceSettingsUseCase.run()).val;
+    const day = Instant.toLocalDate(now, timeZone);
     const sourceHash = await hashTranslationSource(post.content);
 
     const saved = await postTranslationStore.find(postId, targetLanguage);
@@ -199,7 +203,7 @@ const create = ({
     });
     if (!reservation.ok) return reservation;
     if (!reservation.val.allowed) {
-      return Result.err(TranslationLimitExceededError.create(secondsUntilNextJstDay(now)));
+      return Result.err(TranslationLimitExceededError.create(secondsUntilNextDay(now, timeZone)));
     }
 
     const { source, truncated } = truncateTranslationSource(parsed);

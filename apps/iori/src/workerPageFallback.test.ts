@@ -94,7 +94,7 @@ describe('createWorkerPageFallback', () => {
     expect(match?.[1]).not.toContain('/auth');
   });
 
-  it('title、description、html の lang、ホーム画面のアプリ名、殻のサイト名に、設定を使う', async () => {
+  it('title、description、html の lang、ホーム画面のアプリ名、殻のサイト名とタイムゾーンに、設定を使う', async () => {
     const html = await (await fallback(new Request('https://worker.test/about')))?.text() ?? '';
 
     expect(html).toContain('<html lang="ja">');
@@ -102,6 +102,7 @@ describe('createWorkerPageFallback', () => {
     expect(html).toContain('<meta name="description" content="A site for tests">');
     expect(html).toContain('<meta name="apple-mobile-web-app-title" content="My Site">');
     expect(html).toContain('data-site-name="My Site"');
+    expect(html).toContain('data-time-zone="UTC"');
   });
 
   it('ホームの title はサイト名だけにする', async () => {

@@ -15,7 +15,7 @@ import type { SummaryTarget } from '../domain/aiSummary/summaryTarget.ts';
 import {
   type AiSummaryUsageRecorder,
   DAILY_SUMMARY_LIMIT,
-  secondsUntilNextJstDay,
+  secondsUntilNextDay,
 } from '../domain/aiSummary/usageLimit.ts';
 import { Instant } from '../domain/instant/instant.ts';
 import type { MutedActorIdsResolverByUserId } from '../domain/mute/mute.ts';
@@ -26,6 +26,7 @@ import type { UserNotFoundError } from '../domain/user/user.ts';
 import type { UserId } from '../domain/user/userId.ts';
 import type { AiError } from '../ports/aiError.ts';
 import type { TextGenerator } from '../ports/textGenerator.ts';
+import type { GetInstanceSettingsUseCase } from './getInstanceSettings.ts';
 import { resolveLocalActorWith } from './helper/resolve.ts';
 import type { SearchTimelineUseCase } from './searchTimeline.ts';
 import type { UseCase } from './useCase.ts';
@@ -108,6 +109,7 @@ type Deps = Readonly<{
   homePostsResolverByPeriod: HomePostsResolverByPeriod;
   postsWithAuthorResolverByPostIds: PostsWithAuthorResolverByPostIds;
   aiSummaryUsageRecorder: AiSummaryUsageRecorder;
+  getInstanceSettingsUseCase: GetInstanceSettingsUseCase;
   textGenerator?: TextGenerator;
   summaryTimeoutMs?: number;
   htmlToPlainText: (html: string, maxChars: number) => string;
@@ -140,6 +142,7 @@ const create = ({
   homePostsResolverByPeriod,
   postsWithAuthorResolverByPostIds,
   aiSummaryUsageRecorder,
+  getInstanceSettingsUseCase,
   textGenerator,
   summaryTimeoutMs = SUMMARY_TIMEOUT_MS,
   htmlToPlainText,
@@ -229,7 +232,8 @@ const create = ({
     const summarizable = posts.filter(isSummarizable);
     const excludedNonPublicCount = posts.length - summarizable.length;
     const now = Instant.now();
-    const day = Instant.toJstDate(now);
+    const { timeZone } = (await getInstanceSettingsUseCase.run()).val;
+    const day = Instant.toLocalDate(now, timeZone);
 
     if (summarizable.length === 0) {
       const used = await aiSummaryUsageRecorder.read({ userId, day });
@@ -264,11 +268,11 @@ const create = ({
     const reservation = await aiSummaryUsageRecorder.reserve({ userId, day, limit: DAILY_SUMMARY_LIMIT });
     if (!reservation.ok) return reservation;
     if (!reservation.val.allowed) {
-      return Result.err(SummaryLimitExceededError.create(secondsUntilNextJstDay(now)));
+      return Result.err(SummaryLimitExceededError.create(secondsUntilNextDay(now, timeZone)));
     }
 
     const aiStartedAt = performance.now();
-    const generated = await summarizeWithTimeout(textGenerator, toSummaryDocuments(sent));
+    const generated = await summarizeWithTimeout(textGenerator, toSummaryDocuments(sent, timeZone));
     const aiMs = performance.now() - aiStartedAt;
     timing.aiMs = aiMs;
     if (!generated.ok) return generated;

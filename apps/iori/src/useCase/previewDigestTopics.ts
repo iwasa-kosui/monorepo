@@ -14,6 +14,7 @@ import { Instant } from '../domain/instant/instant.ts';
 import type { RecommendableArticlesResolverByFetchedSince } from '../domain/recommendation/recommendation.ts';
 import type { UserId } from '../domain/user/userId.ts';
 import type { TopicRelevanceJudge } from '../ports/topicRelevanceJudge.ts';
+import type { GetInstanceSettingsUseCase } from './getInstanceSettings.ts';
 import type { UseCase } from './useCase.ts';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -53,6 +54,7 @@ type Deps = Readonly<{
   digestTopicsResolverByUserId: DigestTopicsResolverByUserId;
   recommendableArticlesResolverByFetchedSince: RecommendableArticlesResolverByFetchedSince;
   digestTopicItemsResolverByUserIdAndDigestDateFrom: DigestTopicItemsResolverByUserIdAndDigestDateFrom;
+  getInstanceSettingsUseCase: GetInstanceSettingsUseCase;
   maxCandidates?: number;
   maxDigestItems?: number;
   topicAssignmentPolicy?: TopicAssignmentPolicy;
@@ -65,6 +67,7 @@ const create = ({
   digestTopicsResolverByUserId,
   recommendableArticlesResolverByFetchedSince,
   digestTopicItemsResolverByUserIdAndDigestDateFrom,
+  getInstanceSettingsUseCase,
   maxCandidates = MAX_PREVIEW_CANDIDATES,
   maxDigestItems = MAX_PREVIEW_DIGEST_ITEMS,
   topicAssignmentPolicy = TopicAssignmentPolicy.default,
@@ -130,6 +133,7 @@ const create = ({
 
   const run = async ({ userId, candidateHours, digestDays, limit, withJev = false }: Input) => {
     const startedAt = now();
+    const { timeZone } = (await getInstanceSettingsUseCase.run()).val;
     const [topics, articles, items] = await Promise.all([
       digestTopicsResolverByUserId.resolve(userId),
       recommendableArticlesResolverByFetchedSince.resolve({
@@ -138,7 +142,7 @@ const create = ({
       }),
       digestTopicItemsResolverByUserIdAndDigestDateFrom.resolve({
         userId,
-        digestDateFrom: Instant.toJstDate(Instant.addDuration(startedAt, -(digestDays - 1) * DAY_MS)),
+        digestDateFrom: Instant.toLocalDate(Instant.addDuration(startedAt, -(digestDays - 1) * DAY_MS), timeZone),
         limit: maxDigestItems + 1,
       }),
     ]);

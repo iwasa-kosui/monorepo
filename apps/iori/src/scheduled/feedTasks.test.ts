@@ -68,7 +68,7 @@ const setup = (options: { ai?: 'working' | 'failing' | 'none'; feedBody?: string
     if (options.ai === 'failing') throw new Error('unavailable');
     return { data: (inputs['text'] as string[]).map(() => basis(0)) };
   });
-  const env = { DB: binding, AI: options.ai === 'none' ? undefined : { run } };
+  const env = { DB: binding, ORIGIN: 'https://iori.example.com', AI: options.ai === 'none' ? undefined : { run } };
   const context = (scheduledTime: number) =>
     ({ env, scheduledTime: new Date(scheduledTime), waitUntil: () => undefined }) as unknown as ScheduledTaskContext;
   const addPendingEntry = () => {

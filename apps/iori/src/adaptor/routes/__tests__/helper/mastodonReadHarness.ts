@@ -361,6 +361,11 @@ export const setupReadApi = (
     ),
   };
   const createContext = () => federation as never;
+  const getInstanceSettingsUseCase = GetInstanceSettingsUseCase.create({
+    instanceSettingsResolver: createD1InstanceSettingsResolver(db),
+    origin: ORIGIN,
+    defaultTimeZone: 'Asia/Tokyo',
+  });
   const remoteActorLookup = {
     lookup: vi.fn((): RA<never, never> =>
       RA.err({
@@ -739,6 +744,7 @@ export const setupReadApi = (
             homePostsResolverByPeriod: createD1HomePostsResolverByPeriod(db),
             postsWithAuthorResolverByPostIds: createD1PostsWithAuthorResolverByPostIds(db),
             aiSummaryUsageRecorder: createD1AiSummaryUsageRecorder(db),
+            getInstanceSettingsUseCase,
             textGenerator: options.textGenerator,
             htmlToPlainText,
           }),
@@ -755,6 +761,7 @@ export const setupReadApi = (
             postsWithAuthorResolverByPostIds: createD1PostsWithAuthorResolverByPostIds(db),
             postTranslationStore: createD1PostTranslationStore(db),
             aiTranslationUsageRecorder: createD1AiTranslationUsageRecorder(db),
+            getInstanceSettingsUseCase,
             textGenerator: options.textGenerator,
             translationTimeoutMs: options.translationTimeoutMs,
             htmlToPlainText,
@@ -952,11 +959,7 @@ export const setupReadApi = (
         '/api',
         createWorkerIoriInstanceSettingsRouter({
           authn,
-          getInstanceSettingsUseCase: GetInstanceSettingsUseCase.create({
-            instanceSettingsResolver: createD1InstanceSettingsResolver(db),
-            origin: ORIGIN,
-            defaultTimeZone: 'Asia/Tokyo',
-          }),
+          getInstanceSettingsUseCase,
           updateInstanceSettingsUseCase: UpdateInstanceSettingsUseCase.create({
             isInstanceAdmin: IsInstanceAdmin.create({ userResolver: createD1UserResolver(db) }),
             instanceSettingsSavedStore: createD1InstanceSettingsSavedStore(db),
@@ -1016,6 +1019,7 @@ export const setupReadApi = (
             recommendableArticlesResolverByFetchedSince: createD1RecommendableArticlesResolverByFetchedSince(db),
             digestTopicItemsResolverByUserIdAndDigestDateFrom:
               createD1DigestTopicItemsResolverByUserIdAndDigestDateFrom(db),
+            getInstanceSettingsUseCase,
             topicRelevanceJudge: options.topicRelevanceJudge,
             now: Instant.now,
           }),

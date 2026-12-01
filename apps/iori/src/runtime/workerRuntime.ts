@@ -353,6 +353,11 @@ export const createWorkerRuntimePorts = async (
   const instanceSettingsResolver = createD1InstanceSettingsResolver(db);
   const registrationModeResolver = createD1RegistrationModeResolver(db);
   const localAccountRegisteredStore = createD1LocalAccountRegisteredStore(db);
+  const getInstanceSettingsUseCase = GetInstanceSettingsUseCase.create({
+    instanceSettingsResolver,
+    origin: env.ORIGIN,
+    defaultTimeZone: env.DEFAULT_TIME_ZONE,
+  });
   const articleBodyWrittenStore = createD1ArticleBodyWrittenStore(db);
   const likeResolver = createD1LikeResolver(db);
   const bookmarkResolver = createD1BookmarkResolver(db);
@@ -592,6 +597,7 @@ export const createWorkerRuntimePorts = async (
         homePostsResolverByPeriod: createD1HomePostsResolverByPeriod(db),
         postsWithAuthorResolverByPostIds: createD1PostsWithAuthorResolverByPostIds(db),
         aiSummaryUsageRecorder: createD1AiSummaryUsageRecorder(db),
+        getInstanceSettingsUseCase,
         textGenerator,
         htmlToPlainText,
       }),
@@ -599,6 +605,7 @@ export const createWorkerRuntimePorts = async (
         postsWithAuthorResolverByPostIds: createD1PostsWithAuthorResolverByPostIds(db),
         postTranslationStore: createD1PostTranslationStore(db),
         aiTranslationUsageRecorder: createD1AiTranslationUsageRecorder(db),
+        getInstanceSettingsUseCase,
         textGenerator,
         htmlToPlainText,
       }),
@@ -755,6 +762,7 @@ export const createWorkerRuntimePorts = async (
         digestTopicItemsResolverByUserIdAndDigestDateFrom: createD1DigestTopicItemsResolverByUserIdAndDigestDateFrom(
           db,
         ),
+        getInstanceSettingsUseCase,
         topicRelevanceJudge: workersAi === undefined ? undefined : createWorkersAiTopicRelevanceJudge(workersAi),
         now: Instant.now,
       }),
@@ -1018,11 +1026,7 @@ export const createWorkerRuntimePorts = async (
       isInstanceAdmin,
     },
     instanceSettings: {
-      getInstanceSettingsUseCase: GetInstanceSettingsUseCase.create({
-        instanceSettingsResolver,
-        origin: env.ORIGIN,
-        defaultTimeZone: env.DEFAULT_TIME_ZONE,
-      }),
+      getInstanceSettingsUseCase,
       updateInstanceSettingsUseCase: UpdateInstanceSettingsUseCase.create({
         isInstanceAdmin,
         instanceSettingsSavedStore: createD1InstanceSettingsSavedStore(db),

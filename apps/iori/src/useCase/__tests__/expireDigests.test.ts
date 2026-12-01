@@ -11,11 +11,12 @@ import { Instant } from '../../domain/instant/instant.ts';
 import { PostId } from '../../domain/post/postId.ts';
 import { UserId } from '../../domain/user/userId.ts';
 import { ExpireDigestsUseCase } from '../expireDigests.ts';
+import { getInstanceSettingsWithTimeZone } from './helper/instanceSettingsStub.ts';
 
 const NOW = Instant.orThrow(Date.UTC(2026, 10, 5, 0, 0));
 const userId = UserId.generate();
 
-const setup = () => {
+const setup = (timeZone = 'Asia/Tokyo') => {
   let headers: DigestHeader[] = [];
   const expiredEvents: string[] = [];
   const digestHeadersResolverByDigestDateBefore: DigestHeadersResolverByDigestDateBefore = {
@@ -47,6 +48,7 @@ const setup = () => {
   const useCase = ExpireDigestsUseCase.create({
     digestHeadersResolverByDigestDateBefore,
     digestExpiredStore,
+    getInstanceSettingsUseCase: getInstanceSettingsWithTimeZone(timeZone),
     now: () => NOW,
   });
   return { addDigest, useCase, remaining: () => headers.map((header) => header.digestId), expiredEvents };
@@ -65,6 +67,17 @@ describe('ExpireDigestsUseCase', () => {
     expect(result).toMatchObject({ ok: true, val: { expired: 2 } });
     expect(t.remaining()).toEqual([boundary, recent]);
     expect(t.expiredEvents).toEqual(['digest.expired', 'digest.expired']);
+  });
+
+  it('設定のタイムゾーンの日付で、365 日前の境目を決める', async () => {
+    const t = setup('America/Los_Angeles');
+    t.addDigest('2025-11-03');
+    const boundary = t.addDigest('2025-11-04');
+
+    const result = await t.useCase.run();
+
+    expect(result).toMatchObject({ ok: true, val: { expired: 1 } });
+    expect(t.remaining()).toEqual([boundary]);
   });
 
   it('消すものが無ければ何もしない', async () => {

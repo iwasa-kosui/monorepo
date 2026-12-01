@@ -46,6 +46,7 @@ import {
 } from '../createDailyDigest.ts';
 import { EnsureDefaultDigestTopicsUseCase } from '../ensureDefaultDigestTopics.ts';
 import { IsInstanceAdmin } from '../isInstanceAdmin.ts';
+import { getInstanceSettingsWithTimeZone } from './helper/instanceSettingsStub.ts';
 
 const NOW = Instant.orThrow(Date.UTC(2026, 10, 4, 21, 30));
 const HOUR = 60 * 60 * 1000;
@@ -157,6 +158,7 @@ const setup = (
         return digestCreatedStore.store(...events);
       },
     },
+    getInstanceSettingsUseCase: getInstanceSettingsWithTimeZone('Asia/Tokyo'),
     topicAssignmentPolicy: options.topicAssignmentPolicy,
     now: currentNow,
     sleep: options.sleep ?? (() => new Promise(() => undefined)),

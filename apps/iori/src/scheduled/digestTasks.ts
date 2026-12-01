@@ -1,6 +1,6 @@
 import { Result } from '@iwasa-kosui/result';
 
-import { createD1Db } from '../adaptor/d1/client.ts';
+import { createD1Db, type IoriD1Db } from '../adaptor/d1/client.ts';
 import { createD1DigestCreatedStore } from '../adaptor/d1/digest/digestCreatedStore.ts';
 import { createD1DigestExpiredStore } from '../adaptor/d1/digest/digestExpiredStore.ts';
 import { createD1DigestHeadersResolverByDigestDateBefore } from '../adaptor/d1/digest/digestHeadersResolverByDigestDateBefore.ts';
@@ -17,6 +17,7 @@ import { createD1DigestTopicsResolverByUserId } from '../adaptor/d1/digestTopic/
 import { createD1HatenaTrendsResolverByFetchedSince } from '../adaptor/d1/feedEntry/hatenaTrendsResolverByFetchedSince.ts';
 import { createD1RadarFeedEntriesResolverByFetchedSince } from '../adaptor/d1/feedEntry/radarFeedEntriesResolverByFetchedSince.ts';
 import { createD1XPostsResolverByFetchedSince } from '../adaptor/d1/feedEntry/xPostsResolverByFetchedSince.ts';
+import { createD1InstanceSettingsResolver } from '../adaptor/d1/instanceSettings/instanceSettingsResolver.ts';
 import { createD1TimelineLinkTrendsResolverByUserId } from '../adaptor/d1/linkPreview/timelineLinkTrendsResolverByUserId.ts';
 import { createD1InterestVectorsResolverByUserId } from '../adaptor/d1/recommendation/interestVectorsResolverByUserId.ts';
 import { createD1RecommendableArticlesResolverByFetchedSince } from '../adaptor/d1/recommendation/recommendableArticlesResolverByFetchedSince.ts';
@@ -37,11 +38,19 @@ import { createWorkerRuntimePorts } from '../runtime/workerRuntime.ts';
 import { CreateDailyDigestUseCase } from '../useCase/createDailyDigest.ts';
 import { EnsureDefaultDigestTopicsUseCase } from '../useCase/ensureDefaultDigestTopics.ts';
 import { ExpireDigestsUseCase } from '../useCase/expireDigests.ts';
+import { GetInstanceSettingsUseCase } from '../useCase/getInstanceSettings.ts';
 import { IsInstanceAdmin } from '../useCase/isInstanceAdmin.ts';
 import { RemoveExpiredDigestXPostsUseCase } from '../useCase/removeExpiredDigestXPosts.ts';
 import { RequestDigestUseCase } from '../useCase/requestDigest.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
 import type { ScheduledTask, ScheduledTaskContext } from './scheduledTasks.ts';
+
+const createGetInstanceSettings = (env: IoriWorkerEnv, db: IoriD1Db) =>
+  GetInstanceSettingsUseCase.create({
+    instanceSettingsResolver: createD1InstanceSettingsResolver(db),
+    origin: env.ORIGIN,
+    defaultTimeZone: env.DEFAULT_TIME_ZONE,
+  });
 
 export const createDigestUseCases = (env: IoriWorkerEnv) => {
   const db = createD1Db(env.DB);
@@ -50,6 +59,7 @@ export const createDigestUseCases = (env: IoriWorkerEnv) => {
     expireDigests: ExpireDigestsUseCase.create({
       digestHeadersResolverByDigestDateBefore: createD1DigestHeadersResolverByDigestDateBefore(db),
       digestExpiredStore: createD1DigestExpiredStore(db),
+      getInstanceSettingsUseCase: createGetInstanceSettings(env, db),
       now: Instant.now,
     }),
   } as const;
@@ -64,6 +74,7 @@ export const createDigestSendingUseCases = (env: IoriWorkerEnv, deps: DigestSend
   const db = createD1Db(env.DB);
   const now = Instant.now;
   const workersAi = env.AI as unknown as WorkersAiRunner | undefined;
+  const getInstanceSettingsUseCase = createGetInstanceSettings(env, db);
   const createDailyDigest = CreateDailyDigestUseCase.create({
     digestSubscriptionResolverByUserId: createD1DigestSubscriptionResolverByUserId(db),
     digestHeadersResolverByUserIdAndDigestDate: createD1DigestHeadersResolverByUserIdAndDigestDate(db),
@@ -87,6 +98,7 @@ export const createDigestSendingUseCases = (env: IoriWorkerEnv, deps: DigestSend
     textGenerator: workersAi === undefined ? undefined : createWorkersAiTextGenerator(workersAi),
     digestDmSender: deps.dmSender,
     digestCreatedStore: createD1DigestCreatedStore(db),
+    getInstanceSettingsUseCase,
     now,
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   });
@@ -95,6 +107,7 @@ export const createDigestSendingUseCases = (env: IoriWorkerEnv, deps: DigestSend
     requestDigest: RequestDigestUseCase.create({
       digestRequestUsageRecorder: createD1DigestRequestUsageRecorder(db),
       createDailyDigestUseCase: createDailyDigest,
+      getInstanceSettingsUseCase,
       now,
     }),
     removeExpiredDigestXPosts: RemoveExpiredDigestXPostsUseCase.create({

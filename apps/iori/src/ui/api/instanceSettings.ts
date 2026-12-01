@@ -49,3 +49,17 @@ export const readSiteName = (doc: Document, fallbackHost: string): string => {
   const siteName = doc.getElementById('root')?.dataset.siteName;
   return siteName === undefined || siteName === '' ? fallbackHost : siteName;
 };
+
+const isValidTimeZone = (value: string): boolean => {
+  try {
+    new Intl.DateTimeFormat(undefined, { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const readTimeZone = (doc: Document): string | undefined => {
+  const timeZone = doc.getElementById('root')?.dataset.timeZone;
+  return timeZone === undefined || timeZone === '' || !isValidTimeZone(timeZone) ? undefined : timeZone;
+};

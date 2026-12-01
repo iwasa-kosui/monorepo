@@ -55,9 +55,91 @@ const formatRelative = (instant: Instant, locale: string = 'ja-JP'): string => {
   return new Date(instant).toLocaleDateString(locale);
 };
 
-const JST_OFFSET_MS = 9 * HOUR;
+const formatters = new Map<string, Intl.DateTimeFormat>();
 
-const toJstDate = (instant: Instant): string => new Date(instant + JST_OFFSET_MS).toISOString().slice(0, 10);
+const formatterFor = (timeZone: string): Intl.DateTimeFormat => {
+  const cached = formatters.get(timeZone);
+  if (cached !== undefined) return cached;
+  const created = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+  formatters.set(timeZone, created);
+  return created;
+};
+
+const localParts = (instant: number, timeZone: string): Readonly<{ date: string; time: string }> => {
+  const parts = new Map(formatterFor(timeZone).formatToParts(instant).map((part) => [part.type, part.value]));
+  return {
+    date: `${parts.get('year')}-${parts.get('month')}-${parts.get('day')}`,
+    time: `${parts.get('hour')}:${parts.get('minute')}`,
+  };
+};
+
+const wallClockMs = (instant: number, timeZone: string): number => {
+  const parts = new Map(formatterFor(timeZone).formatToParts(instant).map((part) => [part.type, Number(part.value)]));
+  return Date.UTC(
+    parts.get('year')!,
+    parts.get('month')! - 1,
+    parts.get('day')!,
+    parts.get('hour')!,
+    parts.get('minute')!,
+  );
+};
+
+const offsetMs = (instant: number, timeZone: string): number =>
+  wallClockMs(instant, timeZone) - Math.floor(instant / MINUTE) * MINUTE;
+
+const localDateTimePattern = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/;
+
+const fromLocalDateTime = (value: string, timeZone: string): Instant | undefined => {
+  const match = localDateTimePattern.exec(value);
+  if (match === null) return undefined;
+  const [year, month, day, hour, minute, second] = [1, 2, 3, 4, 5, 6].map((index) => Number(match[index] ?? 0));
+  const milliseconds = match[7] === undefined ? 0 : Number(match[7].padEnd(3, '0'));
+  const wall = Date.UTC(year!, month! - 1, day!, hour!, minute!, second!, milliseconds);
+  const calendar = new Date(wall);
+  if (
+    calendar.getUTCFullYear() !== year || calendar.getUTCMonth() !== month! - 1 || calendar.getUTCDate() !== day
+    || hour! > 23 || minute! > 59 || second! > 59
+  ) return undefined;
+  const offsetBefore = offsetMs(wall - DAY, timeZone);
+  const offsetAfter = offsetMs(wall + DAY, timeZone);
+  const candidates = [offsetBefore, offsetAfter]
+    .map((offset) => wall - offset)
+    .filter((candidate) => wallClockMs(candidate, timeZone) === Math.floor(wall / MINUTE) * MINUTE);
+  const resolved = candidates.length === 0 ? wall - offsetBefore : Math.min(...candidates);
+  return resolved < 0 ? undefined : resolved as Instant;
+};
+
+const toLocalDate = (instant: Instant, timeZone: string): string => localParts(instant, timeZone).date;
+
+const toLocalDateTime = (instant: Instant, timeZone: string): string => {
+  const { date, time } = localParts(instant, timeZone);
+  return `${date} ${time}`;
+};
+
+const MAX_LOCAL_DAY_LENGTH = 26 * HOUR;
+
+const startOfNextLocalDay = (instant: Instant, timeZone: string): Instant => {
+  const today = toLocalDate(instant, timeZone);
+  let before: number = instant;
+  let after: number = instant + MAX_LOCAL_DAY_LENGTH;
+  while (after - before > 1) {
+    const middle = before + Math.floor((after - before) / 2);
+    if (localParts(middle, timeZone).date > today) {
+      after = middle;
+    } else {
+      before = middle;
+    }
+  }
+  return after as Instant;
+};
 
 export const Instant = {
   ...schema,
@@ -65,5 +147,8 @@ export const Instant = {
   addDuration,
   toDate: (instant: Instant): Date => new Date(instant),
   formatRelative,
-  toJstDate,
+  toLocalDate,
+  toLocalDateTime,
+  fromLocalDateTime,
+  startOfNextLocalDay,
 } as const;

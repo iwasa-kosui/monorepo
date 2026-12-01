@@ -1,7 +1,7 @@
 import { RA } from '@iwasa-kosui/result';
 import { and, desc, eq, sql } from 'drizzle-orm';
 
-import { DAY_MS } from '../../../domain/aiSummary/jst.ts';
+import { DAY_MS } from '../../../domain/aiSummary/dayMs.ts';
 import { FeedEntryId } from '../../../domain/feedEntry/feedEntryId.ts';
 import type { XFeedEntriesResolver } from '../../../domain/feedEntry/xFeedEntry.ts';
 import { Instant } from '../../../domain/instant/instant.ts';
