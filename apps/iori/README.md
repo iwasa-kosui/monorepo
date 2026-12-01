@@ -180,4 +180,6 @@ See the `docs/` directory for detailed documentation.
 
 ## License
 
-MIT
+iori is released under the [MIT License](LICENSE).
+
+To report a security issue, see [SECURITY.md](SECURITY.md). To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).

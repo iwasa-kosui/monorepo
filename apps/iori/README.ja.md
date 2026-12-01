@@ -178,4 +178,6 @@ src/
 
 ## ライセンス
 
-MIT
+iori は [MIT License](LICENSE) で公開しています。
+
+脆弱性の報告は [SECURITY.md](SECURITY.md) を、貢献の方法は [CONTRIBUTING.md](CONTRIBUTING.md) を参照してください。
