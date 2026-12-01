@@ -198,7 +198,7 @@ describe('Worker の Mastodon 互換 API', () => {
 
     expect(await (await request('/manifest.json')).json()).toMatchObject({
       name: 'A Very Long Site Name',
-      short_name: 'A Very Long ',
+      short_name: 'A Very Long Site Name',
       description: 'A site for tests',
     });
   });

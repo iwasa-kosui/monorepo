@@ -10,6 +10,7 @@ import { SettingsSection } from './SettingsSection.tsx';
 
 type Props = Readonly<{
   settings: InstanceSettingsBody;
+  isLoaded: boolean;
   loadFailed: boolean;
   isSaving: boolean;
   savedMessage: string | undefined;
@@ -32,7 +33,7 @@ const inputClass =
 const labelClass = 'block text-sm font-medium text-charcoal dark:text-gray-200 mb-1';
 
 export const InstanceSettingsView = (
-  { settings, loadFailed, isSaving, savedMessage, errorText, timeZones, onChange, onSave }: Props,
+  { settings, isLoaded, loadFailed, isSaving, savedMessage, errorText, timeZones, onChange, onSave }: Props,
 ) => (
   <SettingsSection id='instance' title='インスタンス'>
     <div class='bg-cream dark:bg-gray-800 rounded-clay shadow-clay dark:shadow-clay-dark p-5 space-y-4'>
@@ -51,6 +52,7 @@ export const InstanceSettingsView = (
           type='text'
           value={settings.siteName}
           maxLength={100}
+          disabled={!isLoaded}
           onInput={(e: Event) => onChange({ ...settings, siteName: (e.target as HTMLInputElement).value })}
           class={inputClass}
         />
@@ -62,6 +64,7 @@ export const InstanceSettingsView = (
           type='text'
           value={settings.siteDescription}
           maxLength={500}
+          disabled={!isLoaded}
           onInput={(e: Event) => onChange({ ...settings, siteDescription: (e.target as HTMLInputElement).value })}
           class={inputClass}
         />
@@ -73,6 +76,7 @@ export const InstanceSettingsView = (
           value={settings.aboutText}
           rows={8}
           maxLength={10000}
+          disabled={!isLoaded}
           onInput={(e: Event) => onChange({ ...settings, aboutText: (e.target as HTMLTextAreaElement).value })}
           class={`${inputClass} resize-y`}
         />
@@ -86,6 +90,7 @@ export const InstanceSettingsView = (
           value={settings.timeZone}
           list={timeZones.length > 0 ? 'settings-instance-time-zone-options' : undefined}
           placeholder='Asia/Tokyo'
+          disabled={!isLoaded}
           onInput={(e: Event) => onChange({ ...settings, timeZone: (e.target as HTMLInputElement).value })}
           class={inputClass}
         />
@@ -100,6 +105,7 @@ export const InstanceSettingsView = (
         <select
           id='settings-instance-locale'
           value={settings.locale}
+          disabled={!isLoaded}
           onChange={() => onChange({ ...settings, locale: 'ja' })}
           class={inputClass}
         >
@@ -113,7 +119,7 @@ export const InstanceSettingsView = (
       <div class='flex justify-end'>
         <button
           type='button'
-          disabled={isSaving}
+          disabled={!isLoaded || isSaving}
           onClick={onSave}
           class='px-5 py-2 bg-terracotta hover:bg-terracotta-dark disabled:opacity-50 text-white text-sm font-medium rounded-clay transition-all shadow-clay-btn hover:shadow-clay-btn-hover active:translate-y-0.5 active:scale-[0.98]'
         >
@@ -126,13 +132,20 @@ export const InstanceSettingsView = (
 
 export const InstanceSettingsSection = () => {
   const [settings, setSettings] = useState<InstanceSettingsBody>(emptySettings);
+  const [isLoaded, setIsLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [savedMessage, setSavedMessage] = useState<string | undefined>(undefined);
   const [errorText, setErrorText] = useState<string | undefined>(undefined);
 
   useEffect(() => {
-    fetchInstanceSettingsOrThrow().then(setSettings, () => setLoadFailed(true));
+    fetchInstanceSettingsOrThrow().then(
+      (loaded) => {
+        setSettings(loaded);
+        setIsLoaded(true);
+      },
+      () => setLoadFailed(true),
+    );
   }, []);
 
   const handleChange = (next: InstanceSettingsBody) => {
@@ -142,7 +155,7 @@ export const InstanceSettingsSection = () => {
   };
 
   const handleSave = async () => {
-    if (isSaving || loadFailed) return;
+    if (isSaving || !isLoaded) return;
     setIsSaving(true);
     setSavedMessage(undefined);
     setErrorText(undefined);
@@ -159,6 +172,7 @@ export const InstanceSettingsSection = () => {
   return (
     <InstanceSettingsView
       settings={settings}
+      isLoaded={isLoaded}
       loadFailed={loadFailed}
       isSaving={isSaving}
       savedMessage={savedMessage}

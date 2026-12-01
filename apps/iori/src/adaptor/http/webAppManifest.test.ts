@@ -21,10 +21,9 @@ describe('buildWebAppManifest', () => {
     });
   });
 
-  it('short_name は 12 文字までにして、サロゲートペアを分けない', () => {
+  it('長いサイト名でも short_name を切り詰めず、サイト名をそのまま使う', () => {
     const manifest = buildWebAppManifest(settingsOf('あいうえおかきくけこ😀🙂さしすせそ'));
 
-    expect(manifest.name).toBe('あいうえおかきくけこ😀🙂さしすせそ');
-    expect(manifest.short_name).toBe('あいうえおかきくけこ😀🙂');
+    expect(manifest.short_name).toBe('あいうえおかきくけこ😀🙂さしすせそ');
   });
 });
