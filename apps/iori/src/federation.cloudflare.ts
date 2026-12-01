@@ -39,6 +39,7 @@ import { createD1FederatedTimelineItemCreatedStore } from './adaptor/d1/federate
 import { createD1FederatedTimelineItemResolverByPostId } from './adaptor/d1/federatedTimeline/federatedTimelineItemResolverByPostId.ts';
 import { createD1PostImageCreatedStore } from './adaptor/d1/image/postImageCreatedStore.ts';
 import { createD1PostImagesResolverByPostId } from './adaptor/d1/image/postImagesResolver.ts';
+import { createD1InstanceStatsResolver } from './adaptor/d1/instance/instanceStatsResolver.ts';
 import { createD1InstanceActorKeyPairsResolver } from './adaptor/d1/key/instanceActorKeyPairsResolver.ts';
 import { createD1KeyGeneratedStore } from './adaptor/d1/key/keyGeneratedStore.ts';
 import { createD1KeysResolverByUserId } from './adaptor/d1/key/keysResolverByUserId.ts';
@@ -218,7 +219,11 @@ export const createCloudflareFederationRuntime = async (
     instanceActorKeyPairsResolver: createD1InstanceActorKeyPairsResolver(db),
   });
 
-  federationBuilder.setNodeInfoDispatcher('/nodeinfo/2.1', () => buildNodeInfo(IORI_VERSION));
+  const instanceStatsResolver = createD1InstanceStatsResolver(db);
+  federationBuilder.setNodeInfoDispatcher(
+    '/nodeinfo/2.1',
+    async () => buildNodeInfo(IORI_VERSION, (await instanceStatsResolver.resolve()).val),
+  );
   federationBuilder.setObjectDispatcher(Note, '/users/{identifier}/posts/{id}', objectDispatcher.ofNote);
   federationBuilder.setObjectDispatcher(Article, '/users/{identifier}/articles/{id}', objectDispatcher.ofArticle);
   const inboxListener = createCloudflareInboxListener(db, {

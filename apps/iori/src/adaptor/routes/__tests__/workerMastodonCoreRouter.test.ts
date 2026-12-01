@@ -128,6 +128,16 @@ const setup = (
           lastStatusAt: Date.UTC(2025, 5, 6) as Instant,
         }),
     } as never,
+    instanceStatsResolver: {
+      resolve: () =>
+        RA.ok({
+          userCount: 3,
+          activeUserCountMonth: 2,
+          activeUserCountHalfYear: 3,
+          localPostCount: 41,
+          domainCount: 17,
+        }),
+    },
     instance: {
       domain: 'iori.test',
       title: 'iori.test',
@@ -499,11 +509,13 @@ describe('createWorkerMastodonCoreRouter', () => {
         description: 'A microblog by kosui',
         contact_account: { username: 'kosui' },
         configuration: { vapid: { public_key: 'vapid-key' } },
+        stats: { user_count: 3, status_count: 41, domain_count: 17 },
       });
       expect(v2Body).toMatchObject({
         domain: 'iori.test',
         contact: { account: { username: 'kosui' } },
         configuration: { vapid: { public_key: 'vapid-key' } },
+        usage: { users: { active_month: 2 } },
       });
     });
 

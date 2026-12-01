@@ -37,6 +37,7 @@ import type {
   DirectMessagePostsResolver,
 } from '../domain/fediverseConversation/fediverseConversation.ts';
 import type { AllFeedSourcesResolver } from '../domain/feedSource/feedSource.ts';
+import type { InstanceStatsResolver } from '../domain/instance/instanceStats.ts';
 import type { LikedPostIdsResolverByActorIdWithPagination } from '../domain/like/like.ts';
 import type { MarkersResolverByUserId } from '../domain/marker/marker.ts';
 import type { MediaUploadResolver } from '../domain/mediaUpload/mediaUpload.ts';
@@ -182,6 +183,7 @@ export type IoriMastodonRuntimePorts = Readonly<{
   actorResolverByUserId: ActorResolverByUserId;
   actorResolverById: ActorResolverById;
   accountStatsResolver: AccountStatsResolverByActorId;
+  instanceStatsResolver: InstanceStatsResolver;
   actorsResolverByFollowerId: ActorsResolverByFollowerId;
   mutedActorIdsResolverByUserId: MutedActorIdsResolverByUserId;
   timelineItemsResolverByActorIds: TimelineItemsResolverByActorIds;

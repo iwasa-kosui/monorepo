@@ -1,6 +1,8 @@
 import type { NodeInfo } from '@fedify/fedify';
 
-export const buildNodeInfo = (ioriVersion: string): NodeInfo => ({
+import type { InstanceStats } from '../../domain/instance/instanceStats.ts';
+
+export const buildNodeInfo = (ioriVersion: string, stats: InstanceStats): NodeInfo => ({
   software: {
     name: 'iori',
     version: ioriVersion,
@@ -8,8 +10,12 @@ export const buildNodeInfo = (ioriVersion: string): NodeInfo => ({
   protocols: ['activitypub'],
   openRegistrations: false,
   usage: {
-    users: { total: 1 },
-    localPosts: 0,
+    users: {
+      total: stats.userCount,
+      activeMonth: stats.activeUserCountMonth,
+      activeHalfyear: stats.activeUserCountHalfYear,
+    },
+    localPosts: stats.localPostCount,
     localComments: 0,
   },
 });

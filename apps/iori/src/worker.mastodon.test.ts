@@ -100,7 +100,9 @@ describe('Worker の Mastodon 互換 API', () => {
   });
 
   it('/.well-known/nodeinfo と /nodeinfo/2.1 を Fedify が返す', async () => {
-    const { request } = setup();
+    const { request, sqlite } = setup();
+    sqlite.prepare('INSERT INTO local_posts(postId,userId,visibility,createdAt) SELECT postId,?,?,createdAt FROM posts')
+      .run(userId, 'public');
 
     const [links, nodeinfo] = await Promise.all([request('/.well-known/nodeinfo'), request('/nodeinfo/2.1')]);
 
@@ -109,7 +111,11 @@ describe('Worker の Mastodon 互換 API', () => {
       links: [{ rel: 'http://nodeinfo.diaspora.software/ns/schema/2.1', href: `${origin}/nodeinfo/2.1` }],
     });
     expect(nodeinfo.status).toBe(200);
-    expect(await nodeinfo.json()).toMatchObject({ software: { name: 'iori' }, protocols: ['activitypub'] });
+    expect(await nodeinfo.json()).toMatchObject({
+      software: { name: 'iori' },
+      protocols: ['activitypub'],
+      usage: { users: { total: 1, activeMonth: 0, activeHalfyear: 0 }, localPosts: 1 },
+    });
   });
 
   it('アプリを登録して client_credentials のトークンで apps/verify_credentials を呼べる', async () => {
@@ -152,6 +158,7 @@ describe('Worker の Mastodon 互換 API', () => {
       title: 'worker.test',
       description: 'A microblog by kosui',
       contact: { account: { username: 'kosui', statuses_count: 1 } },
+      usage: { users: { active_month: 0 } },
       configuration: { vapid: { public_key: 'fixture-public' } },
     });
   });
