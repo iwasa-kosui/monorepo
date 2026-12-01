@@ -89,6 +89,28 @@ export const jaMessages = {
   'instanceSettings.saveFailed': '設定を保存できませんでした',
   'instanceSettings.networkFailed': '通信に失敗しました。もう一度お試しください',
 
+  'registrationSettings.title': '登録',
+  'registrationSettings.modeLabel': '登録方式',
+  'registrationSettings.modeInvite': '招待制（既定）',
+  'registrationSettings.modeInviteDescription':
+    '管理者が発行した招待リンクを持つ人だけが登録できます。招待リンクの発行は今後追加します。',
+  'registrationSettings.modeAdminCreated': '管理者がアカウントを作る',
+  'registrationSettings.modeAdminCreatedDescription':
+    '登録画面からは登録できません。管理者が下のフォームでアカウントを作ります。',
+  'registrationSettings.modeOpen': '誰でも登録できる',
+  'registrationSettings.modeOpenDescription': '登録画面から誰でもアカウントを作れます。',
+  'registrationSettings.saveFailed': '保存できませんでした',
+  'registrationSettings.createAccountTitle': 'アカウントの作成',
+  'registrationSettings.username': 'ユーザー名',
+  'registrationSettings.password': 'パスワード',
+  'registrationSettings.create': '作成',
+  'registrationSettings.creating': '作成中...',
+  'registrationSettings.created': '@{username} を作成しました',
+  'registrationSettings.usernameTaken': 'そのユーザー名は使われています',
+  'registrationSettings.invalidAccountInput':
+    'ユーザー名またはパスワードの形式が正しくありません（パスワードは16文字以上）',
+  'registrationSettings.createFailed': '作成できませんでした',
+
   'relaysSettings.title': 'リレー',
   'relaysSettings.loadFailed': 'リレーを読み込めませんでした',
   'relaysSettings.empty': '接続しているリレーはありません',

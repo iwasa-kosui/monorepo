@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'hono/jsx';
 
+import type { PlainMessageKey, Translator } from '../../../i18n/translator.ts';
+import { readTranslator } from '../../api/instanceSettings.ts';
 import {
   createAccountByAdmin,
   fetchRegistrationMode,
@@ -9,28 +11,30 @@ import {
 import { type AccountCreationFailure, classifyAccountCreationFailure } from './accountCreationFailure.ts';
 import { SettingsSection } from './SettingsSection.tsx';
 
-const registrationModes: readonly Readonly<{ value: RegistrationMode; label: string; description: string }>[] = [
+const registrationModes: readonly Readonly<
+  { value: RegistrationMode; label: PlainMessageKey; description: PlainMessageKey }
+>[] = [
   {
     value: 'invite',
-    label: '招待制（既定）',
-    description: '管理者が発行した招待リンクを持つ人だけが登録できます。招待リンクの発行は今後追加します。',
+    label: 'registrationSettings.modeInvite',
+    description: 'registrationSettings.modeInviteDescription',
   },
   {
     value: 'admin_created',
-    label: '管理者がアカウントを作る',
-    description: '登録画面からは登録できません。管理者が下のフォームでアカウントを作ります。',
+    label: 'registrationSettings.modeAdminCreated',
+    description: 'registrationSettings.modeAdminCreatedDescription',
   },
   {
     value: 'open',
-    label: '誰でも登録できる',
-    description: '登録画面から誰でもアカウントを作れます。',
+    label: 'registrationSettings.modeOpen',
+    description: 'registrationSettings.modeOpenDescription',
   },
 ];
 
-const accountCreationFailureMessages: Readonly<Record<AccountCreationFailure, string>> = {
-  usernameTaken: 'そのユーザー名は使われています',
-  invalidInput: 'ユーザー名またはパスワードの形式が正しくありません（パスワードは16文字以上）',
-  failed: '作成できませんでした',
+const accountCreationFailureKeys: Readonly<Record<AccountCreationFailure, PlainMessageKey>> = {
+  usernameTaken: 'registrationSettings.usernameTaken',
+  invalidInput: 'registrationSettings.invalidAccountInput',
+  failed: 'registrationSettings.createFailed',
 };
 
 const inputClass =
@@ -41,6 +45,7 @@ const buttonClass =
 const valueOf = (event: Event): string => (event.target as HTMLInputElement).value;
 
 type ModeProps = Readonly<{
+  t: Translator;
   mode: RegistrationMode;
   loadFailed: boolean;
   isSaving: boolean;
@@ -51,16 +56,16 @@ type ModeProps = Readonly<{
 }>;
 
 export const RegistrationModeSettingsView = (
-  { mode, loadFailed, isSaving, savedMessage, errorText, onChange, onSave }: ModeProps,
+  { t, mode, loadFailed, isSaving, savedMessage, errorText, onChange, onSave }: ModeProps,
 ) => (
-  <SettingsSection id='registration' title='登録'>
+  <SettingsSection id='registration' title={t('registrationSettings.title')}>
     <div class='bg-cream dark:bg-gray-800 rounded-clay shadow-clay dark:shadow-clay-dark p-5 space-y-3'>
       {loadFailed && (
         <p role='alert' class='text-sm text-terracotta dark:text-terracotta-light'>
-          設定を読み込めませんでした
+          {t('common.settingsLoadFailed')}
         </p>
       )}
-      <div role='radiogroup' aria-label='登録方式' class='space-y-3'>
+      <div role='radiogroup' aria-label={t('registrationSettings.modeLabel')} class='space-y-3'>
         {registrationModes.map((option) => (
           <label key={option.value} class='flex items-start gap-2 cursor-pointer'>
             <input
@@ -72,8 +77,8 @@ export const RegistrationModeSettingsView = (
               class='mt-1'
             />
             <span>
-              <span class='block text-sm text-charcoal dark:text-white'>{option.label}</span>
-              <span class='block text-xs text-charcoal-light dark:text-gray-400'>{option.description}</span>
+              <span class='block text-sm text-charcoal dark:text-white'>{t(option.label)}</span>
+              <span class='block text-xs text-charcoal-light dark:text-gray-400'>{t(option.description)}</span>
             </span>
           </label>
         ))}
@@ -84,7 +89,7 @@ export const RegistrationModeSettingsView = (
       {savedMessage !== undefined && <p role='status' class='text-sage-dark dark:text-sage text-sm'>{savedMessage}</p>}
       <div class='flex justify-end'>
         <button type='button' disabled={isSaving} onClick={onSave} class={buttonClass}>
-          {isSaving ? '保存中...' : '保存'}
+          {isSaving ? t('common.saving') : t('common.save')}
         </button>
       </div>
     </div>
@@ -92,6 +97,7 @@ export const RegistrationModeSettingsView = (
 );
 
 export const RegistrationModeSettingsSection = () => {
+  const t = readTranslator(document);
   const [mode, setMode] = useState<RegistrationMode>('invite');
   const [loadFailed, setLoadFailed] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -115,9 +121,9 @@ export const RegistrationModeSettingsSection = () => {
     setErrorText(undefined);
     try {
       setMode(await saveRegistrationMode(mode));
-      setSavedMessage('保存しました');
+      setSavedMessage(t('common.saved'));
     } catch {
-      setErrorText('保存できませんでした');
+      setErrorText(t('registrationSettings.saveFailed'));
     } finally {
       setIsSaving(false);
     }
@@ -125,6 +131,7 @@ export const RegistrationModeSettingsSection = () => {
 
   return (
     <RegistrationModeSettingsView
+      t={t}
       mode={mode}
       loadFailed={loadFailed}
       isSaving={isSaving}
@@ -137,6 +144,7 @@ export const RegistrationModeSettingsSection = () => {
 };
 
 type CreateAccountProps = Readonly<{
+  t: Translator;
   username: string;
   password: string;
   isCreating: boolean;
@@ -148,16 +156,16 @@ type CreateAccountProps = Readonly<{
 }>;
 
 export const CreateAccountSettingsView = (
-  { username, password, isCreating, createdMessage, errorText, onUsernameInput, onPasswordInput, onSubmit }:
+  { t, username, password, isCreating, createdMessage, errorText, onUsernameInput, onPasswordInput, onSubmit }:
     CreateAccountProps,
 ) => (
-  <SettingsSection id='create-account' title='アカウントの作成'>
+  <SettingsSection id='create-account' title={t('registrationSettings.createAccountTitle')}>
     <form
       onSubmit={onSubmit}
       class='bg-cream dark:bg-gray-800 rounded-clay shadow-clay dark:shadow-clay-dark p-5 space-y-3'
     >
       <label class='block space-y-1'>
-        <span class='text-sm text-charcoal-light dark:text-gray-400'>ユーザー名</span>
+        <span class='text-sm text-charcoal-light dark:text-gray-400'>{t('registrationSettings.username')}</span>
         <input
           type='text'
           autocomplete='off'
@@ -168,7 +176,7 @@ export const CreateAccountSettingsView = (
         />
       </label>
       <label class='block space-y-1'>
-        <span class='text-sm text-charcoal-light dark:text-gray-400'>パスワード</span>
+        <span class='text-sm text-charcoal-light dark:text-gray-400'>{t('registrationSettings.password')}</span>
         <input
           type='password'
           autocomplete='new-password'
@@ -186,7 +194,7 @@ export const CreateAccountSettingsView = (
       )}
       <div class='flex justify-end'>
         <button type='submit' disabled={isCreating} class={buttonClass}>
-          {isCreating ? '作成中...' : '作成'}
+          {isCreating ? t('registrationSettings.creating') : t('registrationSettings.create')}
         </button>
       </div>
     </form>
@@ -194,6 +202,7 @@ export const CreateAccountSettingsView = (
 );
 
 export const CreateAccountSettingsSection = () => {
+  const t = readTranslator(document);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [isCreating, setIsCreating] = useState(false);
@@ -208,11 +217,11 @@ export const CreateAccountSettingsSection = () => {
     setErrorText(undefined);
     try {
       const created = await createAccountByAdmin({ username, password });
-      setCreatedMessage(`@${created.username} を作成しました`);
+      setCreatedMessage(t('registrationSettings.created', { username: created.username }));
       setUsername('');
       setPassword('');
     } catch (error) {
-      setErrorText(accountCreationFailureMessages[classifyAccountCreationFailure(error)]);
+      setErrorText(t(accountCreationFailureKeys[classifyAccountCreationFailure(error)]));
     } finally {
       setIsCreating(false);
     }
@@ -220,6 +229,7 @@ export const CreateAccountSettingsSection = () => {
 
   return (
     <CreateAccountSettingsView
+      t={t}
       username={username}
       password={password}
       isCreating={isCreating}

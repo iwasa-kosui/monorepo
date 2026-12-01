@@ -1,9 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 
-import { InstanceLocale } from '../domain/instanceSettings/instanceSettings.ts';
 import { jaMessages } from './messages.ja.ts';
-import { messagesByLocale } from './messages.ts';
-import { createTranslator } from './translator.ts';
+import { createTranslator, type MessagePlaceholders } from './translator.ts';
 
 describe('createTranslator', () => {
   it('locale の辞書から、キーの文言を返す', () => {
@@ -29,25 +27,49 @@ describe('createTranslator', () => {
   it('差し込みの値が無いとき、{name} をそのまま残す', () => {
     const t = createTranslator('ja');
 
+    // @ts-expect-error 差し込みの引数を渡し忘れている
     expect(t('profileSettings.blueskySyncFailed')).toContain('（{reason}）');
+    // @ts-expect-error 必要な名前の値が無い
     expect(t('profileSettings.blueskySyncFailed', {})).toContain('（{reason}）');
+    // @ts-expect-error 文言に無い名前だけを渡している
     expect(t('profileSettings.blueskySyncFailed', { other: 'x' })).toContain('（{reason}）');
   });
 
   it('文言に無い名前の値は使わない', () => {
     const t = createTranslator('ja');
 
+    // @ts-expect-error 差し込みの無いキーに引数を渡している
     expect(t('settingsView.title', { reason: 'x' })).toBe(jaMessages['settingsView.title']);
   });
 });
 
-describe('messagesByLocale', () => {
-  it.each(InstanceLocale.values)('locale %s の辞書を引ける', (locale) => {
-    expect(messagesByLocale[locale]).toBeDefined();
-    expect(createTranslator(locale)('settingsView.title')).toBe(messagesByLocale[locale]['settingsView.title']);
+describe('Translator の型', () => {
+  const t = createTranslator('ja');
+
+  it('文言の {name} から、差し込みの名前を取り出す', () => {
+    expectTypeOf<MessagePlaceholders<'profileSettings.blueskySyncFailed'>>().toEqualTypeOf<'reason'>();
+    expectTypeOf<MessagePlaceholders<'settingsView.title'>>().toEqualTypeOf<never>();
   });
 
-  it('ja の辞書は日本語の辞書を使う', () => {
-    expect(messagesByLocale.ja).toBe(jaMessages);
+  it('差し込みのあるキーは、その名前の値を必須にする', () => {
+    expectTypeOf(t('profileSettings.blueskySyncFailed', { reason: 'x' })).toEqualTypeOf<string>();
+    expectTypeOf(t('profileSettings.blueskySyncFailed', { reason: 404 })).toEqualTypeOf<string>();
+  });
+
+  it('差し込みの無いキーは、引数を渡せない', () => {
+    expectTypeOf(t('settingsView.title')).toEqualTypeOf<string>();
+  });
+
+  it('名前の綴りの誤りと渡し忘れを型エラーにする', () => {
+    // @ts-expect-error 名前の綴りが誤っている
+    t('profileSettings.blueskySyncFailed', { reson: 'x' });
+    // @ts-expect-error 引数を渡し忘れている
+    t('profileSettings.blueskySyncFailed');
+    // @ts-expect-error 値の型が string でも number でもない
+    t('profileSettings.blueskySyncFailed', { reason: undefined });
+    // @ts-expect-error 差し込みの無いキーに引数を渡している
+    t('settingsView.title', {});
+    // @ts-expect-error 辞書に無いキーを渡している
+    t('settingsView.unknown');
   });
 });

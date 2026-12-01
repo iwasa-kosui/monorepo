@@ -7,7 +7,7 @@ import { renderBottomNav, renderSidebar } from './workerPageNav.tsx';
 
 type WorkerPage = Readonly<{
   entry: string;
-  title?: MessageKey;
+  title?: Extract<MessageKey, `pageTitle.${string}`>;
   private?: boolean;
 }>;
 
