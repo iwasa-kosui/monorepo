@@ -129,7 +129,7 @@ export const createOgpFetcher = (deps: Readonly<{ fetch?: typeof fetch }> = {}):
         maxBytes: OGP_FETCH_MAX_BYTES,
         maxRedirects: OGP_FETCH_MAX_REDIRECTS,
         headers: {
-          'User-Agent': 'Mozilla/5.0 (compatible; MicroblogBot/1.0)',
+          'User-Agent': 'Mozilla/5.0 (compatible; ioriBot/1.0)',
           'Accept': 'text/html,application/xhtml+xml',
         },
         acceptContentType: isHtmlContentType,

@@ -154,8 +154,8 @@ await tx.delete(postsTable).where(eq(postsTable.postId, postId));
 
 ### リゾルバー
 
-- `src/adaptor/pg/notification/notificationsResolverByUserId.ts`
-- `src/adaptor/pg/timeline/timelineItemsResolverByActorIds.ts`
+- `src/adaptor/d1/notification/notificationsResolverByPage.ts`
+- `src/adaptor/d1/timeline/timelineItemsResolverByActorIds.ts`
 
 ### ドメインモデル
 
