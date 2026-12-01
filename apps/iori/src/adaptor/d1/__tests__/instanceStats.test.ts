@@ -22,7 +22,36 @@ const setup = () => {
     if (!stats.ok) throw new Error('unreachable');
     return stats.val;
   };
-  return { seed, resolve };
+  const addApplication = () => {
+    const id = seed.uuid();
+    fixture.sqlite.prepare(
+      'INSERT INTO oauth_applications(id,clientId,clientSecretHash,name,redirectUris,scopes,createdAt) VALUES (?,?,?,?,?,?,?)',
+    ).run(id, `client-${id}`, 'hash', 'app', 'https://app.example/cb', 'read', 1);
+    return id;
+  };
+  const addAccessToken = (userId: string | null, lastUsedAt: number | null) => {
+    const id = seed.uuid();
+    fixture.sqlite.prepare(
+      'INSERT INTO oauth_access_tokens(id,tokenHash,applicationId,userId,scopes,createdAt,lastUsedAt) VALUES (?,?,?,?,?,?,?)',
+    ).run(id, `token-${id}`, addApplication(), userId, 'read', 1, lastUsedAt);
+  };
+  const addPasskey = (userId: string, lastUsedAt: number | null) => {
+    const id = seed.uuid();
+    fixture.sqlite.prepare(
+      'INSERT INTO passkey_credentials(credentialId,userId,publicKey,counter,transports,deviceType,backedUp,name,createdAt,lastUsedAt) VALUES (?,?,?,?,?,?,?,?,?,?)',
+    ).run(id, userId, 'key', 0, '[]', 'singleDevice', 0, 'passkey', 1, lastUsedAt);
+  };
+  const addRemoteActorByUri = (uri: string) => {
+    const actorId = seed.uuid();
+    fixture.sqlite.prepare('INSERT INTO actors(actorId,uri,inboxUrl,type) VALUES (?,?,?,?)').run(
+      actorId,
+      uri,
+      `${uri}/inbox`,
+      'remote',
+    );
+    fixture.sqlite.prepare('INSERT INTO remote_actors(actorId,url,username) VALUES (?,?,?)').run(actorId, uri, 'x');
+  };
+  return { seed, resolve, addAccessToken, addPasskey, addRemoteActorByUri };
 };
 
 describe('createD1InstanceStatsResolver', () => {
@@ -92,6 +121,64 @@ describe('createD1InstanceStatsResolver', () => {
     });
   });
 
+  describe('activeUserCount のサインイン', () => {
+    it('投稿せずにトークンだけ使った利用者を数える', async () => {
+      const { seed, resolve, addAccessToken } = setup();
+      const tokenUser = seed.addLocalActor('token');
+      seed.addLocalActor('silent');
+      addAccessToken(tokenUser.userId, NOW - DAY_MS);
+
+      const stats = await resolve();
+
+      expect([stats.activeUserCountMonth, stats.activeUserCountHalfYear]).toEqual([1, 1]);
+    });
+
+    it('投稿せずにパスキーだけ使った利用者を数える', async () => {
+      const { seed, resolve, addPasskey } = setup();
+      const passkeyUser = seed.addLocalActor('passkey');
+      seed.addLocalActor('silent');
+      addPasskey(passkeyUser.userId, NOW - DAY_MS);
+
+      const stats = await resolve();
+
+      expect([stats.activeUserCountMonth, stats.activeUserCountHalfYear]).toEqual([1, 1]);
+    });
+
+    it('期間より前に使ったトークンとパスキーと、一度も使っていないものを数えない', async () => {
+      const { seed, resolve, addAccessToken, addPasskey } = setup();
+      const old = seed.addLocalActor('old');
+      const unused = seed.addLocalActor('unused');
+      addAccessToken(old.userId, NOW - 30 * DAY_MS - 1);
+      addPasskey(old.userId, NOW - 30 * DAY_MS - 1);
+      addAccessToken(unused.userId, null);
+      addPasskey(unused.userId, null);
+
+      const stats = await resolve();
+
+      expect([stats.activeUserCountMonth, stats.activeUserCountHalfYear]).toEqual([0, 1]);
+    });
+
+    it('userId が NULL のトークンを数えない', async () => {
+      const { seed, resolve, addAccessToken } = setup();
+      seed.addLocalActor('kosui');
+      addAccessToken(null, NOW - DAY_MS);
+
+      expect((await resolve()).activeUserCountMonth).toBe(0);
+    });
+
+    it('投稿とトークンとパスキーのすべてがある利用者を1人と数える', async () => {
+      const { seed, resolve, addAccessToken, addPasskey } = setup();
+      const everything = seed.addLocalActor('everything');
+      const other = seed.addLocalActor('other');
+      seed.addLocalPost(everything, NOW - DAY_MS);
+      addAccessToken(everything.userId, NOW - DAY_MS);
+      addPasskey(everything.userId, NOW - DAY_MS);
+      addAccessToken(other.userId, NOW - DAY_MS);
+
+      expect((await resolve()).activeUserCountMonth).toBe(2);
+    });
+  });
+
   describe('domainCount', () => {
     it('同じホストのリモートアクター2人を1つのドメインと数え、別のホストで増える', async () => {
       const { seed, resolve } = setup();
@@ -123,6 +210,16 @@ describe('createD1InstanceStatsResolver', () => {
       seed.addRemoteActor('alice', 'a.example');
       seed.addRemoteActor('bob', 'a.example:8443');
       seed.addRemoteActor('carol', 'a.example');
+
+      expect((await resolve()).domainCount).toBe(2);
+    });
+
+    it('パスの無い URI と、ポート付きでパスの深い URI からもホストを取り出す', async () => {
+      const { resolve, addRemoteActorByUri } = setup();
+      addRemoteActorByUri('https://a.example');
+      addRemoteActorByUri('https://a.example/users/alice/notes/1');
+      addRemoteActorByUri('https://b.example:8443');
+      addRemoteActorByUri('https://b.example:8443/users/bob/notes/1');
 
       expect((await resolve()).domainCount).toBe(2);
     });

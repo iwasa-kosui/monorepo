@@ -19,7 +19,7 @@ const origin = 'https://worker.test';
 const userId = crypto.randomUUID();
 const actorId = crypto.randomUUID();
 const sessionId = crypto.randomUUID();
-const executionContext = {} as ExecutionContext;
+const executionContext = { waitUntil: () => undefined } as unknown as ExecutionContext;
 
 const fixtures: ReturnType<typeof createSqliteD1Fixture>[] = [];
 afterEach(() => {
@@ -69,7 +69,7 @@ const setup = () => {
       },
       head: async () => null,
     },
-    FEDIFY_KV: { get: async () => null },
+    FEDIFY_KV: { get: async () => null, put: async () => undefined },
     FEDIFY_QUEUE: { send: async () => undefined, sendBatch: async () => undefined },
     ASSETS: {
       fetch: async (input: RequestInfo | URL) =>

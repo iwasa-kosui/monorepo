@@ -1,10 +1,19 @@
 import { RA } from '@iwasa-kosui/result';
-import { and, count, countDistinct, eq, gte, isNull, sql } from 'drizzle-orm';
+import { and, count, eq, gte, isNotNull, isNull, sql } from 'drizzle-orm';
+import { union } from 'drizzle-orm/sqlite-core';
 
 import type { InstanceStatsResolver } from '../../../domain/instance/instanceStats.ts';
 import { Instant } from '../../../domain/instant/instant.ts';
 import type { IoriD1Db } from '../client.ts';
-import { actorsTable, localActorsTable, localPostsTable, postsTable, remoteActorsTable } from '../schema.ts';
+import {
+  actorsTable,
+  localActorsTable,
+  localPostsTable,
+  oauthAccessTokensTable,
+  passkeyCredentialsTable,
+  postsTable,
+  remoteActorsTable,
+} from '../schema.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MONTH_DAYS = 30;
@@ -23,9 +32,17 @@ export const createD1InstanceStatsResolver = (
     const current = now();
     const since = (days: number) => new Date(current - days * DAY_MS);
     const activeUsersSince = async (days: number) => {
-      const [row] = await db.select({ count: countDistinct(localPostsTable.userId) }).from(localPostsTable)
-        .innerJoin(postsTable, eq(postsTable.postId, localPostsTable.postId))
-        .where(and(isNull(postsTable.deletedAt), gte(localPostsTable.createdAt, since(days))));
+      const threshold = since(days);
+      const activeUserIds = union(
+        db.select({ userId: localPostsTable.userId }).from(localPostsTable)
+          .innerJoin(postsTable, eq(postsTable.postId, localPostsTable.postId))
+          .where(and(isNull(postsTable.deletedAt), gte(localPostsTable.createdAt, threshold))),
+        db.select({ userId: sql<string>`${oauthAccessTokensTable.userId}`.as('userId') }).from(oauthAccessTokensTable)
+          .where(and(isNotNull(oauthAccessTokensTable.userId), gte(oauthAccessTokensTable.lastUsedAt, threshold))),
+        db.select({ userId: passkeyCredentialsTable.userId }).from(passkeyCredentialsTable)
+          .where(gte(passkeyCredentialsTable.lastUsedAt, threshold)),
+      ).as('active_user_ids');
+      const [row] = await db.select({ count: count() }).from(activeUserIds);
       return Number(row?.count ?? 0);
     };
     const [users, posts, domains, activeMonth, activeHalfYear] = await Promise.all([

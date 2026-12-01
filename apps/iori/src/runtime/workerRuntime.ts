@@ -182,6 +182,8 @@ import { isBlockedUri } from '../adaptor/fedify/blockedInboxDomain.ts';
 import { createCloudflareRemoteActorLookup } from '../adaptor/fedify/cloudflareRemoteActorLookup.ts';
 import { createLookupUrlResolver } from '../adaptor/fedify/lookupUrlResolver.ts';
 import { createRemotePostInteractionsFetcher } from '../adaptor/fediverseApi/remotePostInteractionsFetcher.ts';
+import { createCachedInstanceStatsResolver } from '../adaptor/instance/cachedInstanceStatsResolver.ts';
+import { createKvInstanceStatsSnapshotStore } from '../adaptor/instance/kvInstanceStatsSnapshotStore.ts';
 import { createStatusAssembler } from '../adaptor/mastodon/statusAssembler.ts';
 import { createOgpFetcher } from '../adaptor/ogp/ogpFetcher.ts';
 import { createR2OgImageStore } from '../adaptor/r2/ogImageStore.ts';
@@ -538,7 +540,12 @@ export const createWorkerRuntimePorts = async (
       actorResolverByUserId,
       actorResolverById: createD1ActorResolverById(db),
       accountStatsResolver: createD1AccountStatsResolverByActorId(db),
-      instanceStatsResolver: createD1InstanceStatsResolver(db),
+      instanceStatsResolver: createCachedInstanceStatsResolver(
+        createD1InstanceStatsResolver(db),
+        createKvInstanceStatsSnapshotStore(env.FEDIFY_KV),
+        Instant.now,
+        waitUntil,
+      ),
       actorsResolverByFollowerId: createD1ActorsResolverByFollowerId(db),
       mutedActorIdsResolverByUserId,
       timelineItemsResolverByActorIds: createD1TimelineItemsResolverByActorIds(db),

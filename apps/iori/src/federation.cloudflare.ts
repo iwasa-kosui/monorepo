@@ -63,8 +63,11 @@ import { createOutboxDispatcher } from './adaptor/fedify/outboxDispatcherFactory
 import { createOnRequestFinished } from './adaptor/fedify/relayForwardedCreate/onRequestFinished.ts';
 import { defineRefetchRelayForwardedNoteTask } from './adaptor/fedify/relayForwardedCreate/refetchRelayForwardedNote.ts';
 import { SharedKeyDispatcher } from './adaptor/fedify/sharedKeyDispatcher.ts';
+import { createCachedInstanceStatsResolver } from './adaptor/instance/cachedInstanceStatsResolver.ts';
+import { createKvInstanceStatsSnapshotStore } from './adaptor/instance/kvInstanceStatsSnapshotStore.ts';
 import { IORI_VERSION } from './adaptor/mastodon/ioriVersion.ts';
 import { buildNodeInfo } from './adaptor/mastodon/nodeinfo.ts';
+import { Instant } from './domain/instant/instant.ts';
 import { createContextLoaderFactory } from './federationContext.ts';
 import type { IoriWorkerEnv } from './workerEnv.ts';
 
@@ -219,7 +222,12 @@ export const createCloudflareFederationRuntime = async (
     instanceActorKeyPairsResolver: createD1InstanceActorKeyPairsResolver(db),
   });
 
-  const instanceStatsResolver = createD1InstanceStatsResolver(db);
+  const instanceStatsResolver = createCachedInstanceStatsResolver(
+    createD1InstanceStatsResolver(db),
+    createKvInstanceStatsSnapshotStore(env.FEDIFY_KV),
+    Instant.now,
+    waitUntil,
+  );
   federationBuilder.setNodeInfoDispatcher(
     '/nodeinfo/2.1',
     async () => buildNodeInfo(IORI_VERSION, (await instanceStatsResolver.resolve()).val),
