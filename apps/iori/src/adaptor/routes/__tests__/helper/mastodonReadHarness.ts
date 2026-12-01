@@ -951,6 +951,7 @@ export const setupReadApi = (
             registrationInviteResolver: createD1RegistrationInviteResolver(db),
             registrationInviteRevokedStore: createD1RegistrationInviteRevokedStore(db),
           }),
+          origin: ORIGIN,
           createContext,
         }),
       );
@@ -1160,6 +1161,7 @@ export const setupReadApi = (
 
   return {
     ...harness,
+    app,
     seed,
     db,
     request,

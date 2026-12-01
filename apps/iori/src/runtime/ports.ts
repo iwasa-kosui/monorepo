@@ -323,6 +323,7 @@ export type IoriInstanceSettingsRuntimePorts = Readonly<{
   adminUsersResolver: AdminUsersResolver;
 }>;
 export type IoriAdminRuntimePorts = Readonly<{
+  origin: string;
   getRegistrationModeUseCase: GetRegistrationModeUseCase;
   changeRegistrationModeUseCase: ChangeRegistrationModeUseCase;
   createAccountByAdminUseCase: CreateAccountByAdminUseCase;

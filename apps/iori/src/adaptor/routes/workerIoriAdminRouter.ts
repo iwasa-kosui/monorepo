@@ -28,6 +28,7 @@ export type WorkerIoriAdminRouterDeps = Readonly<{
   issueRegistrationInviteUseCase: IssueRegistrationInviteUseCase;
   listRegistrationInvitesUseCase: ListRegistrationInvitesUseCase;
   revokeRegistrationInviteUseCase: RevokeRegistrationInviteUseCase;
+  origin: string;
   createContext: (request: Request) => RequestContext<unknown>;
 }>;
 
@@ -64,6 +65,7 @@ export const createWorkerIoriAdminRouter = ({
   issueRegistrationInviteUseCase,
   listRegistrationInvitesUseCase,
   revokeRegistrationInviteUseCase,
+  origin,
   createContext,
 }: WorkerIoriAdminRouterDeps): Hono<MastodonAuthEnv> => {
   const isAdmin = (c: Context<MastodonAuthEnv>) => isInstanceAdmin(getMastodonPrincipal(c)?.userId ?? undefined);
@@ -127,7 +129,7 @@ export const createWorkerIoriAdminRouter = ({
       return c.json(
         {
           id: issued.val.id,
-          url: `${new URL(c.req.url).origin}/sign-up?invite=${issued.val.token}`,
+          url: `${origin}/sign-up?invite=${issued.val.token}`,
           expiresAt: new Date(issued.val.expiresAt).toISOString(),
         } satisfies IoriAdminInviteIssuedResponse,
         201,

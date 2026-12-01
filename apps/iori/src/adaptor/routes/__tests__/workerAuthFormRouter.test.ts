@@ -232,6 +232,30 @@ describe('createWorkerAuthFormRouter', () => {
         expect(response.headers.get('Location')).toBe(expected);
       });
 
+      it('invite が 128 文字を超えるときは invalid_input にし、長い値をクエリに残さず、ユースケースを呼ばない', async () => {
+        const { app, signUpUseCase } = createApp();
+
+        const response = await post(app, '/auth/sign-up', {
+          username: 'kosui',
+          password: PASSWORD,
+          invite: 'a'.repeat(129),
+        });
+
+        expect(response.status).toBe(303);
+        expect(response.headers.get('Location')).toBe('/sign-up?error=invalid_input');
+        expect(signUpUseCase.run).not.toHaveBeenCalled();
+      });
+
+      it('invite が 128 文字ちょうどなら受け付ける', async () => {
+        const { app, signUpUseCase } = createApp();
+        const boundary = 'a'.repeat(128);
+
+        const response = await post(app, '/auth/sign-up', { username: 'kosui', password: PASSWORD, invite: boundary });
+
+        expect(response.headers.get('Location')).toBe('/sign-in?registered=1');
+        expect(signUpUseCase.run).toHaveBeenCalledWith(expect.objectContaining({ inviteToken: boundary }));
+      });
+
       it('invite が空なら、招待トークンなしで扱い、エラーのクエリにも残さない', async () => {
         const run = vi.fn(async () => RA.err(InvalidInviteError.create()));
         const { app } = createApp({ signUpUseCase: { run } } as never);

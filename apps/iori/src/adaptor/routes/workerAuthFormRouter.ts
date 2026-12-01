@@ -30,9 +30,11 @@ const signUpErrorUrl = (
   invite: string | undefined,
 ): string => `/sign-up?error=${error}${invite ? `&invite=${encodeURIComponent(invite)}` : ''}`;
 
+const INVITE_MAX_LENGTH = 128;
+
 const rawInvite = (data: unknown): string | undefined => {
   const value: unknown = typeof data === 'object' && data !== null ? Reflect.get(data, 'invite') : undefined;
-  return typeof value === 'string' ? value : undefined;
+  return typeof value === 'string' && value.length <= INVITE_MAX_LENGTH ? value : undefined;
 };
 
 const rawNext = (data: unknown): string | null => {
@@ -89,7 +91,11 @@ export const createWorkerAuthFormRouter = ({
       },
       sValidator(
         'form',
-        z.object({ username: Username.zodType, password: Password.zodType, invite: z.string().optional() }),
+        z.object({
+          username: Username.zodType,
+          password: Password.zodType,
+          invite: z.string().max(INVITE_MAX_LENGTH).optional(),
+        }),
         (result, c) => {
           if (result.success) return undefined;
           return c.redirect(signUpErrorUrl('invalid_input', rawInvite(result.data)), 303);

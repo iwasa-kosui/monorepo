@@ -81,6 +81,14 @@ describe('createWorkerPageFallback', () => {
     expect(await response?.text()).not.toContain('name="robots"');
   });
 
+  it('/sign-up の応答にだけ Referrer-Policy: no-referrer を付ける', async () => {
+    const signUp = await fallback(new Request('https://worker.test/sign-up?invite=token'));
+    const signIn = await fallback(new Request('https://worker.test/sign-in'));
+
+    expect(signUp?.headers.get('Referrer-Policy')).toBe('no-referrer');
+    expect(signIn?.headers.get('Referrer-Policy')).toBeNull();
+  });
+
   it('embeds prefetch-only speculation rules that never target /auth or prerender', async () => {
     const response = await fallback(new Request('https://worker.test/about'));
     const html = (await response?.text()) ?? '';

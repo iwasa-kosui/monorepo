@@ -1033,6 +1033,7 @@ export const createWorkerRuntimePorts = async (
       adminUsersResolver: createD1AdminUsersResolver(db),
     },
     admin: {
+      origin: env.ORIGIN,
       getRegistrationModeUseCase: GetRegistrationModeUseCase.create({
         isInstanceAdmin,
         registrationModeResolver,

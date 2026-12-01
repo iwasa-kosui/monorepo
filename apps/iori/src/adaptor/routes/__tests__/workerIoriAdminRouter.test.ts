@@ -225,6 +225,19 @@ describe('招待', () => {
       expect(Date.parse(body.expiresAt) - before).toBeLessThan(7 * DAY + 60_000);
     });
 
+    it('要求のホスト名が違っても、url はインスタンスの origin で作る', async () => {
+      const t = await setup();
+
+      const response = await t.app.request('https://other-host.test/api/iori/v1/admin/invites', {
+        method: 'POST',
+        headers: t.admin.bearer,
+      });
+
+      expect(response.status).toBe(201);
+      const body = await response.json() as { url: string };
+      expect(body.url.startsWith(`${ORIGIN}/sign-up?invite=`)).toBe(true);
+    });
+
     it('DB にはトークンの SHA-256 だけを保存し、トークン自体は残さない', async () => {
       const t = await setup();
 
