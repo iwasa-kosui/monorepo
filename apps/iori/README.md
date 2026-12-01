@@ -124,20 +124,19 @@ pnpm dev:worker
 # Apply D1 migrations to the local database
 pnpm d1:migrate:local
 
-# Run tests
-pnpm test
-
-# Lint & Format
-pnpm lint:fix
-pnpm format
-
-# Type check
-pnpm exec tsc --noEmit
-
-# Production build
+# Build the result workspace package
 pnpm --filter result run build
+
+# Checks to run before opening a Pull Request
+pnpm typecheck
+pnpm lint
+pnpm format:check
+pnpm test:ci
+pnpm test:workerd
 pnpm build
 ```
+
+To fix lint and formatting errors, run `pnpm lint:fix` and `pnpm format`.
 
 ## Architecture
 
@@ -180,4 +179,6 @@ See the `docs/` directory for detailed documentation.
 
 ## License
 
-MIT
+iori is released under the [MIT License](LICENSE).
+
+To report a security issue, see [SECURITY.md](SECURITY.md). To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
