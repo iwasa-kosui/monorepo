@@ -19,7 +19,6 @@ export const jaMessages = {
   'pageTitle.settingsPasskeys': 'パスキー',
   'pageTitle.signIn': 'Sign in',
   'pageTitle.signUp': 'Sign up',
-  'pageTitle.xPosts': 'X',
   'pageTitle.profile': 'Profile',
   'pageTitle.blueskyProfile': 'Bluesky profile',
   'pageTitle.post': 'Post',
@@ -125,6 +124,4 @@ export const jaMessages = {
   'securitySettings.description': 'パスキーでログインできるようにします。',
   'securitySettings.managePasskeys': 'パスキーを管理する',
   'securitySettings.signOut': 'ログアウト',
-
-  'xFeedSourcesSettings.title': 'X の取り込み元',
 } as const;

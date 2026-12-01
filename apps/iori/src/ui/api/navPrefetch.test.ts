@@ -54,7 +54,7 @@ describe('createPrefetcher', () => {
 
   it('never calls anything but GET, and never markers or push', async () => {
     const prefetcher = make();
-    for (const pathname of ['/', '/likes', '/notifications', '/articles', '/auth/sign-in', '/x']) {
+    for (const pathname of ['/', '/likes', '/notifications', '/articles', '/auth/sign-in']) {
       await prefetcher.prefetch(pathname);
     }
 

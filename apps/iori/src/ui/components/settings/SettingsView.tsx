@@ -10,7 +10,6 @@ import { ProfileSettingsSection } from './ProfileSettingsSection.tsx';
 import { RegistrationSettingsSection } from './RegistrationSettingsSection.tsx';
 import { RelaysSettingsSection } from './RelaysSettingsSection.tsx';
 import { SecuritySettingsSection } from './SecuritySettingsSection.tsx';
-import { XFeedSourcesSettingsSection } from './XFeedSourcesSettingsSection.tsx';
 
 type Props = Readonly<{
   isAdmin: boolean;
@@ -35,7 +34,6 @@ export const SettingsView = ({ isAdmin, onProfileLoaded }: Props) => {
       {isAdmin && <RelaysSettingsSection />}
       {isAdmin && <RegistrationSettingsSection />}
       <SecuritySettingsSection />
-      {isAdmin && <XFeedSourcesSettingsSection />}
     </div>
   );
 };

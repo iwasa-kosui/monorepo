@@ -32,7 +32,6 @@ const staticPages = new Map<string, WorkerPage>([
   ['/settings/passkeys', { entry: 'settingsPasskeys', title: 'pageTitle.settingsPasskeys', private: true }],
   ['/sign-in', { entry: 'signIn', title: 'pageTitle.signIn' }],
   ['/sign-up', { entry: 'signUp', title: 'pageTitle.signUp' }],
-  ['/x', { entry: 'xPosts', title: 'pageTitle.xPosts', private: true }],
 ]);
 
 const pageForPath = (pathname: string): WorkerPage | undefined => {

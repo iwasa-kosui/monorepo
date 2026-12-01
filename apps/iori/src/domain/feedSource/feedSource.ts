@@ -1,4 +1,4 @@
-import type { RA, Result } from '@iwasa-kosui/result';
+import type { Result } from '@iwasa-kosui/result';
 import z from 'zod/v4';
 
 import { Schema } from '../../helper/schema.ts';
@@ -7,9 +7,10 @@ import type { Agg } from '../aggregate/index.ts';
 import { Instant } from '../instant/instant.ts';
 import { FeedSourceId } from './feedSourceId.ts';
 import { blockedReason } from './feedSourceUrl.ts';
-import { XUsername } from './xUsername.ts';
 
-export const feedSourceKinds = ['rss', 'hatena_hotentry', 'hatena_entrylist', 'thoughtworks_radar', 'x_user'] as const;
+export const feedSourceKinds = ['rss', 'hatena_hotentry', 'hatena_entrylist', 'thoughtworks_radar'] as const;
+// X 連携は廃止した。DB に残る行を B04 で消すまで、読み出しから除外する
+export const RETIRED_FEED_SOURCE_KIND = 'x_user';
 const kindZodType = z.enum(feedSourceKinds);
 export type FeedSourceKind = z.output<typeof kindZodType>;
 
@@ -56,30 +57,12 @@ const feedUrlZodType = z
     return url.href;
   });
 
-const X_HOSTS = new Set(['x.com', 'www.x.com', 'twitter.com', 'www.twitter.com']);
-
-// x_user のプロフィール URL を rss として登録すると、同じ url の x_user を追加できなくなる。
-const rssUrlZodType = feedUrlZodType.refine(
-  (href) => !X_HOSTS.has(new URL(href).hostname.replace(/\.$/, '')),
-  { message: 'x.com URLs are not allowed for rss' },
-);
-
-const newRssFeedSourceZodType = z.object({
-  kind: z.literal('rss'),
-  url: rssUrlZodType,
-  title: z.string().min(1).max(100),
-});
-const newXUserFeedSourceZodType = z.object({
-  kind: z.literal('x_user'),
-  username: XUsername.zodType,
-});
 const newFeedSourceZodType = z
-  .discriminatedUnion('kind', [newRssFeedSourceZodType, newXUserFeedSourceZodType])
-  .transform((value) =>
-    value.kind === 'rss'
-      ? value
-      : { kind: value.kind, url: XUsername.toProfileUrl(value.username), title: `@${value.username}` }
-  )
+  .object({
+    kind: z.literal('rss'),
+    url: feedUrlZodType,
+    title: z.string().min(1).max(100),
+  })
   .describe('NewFeedSource');
 const newFeedSourceSchema = Schema.create<z.output<typeof newFeedSourceZodType>, z.input<typeof newFeedSourceZodType>>(
   newFeedSourceZodType,
@@ -221,27 +204,6 @@ const setEnabled = (feedSource: FeedSource, enabled: boolean, now: Instant): Fee
     now,
   );
 };
-
-export const X_MANUAL_FETCH_MAX_SOURCES = 5;
-export const X_MANUAL_FETCH_COOLDOWN_SECONDS = 300;
-
-export type FeedSourceFetchReserver = Readonly<{
-  reserve: (input: Readonly<{ feedSourceId: FeedSourceId; now: Instant }>) => RA<boolean, never>;
-}>;
-
-export type FeedSourceFetchCooldownError = Readonly<{
-  type: 'FeedSourceFetchCooldownError';
-  message: string;
-  detail: { retryAfterSeconds: number };
-}>;
-
-export const FeedSourceFetchCooldownError = {
-  create: (retryAfterSeconds: number): FeedSourceFetchCooldownError => ({
-    type: 'FeedSourceFetchCooldownError',
-    message: 'The feed sources were fetched too recently.',
-    detail: { retryAfterSeconds },
-  }),
-} as const;
 
 export type FeedSourceCreatedStore = Agg.Store<FeedSourceCreated>;
 export type FeedSourceFetchedStore = Agg.Store<FeedSourceFetched>;
