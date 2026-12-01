@@ -14,7 +14,7 @@ import { createWorkerTimelinePostingApiRouter } from '../workerTimelinePostingAp
 
 describe('createWorkerTimelinePostingApiRouter', () => {
   it('ホームタイムラインの投稿本文から危険なタグを取り除いて返す', async () => {
-    const user = { id: UserId.generate(), username: Username.orThrow('kosui') };
+    const user = { id: UserId.generate(), username: Username.orThrow('kosui'), role: 'member' as const };
     const actor: Actor = {
       id: ActorId.generate(),
       userId: user.id,

@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
 
 import { SessionId } from '../../../domain/session/sessionId.ts';
-import { UnacceptableUsernameError, UsernameAlreadyTakenError } from '../../../domain/user/user.ts';
+import { RegistrationClosedError, UsernameAlreadyTakenError } from '../../../domain/user/user.ts';
 import { Username } from '../../../domain/user/username.ts';
 import { createWorkerAuthFormRouter, type WorkerAuthFormRouterDeps } from '../workerAuthFormRouter.ts';
 
@@ -167,17 +167,17 @@ describe('createWorkerAuthFormRouter', () => {
       expect(signUpUseCase.run).not.toHaveBeenCalled();
     });
 
-    it('kosui 以外は username_unacceptable で /sign-up へ 303 にする', async () => {
+    it('管理者がいて締め切っているときは registration_closed で /sign-up へ 303 にする', async () => {
       const { app } = createApp({
         signUpUseCase: {
-          run: vi.fn(async () => RA.err(UnacceptableUsernameError.create(Username.orThrow('alice'), 'not allowed'))),
+          run: vi.fn(async () => RA.err(RegistrationClosedError.create(Username.orThrow('alice')))),
         },
       } as never);
 
       const response = await post(app, '/auth/sign-up', { username: 'alice', password: PASSWORD });
 
       expect(response.status).toBe(303);
-      expect(response.headers.get('Location')).toBe('/sign-up?error=username_unacceptable');
+      expect(response.headers.get('Location')).toBe('/sign-up?error=registration_closed');
     });
 
     it('重複は username_taken で /sign-up へ 303 にする', async () => {

@@ -44,7 +44,7 @@ describe('createD1SessionWithUserAndActorResolver', () => {
       ok: true,
       val: {
         session: { sessionId, userId, expires: 4_000_000_000_000 },
-        user: { id: userId, username: 'kosui' },
+        user: { id: userId, username: 'kosui', role: 'member' },
         actor: {
           id: actorId,
           uri: 'https://blog.test/users/kosui',

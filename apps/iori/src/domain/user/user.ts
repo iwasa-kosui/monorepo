@@ -1,4 +1,3 @@
-import { Result } from '@iwasa-kosui/result';
 import z from 'zod/v4';
 
 import { type InferSchema, Schema } from '../../helper/schema.ts';
@@ -7,43 +6,34 @@ import { Agg } from '../aggregate/index.ts';
 import { createUser } from './createUser.ts';
 import { UserId } from './userId.ts';
 import { Username } from './username.ts';
+import { UserRole } from './userRole.ts';
 
 const schema = Schema.create(z.object({
   id: UserId.zodType,
   username: Username.zodType,
+  role: UserRole.zodType,
 }));
 
 export type User = InferSchema<typeof schema>;
 
-const checkIfUsernameAcceptable = (username: Username): Result<void, UnacceptableUsernameError> => {
-  if (username !== 'kosui') {
-    return Result.err(
-      UnacceptableUsernameError.create(username, 'Only "kosui" is acceptable as username for now.'),
-    );
-  }
-  return Result.ok(undefined);
-};
-
 export const User = {
   ...schema,
   createUser,
-  checkIfUsernameAcceptable,
 } as const;
 
-export type UnacceptableUsernameError = Readonly<{
-  type: 'UnacceptableUsernameError';
+export type RegistrationClosedError = Readonly<{
+  type: 'RegistrationClosedError';
   message: string;
   detail: {
     username: Username;
-    reason: string;
   };
 }>;
 
-export const UnacceptableUsernameError = {
-  create: (username: Username, reason: string): UnacceptableUsernameError => ({
-    type: 'UnacceptableUsernameError',
-    message: `The username "${username}" is unacceptable. Reason: ${reason}`,
-    detail: { username, reason },
+export const RegistrationClosedError = {
+  create: (username: Username): RegistrationClosedError => ({
+    type: 'RegistrationClosedError',
+    message: `The registration of "${username}" was rejected because the instance already has an admin.`,
+    detail: { username },
   }),
 } as const;
 
@@ -85,6 +75,8 @@ export const UserNotFoundError = {
 
 export type UserResolver = Agg.Resolver<UserId, User | undefined>;
 export type UserResolverByUsername = Agg.Resolver<Username, User | undefined>;
+export type AdminUsersResolver = Agg.Resolver<void, ReadonlyArray<User>>;
+export type AdminExistsResolver = Agg.Resolver<void, boolean>;
 export type UserWithLocalActor = Readonly<{
   user: User;
   actor: LocalActor | undefined;

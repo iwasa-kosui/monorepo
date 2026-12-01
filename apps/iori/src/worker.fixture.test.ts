@@ -46,7 +46,7 @@ type FixtureRows = {
   instanceActorKeys: Array<Pick<FixtureKey, 'keyId' | 'type' | 'privateKey' | 'publicKey'>>;
   keys: FixtureKey[];
   session: { sessionId: string; userId: string; expires: number };
-  user: { userId: string; username: string };
+  user: { userId: string; username: string; role: string };
 };
 
 /**
@@ -131,7 +131,7 @@ class FixtureD1 {
     }
     if (query.includes('from "users"')) {
       const { user } = this.rows;
-      return params[0] === user.username ? [[user.userId, user.username]] : [];
+      return params[0] === user.username ? [[user.userId, user.username, user.role]] : [];
     }
     if (query.includes('from "actors"') && query.includes('"local_actors"')) {
       const { actor, user } = this.rows;
@@ -242,7 +242,7 @@ const makeSeed = async () => {
       },
     ],
     session: { sessionId, userId, expires: Date.now() + 60_000 },
-    user: { userId, username: 'fixture' },
+    user: { userId, username: 'fixture', role: 'member' },
   } satisfies FixtureRows;
 };
 

@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import type { XFeedEntry } from '../../domain/feedEntry/xFeedEntry.ts';
 import { Scope } from '../../domain/oauth/scope.ts';
 import type { GetXFeedEntriesUseCase } from '../../useCase/getXFeedEntries.ts';
-import type { IsDigestOwner } from '../../useCase/isDigestOwner.ts';
+import type { IsInstanceAdmin } from '../../useCase/isInstanceAdmin.ts';
 import type { RefreshXPostsUseCase } from '../../useCase/refreshXPosts.ts';
 import { toIsoString } from '../mastodon/time.ts';
 import { handleInternalError } from './helper/mastodonErrors.ts';
@@ -15,7 +15,7 @@ export type WorkerIoriXPostsRouterDeps = Readonly<{
   authn: MastodonAuthn;
   getXFeedEntriesUseCase: GetXFeedEntriesUseCase;
   refreshXPostsUseCase: RefreshXPostsUseCase | undefined;
-  isDigestOwner: IsDigestOwner;
+  isInstanceAdmin: IsInstanceAdmin;
 }>;
 
 export type IoriXPostBody = Readonly<{
@@ -46,7 +46,7 @@ export const createWorkerIoriXPostsRouter = ({
   authn,
   getXFeedEntriesUseCase,
   refreshXPostsUseCase,
-  isDigestOwner,
+  isInstanceAdmin,
 }: WorkerIoriXPostsRouterDeps): Hono<MastodonAuthEnv> =>
   new Hono<MastodonAuthEnv>()
     .onError(handleInternalError)
@@ -56,7 +56,7 @@ export const createWorkerIoriXPostsRouter = ({
       c.res.headers.set('X-Robots-Tag', 'noindex');
     })
     .get('/iori/v1/x-posts', authn.requireUser(readStatuses), async (c) => {
-      if (!(await isDigestOwner(getMastodonPrincipal(c)?.userId ?? undefined))) return c.json(forbidden, 403);
+      if (!(await isInstanceAdmin(getMastodonPrincipal(c)?.userId ?? undefined))) return c.json(forbidden, 403);
       const entries = await getXFeedEntriesUseCase.run({ limit: parseLimit(c.req.query('limit'), xPostsLimits) });
       return c.json(
         {
@@ -66,7 +66,7 @@ export const createWorkerIoriXPostsRouter = ({
       );
     })
     .post('/iori/v1/x-posts/refresh', requireSameOriginForCookie, authn.requireUser(writeAccounts), async (c) => {
-      if (!(await isDigestOwner(getMastodonPrincipal(c)?.userId ?? undefined))) return c.json(forbidden, 403);
+      if (!(await isInstanceAdmin(getMastodonPrincipal(c)?.userId ?? undefined))) return c.json(forbidden, 403);
       if (refreshXPostsUseCase === undefined) return c.json({ error: 'X fetch is disabled' }, 409);
       const refreshed = await refreshXPostsUseCase.run();
       if (!refreshed.ok) {

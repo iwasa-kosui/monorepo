@@ -334,7 +334,7 @@ export default {
             subscribeRelayUseCase: runtime.mutesRelays.subscribeRelayUseCase,
             subscribePushUseCase: runtime.core.subscribePushUseCase,
             allRelaysResolver: runtime.mutesRelays.allRelaysResolver,
-            isDigestOwner: runtime.mutesRelays.isDigestOwner,
+            isInstanceAdmin: runtime.mutesRelays.isInstanceAdmin,
             authn,
             createContext,
           }),
@@ -361,7 +361,7 @@ export default {
         if (
           (pathname === '/x' || /^\/messages(?:\/|$)/.test(pathname))
           && identity.isLoggedIn
-          && !(await runtime.digest.isDigestOwner(identity.userId))
+          && !(await runtime.digest.isInstanceAdmin(identity.userId))
         ) return undefined;
         return createWorkerPageFallback(pageRequest, identity);
       },

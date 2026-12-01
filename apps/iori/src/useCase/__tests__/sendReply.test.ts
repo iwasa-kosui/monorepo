@@ -32,7 +32,7 @@ const createContext = () =>
 
 describe('SendReplyUseCase の Bluesky への投稿の予約', () => {
   const setup = () => {
-    const user: User = { id: crypto.randomUUID() as User['id'], username: 'kosui' as Username };
+    const user: User = { id: crypto.randomUUID() as User['id'], username: 'kosui' as Username, role: 'member' };
     const session: Session = {
       sessionId: crypto.randomUUID() as Session['sessionId'],
       userId: user.id,
@@ -139,7 +139,7 @@ describe('SendReplyUseCase のメンション', () => {
     `<span class="h-card"><a href="${href}" class="u-url mention">@<span>${acct}</span></a></span>`;
 
   const setup = () => {
-    const user: User = { id: crypto.randomUUID() as User['id'], username: 'kosui' as Username };
+    const user: User = { id: crypto.randomUUID() as User['id'], username: 'kosui' as Username, role: 'member' };
     const session: Session = {
       sessionId: crypto.randomUUID() as Session['sessionId'],
       userId: user.id,
@@ -494,8 +494,8 @@ describe('SendReplyUseCase の返信通知', () => {
     `<span class="h-card"><a href="${alice.id}" class="u-url mention">@<span>alice@remote.example</span></a></span>`;
 
   const setup = () => {
-    const user: User = { id: crypto.randomUUID() as User['id'], username: 'kosui' as Username };
-    const owner: User = { id: crypto.randomUUID() as User['id'], username: 'owner' as Username };
+    const user: User = { id: crypto.randomUUID() as User['id'], username: 'kosui' as Username, role: 'member' };
+    const owner: User = { id: crypto.randomUUID() as User['id'], username: 'owner' as Username, role: 'member' };
     const session: Session = {
       sessionId: crypto.randomUUID() as Session['sessionId'],
       userId: user.id,
@@ -585,7 +585,7 @@ describe('SendReplyUseCase の親がリモートの返信の宛先の解決', ()
   const aliceInbox = 'https://remote.example/users/alice/inbox';
 
   const setup = () => {
-    const user: User = { id: crypto.randomUUID() as User['id'], username: 'kosui' as Username };
+    const user: User = { id: crypto.randomUUID() as User['id'], username: 'kosui' as Username, role: 'member' };
     const session: Session = {
       sessionId: crypto.randomUUID() as Session['sessionId'],
       userId: user.id,
@@ -726,7 +726,7 @@ describe('SendReplyUseCase の元の投稿の公開範囲', () => {
   const publicUri = 'https://www.w3.org/ns/activitystreams#Public';
 
   const setup = (parentType: 'local' | 'remote', parentVisibility: Visibility | null) => {
-    const user: User = { id: crypto.randomUUID() as User['id'], username: 'kosui' as Username };
+    const user: User = { id: crypto.randomUUID() as User['id'], username: 'kosui' as Username, role: 'member' };
     const session: Session = {
       sessionId: crypto.randomUUID() as Session['sessionId'],
       userId: user.id,

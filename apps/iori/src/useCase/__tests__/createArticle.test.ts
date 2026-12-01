@@ -17,7 +17,7 @@ import {
 } from './helper/mockAdaptors.ts';
 
 const setup = (visibility: LocalPost['visibility']) => {
-  const user: User = { id: crypto.randomUUID() as User['id'], username: 'kosui' as Username };
+  const user: User = { id: crypto.randomUUID() as User['id'], username: 'kosui' as Username, role: 'member' };
   const session: Session = {
     sessionId: crypto.randomUUID() as Session['sessionId'],
     userId: user.id,

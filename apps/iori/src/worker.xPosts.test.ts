@@ -30,7 +30,7 @@ const setup = ({ withOwner = true } = {}) => {
   fixtures.push(fixture);
   const { sqlite } = fixture;
   if (withOwner) {
-    sqlite.prepare('INSERT INTO users(userId,username) VALUES (?,?)').run(userId, 'kosui');
+    sqlite.prepare('INSERT INTO users(userId,username,role) VALUES (?,?,?)').run(userId, 'kosui', 'admin');
     sqlite.prepare('INSERT INTO sessions(sessionId,userId,expires) VALUES (?,?,?)').run(
       sessionId,
       userId,

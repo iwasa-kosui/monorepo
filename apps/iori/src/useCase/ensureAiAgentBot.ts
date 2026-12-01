@@ -36,7 +36,7 @@ type Deps = Readonly<{
  * AI エージェントの bot のユーザーとローカルアクターを用意する。
  * - まだ無ければ作る。パスワードは設定しないので、誰もログインできない
  * - 表示名・自己紹介・アイコンが定めたものと違えば直し、フォロワーに Update を配送する
- * 利用者の新規登録（signUp）とは別の経路なので、ユーザー名の許可の確認は通さない。
+ * 利用者の新規登録（signUp）とは別の経路なので、登録の締め切りの確認は通さない。
  */
 const create = (deps: Deps): EnsureAiAgentBotUseCase => {
   const username = Username.orThrow(AiAgentBot.username);
@@ -45,7 +45,7 @@ const create = (deps: Deps): EnsureAiAgentBotUseCase => {
     const existing = await deps.userResolverByUsername.resolve(username);
     if (existing.val !== undefined) return RA.ok({ user: existing.val, created: false });
     const now = deps.now();
-    const userCreated = User.createUser(now)({ username });
+    const userCreated = User.createUser(now)({ username, role: 'member' });
     await deps.userCreatedStore.store(userCreated);
     const user = userCreated.aggregateState;
     await deps.localActorCreatedStore.store(LocalActor.createLocalActor(user, ctx, now));

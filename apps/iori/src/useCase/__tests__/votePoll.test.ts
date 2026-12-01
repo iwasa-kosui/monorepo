@@ -41,7 +41,7 @@ const setup = (
     postType?: 'remote' | 'local' | 'none';
   }> = {},
 ) => {
-  const user: User = { id: crypto.randomUUID() as User['id'], username: 'kosui' as Username };
+  const user: User = { id: crypto.randomUUID() as User['id'], username: 'kosui' as Username, role: 'member' };
   const actor: LocalActor = {
     id: crypto.randomUUID() as LocalActor['id'],
     userId: user.id,

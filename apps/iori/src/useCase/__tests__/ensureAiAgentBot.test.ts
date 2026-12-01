@@ -30,6 +30,7 @@ const AVATAR_URL = `${ORIGIN}${AiAgentBot.images.avatarPath}`;
 const botUser: User = {
   id: UserId.orThrow('0192f6a0-0000-7000-8000-0000000000b1'),
   username: Username.orThrow(AiAgentBot.username),
+  role: 'member',
 };
 
 const botActor = (overrides: Partial<LocalActor> = {}): LocalActor => ({

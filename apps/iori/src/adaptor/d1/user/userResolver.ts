@@ -4,6 +4,7 @@ import { eq } from 'drizzle-orm';
 import type { User, UserResolver } from '../../../domain/user/user.ts';
 import { UserId } from '../../../domain/user/userId.ts';
 import { Username } from '../../../domain/user/username.ts';
+import { UserRole } from '../../../domain/user/userRole.ts';
 import type { IoriD1Db } from '../client.ts';
 import { fromD1 } from '../query.ts';
 import { usersTable } from '../schema.ts';
@@ -11,6 +12,7 @@ import { usersTable } from '../schema.ts';
 export const toUser = (row: typeof usersTable.$inferSelect): User => ({
   id: UserId.parseOrThrow(row.userId),
   username: Username.parseOrThrow(row.username),
+  role: UserRole.parseOrThrow(row.role),
 });
 
 export const createD1UserResolver = (db: IoriD1Db): UserResolver => ({
