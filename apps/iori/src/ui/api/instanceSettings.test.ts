@@ -36,7 +36,14 @@ describe('saveInstanceSettings', () => {
     vi.unstubAllGlobals();
   });
 
-  const settings = { siteName: 'My Site', siteDescription: '', aboutText: '', timeZone: 'UTC', locale: 'ja' } as const;
+  const settings = {
+    siteName: 'My Site',
+    siteDescription: '',
+    aboutText: '',
+    timeZone: 'UTC',
+    locale: 'ja',
+    botPersona: '',
+  } as const;
 
   it.each([
     [400, '入力内容が正しくありません'],

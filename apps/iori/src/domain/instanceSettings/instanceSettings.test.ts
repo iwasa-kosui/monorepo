@@ -9,6 +9,7 @@ const valid = {
   aboutText: 'About this site',
   timeZone: 'Asia/Tokyo',
   locale: 'ja',
+  botPersona: '物の見方について:\n- うのみにしない。',
 } as const;
 
 describe('InstanceSettings の検証', () => {
@@ -24,6 +25,7 @@ describe('InstanceSettings の検証', () => {
     ['101 文字のサイト名', { siteName: 'a'.repeat(101) }],
     ['501 文字の説明', { siteDescription: 'a'.repeat(501) }],
     ['10001 文字の About 本文', { aboutText: 'a'.repeat(10001) }],
+    ['10001 文字の bot の人格文', { botPersona: 'a'.repeat(10001) }],
     ['IANA の名前ではないタイムゾーン', { timeZone: 'Tokyo/Nowhere' }],
     ['空のタイムゾーン', { timeZone: '' }],
     ['未対応の言語', { locale: 'en' }],
@@ -37,6 +39,8 @@ describe('InstanceSettings の検証', () => {
     ['500 文字の説明', { siteDescription: 'a'.repeat(500) }],
     ['空の About 本文', { aboutText: '' }],
     ['10000 文字の About 本文', { aboutText: 'a'.repeat(10000) }],
+    ['空の bot の人格文', { botPersona: '' }],
+    ['10000 文字の bot の人格文', { botPersona: 'a'.repeat(10000) }],
     ['UTC', { timeZone: 'UTC' }],
   ])('%s を受け付ける', (_name, overrides) => {
     expect(InstanceSettings.parse({ ...valid, ...overrides }).ok).toBe(true);
@@ -44,13 +48,14 @@ describe('InstanceSettings の検証', () => {
 });
 
 describe('InstanceSettings.createDefault', () => {
-  it('サイト名を ORIGIN のホスト名にし、説明と About 本文を空にし、言語を ja にする', () => {
+  it('サイト名を ORIGIN のホスト名にし、説明と About 本文と bot の人格文を空にし、言語を ja にする', () => {
     expect(InstanceSettings.createDefault('https://iori.example.com:8443/path', undefined)).toEqual({
       siteName: 'iori.example.com',
       siteDescription: '',
       aboutText: '',
       timeZone: 'UTC',
       locale: 'ja',
+      botPersona: '',
     });
   });
 

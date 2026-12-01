@@ -10,6 +10,7 @@ const settingsOf = (overrides: Partial<InstanceSettings> = {}): InstanceSettings
   aboutText: '',
   timeZone: 'UTC',
   locale: 'ja',
+  botPersona: '',
   ...overrides,
 });
 

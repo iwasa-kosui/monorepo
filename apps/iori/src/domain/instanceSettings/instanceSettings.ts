@@ -48,6 +48,8 @@ const zodType = z
     aboutText: z.string().max(10000),
     timeZone: timeZoneZodType,
     locale: localeZodType,
+    /** AI エージェントの bot の人格文（物の見方や文体）。空なら、コードにある中立の文面を使う */
+    botPersona: z.string().max(10000),
   })
   .describe('InstanceSettings');
 const schema = Schema.create<z.output<typeof zodType>, z.input<typeof zodType>>(zodType);
@@ -86,12 +88,20 @@ const createDefault = (
     aboutText: '',
     timeZone: InstanceTimeZone.resolveDefault(defaultTimeZone),
     locale: InstanceLocale.fallback,
+    botPersona: '',
   });
 
 const save = (input: InstanceSettings, now: Instant): InstanceSettingsSaved => {
   const settings = schema.orThrow(input);
   return InstanceSettingsEvent.create(aggregateId, settings, 'instanceSettings.saved', settings, now);
 };
+
+/**
+ * 誰にでも見せてよい設定。bot の人格文は、画面や API の表示に使う値ではなく bot への指示なので、管理者以外には見せない。
+ */
+export type PublicInstanceSettings = Omit<InstanceSettings, 'botPersona'>;
+
+const toPublic = ({ botPersona: _botPersona, ...settings }: InstanceSettings): PublicInstanceSettings => settings;
 
 export type InstanceSettingsSavedStore = Agg.Store<InstanceSettingsSaved>;
 export type InstanceSettingsResolver = Agg.Resolver<void, InstanceSettings | undefined>;
@@ -100,4 +110,5 @@ export const InstanceSettings = {
   ...schema,
   createDefault,
   save,
+  toPublic,
 } as const;

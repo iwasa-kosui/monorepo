@@ -4,6 +4,7 @@ export type InstanceSettingsBody = Readonly<{
   aboutText: string;
   timeZone: string;
   locale: 'ja';
+  botPersona: string;
 }>;
 
 export type SaveInstanceSettingsOutcome =

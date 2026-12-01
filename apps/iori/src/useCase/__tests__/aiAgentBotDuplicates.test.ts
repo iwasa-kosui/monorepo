@@ -16,6 +16,7 @@ import { createInMemoryMemories } from '../aiAgent/__tests__/inMemoryMemories.ts
 import type { AgentPostView, AiAgentBotCapabilities } from '../aiAgent/agentTools.ts';
 import { PostAiAgentMusingUseCase } from '../postAiAgentMusing.ts';
 import { type AiAgentBotReply, RespondToAiAgentMentionsUseCase } from '../respondToAiAgentMentions.ts';
+import { getInstanceSettingsWith } from './helper/instanceSettingsStub.ts';
 
 const botActorId = ActorId.orThrow('0192f6a0-0000-7000-8000-0000000000b0');
 const botUserId = UserId.orThrow('0192f6a0-0000-7000-8000-0000000000b1');
@@ -67,6 +68,8 @@ describe('PostAiAgentMusingUseCase', () => {
     const chatModel = publishing('create_post', previous.text);
     const result = await PostAiAgentMusingUseCase.create({
       ...createInMemoryMemories(() => now).deps,
+      getInstanceSettingsUseCase: getInstanceSettingsWith(),
+      origin: 'https://iori.test',
       chatModel,
       now: () => now,
     }).run({
@@ -84,6 +87,8 @@ describe('PostAiAgentMusingUseCase', () => {
     const chatModel = publishing('create_post', text);
     const result = await PostAiAgentMusingUseCase.create({
       ...createInMemoryMemories(() => now).deps,
+      getInstanceSettingsUseCase: getInstanceSettingsWith(),
+      origin: 'https://iori.test',
       chatModel,
       now: () => now,
     }).run({
@@ -123,6 +128,8 @@ describe('RespondToAiAgentMentionsUseCase', () => {
       repliedCountResolverSince: { resolve: async () => RA.ok(0) },
       actorResolverById: { resolve: async () => RA.ok(undefined) },
       isInstanceAdmin: async () => false,
+      getInstanceSettingsUseCase: getInstanceSettingsWith(),
+      origin: 'https://iori.test',
       chatModel: publishing('reply', 'こんにちは！'),
       ...createInMemoryFollowups(() => now).deps,
       ...createInMemoryMemories(() => now).deps,
