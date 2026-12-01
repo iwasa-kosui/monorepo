@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 
 import type { AccountStatsResolverByActorId } from '../../domain/actor/accountStats.ts';
 import type { ActorResolverByUserId } from '../../domain/actor/actor.ts';
+import type { InstanceStatsResolver } from '../../domain/instance/instanceStats.ts';
 import { Scope } from '../../domain/oauth/scope.ts';
 import type { User, UserResolver, UserResolverByUsername } from '../../domain/user/user.ts';
 import type { UserId } from '../../domain/user/userId.ts';
@@ -24,6 +25,7 @@ export type WorkerMastodonCoreRouterDeps = Readonly<{
   userResolverByUsername: UserResolverByUsername;
   actorResolverByUserId: ActorResolverByUserId;
   accountStatsResolver: AccountStatsResolverByActorId;
+  instanceStatsResolver: InstanceStatsResolver;
   updateProfileUseCase: UpdateProfileUseCase;
   createContext: (request: Request) => RequestContext<unknown>;
   instance: Readonly<{
@@ -74,6 +76,7 @@ export const createWorkerMastodonCoreRouter = ({
   userResolverByUsername,
   actorResolverByUserId,
   accountStatsResolver,
+  instanceStatsResolver,
   updateProfileUseCase,
   createContext,
   instance,
@@ -128,6 +131,7 @@ export const createWorkerMastodonCoreRouter = ({
     description: instance.description,
     ioriVersion: IORI_VERSION,
     contactAccount: await resolveContactAccount(requestUrl),
+    stats: (await instanceStatsResolver.resolve()).val,
     vapidPublicKey: instance.vapidPublicKey ?? null,
     translationEnabled: instance.translationEnabled ?? false,
   });

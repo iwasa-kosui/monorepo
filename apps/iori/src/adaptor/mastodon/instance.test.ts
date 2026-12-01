@@ -37,6 +37,13 @@ const props = {
   ioriVersion: '1.2.3',
   contactAccount,
   vapidPublicKey: 'BKey',
+  stats: {
+    userCount: 3,
+    activeUserCountMonth: 2,
+    activeUserCountHalfYear: 3,
+    localPostCount: 41,
+    domainCount: 17,
+  },
 };
 
 describe('buildInstanceV2', () => {
@@ -46,6 +53,10 @@ describe('buildInstanceV2', () => {
     expect(InstanceV2Schema.safeParse(instance).success).toBe(true);
     expect(instance.version).toBe('4.3.0 (compatible; iori 1.2.3)');
     expect(instance.configuration.urls).not.toHaveProperty('streaming');
+  });
+
+  it('usage.users.active_month に直近30日の利用者数を入れる', () => {
+    expect(buildInstanceV2(props).usage).toEqual({ users: { active_month: 2 } });
   });
 
   it('omits configuration.vapid when there is no key', () => {
@@ -62,6 +73,10 @@ describe('buildInstanceV1', () => {
 
     expect(InstanceV1Schema.safeParse(instance).success).toBe(true);
     expect(instance.version).toBe('4.3.0 (compatible; iori 1.2.3)');
+  });
+
+  it('stats に利用者数、ローカル投稿数、連合先のドメイン数を入れる', () => {
+    expect(buildInstanceV1(props).stats).toEqual({ user_count: 3, status_count: 41, domain_count: 17 });
   });
 
   it('omits configuration.vapid when there is no key', () => {

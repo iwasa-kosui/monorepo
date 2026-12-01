@@ -39,6 +39,7 @@ import { createD1FederatedTimelineItemCreatedStore } from './adaptor/d1/federate
 import { createD1FederatedTimelineItemResolverByPostId } from './adaptor/d1/federatedTimeline/federatedTimelineItemResolverByPostId.ts';
 import { createD1PostImageCreatedStore } from './adaptor/d1/image/postImageCreatedStore.ts';
 import { createD1PostImagesResolverByPostId } from './adaptor/d1/image/postImagesResolver.ts';
+import { createD1InstanceStatsResolver } from './adaptor/d1/instance/instanceStatsResolver.ts';
 import { createD1InstanceActorKeyPairsResolver } from './adaptor/d1/key/instanceActorKeyPairsResolver.ts';
 import { createD1KeyGeneratedStore } from './adaptor/d1/key/keyGeneratedStore.ts';
 import { createD1KeysResolverByUserId } from './adaptor/d1/key/keysResolverByUserId.ts';
@@ -62,8 +63,11 @@ import { createOutboxDispatcher } from './adaptor/fedify/outboxDispatcherFactory
 import { createOnRequestFinished } from './adaptor/fedify/relayForwardedCreate/onRequestFinished.ts';
 import { defineRefetchRelayForwardedNoteTask } from './adaptor/fedify/relayForwardedCreate/refetchRelayForwardedNote.ts';
 import { SharedKeyDispatcher } from './adaptor/fedify/sharedKeyDispatcher.ts';
+import { createCachedInstanceStatsResolver } from './adaptor/instance/cachedInstanceStatsResolver.ts';
+import { createKvInstanceStatsSnapshotStore } from './adaptor/instance/kvInstanceStatsSnapshotStore.ts';
 import { IORI_VERSION } from './adaptor/mastodon/ioriVersion.ts';
 import { buildNodeInfo } from './adaptor/mastodon/nodeinfo.ts';
+import { Instant } from './domain/instant/instant.ts';
 import { createContextLoaderFactory } from './federationContext.ts';
 import type { IoriWorkerEnv } from './workerEnv.ts';
 
@@ -218,7 +222,16 @@ export const createCloudflareFederationRuntime = async (
     instanceActorKeyPairsResolver: createD1InstanceActorKeyPairsResolver(db),
   });
 
-  federationBuilder.setNodeInfoDispatcher('/nodeinfo/2.1', () => buildNodeInfo(IORI_VERSION));
+  const instanceStatsResolver = createCachedInstanceStatsResolver(
+    createD1InstanceStatsResolver(db),
+    createKvInstanceStatsSnapshotStore(env.FEDIFY_KV),
+    Instant.now,
+    waitUntil,
+  );
+  federationBuilder.setNodeInfoDispatcher(
+    '/nodeinfo/2.1',
+    async () => buildNodeInfo(IORI_VERSION, (await instanceStatsResolver.resolve()).val),
+  );
   federationBuilder.setObjectDispatcher(Note, '/users/{identifier}/posts/{id}', objectDispatcher.ofNote);
   federationBuilder.setObjectDispatcher(Article, '/users/{identifier}/articles/{id}', objectDispatcher.ofArticle);
   const inboxListener = createCloudflareInboxListener(db, {

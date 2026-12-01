@@ -74,6 +74,7 @@ import { createD1FollowResolver } from '../adaptor/d1/follow/followResolver.ts';
 import { createD1UndoFollowingProcessedStore } from '../adaptor/d1/follow/undoFollowingProcessedStore.ts';
 import { createD1PostImageCreatedStore } from '../adaptor/d1/image/postImageCreatedStore.ts';
 import { createD1PostImagesResolverByPostId } from '../adaptor/d1/image/postImagesResolver.ts';
+import { createD1InstanceStatsResolver } from '../adaptor/d1/instance/instanceStatsResolver.ts';
 import { createD1LikedPostIdsResolverByActorIdWithPagination } from '../adaptor/d1/like/likedPostIdsResolverByActorIdWithPagination.ts';
 import { createD1LikeResolver } from '../adaptor/d1/like/likeResolver.ts';
 import { createD1LocalLikeCreatedStore } from '../adaptor/d1/like/localLikeCreatedStore.ts';
@@ -181,6 +182,8 @@ import { isBlockedUri } from '../adaptor/fedify/blockedInboxDomain.ts';
 import { createCloudflareRemoteActorLookup } from '../adaptor/fedify/cloudflareRemoteActorLookup.ts';
 import { createLookupUrlResolver } from '../adaptor/fedify/lookupUrlResolver.ts';
 import { createRemotePostInteractionsFetcher } from '../adaptor/fediverseApi/remotePostInteractionsFetcher.ts';
+import { createCachedInstanceStatsResolver } from '../adaptor/instance/cachedInstanceStatsResolver.ts';
+import { createKvInstanceStatsSnapshotStore } from '../adaptor/instance/kvInstanceStatsSnapshotStore.ts';
 import { createStatusAssembler } from '../adaptor/mastodon/statusAssembler.ts';
 import { createOgpFetcher } from '../adaptor/ogp/ogpFetcher.ts';
 import { createR2OgImageStore } from '../adaptor/r2/ogImageStore.ts';
@@ -537,6 +540,12 @@ export const createWorkerRuntimePorts = async (
       actorResolverByUserId,
       actorResolverById: createD1ActorResolverById(db),
       accountStatsResolver: createD1AccountStatsResolverByActorId(db),
+      instanceStatsResolver: createCachedInstanceStatsResolver(
+        createD1InstanceStatsResolver(db),
+        createKvInstanceStatsSnapshotStore(env.FEDIFY_KV),
+        Instant.now,
+        waitUntil,
+      ),
       actorsResolverByFollowerId: createD1ActorsResolverByFollowerId(db),
       mutedActorIdsResolverByUserId,
       timelineItemsResolverByActorIds: createD1TimelineItemsResolverByActorIds(db),
