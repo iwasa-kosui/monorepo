@@ -74,6 +74,7 @@ import { createD1FollowResolver } from '../adaptor/d1/follow/followResolver.ts';
 import { createD1UndoFollowingProcessedStore } from '../adaptor/d1/follow/undoFollowingProcessedStore.ts';
 import { createD1PostImageCreatedStore } from '../adaptor/d1/image/postImageCreatedStore.ts';
 import { createD1PostImagesResolverByPostId } from '../adaptor/d1/image/postImagesResolver.ts';
+import { createD1InstanceStatsResolver } from '../adaptor/d1/instance/instanceStatsResolver.ts';
 import { createD1LikedPostIdsResolverByActorIdWithPagination } from '../adaptor/d1/like/likedPostIdsResolverByActorIdWithPagination.ts';
 import { createD1LikeResolver } from '../adaptor/d1/like/likeResolver.ts';
 import { createD1LocalLikeCreatedStore } from '../adaptor/d1/like/localLikeCreatedStore.ts';
@@ -170,6 +171,7 @@ import { createD1TimelineItemDeletedStore } from '../adaptor/d1/timeline/timelin
 import { createD1TimelineItemResolverByRepostId } from '../adaptor/d1/timeline/timelineItemResolverByRepostId.ts';
 import { createD1TimelineItemsResolverByActorIds } from '../adaptor/d1/timeline/timelineItemsResolverByActorIds.ts';
 import { createD1TimelineSearchCandidatesResolver } from '../adaptor/d1/timelineSearch/timelineSearchCandidatesResolver.ts';
+import { createD1AdminExistsResolver } from '../adaptor/d1/user/adminUsersResolver.ts';
 import { createD1UserCreatedStore } from '../adaptor/d1/user/userCreatedStore.ts';
 import { createD1UserResolver } from '../adaptor/d1/user/userResolver.ts';
 import { createD1UserResolverByUsername } from '../adaptor/d1/user/userResolverByUsername.ts';
@@ -181,6 +183,8 @@ import { isBlockedUri } from '../adaptor/fedify/blockedInboxDomain.ts';
 import { createCloudflareRemoteActorLookup } from '../adaptor/fedify/cloudflareRemoteActorLookup.ts';
 import { createLookupUrlResolver } from '../adaptor/fedify/lookupUrlResolver.ts';
 import { createRemotePostInteractionsFetcher } from '../adaptor/fediverseApi/remotePostInteractionsFetcher.ts';
+import { createCachedInstanceStatsResolver } from '../adaptor/instance/cachedInstanceStatsResolver.ts';
+import { createKvInstanceStatsSnapshotStore } from '../adaptor/instance/kvInstanceStatsSnapshotStore.ts';
 import { createStatusAssembler } from '../adaptor/mastodon/statusAssembler.ts';
 import { createOgpFetcher } from '../adaptor/ogp/ogpFetcher.ts';
 import { createR2OgImageStore } from '../adaptor/r2/ogImageStore.ts';
@@ -234,7 +238,7 @@ import { GetPostInteractionsUseCase } from '../useCase/getPostInteractions.ts';
 import { createGetTimelineUseCase } from '../useCase/getTimeline.ts';
 import { GetXFeedEntriesUseCase } from '../useCase/getXFeedEntries.ts';
 import { notifyMentions } from '../useCase/helper/notifyMentions.ts';
-import { IsDigestOwner } from '../useCase/isDigestOwner.ts';
+import { IsInstanceAdmin } from '../useCase/isInstanceAdmin.ts';
 import { IssueAuthorizationCodeUseCase } from '../useCase/issueAuthorizationCode.ts';
 import { ListPasskeysUseCase } from '../useCase/listPasskeys.ts';
 import { ListRemoteActorFollowsUseCase } from '../useCase/listRemoteActorFollows.ts';
@@ -338,7 +342,7 @@ export const createWorkerRuntimePorts = async (
   const timelineItemCreatedStore = createD1TimelineItemCreatedStore(db);
   const articleResolver = createD1ArticleResolver(db);
   const articleBodyResolver = createD1ArticleBodyResolver(db);
-  const isDigestOwner = IsDigestOwner.create({ userResolverByUsername: createD1UserResolverByUsername(db) });
+  const isInstanceAdmin = IsInstanceAdmin.create({ userResolver });
   const articleBodyWrittenStore = createD1ArticleBodyWrittenStore(db);
   const likeResolver = createD1LikeResolver(db);
   const bookmarkResolver = createD1BookmarkResolver(db);
@@ -537,6 +541,12 @@ export const createWorkerRuntimePorts = async (
       actorResolverByUserId,
       actorResolverById: createD1ActorResolverById(db),
       accountStatsResolver: createD1AccountStatsResolverByActorId(db),
+      instanceStatsResolver: createCachedInstanceStatsResolver(
+        createD1InstanceStatsResolver(db),
+        createKvInstanceStatsSnapshotStore(env.FEDIFY_KV),
+        Instant.now,
+        waitUntil,
+      ),
       actorsResolverByFollowerId: createD1ActorsResolverByFollowerId(db),
       mutedActorIdsResolverByUserId,
       timelineItemsResolverByActorIds: createD1TimelineItemsResolverByActorIds(db),
@@ -697,7 +707,7 @@ export const createWorkerRuntimePorts = async (
         feedSourceEnabledChangedStore: createD1FeedSourceEnabledChangedStore(db),
         now: Instant.now,
       }),
-      isDigestOwner,
+      isInstanceAdmin,
       getXFeedEntriesUseCase: GetXFeedEntriesUseCase.create({
         xFeedEntriesResolver: createD1XFeedEntriesResolver(db),
         now: Instant.now,
@@ -746,7 +756,7 @@ export const createWorkerRuntimePorts = async (
       directMessagePostsResolver: createD1DirectMessagePostsResolver(db),
       directMessageActorsResolverByUris: createD1DirectMessageActorsResolverByUris(db),
       directMessageNotificationsReadMarker: createD1DirectMessageNotificationsReadMarker(db),
-      isDigestOwner,
+      isInstanceAdmin,
     },
     timeline: {
       getTimelineUseCase: createGetTimelineUseCase({
@@ -994,10 +1004,11 @@ export const createWorkerRuntimePorts = async (
         relaySubscriptionRequestedStore: createD1RelaySubscriptionRequestedStore(db),
       }),
       allRelaysResolver: createD1AllRelaysResolver(db),
-      isDigestOwner,
+      isInstanceAdmin,
     },
     core: {
       signUpUseCase: createSignUpUseCase({
+        adminExistsResolver: createD1AdminExistsResolver(db),
         userResolverByUsername: createD1UserResolverByUsername(db),
         userCreatedStore: createD1UserCreatedStore(db),
         localActorCreatedStore: createD1LocalActorCreatedStore(db),

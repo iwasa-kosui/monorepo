@@ -21,7 +21,7 @@ import {
 } from '../adaptor/d1/blueskyCrosspost/blueskySessionStore.ts';
 import type { IoriD1Db } from '../adaptor/d1/client.ts';
 import { runBatchChanges } from '../adaptor/d1/runBatch.ts';
-import { createD1UserResolverByUsername } from '../adaptor/d1/user/userResolverByUsername.ts';
+import { createD1AdminUsersResolver } from '../adaptor/d1/user/adminUsersResolver.ts';
 import { createD1UserPasswordResolver } from '../adaptor/d1/userPassword/userPasswordResolver.ts';
 import { BlueskyAccountSwitchInProgress } from '../domain/blueskyAccountSwitch/blueskyAccountSwitch.ts';
 import {
@@ -32,9 +32,7 @@ import {
 import { Instant } from '../domain/instant/instant.ts';
 import type { Argon2idDerive } from '../domain/password/argon2idDerive.ts';
 import type { UserId } from '../domain/user/userId.ts';
-import { Username } from '../domain/user/username.ts';
 import type { BlueskyCredentials } from '../ports/blueskyClient.ts';
-import { DAILY_DIGEST_USERNAME } from '../scheduled/digestTasks.ts';
 import { DeleteBlueskyCredentialUseCase } from '../useCase/deleteBlueskyCredential.ts';
 import { GetBlueskyAccountSwitchUseCase } from '../useCase/getBlueskyAccountSwitch.ts';
 import { GetBlueskyCredentialUseCase } from '../useCase/getBlueskyCredential.ts';
@@ -81,7 +79,7 @@ const createCipherFor = (credentialKey: string | undefined) =>
 
 /**
  * 1 人のユーザーの Bluesky のアカウントを動かすための設定。
- * 環境変数の資格情報（BLUESKY_IDENTIFIER）は、ユーザーごとの設定ができる前からあるオーナーのものなので、オーナーにだけ渡す
+ * 環境変数の資格情報（BLUESKY_IDENTIFIER）は、ユーザーごとの設定ができる前からある管理者のものなので、userId の昇順で先頭の管理者にだけ渡す
  */
 export type BlueskyAccountConfig = Readonly<{
   userId: UserId;
@@ -90,8 +88,8 @@ export type BlueskyAccountConfig = Readonly<{
 }>;
 
 const resolveOwnerUserId = async (db: IoriD1Db): Promise<UserId | undefined> => {
-  const owner = await createD1UserResolverByUsername(db).resolve(Username.parseOrThrow(DAILY_DIGEST_USERNAME));
-  return owner.ok ? owner.val?.id : undefined;
+  const admins = await createD1AdminUsersResolver(db).resolve();
+  return admins.ok ? admins.val[0]?.id : undefined;
 };
 
 export type BlueskyAccounts = Readonly<{

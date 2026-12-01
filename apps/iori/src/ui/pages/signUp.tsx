@@ -4,7 +4,7 @@ const FALLBACK_ERROR_MESSAGE = '処理に失敗しました。もう一度お試
 
 const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   invalid_input: '入力内容が正しくありません。ユーザー名とパスワード（16文字以上）を確認してください',
-  username_unacceptable: 'このユーザー名は使用できません',
+  registration_closed: 'このインスタンスは新しいアカウントの登録を受け付けていません',
   username_taken: 'このユーザー名はすでに使われています',
   failed: FALLBACK_ERROR_MESSAGE,
 };

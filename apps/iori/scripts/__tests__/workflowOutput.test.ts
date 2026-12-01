@@ -1,5 +1,6 @@
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+
 import { assertWorkflowOutput } from '../assert-workflow-output.mjs';
 
 describe('assertWorkflowOutput', () => {

@@ -126,7 +126,7 @@ import type {
   TimelineItemWithPost,
 } from '../../../domain/timeline/timelineItem.ts';
 import type { UserCreatedStore } from '../../../domain/user/createUser.ts';
-import type { User, UserResolver, UserResolverByUsername } from '../../../domain/user/user.ts';
+import type { AdminExistsResolver, User, UserResolver, UserResolverByUsername } from '../../../domain/user/user.ts';
 import type { UserId } from '../../../domain/user/userId.ts';
 import type { Username } from '../../../domain/user/username.ts';
 
@@ -162,6 +162,12 @@ export const createMockUserResolver = (
 ): UserResolver & { setUser: (user: User) => void } => ({
   resolve: vi.fn((userId: UserId) => RAImpl.ok(users.get(userId))),
   setUser: (user: User) => users.set(user.id, user),
+});
+
+export const createMockAdminExistsResolver = (
+  adminExists = false,
+): AdminExistsResolver => ({
+  resolve: vi.fn(() => RAImpl.ok(adminExists)),
 });
 
 export const createMockUserCreatedStore = (): UserCreatedStore & InMemoryStore<unknown> => {

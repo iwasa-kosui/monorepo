@@ -1,11 +1,16 @@
 import { lstat, realpath, rm } from 'node:fs/promises';
 import { relative } from 'node:path';
 
+/**
+ * @param {string} candidate
+ * @param {string} parent
+ */
 const isWithin = (candidate, parent) => {
   const path = relative(parent, candidate);
   return path !== '' && !path.startsWith('..');
 };
 
+/** @param {{ directory: string | undefined, runnerTemp: string | undefined }} input */
 export const removePrivateWorkflowDirectory = async ({ directory, runnerTemp }) => {
   if (
     typeof directory !== 'string' || typeof runnerTemp !== 'string' || directory.length === 0 || runnerTemp.length === 0

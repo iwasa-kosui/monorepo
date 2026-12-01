@@ -21,7 +21,7 @@ describe('createWorkerAuthApiRouter', () => {
     const userResolverByUsername = createMockUserResolverByUsername();
     const userPasswordResolver = createMockUserPasswordResolver();
     const sessionStartedStore = createMockSessionStartedStore();
-    const user = { id: UserId.generate(), username };
+    const user = { id: UserId.generate(), username, role: 'member' as const };
     userResolverByUsername.setUser(user);
     userPasswordResolver.setPassword(user.id, await Password.hashPassword(nodeArgon2idDerive)(password));
     const app = createWorkerAuthApiRouter({

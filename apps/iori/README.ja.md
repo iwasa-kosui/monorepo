@@ -122,20 +122,19 @@ pnpm dev:worker
 # ローカルの D1 にマイグレーションを適用
 pnpm d1:migrate:local
 
-# テスト実行
-pnpm test
-
-# Lint & Format
-pnpm lint:fix
-pnpm format
-
-# 型チェック
-pnpm exec tsc --noEmit
-
-# 本番ビルド
+# result ワークスペースパッケージをビルド
 pnpm --filter result run build
+
+# Pull Request を出す前に実行するチェック
+pnpm typecheck
+pnpm lint
+pnpm format:check
+pnpm test:ci
+pnpm test:workerd
 pnpm build
 ```
+
+Lint とフォーマットのエラーは、`pnpm lint:fix` と `pnpm format` で直せます。
 
 ## アーキテクチャ
 
@@ -178,4 +177,6 @@ src/
 
 ## ライセンス
 
-MIT
+iori は [MIT License](LICENSE) で公開しています。
+
+脆弱性の報告は [SECURITY.md](SECURITY.md) を、貢献の方法は [CONTRIBUTING.md](CONTRIBUTING.md) を参照してください。

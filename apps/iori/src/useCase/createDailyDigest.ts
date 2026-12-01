@@ -51,7 +51,7 @@ import type { TextGenerator } from '../ports/textGenerator.ts';
 import { runWithConcurrency } from './collectFeedEntries.ts';
 import type { EnsureDefaultDigestTopicsUseCase } from './ensureDefaultDigestTopics.ts';
 import { fetchArticleBodyText } from './helper/fetchArticleBodyText.ts';
-import type { IsDigestOwner } from './isDigestOwner.ts';
+import type { IsInstanceAdmin } from './isInstanceAdmin.ts';
 import type { UseCase } from './useCase.ts';
 
 export const DIGEST_SUMMARY_MODEL = '@cf/deepseek-ai/deepseek-v4.1-flash-1017';
@@ -154,7 +154,7 @@ type Deps = Readonly<{
   hatenaTrendsResolverByFetchedSince: HatenaTrendsResolverByFetchedSince;
   timelineLinkTrendsResolverByUserId: TimelineLinkTrendsResolverByUserId;
   xPostsResolverByFetchedSince: XPostsResolverByFetchedSince;
-  isDigestOwner: IsDigestOwner;
+  isInstanceAdmin: IsInstanceAdmin;
   interestVectorsResolverByUserId: InterestVectorsResolverByUserId;
   recommendableArticlesResolverByFetchedSince: RecommendableArticlesResolverByFetchedSince;
   safeFetcher: Pick<SafeFetcher, 'fetchText'>;
@@ -270,7 +270,7 @@ const create = ({
   hatenaTrendsResolverByFetchedSince,
   timelineLinkTrendsResolverByUserId,
   xPostsResolverByFetchedSince,
-  isDigestOwner,
+  isInstanceAdmin,
   interestVectorsResolverByUserId,
   recommendableArticlesResolverByFetchedSince,
   safeFetcher,
@@ -385,7 +385,7 @@ const create = ({
       since,
     );
 
-    const ownsDigest = await isDigestOwner(userId);
+    const ownsDigest = await isInstanceAdmin(userId);
     const [radarEntries, hatenaTrends, timelineTrends, xPostCandidates, interestVectors, pastUrls, recommendable] =
       await Promise.all([
         radarFeedEntriesResolverByFetchedSince.resolve({ fetchedSince: since, limit: RADAR_LIMIT }),

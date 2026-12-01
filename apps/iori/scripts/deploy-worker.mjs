@@ -1,7 +1,8 @@
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { createDeploymentWorkerConfig } from './temporary-worker-config.mjs';
 
 const appRoot = new URL('..', import.meta.url).pathname;
@@ -28,6 +29,7 @@ for (let i = 0; i < deployArgs.length; i++) {
   throw new Error('Unsupported deployment argument.');
 }
 
+/** @param {string} name */
 const requireEnv = (name) => {
   const value = process.env[name];
   if (value === undefined || value.length === 0) {
@@ -36,6 +38,11 @@ const requireEnv = (name) => {
   return value;
 };
 
+/**
+ * @param {string} command
+ * @param {string[]} args
+ * @param {import('node:child_process').SpawnSyncOptions} [options]
+ */
 const run = (command, args, options = {}) => {
   const result = spawnSync(command, args, {
     cwd: appRoot,
@@ -59,6 +66,10 @@ const run = (command, args, options = {}) => {
   }
 };
 
+/**
+ * @param {string} name
+ * @param {string} deployConfigPath
+ */
 const putRequiredSecret = (name, deployConfigPath) => {
   if (!isDryRun) {
     run('pnpm', ['exec', 'wrangler', 'secret', 'put', name, '--config', deployConfigPath], {
@@ -68,6 +79,10 @@ const putRequiredSecret = (name, deployConfigPath) => {
   }
 };
 
+/**
+ * @param {string} name
+ * @param {string} deployConfigPath
+ */
 const putOptionalSecret = (name, deployConfigPath) => {
   const value = process.env[name];
   if (!isDryRun && value !== undefined && value.length > 0) {
@@ -78,6 +93,7 @@ const putOptionalSecret = (name, deployConfigPath) => {
   }
 };
 
+/** @param {string} deployConfigPath */
 const deployWorker = (deployConfigPath) => {
   run('pnpm', ['exec', 'wrangler', 'deploy', '--config', deployConfigPath, '--minify', ...deployArgs]);
 };

@@ -1,10 +1,13 @@
 import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
 
 import { renderWorkerOgImage } from './workerOgImageRenderer.ts';
 
-const fontPath = fileURLToPath(new URL('../../../../nen-diagnosis/scripts/fonts/NotoSansJP-Bold.ttf', import.meta.url));
+// 119 番はかなを含むサブセット。漢字と英字は描画されないが、テストは PNG を返すことだけを確かめる。
+const fontPath = createRequire(import.meta.url).resolve(
+  '@fontsource/noto-sans-jp/files/noto-sans-jp-119-700-normal.woff',
+);
 
 describe('renderWorkerOgImage', () => {
   it('renders a Japanese title as a PNG', async () => {

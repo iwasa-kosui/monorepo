@@ -34,7 +34,7 @@ describe('ユーザーの actor が送る活動の proof', () => {
     uri: `${ORIGIN}/users/kosui`,
     inboxUrl: `${ORIGIN}/users/kosui/inbox`,
   };
-  const user = { id: userId, username: Username.orThrow('kosui') };
+  const user = { id: userId, username: Username.orThrow('kosui'), role: 'member' as const };
   const dispatchers = {
     'Cloudflare 版': () =>
       createActorDispatcher({

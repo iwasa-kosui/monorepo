@@ -27,6 +27,7 @@ import { createD1AiAgentBotTriggersHandledStore } from '../adaptor/d1/aiAgentBot
 import { createD1PopularArticlesResolverByFetchedSince } from '../adaptor/d1/feedEntry/popularArticlesResolverByFetchedSince.ts';
 import { createD1LocalAccountRetiredStore } from '../adaptor/d1/user/localAccountRetiredStore.ts';
 import { createD1UserCreatedStore } from '../adaptor/d1/user/userCreatedStore.ts';
+import { createD1UserResolver } from '../adaptor/d1/user/userResolver.ts';
 import { createD1UserResolverByUsername } from '../adaptor/d1/user/userResolverByUsername.ts';
 import { createSafeFetcher, type SafeFetcher } from '../adaptor/http/safeFetch.ts';
 import { htmlToMarkdown } from '../adaptor/text/htmlToMarkdown.ts';
@@ -51,7 +52,7 @@ import { type AgentPostView, type AiAgentBotCapabilities } from '../useCase/aiAg
 import type { SendDigestTo } from '../useCase/aiAgent/digestTool.ts';
 import { EnsureAiAgentBotUseCase } from '../useCase/ensureAiAgentBot.ts';
 import { type AiAgentBotFollower, FollowBackAiAgentFollowersUseCase } from '../useCase/followBackAiAgentFollowers.ts';
-import { IsDigestOwner } from '../useCase/isDigestOwner.ts';
+import { IsInstanceAdmin } from '../useCase/isInstanceAdmin.ts';
 import { type AiAgentBotPoster, PostAiAgentMusingUseCase } from '../useCase/postAiAgentMusing.ts';
 import { type AiAgentBotReplier, RespondToAiAgentMentionsUseCase } from '../useCase/respondToAiAgentMentions.ts';
 import { type LocalActorDeletionAnnouncer, RetireLocalAccountsUseCase } from '../useCase/retireLocalAccounts.ts';
@@ -356,7 +357,7 @@ export const createAiAgentBotRuntime = async (
     memoriesResolverBySubject: createD1AiAgentBotMemoriesResolverBySubject(db),
     memoryChangedStore: createD1AiAgentBotMemoryChangedStore(db),
     actorResolverById: runtime.mastodon.actorResolverById,
-    isDigestOwner: IsDigestOwner.create({ userResolverByUsername: createD1UserResolverByUsername(db) }),
+    isInstanceAdmin: IsInstanceAdmin.create({ userResolver: createD1UserResolver(db) }),
     chatModel,
     now: Instant.now,
   };

@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "scripts/**/*.mjs",
+    "scripts/**/*.d.mts"
+  ]
+}

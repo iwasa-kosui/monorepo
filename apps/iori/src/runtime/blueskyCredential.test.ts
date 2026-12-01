@@ -48,17 +48,17 @@ describe('createBlueskyAccounts', () => {
   const setup = (config: BlueskyRuntimeConfig) => {
     const fixture = createSqliteD1Fixture();
     const seed = createMastodonSeed(fixture);
-    const owner = UserId.orThrow(seed.addLocalActor('kosui').userId);
+    const owner = UserId.orThrow(seed.addLocalActor('kosui', undefined, 'admin').userId);
     const alice = UserId.orThrow(seed.addLocalActor('alice').userId);
     const bob = UserId.orThrow(seed.addLocalActor('bob').userId);
     const link = (userId: UserId, did: string) =>
       fixture.sqlite.prepare(
         'INSERT INTO bluesky_credentials(userId,identifier,did,handle,appPasswordCiphertext,appPasswordIv,keyVersion,chatPermitted,verifiedAt,updatedAt) VALUES (?,?,?,?,?,?,?,?,?,?)',
       ).run(userId, `${did}.example`, did, `${did}.example`, 'ciphertext', 'iv', 1, 1, 1, 1);
-    return { accounts: createBlueskyAccounts(config, fixture.db), owner, alice, bob, link };
+    return { accounts: createBlueskyAccounts(config, fixture.db), seed, owner, alice, bob, link };
   };
 
-  it('環境変数の資格情報はオーナーにだけ渡し、鍵はだれにでも渡す', async () => {
+  it('環境変数の資格情報は管理者にだけ渡し、鍵はだれにでも渡す', async () => {
     const t = setup({ envCredentials: ENV, credentialKey: VALID_KEY });
 
     expect(await t.accounts.configFor(t.owner)).toEqual({

@@ -33,7 +33,7 @@ const fakeDerive: Argon2idDerive = async ({ password: bytes, salt, tagLength }) 
 
 const setup = async () => {
   const memory = createPasskeyInMemory();
-  const user = { id: UserId.generate(), username: Username.orThrow('kosui') };
+  const user = { id: UserId.generate(), username: Username.orThrow('kosui'), role: 'member' as const };
   const userResolver = createMockUserResolver(new Map([[user.id, user]]));
   const userPasswordResolver = createMockUserPasswordResolver();
   userPasswordResolver.setPassword(user.id, await Password.hashPassword(fakeDerive)(password));
@@ -156,7 +156,9 @@ describe('StartPasskeyRegistrationUseCase', () => {
     const h = await setup();
     const userId = UserId.generate();
     const useCase = StartPasskeyRegistrationUseCase.create({
-      userResolver: createMockUserResolver(new Map([[userId, { id: userId, username: h.user.username }]])),
+      userResolver: createMockUserResolver(
+        new Map([[userId, { id: userId, username: h.user.username, role: 'member' }]]),
+      ),
       userPasswordResolver: createMockUserPasswordResolver(),
       passkeyCredentialsResolverByUserId: h.passkeyCredentialsResolverByUserId,
       webAuthnChallengeIssuedStore: h.webAuthnChallengeIssuedStore,

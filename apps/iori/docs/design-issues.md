@@ -1,7 +1,10 @@
 # iori（庵）設計課題一覧
 
 **作成日**: 2026-01-24
-**バージョン**: 1.0
+**更新日**: 2026-12-01
+**バージョン**: 1.1
+
+この文書から、実装済みのブックマークの課題（ISS-01）を削除した。
 
 ---
 
@@ -15,7 +18,6 @@
 
 |    重要度    | 課題ID | 課題                         | 関連BUC | 対応フェーズ |
 | :----------: | ------ | ---------------------------- | ------- | :----------: |
-| **Critical** | ISS-01 | ブックマーク機能の未実装     | BUC-02  |   Phase 2    |
 | **Critical** | ISS-02 | 引用ノート機能の未実装       | BUC-02  |   Phase 2    |
 | **Critical** | ISS-03 | 全文検索機能の未実装         | BUC-03  |   Phase 3    |
 | **Critical** | ISS-04 | タグ機能の未実装             | BUC-03  |   Phase 3    |
@@ -30,48 +32,6 @@
 ## Critical（必須・ブロッカー）
 
 BUCの達成に**直接的に必要**な機能が未実装。プロダクトビジョン達成の障壁となる。
-
-### ISS-01: ブックマーク機能の未実装
-
-**関連要求**: REQ-02（他者のノートをブックマークしたい）
-**関連BUC**: BUC-02（Fediverseから知識を収集する）
-
-#### 現状
-
-- ドメインモデル（`src/domain/`）に`Bookmark`集約が存在しない
-- データベーススキーマに`bookmarks`テーブルが存在しない
-- ユースケース層にブックマーク関連の処理が存在しない
-
-#### 影響
-
-- ナレッジワーカーがタイムラインで見つけた有用な情報を保存・後で参照できない
-- 「知識の収集」というコア機能が実現できない
-- Fediverseからの知識取り込みが「フォロー」に限定される
-
-#### 推奨設計
-
-```mermaid
-erDiagram
-    Bookmark {
-        BookmarkId bookmarkId PK
-        UserId userId FK
-        PostId postId FK
-        Instant createdAt
-        string note
-    }
-
-    User ||--o{ Bookmark : creates
-    Post ||--o{ Bookmark : receives
-```
-
-**必要な実装**:
-
-- `src/domain/bookmark/` - Bookmark集約
-- `src/adaptor/pg/bookmark/` - PostgreSQLアダプタ
-- `src/useCase/` - `createBookmark.ts`, `deleteBookmark.ts`, `getBookmarks.ts`
-- UI: ブックマーク一覧ページ、投稿へのブックマークボタン
-
----
 
 ### ISS-02: 引用ノート機能の未実装
 
@@ -126,32 +86,22 @@ erDiagram
 
 #### 現状
 
-- 検索エンジン連携が未実装
-- PostgreSQLの全文検索（`tsvector`/`tsquery`）が未設定
-- 検索APIエンドポイントが存在しない
-- 検索UIが存在しない
+- 投稿の部分一致検索はある。`posts.content`に対する`LIKE '%…%'`で一致を探す（`src/adaptor/d1/timelineSearch/timelineSearchCandidatesResolver.ts:31`）
+- 検索の対象は、自分とフォロー中のアクターの投稿に限られる（`src/useCase/searchTimeline.ts:138`）
+- `content`はHTMLのままなので、タグ名にも一致する
+- 全文検索は無い
 
 #### 影響
 
-- 蓄積した知識にアクセスする手段がタイムライン閲覧のみ
-- 「知識を検索してアクセス」というコア機能が実現できない
-- ナレッジ管理プラットフォームとしての価値が大幅に低下
+- 検索対象が自分とフォロー中のアクターの投稿に限られ、蓄積した知識全体を検索できない
+- 部分一致なので、語の単位や語順を考慮した検索ができない
+- ナレッジ管理プラットフォームとしての価値が下がる
 
 #### 推奨設計
 
-**Phase 1（短期）**: PostgreSQL全文検索
+**Phase 1（短期）**: D1での全文検索
 
-```sql
--- posts テーブルに検索用カラム追加
-ALTER TABLE posts ADD COLUMN search_vector tsvector;
-CREATE INDEX posts_search_idx ON posts USING GIN (search_vector);
-
--- トリガーで自動更新
-CREATE TRIGGER posts_search_vector_update
-BEFORE INSERT OR UPDATE ON posts
-FOR EACH ROW EXECUTE FUNCTION
-tsvector_update_trigger(search_vector, 'pg_catalog.simple', content);
-```
+- 候補はSQLiteのFTS5か、外部の検索エンジン
 
 **Phase 2（中期）**: 外部検索エンジン（Meilisearch/Typesense）
 
@@ -161,12 +111,6 @@ flowchart LR
     Query["検索クエリ"] --> Engine["検索エンジン"]
     Engine --> Results["検索結果"]
 ```
-
-**必要な実装**:
-
-- `src/useCase/searchPosts.ts` - 検索ユースケース
-- `src/adaptor/pg/post/search.ts` - PostgreSQL検索アダプタ
-- UI: 検索バー、検索結果ページ
 
 ---
 
@@ -402,7 +346,6 @@ gantt
     dateFormat YYYY-MM
 
     section Phase 2（知識収集基盤）
-    ISS-01 ブックマーク     :crit, 2026-02, 1M
     ISS-02 引用ノート       :crit, 2026-02, 1M
 
     section Phase 3（ナレッジ管理基盤）
@@ -423,7 +366,6 @@ gantt
 ```mermaid
 flowchart TD
     subgraph "Phase 2"
-        ISS01["ISS-01: ブックマーク"]
         ISS02["ISS-02: 引用ノート"]
     end
 
@@ -439,13 +381,11 @@ flowchart TD
         ISS08["ISS-08: 双方向リンク"]
     end
 
-    ISS01 --> ISS03
     ISS02 --> ISS03
     ISS04 --> ISS03
     ISS03 --> ISS09
     ISS04 --> ISS09
 
-    ISS01 --> ISS06
     ISS04 --> ISS06
     ISS03 --> ISS08
 ```
@@ -454,6 +394,7 @@ flowchart TD
 
 ## 改訂履歴
 
-| 日付       | バージョン | 変更内容 |
-| ---------- | ---------- | -------- |
-| 2026-01-24 | 1.0        | 初版作成 |
+| 日付       | バージョン | 変更内容                                                                       |
+| ---------- | ---------- | ------------------------------------------------------------------------------ |
+| 2026-01-24 | 1.0        | 初版作成                                                                       |
+| 2026-12-01 | 1.1        | ブックマークの課題を削除し、検索の課題の現状を D1 の部分一致検索に合わせて更新 |

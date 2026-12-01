@@ -56,9 +56,20 @@ const TLS_CODES = new Set([
   'SELF_SIGNED_CERT_IN_CHAIN',
   'ERR_TLS_CERT_ALTNAME_INVALID',
 ]);
+/**
+ * @typedef {{ name?: unknown, ok?: unknown, status?: unknown, contentType?: unknown, failure?: unknown, cause?: unknown }} SmokeCheckResult
+ */
+
+/**
+ * @param {Record<string, string>} table
+ * @param {unknown} key
+ */
 const lookup = (table, key) => (typeof key === 'string' && Object.hasOwn(table, key) ? table[key] : OTHER_WORD);
+/** @param {any} status */
 const statusWord = (status) => (Number.isInteger(status) && status >= 100 && status <= 599 ? String(status) : 'none');
+/** @param {readonly string[]} words */
 const alternatives = (words) => [...new Set([...words, OTHER_WORD])].join('|');
+/** @param {unknown} contentType */
 const contentTypeWord = (contentType) => {
   if (typeof contentType !== 'string' || contentType === '') return 'none';
   if (contentType === 'text/plain') return 'text';
@@ -66,7 +77,9 @@ const contentTypeWord = (contentType) => {
   if (contentType === 'text/html') return 'html';
   return OTHER_WORD;
 };
+/** @param {any} cause */
 const causeWord = (cause) => (SMOKE_REQUEST_CAUSE_WORDS.includes(cause) ? cause : OTHER_WORD);
+/** @param {SmokeCheckResult} check */
 const kindWord = (check) => {
   const kind = lookup(SMOKE_KIND_WORDS, check?.failure);
   if (kind === 'status') return `status-${contentTypeWord(check.contentType)}`;
@@ -82,6 +95,7 @@ const smokeDetailPattern = new RegExp(
   }))$`,
 );
 
+/** @param {any} error */
 export const smokeRequestCause = (error) => {
   if (error?.name === 'TimeoutError') return 'timeout';
   if (error?.name === 'AbortError') return 'abort';
@@ -95,6 +109,7 @@ export const smokeRequestCause = (error) => {
   return cause?.message === 'unexpected redirect' ? 'redirect' : OTHER_WORD;
 };
 
+/** @param {unknown} input */
 export const smokeTokenDetail = (input) => {
   const token = typeof input === 'string' ? input.replace(/[\t\n\r ]+$/, '') : '';
   if (token.length === 0) return 'smoke-token-empty';
@@ -104,17 +119,20 @@ export const smokeTokenDetail = (input) => {
   return token.length > MAX_TOKEN_LENGTH ? 'smoke-token-long' : 'smoke-token-ok';
 };
 
+/** @param {unknown} checks */
 export const smokeFailureDetails = (checks) =>
   (Array.isArray(checks) ? checks : [])
     .filter((check) => check?.ok !== true)
     .map((check) => `smoke-${lookup(SMOKE_ITEM_WORDS, check?.name)}-${statusWord(check?.status)}-${kindWord(check)}`);
 
+/** @param {unknown} token */
 export const assertSmokeQueueToken = (token) => {
   const detail = smokeTokenDetail(token);
   if (detail === 'smoke-token-ok') return;
   throw withReason(new Error('Smoke queue token is malformed.'), detail);
 };
 
+/** @param {unknown} value */
 export const isSmokeDetail = (value) => typeof value === 'string' && smokeDetailPattern.test(value);
 
 const itemWords = Object.values(SMOKE_ITEM_WORDS);
@@ -122,6 +140,7 @@ const unavailableDetailPattern = new RegExp(
   `^smoke-(${itemWords.join('|')})-503-status-(?:${SMOKE_STATUS_TYPE_WORDS.join('|')})$`,
 );
 
+/** @param {unknown} details */
 export const isAllSmokeServiceUnavailable = (details) => {
   if (!Array.isArray(details)) return false;
   const seen = new Set();

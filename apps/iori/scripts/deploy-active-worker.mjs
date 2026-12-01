@@ -5,16 +5,21 @@ import { fileURLToPath } from 'node:url';
 import { withCliSignal } from './cli-lifetime.mjs';
 import { activeTargetFromResolvedIds } from './migration-target-contract.mjs';
 import { targetSetupConfiguration } from './migration-target-setup.mjs';
-import { assertReviewedMain } from './reviewed-main.mjs';
 import { operationFailureLines } from './operation-diagnostics.mjs';
+import { assertReviewedMain } from './reviewed-main.mjs';
 import { createTargetControlPlane } from './target-control-plane.mjs';
 import { updateActiveWorker } from './update-active-worker.mjs';
 import { parseWorkflowInvocation, workflowTimeBudget } from './workflow-context.mjs';
+/**
+ * @param {AbortSignal} cliSignal
+ * @param {(stage: string) => void} onStage
+ */
 const main = async (cliSignal, onStage) => {
   const invocation = parseWorkflowInvocation(process.env);
   if (invocation.operation !== 'deploy-worker') throw new Error('Invalid normal deployment operation.');
   const { remainingMs } = workflowTimeBudget(Number(process.env.IORI_JOB_STARTED_AT));
   const signal = AbortSignal.any([cliSignal, AbortSignal.timeout(remainingMs)]);
+  /** @type {Record<string, string | undefined>} */
   const env = { ...process.env, MAIN_SHA: invocation.migrationSha };
   const config = targetSetupConfiguration(env);
   await assertReviewedMain(invocation.codeSha, { signal });
@@ -23,7 +28,7 @@ const main = async (cliSignal, onStage) => {
     .resolveActiveResources();
   onStage('deploy-worker-before');
   const target = activeTargetFromResolvedIds({ ...config, resolved });
-  const path = join(env.IORI_PRIVATE_DIRECTORY, 'config/active-worker-bindings.json');
+  const path = join(/** @type {string} */ (env.IORI_PRIVATE_DIRECTORY), 'config/active-worker-bindings.json');
   await writeFile(
     path,
     JSON.stringify({

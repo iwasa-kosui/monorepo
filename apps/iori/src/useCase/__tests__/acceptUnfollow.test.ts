@@ -25,6 +25,7 @@ describe('AcceptUnfollowUseCase', () => {
     const user: User = {
       id: crypto.randomUUID() as User['id'],
       username: 'kosui' as Username,
+      role: 'member',
     };
     const actor: LocalActor = {
       id: crypto.randomUUID() as LocalActor['id'],

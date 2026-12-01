@@ -11,7 +11,7 @@ import { createActorDispatcher } from './actorDispatcherFactory.ts';
 
 const ORIGIN = 'https://iori.example';
 const userId = UserId.generate();
-const user = { id: userId, username: Username.orThrow('kosui') };
+const user = { id: userId, username: Username.orThrow('kosui'), role: 'member' as const };
 const baseActor: LocalActor = {
   id: ActorId.generate(),
   userId,

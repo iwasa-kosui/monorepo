@@ -2,6 +2,7 @@
   "type": "module",
   "name": "@iwasa-kosui/iori",
   "version": "0.1.0",
+  "license": "MIT",
   "engines": {
     "node": "24.12.0"
   },
@@ -40,6 +41,7 @@
     "@cloudflare/workers-types": "5.20261121.1",
     "@eslint/js": "10.0.1",
     "@fast-check/vitest": "0.5.0",
+    "@fontsource/noto-sans-jp": "5.3.1",
     "@types/node": "24.19.2",
     "@types/sanitize-html": "2.16.2",
     "@types/turndown": "5.0.6",
@@ -50,6 +52,7 @@
     "eslint-plugin-simple-import-sort": "14.0.0",
     "eslint-plugin-unused-imports": "4.4.1",
     "fast-check": "4.11.0",
+    "globals": "17.14.0",
     "hyparquet": "1.33.1",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
@@ -76,9 +79,9 @@
     "test:ci": "vitest --run --project isolated && vitest --run --project shared --no-isolate",
     "build:workerd-test": "node scripts/build-workerd-test-bundle.mjs",
     "test:workerd": "pnpm run build:workerd-test && vitest --run --config vitest.workerd.config.ts",
-    "typecheck": "tsc",
-    "lint": "eslint src",
-    "lint:fix": "eslint src --fix",
+    "typecheck": "tsc && tsc -p tsconfig.scripts.json",
+    "lint": "eslint src scripts workerd-tests",
+    "lint:fix": "eslint src scripts workerd-tests --fix",
     "format": "dprint fmt",
     "format:check": "dprint check"
   }

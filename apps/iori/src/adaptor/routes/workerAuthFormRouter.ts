@@ -89,8 +89,8 @@ export const createWorkerAuthFormRouter = ({
         const { username, password } = c.req.valid('form');
         const result = await signUpUseCase.run({ username, password, ctx: createContext(c.req.raw) });
         if (result.ok) return c.redirect('/sign-in?registered=1', 303);
-        const code = result.err.type === 'UnacceptableUsernameError'
-          ? 'username_unacceptable'
+        const code = result.err.type === 'RegistrationClosedError'
+          ? 'registration_closed'
           : result.err.type === 'UsernameAlreadyTakenError'
           ? 'username_taken'
           : 'failed';

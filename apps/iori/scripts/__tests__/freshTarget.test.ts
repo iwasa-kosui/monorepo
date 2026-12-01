@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { createTargetIdentity } from '../fresh-target.mjs';
 
 const input = {

@@ -41,6 +41,7 @@ describe('SignInUseCase', () => {
       const user: User = {
         id: crypto.randomUUID() as User['id'],
         username: 'kosui' as Username,
+        role: 'member',
       };
       const password = 'securepassword1234' as Password;
       await setupValidUser(deps, user, password);
@@ -73,6 +74,7 @@ describe('SignInUseCase', () => {
         const user: User = {
           id: crypto.randomUUID() as User['id'],
           username: 'kosui' as Username,
+          role: 'member',
         };
         const correctPassword = 'securepassword1234' as Password;
 
@@ -106,6 +108,7 @@ describe('SignInUseCase', () => {
       const user: User = {
         id: crypto.randomUUID() as User['id'],
         username: 'kosui' as Username,
+        role: 'member',
       };
       const password = 'securepassword1234' as Password;
       await setupValidUser(deps, user, password);

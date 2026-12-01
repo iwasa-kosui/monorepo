@@ -174,6 +174,7 @@ export const deployReviewedWorkerVersion = async (
     return deployed.version_id;
   } catch (error) {
     if (error === migrationFailure) throw error;
+    // eslint-disable-next-line preserve-caught-error -- 公開される CI のログに配備の詳細を出さないため、原因を付けない。
     throw new Error('Reviewed Worker deployment failed; retain current state.');
   } finally {
     await config.cleanup();

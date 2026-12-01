@@ -11,6 +11,7 @@ import type {
 } from '../../adaptor/mastodon/entities.ts';
 import { IORI_EMOJI_REACTION_TYPE } from '../../adaptor/mastodon/entities.ts';
 import type {
+  IoriMeResponse,
   IoriRemoteContextResponse,
   IoriRemoteFollowsResponse,
   IoriRemoteStatusesResponse,
@@ -558,6 +559,9 @@ export const searchStatuses = async (q: string, limit?: number): Promise<SearchS
 export const searchRemoteStatuses = async (url: string): Promise<readonly Status[]> =>
   (await request<{ statuses: Status[] }>('/api/v2/search', { q: url, resolve: true, type: 'statuses' }))
     .body.statuses;
+
+export const fetchIsInstanceAdmin = async (): Promise<boolean> =>
+  (await request<IoriMeResponse>('/api/iori/v1/me')).body.isAdmin;
 
 export const fetchXPosts = async (limit?: number): Promise<IoriXPostsResponse> =>
   (await request<IoriXPostsResponse>('/api/iori/v1/x-posts', { limit })).body;

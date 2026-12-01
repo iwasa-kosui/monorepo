@@ -15,7 +15,7 @@ import type { UserId } from '../../domain/user/userId.ts';
 import type { FetchRemoteContextUseCase } from '../../useCase/fetchRemoteContext.ts';
 import type { FetchRemoteOutboxUseCase } from '../../useCase/fetchRemoteOutbox.ts';
 import type { GetPostInteractionsUseCase } from '../../useCase/getPostInteractions.ts';
-import type { IsDigestOwner } from '../../useCase/isDigestOwner.ts';
+import type { IsInstanceAdmin } from '../../useCase/isInstanceAdmin.ts';
 import type { ListRemoteActorFollowsUseCase } from '../../useCase/listRemoteActorFollows.ts';
 import type { SendEmojiReactUseCase } from '../../useCase/sendEmojiReact.ts';
 import type { SubscribePushUseCase } from '../../useCase/subscribePush.ts';
@@ -43,7 +43,7 @@ export type WorkerIoriActionsRouterDeps = Readonly<{
   subscribeRelayUseCase: SubscribeRelayUseCase;
   subscribePushUseCase: SubscribePushUseCase;
   allRelaysResolver: AllRelaysResolver;
-  isDigestOwner: IsDigestOwner;
+  isInstanceAdmin: IsInstanceAdmin;
   createContext: (request: Request) => RequestContext<unknown>;
 }>;
 
@@ -61,6 +61,7 @@ export type IoriStatusInteractionsResponse = Readonly<{
   reblogged_by: readonly IoriInteractionAccount[];
   reactions: readonly Readonly<{ name: string; url: string | null; accounts: readonly IoriInteractionAccount[] }>[];
 }>;
+export type IoriMeResponse = Readonly<{ isAdmin: boolean }>;
 export type IoriRemoteStatusesResponse = Readonly<{ fetched: number }>;
 export type IoriRemoteFollowsResponse = Readonly<{
   accounts: readonly Account[];
@@ -134,10 +135,10 @@ export const createWorkerIoriActionsRouter = ({
   subscribeRelayUseCase,
   subscribePushUseCase,
   allRelaysResolver,
-  isDigestOwner,
+  isInstanceAdmin,
   createContext,
 }: WorkerIoriActionsRouterDeps): Hono<MastodonAuthEnv> => {
-  const isOwner = (c: Context<MastodonAuthEnv>) => isDigestOwner(getMastodonPrincipal(c)?.userId ?? undefined);
+  const isAdmin = (c: Context<MastodonAuthEnv>) => isInstanceAdmin(getMastodonPrincipal(c)?.userId ?? undefined);
 
   const resolvePost = async (id: PostId, viewerActorId: ActorId): Promise<PostWithAuthor | undefined> => {
     const posts = await postsWithAuthorResolverByPostIds.resolve({
@@ -355,13 +356,18 @@ export const createWorkerIoriActionsRouter = ({
         } satisfies IoriRemoteFollowsResponse,
       );
     })
+    .get(
+      '/iori/v1/me',
+      authn.requireUser(read),
+      async (c) => c.json({ isAdmin: await isAdmin(c) } satisfies IoriMeResponse),
+    )
     .get('/iori/v1/relays', authn.requireUser(read), async (c) => {
-      if (!await isOwner(c)) return c.json(forbidden, 403);
+      if (!await isAdmin(c)) return c.json(forbidden, 403);
       const relays = await allRelaysResolver.resolve();
       return relays.ok ? c.json({ relays: relays.val }) : c.json(internalServerError, 500);
     })
     .post('/iori/v1/relays', authn.requireUser(write), async (c) => {
-      if (!await isOwner(c)) return c.json(forbidden, 403);
+      if (!await isAdmin(c)) return c.json(forbidden, 403);
       const url = urlSchema.safeParse((await readRequestBody(c)).url);
       if (!url.success) {
         return c.json(validationFailed('url'), 422);

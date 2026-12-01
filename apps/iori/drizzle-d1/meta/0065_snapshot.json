@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "fc3fbdeb-1361-4a78-91a9-6341effaa7bf",
+  "id": "4e62daf7-9787-4a20-887d-39de8e4ffd3c",
   "prevId": "af357fc3-571f-478b-9242-91649a55d785",
   "tables": {
     "actors": {
@@ -537,23 +537,6 @@
           "name": "articles_root_post_id_idx",
           "columns": [
             "rootPostId"
-          ],
-          "isUnique": false
-        },
-        "articles_status_published_at_idx": {
-          "name": "articles_status_published_at_idx",
-          "columns": [
-            "status",
-            "publishedAt"
-          ],
-          "isUnique": false
-        },
-        "articles_author_user_id_status_published_at_idx": {
-          "name": "articles_author_user_id_status_published_at_idx",
-          "columns": [
-            "authorUserId",
-            "status",
-            "publishedAt"
           ],
           "isUnique": false
         },
@@ -6459,6 +6442,14 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'member'"
         }
       },
       "indexes": {
@@ -6468,6 +6459,14 @@
             "username"
           ],
           "isUnique": true
+        },
+        "users_single_admin": {
+          "name": "users_single_admin",
+          "columns": [
+            "role"
+          ],
+          "isUnique": true,
+          "where": "\"users\".\"role\" = 'admin'"
         }
       },
       "foreignKeys": {},

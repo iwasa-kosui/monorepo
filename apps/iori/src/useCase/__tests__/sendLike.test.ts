@@ -64,6 +64,7 @@ describe('SendLikeUseCase', () => {
       const user: User = {
         id: crypto.randomUUID() as User['id'],
         username: 'kosui' as Username,
+        role: 'member',
       };
       const session: Session = {
         sessionId: crypto.randomUUID() as Session['sessionId'],
@@ -133,7 +134,7 @@ describe('SendLikeUseCase', () => {
       ['Article', () => new Article({ id: new URL(objectUri), content: 'a', attribution: author })],
     ])('リモートの %s にいいねを保存し、投稿者へ Like を送る', async (_type, toObject) => {
       const deps = createDeps();
-      const user: User = { id: crypto.randomUUID() as User['id'], username: 'kosui' as Username };
+      const user: User = { id: crypto.randomUUID() as User['id'], username: 'kosui' as Username, role: 'member' };
       const actor: LocalActor = {
         id: crypto.randomUUID() as LocalActor['id'],
         userId: user.id,
@@ -170,7 +171,7 @@ describe('SendLikeUseCase', () => {
   describe('userId で解決する入口', () => {
     it('セッションなしで、userId のユーザーのいいねを保存する', async () => {
       const deps = createDeps();
-      const user: User = { id: crypto.randomUUID() as User['id'], username: 'kosui' as Username };
+      const user: User = { id: crypto.randomUUID() as User['id'], username: 'kosui' as Username, role: 'member' };
       const actor: LocalActor = {
         id: crypto.randomUUID() as LocalActor['id'],
         userId: user.id,

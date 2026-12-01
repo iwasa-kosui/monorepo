@@ -23,7 +23,7 @@ import { mentionLinksOfHtml, MentionRecipient } from '../../domain/post/mention.
 import { plainTextToHtml } from '../../domain/post/plainTextToHtml.ts';
 import type { PostsWithAuthorResolverByPostIds } from '../../domain/post/post.ts';
 import type { CreatePostUseCase } from '../../useCase/createPost.ts';
-import type { IsDigestOwner } from '../../useCase/isDigestOwner.ts';
+import type { IsInstanceAdmin } from '../../useCase/isInstanceAdmin.ts';
 import type { SendReplyUseCase } from '../../useCase/sendReply.ts';
 import { defaultImageUrls } from '../mastodon/defaultImages.ts';
 import type { Account, Status } from '../mastodon/entities.ts';
@@ -37,7 +37,7 @@ import { getMastodonPrincipal, type MastodonAuthEnv, type MastodonAuthn } from '
 
 export type WorkerIoriFediverseConversationsRouterDeps = Readonly<{
   authn: MastodonAuthn;
-  isDigestOwner: IsDigestOwner;
+  isInstanceAdmin: IsInstanceAdmin;
   actorResolverByUserId: ActorResolverByUserId;
   postsWithAuthorResolverByPostIds: PostsWithAuthorResolverByPostIds;
   statusAssembler: StatusAssembler;
@@ -166,7 +166,7 @@ const failed = (c: Context, err: Readonly<{ type: string }>): Response => {
 
 export const createWorkerIoriFediverseConversationsRouter = ({
   authn,
-  isDigestOwner,
+  isInstanceAdmin,
   actorResolverByUserId,
   postsWithAuthorResolverByPostIds,
   statusAssembler,
@@ -180,7 +180,7 @@ export const createWorkerIoriFediverseConversationsRouter = ({
   const access = async (c: Context<MastodonAuthEnv>): Promise<Access | Response> => {
     const userId = getMastodonPrincipal(c)?.userId;
     if (userId === null || userId === undefined) return c.json(invalidToken, 401);
-    if (!await isDigestOwner(userId)) return c.json(forbidden, 403);
+    if (!await isInstanceAdmin(userId)) return c.json(forbidden, 403);
     const actor = await actorResolverByUserId.resolve(userId);
     if (!actor.ok) throw new StatusAssemblyError('Failed to resolve the viewer');
     if (actor.val === undefined) return c.json(actorNotFound, 422);

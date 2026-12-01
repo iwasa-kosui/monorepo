@@ -4,9 +4,7 @@ import { and, count, eq, inArray, isNull, max, min, sql } from 'drizzle-orm';
 import type { AccountProfile, AccountProfilesResolverByActorIds } from '../../../domain/actor/accountProfile.ts';
 import { ActorId } from '../../../domain/actor/actorId.ts';
 import { Instant } from '../../../domain/instant/instant.ts';
-import { User } from '../../../domain/user/user.ts';
 import { UserId } from '../../../domain/user/userId.ts';
-import { Username } from '../../../domain/user/username.ts';
 import type { IoriD1Db } from '../client.ts';
 import { idsJson } from '../idsJson.ts';
 import {
@@ -18,6 +16,7 @@ import {
   remoteActorsTable,
   usersTable,
 } from '../schema.ts';
+import { toUser } from '../user/userResolver.ts';
 import { toRemoteActorProfileFields } from './remoteActorProfileColumns.ts';
 
 const toInstant = (value: Date | number | null | undefined): Instant | null => {
@@ -92,7 +91,7 @@ export const createD1AccountProfilesResolverByActorIds = (db: IoriD1Db): Account
         const userId = UserId.orThrow(row.users.userId);
         profiles.set(id, {
           type: 'local',
-          user: User.orThrow({ id: userId, username: Username.orThrow(row.users.username) }),
+          user: toUser(row.users),
           actor: {
             id,
             userId,

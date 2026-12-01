@@ -1,6 +1,8 @@
 import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
+
 import { assertExternalMigrationPath } from './migration-path-safety.mjs';
+/** @param {string} path */
 export const privateHandle = async (path) => {
   await assertExternalMigrationPath(path);
   const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -15,6 +17,11 @@ export const privateHandle = async (path) => {
     throw error;
   }
 };
+/**
+ * @param {string} path
+ * @param {number} limit
+ * @param {AbortSignal} [signal]
+ */
 export const readPrivateBounded = async (path, limit, signal) => {
   const handle = await privateHandle(path);
   try {

@@ -20,7 +20,8 @@ import { createD1XPostsResolverByFetchedSince } from '../adaptor/d1/feedEntry/xP
 import { createD1TimelineLinkTrendsResolverByUserId } from '../adaptor/d1/linkPreview/timelineLinkTrendsResolverByUserId.ts';
 import { createD1InterestVectorsResolverByUserId } from '../adaptor/d1/recommendation/interestVectorsResolverByUserId.ts';
 import { createD1RecommendableArticlesResolverByFetchedSince } from '../adaptor/d1/recommendation/recommendableArticlesResolverByFetchedSince.ts';
-import { createD1UserResolverByUsername } from '../adaptor/d1/user/userResolverByUsername.ts';
+import { createD1AdminUsersResolver } from '../adaptor/d1/user/adminUsersResolver.ts';
+import { createD1UserResolver } from '../adaptor/d1/user/userResolver.ts';
 import { createSafeFetcher } from '../adaptor/http/safeFetch.ts';
 import { createWorkersAiEmbedder } from '../adaptor/workersAi/workersAiEmbedder.ts';
 import type { WorkersAiRunner } from '../adaptor/workersAi/workersAiRunner.ts';
@@ -36,18 +37,16 @@ import { createWorkerRuntimePorts } from '../runtime/workerRuntime.ts';
 import { CreateDailyDigestUseCase } from '../useCase/createDailyDigest.ts';
 import { EnsureDefaultDigestTopicsUseCase } from '../useCase/ensureDefaultDigestTopics.ts';
 import { ExpireDigestsUseCase } from '../useCase/expireDigests.ts';
-import { IsDigestOwner } from '../useCase/isDigestOwner.ts';
+import { IsInstanceAdmin } from '../useCase/isInstanceAdmin.ts';
 import { RemoveExpiredDigestXPostsUseCase } from '../useCase/removeExpiredDigestXPosts.ts';
 import { RequestDigestUseCase } from '../useCase/requestDigest.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
 import type { ScheduledTask, ScheduledTaskContext } from './scheduledTasks.ts';
 
-export const DAILY_DIGEST_USERNAME = 'kosui';
-
 export const createDigestUseCases = (env: IoriWorkerEnv) => {
   const db = createD1Db(env.DB);
   return {
-    userResolverByUsername: createD1UserResolverByUsername(db),
+    adminUsersResolver: createD1AdminUsersResolver(db),
     expireDigests: ExpireDigestsUseCase.create({
       digestHeadersResolverByDigestDateBefore: createD1DigestHeadersResolverByDigestDateBefore(db),
       digestExpiredStore: createD1DigestExpiredStore(db),
@@ -81,7 +80,7 @@ export const createDigestSendingUseCases = (env: IoriWorkerEnv, deps: DigestSend
     hatenaTrendsResolverByFetchedSince: createD1HatenaTrendsResolverByFetchedSince(db),
     timelineLinkTrendsResolverByUserId: createD1TimelineLinkTrendsResolverByUserId(db),
     xPostsResolverByFetchedSince: createD1XPostsResolverByFetchedSince(db),
-    isDigestOwner: IsDigestOwner.create({ userResolverByUsername: createD1UserResolverByUsername(db) }),
+    isInstanceAdmin: IsInstanceAdmin.create({ userResolver: createD1UserResolver(db) }),
     interestVectorsResolverByUserId: createD1InterestVectorsResolverByUserId(db),
     recommendableArticlesResolverByFetchedSince: createD1RecommendableArticlesResolverByFetchedSince(db),
     safeFetcher: createSafeFetcher(),
@@ -140,21 +139,19 @@ const resolveBotDigestSending: ResolveDigestSending = async (env, waitUntil) => 
 export const createDailyDigestTaskFrom = (resolveSending: ResolveDigestSending): ScheduledTask => ({
   name: 'createDailyDigest',
   run: async ({ env, waitUntil }) => {
-    const user = await createDigestUseCases(env).userResolverByUsername.resolve(
-      Username.parseOrThrow(DAILY_DIGEST_USERNAME),
-    );
-    if (user.val === undefined) {
-      console.warn('iori digest: the digest user was not found.', { username: DAILY_DIGEST_USERNAME });
+    const admins = await createDigestUseCases(env).adminUsersResolver.resolve();
+    if (admins.val.length === 0) {
+      console.warn('iori digest: the instance admin was not found.');
       return;
     }
     const sending = await resolveSending(env, waitUntil);
     if (sending === undefined) return;
-    const result = await createDigestSendingUseCases(env, sending).createDailyDigest.run({
-      userId: user.val.id,
-      trigger: 'scheduled',
-    });
-    if (!result.ok) throw new Error(result.err.message);
-    console.info('iori digest created.', result.val);
+    const { createDailyDigest } = createDigestSendingUseCases(env, sending);
+    for (const admin of admins.val) {
+      const result = await createDailyDigest.run({ userId: admin.id, trigger: 'scheduled' });
+      if (!result.ok) throw new Error(result.err.message);
+      console.info('iori digest created.', result.val);
+    }
   },
 });
 

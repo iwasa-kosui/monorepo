@@ -19,7 +19,7 @@ import { createD1XPostsResolverByFetchedSince } from '../../adaptor/d1/feedEntry
 import { createD1TimelineLinkTrendsResolverByUserId } from '../../adaptor/d1/linkPreview/timelineLinkTrendsResolverByUserId.ts';
 import { createD1InterestVectorsResolverByUserId } from '../../adaptor/d1/recommendation/interestVectorsResolverByUserId.ts';
 import { createD1RecommendableArticlesResolverByFetchedSince } from '../../adaptor/d1/recommendation/recommendableArticlesResolverByFetchedSince.ts';
-import { createD1UserResolverByUsername } from '../../adaptor/d1/user/userResolverByUsername.ts';
+import { createD1UserResolver } from '../../adaptor/d1/user/userResolver.ts';
 import { createSafeFetcher, type SafeFetcher } from '../../adaptor/http/safeFetch.ts';
 import {
   Digest,
@@ -45,7 +45,7 @@ import {
   stripThinkBlocks,
 } from '../createDailyDigest.ts';
 import { EnsureDefaultDigestTopicsUseCase } from '../ensureDefaultDigestTopics.ts';
-import { IsDigestOwner } from '../isDigestOwner.ts';
+import { IsInstanceAdmin } from '../isInstanceAdmin.ts';
 
 const NOW = Instant.orThrow(Date.UTC(2026, 10, 4, 21, 30));
 const HOUR = 60 * 60 * 1000;
@@ -88,7 +88,7 @@ const setup = (
     fetchText?: SafeFetcher['fetchText'];
     digestCreatedStore?: (db: IoriD1Db) => DigestCreatedStore;
     topicAssignmentPolicy?: TopicAssignmentPolicy;
-    isDigestOwner?: IsDigestOwner;
+    isInstanceAdmin?: IsInstanceAdmin;
     failSummary?: boolean;
     failReplyAt?: ReadonlyArray<number>;
   } = {},
@@ -96,7 +96,7 @@ const setup = (
   const fixture = createSqliteD1Fixture();
   const { sqlite, db } = fixture;
   const seed = createMastodonSeed(fixture);
-  const me = seed.addLocalActor('kosui');
+  const me = seed.addLocalActor('kosui', undefined, 'admin');
   const clock = { value: NOW };
   const currentNow = () => Instant.orThrow(options.now?.() ?? clock.value);
 
@@ -144,8 +144,8 @@ const setup = (
     hatenaTrendsResolverByFetchedSince: createD1HatenaTrendsResolverByFetchedSince(db),
     timelineLinkTrendsResolverByUserId: createD1TimelineLinkTrendsResolverByUserId(db),
     xPostsResolverByFetchedSince: { resolve: resolveXPosts },
-    isDigestOwner: options.isDigestOwner
-      ?? IsDigestOwner.create({ userResolverByUsername: createD1UserResolverByUsername(db) }),
+    isInstanceAdmin: options.isInstanceAdmin
+      ?? IsInstanceAdmin.create({ userResolver: createD1UserResolver(db) }),
     interestVectorsResolverByUserId: createD1InterestVectorsResolverByUserId(db),
     recommendableArticlesResolverByFetchedSince: createD1RecommendableArticlesResolverByFetchedSince(db),
     safeFetcher: { fetchText },
@@ -2105,7 +2105,7 @@ describe('CreateDailyDigestUseCase: X の投稿', () => {
   });
 
   it('所有者でないユーザーのまとめには、X の投稿を引かず、feedEntryId も保存しない', async () => {
-    const t = setup({ isDigestOwner: async () => false });
+    const t = setup({ isInstanceAdmin: async () => false });
     addXPost(t, addXSource(t, USERNAME), POST_TEXT, { fetchedAt: NOW - 2 * HOUR });
 
     const result = await t.run('requested');

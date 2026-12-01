@@ -23,7 +23,7 @@ const authorActorId = ActorId.generate();
 const account: Account = toAccount(
   {
     type: 'local',
-    user: { id: UserId.generate(), username: Username.orThrow('kosui') },
+    user: { id: UserId.generate(), username: Username.orThrow('kosui'), role: 'member' },
     actor: {
       id: authorActorId,
       userId: UserId.generate(),

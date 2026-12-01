@@ -29,7 +29,7 @@ const OTHER_ID = '00000000-0000-4000-8000-000000000002';
 const newFixture = () => {
   const fixture = createSqliteD1Fixture();
   fixtures.push(fixture);
-  fixture.sqlite.prepare('INSERT INTO users(userId,username) VALUES (?,?)').run(OWNER_ID, 'kosui');
+  fixture.sqlite.prepare('INSERT INTO users(userId,username,role) VALUES (?,?,?)').run(OWNER_ID, 'kosui', 'admin');
   fixture.sqlite.prepare('INSERT INTO users(userId,username) VALUES (?,?)').run(OTHER_ID, 'alice');
   return fixture;
 };

@@ -18,7 +18,7 @@ const now = 1_000_000 as Instant;
 const userId = crypto.randomUUID() as UserId;
 const sessionId = crypto.randomUUID() as SessionId;
 const session: Session = { sessionId, userId, expires: (now + 1000) as Instant };
-const user: User = { id: userId, username: 'kosui' as Username };
+const user: User = { id: userId, username: 'kosui' as Username, role: 'member' };
 const actor: LocalActor = {
   id: crypto.randomUUID() as LocalActor['id'],
   userId,

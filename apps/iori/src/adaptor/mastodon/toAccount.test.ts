@@ -20,7 +20,7 @@ const options: ToAccountOptions = {
 };
 
 const userId = UserId.generate();
-const user = { id: userId, username: Username.orThrow('kosui') };
+const user = { id: userId, username: Username.orThrow('kosui'), role: 'member' as const };
 const localActor: LocalActor = {
   id: ActorId.generate(),
   userId,

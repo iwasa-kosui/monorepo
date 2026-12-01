@@ -62,9 +62,9 @@ flowchart TB
 **シナリオ詳細**:
 
 1. **サーバー構築フェーズ**
-   - サーバー管理者がioriをVPSまたは自宅サーバーにデプロイ
-   - PostgreSQL、ファイルストレージを設定
-   - ドメインとSSL証明書を設定
+   - サーバー管理者がCloudflareにD1、R2、KV、Queueを用意
+   - サーバー管理者がGitHub ActionsのworkflowでWorkerを配備
+   - サーバー管理者がCloudflareのrouteでドメインを割り当て
 
 2. **初期設定フェーズ**
    - ナレッジワーカーがアカウントを作成

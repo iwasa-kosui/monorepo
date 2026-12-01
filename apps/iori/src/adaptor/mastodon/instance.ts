@@ -1,3 +1,4 @@
+import type { InstanceStats } from '../../domain/instance/instanceStats.ts';
 import type { Account, InstanceV1, InstanceV2 } from './entities.ts';
 
 export type BuildInstanceProps = Readonly<{
@@ -6,6 +7,7 @@ export type BuildInstanceProps = Readonly<{
   description: string;
   ioriVersion: string;
   contactAccount: Account | null;
+  stats: InstanceStats;
   vapidPublicKey: string | null;
   translationEnabled?: boolean;
   contactEmail?: string;
@@ -50,7 +52,7 @@ export const buildInstanceV2 = (props: BuildInstanceProps): InstanceV2 => ({
   version: toVersion(props.ioriVersion),
   source_url: SOURCE_URL,
   description: props.description,
-  usage: { users: { active_month: 1 } },
+  usage: { users: { active_month: props.stats.activeUserCountMonth } },
   thumbnail: props.thumbnailUrl === undefined ? null : { url: props.thumbnailUrl },
   languages: languages(),
   configuration: {
@@ -76,7 +78,11 @@ export const buildInstanceV1 = (props: BuildInstanceProps): InstanceV1 => ({
   email: props.contactEmail ?? '',
   version: toVersion(props.ioriVersion),
   urls: {},
-  stats: { user_count: 1, status_count: 0, domain_count: 0 },
+  stats: {
+    user_count: props.stats.userCount,
+    status_count: props.stats.localPostCount,
+    domain_count: props.stats.domainCount,
+  },
   thumbnail: props.thumbnailUrl ?? null,
   languages: languages(),
   registrations: false,

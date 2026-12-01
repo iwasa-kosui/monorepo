@@ -113,7 +113,7 @@ const run = async (
     },
     repliedCountResolverSince: { resolve: () => RA.ok(0) },
     actorResolverById: { resolve: () => RA.ok(options.author) },
-    isDigestOwner: async (userId) => userId === OWNER_USER_ID,
+    isInstanceAdmin: async (userId) => userId === OWNER_USER_ID,
     chatModel,
     ...followups.deps,
     ...memories.deps,
