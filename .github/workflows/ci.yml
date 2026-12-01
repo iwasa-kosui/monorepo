@@ -54,7 +54,7 @@ jobs:
                 result=true iori=true nen=true kosui=true es=true ;;
             esac
             case "$file" in packages/result/*) result=true iori=true ;; esac
-            case "$file" in apps/iori/*|apps/nen-diagnosis/scripts/fonts/*) iori=true ;; esac
+            case "$file" in apps/iori/*) iori=true ;; esac
             case "$file" in apps/nen-diagnosis/*) nen=true ;; esac
             case "$file" in apps/kosui-me/*|talks/*) kosui=true ;; esac
             case "$file" in apps/es/*) es=true ;; esac

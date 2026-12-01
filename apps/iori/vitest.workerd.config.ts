@@ -1,5 +1,6 @@
 import { cloudflareTest } from '@cloudflare/vitest-plugin';
 import { readdir, readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
@@ -16,7 +17,9 @@ const migrations = await Promise.all(
 );
 
 const ogFontBase64 = (
-  await readFile(fileURLToPath(new URL('../nen-diagnosis/scripts/fonts/NotoSansJP-Bold.ttf', import.meta.url)))
+  await readFile(
+    createRequire(import.meta.url).resolve('@fontsource/noto-sans-jp/files/noto-sans-jp-119-700-normal.woff'),
+  )
 ).toString('base64');
 
 const workerBundle = './.wrangler/workerd-bundle/worker.js';
