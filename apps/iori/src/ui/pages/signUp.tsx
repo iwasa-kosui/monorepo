@@ -6,6 +6,7 @@ const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   invalid_input: '入力内容が正しくありません。ユーザー名とパスワード（16文字以上）を確認してください',
   registration_closed: 'このインスタンスは新しいアカウントの登録を受け付けていません',
   username_taken: 'このユーザー名はすでに使われています',
+  invite_invalid: '招待リンクが無効か、期限が切れています。管理者に新しい招待リンクを依頼してください。',
   failed: FALLBACK_ERROR_MESSAGE,
 };
 
@@ -15,7 +16,9 @@ const errorMessageFor = (code: string | null): string | undefined => {
 };
 
 const SignUpPage = () => {
-  const error = errorMessageFor(new URLSearchParams(window.location.search).get('error'));
+  const query = new URLSearchParams(window.location.search);
+  const error = errorMessageFor(query.get('error'));
+  const invite = query.get('invite');
 
   return (
     <section class='bg-cream dark:bg-gray-800 rounded-clay shadow-clay dark:shadow-clay-dark p-8 blob-bg clay-hover-lift'>
@@ -36,6 +39,7 @@ const SignUpPage = () => {
       )}
 
       <form method='post' action='/auth/sign-up' class='space-y-4'>
+        {invite && <input type='hidden' name='invite' value={invite} />}
         <div class='space-y-2'>
           <label class='text-sm font-medium text-charcoal dark:text-gray-300'>Username</label>
           <input

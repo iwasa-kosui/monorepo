@@ -153,6 +153,14 @@ import { createD1PushSubscriptionCreatedStore } from '../adaptor/d1/pushSubscrip
 import { createD1PushSubscriptionResolverByEndpoint } from '../adaptor/d1/pushSubscription/pushSubscriptionResolverByEndpoint.ts';
 import { createD1PushSubscriptionsResolverByUserId } from '../adaptor/d1/pushSubscription/pushSubscriptionsResolverByUserId.ts';
 import { createD1RecommendableArticlesResolverByFetchedSince } from '../adaptor/d1/recommendation/recommendableArticlesResolverByFetchedSince.ts';
+import { createD1InvitedLocalAccountRegisteredStore } from '../adaptor/d1/registration/invitedLocalAccountRegisteredStore.ts';
+import { createD1RegistrationInviteIssuedStore } from '../adaptor/d1/registration/registrationInviteIssuedStore.ts';
+import {
+  createD1RegistrationInviteResolver,
+  createD1RegistrationInviteResolverByTokenHash,
+  createD1RegistrationInvitesResolver,
+} from '../adaptor/d1/registration/registrationInviteResolvers.ts';
+import { createD1RegistrationInviteRevokedStore } from '../adaptor/d1/registration/registrationInviteRevokedStore.ts';
 import { createD1RegistrationModeChangedStore } from '../adaptor/d1/registration/registrationModeChangedStore.ts';
 import { createD1RegistrationModeResolver } from '../adaptor/d1/registration/registrationModeResolver.ts';
 import { createD1AcceptedRelaysResolver } from '../adaptor/d1/relay/acceptedRelaysResolver.ts';
@@ -246,13 +254,16 @@ import { GetXFeedEntriesUseCase } from '../useCase/getXFeedEntries.ts';
 import { notifyMentions } from '../useCase/helper/notifyMentions.ts';
 import { IsInstanceAdmin } from '../useCase/isInstanceAdmin.ts';
 import { IssueAuthorizationCodeUseCase } from '../useCase/issueAuthorizationCode.ts';
+import { IssueRegistrationInviteUseCase } from '../useCase/issueRegistrationInvite.ts';
 import { ListPasskeysUseCase } from '../useCase/listPasskeys.ts';
+import { ListRegistrationInvitesUseCase } from '../useCase/listRegistrationInvites.ts';
 import { ListRemoteActorFollowsUseCase } from '../useCase/listRemoteActorFollows.ts';
 import { PreviewDigestTopicsUseCase } from '../useCase/previewDigestTopics.ts';
 import { PublishArticleUseCase } from '../useCase/publishArticle.ts';
 import { RegisterOAuthApplicationUseCase } from '../useCase/registerOAuthApplication.ts';
 import { ResolveRemoteAccountUseCase } from '../useCase/resolveRemoteAccount.ts';
 import { ResolveRemotePostUseCase } from '../useCase/resolveRemotePost.ts';
+import { RevokeRegistrationInviteUseCase } from '../useCase/revokeRegistrationInvite.ts';
 import { RevokeTokenUseCase } from '../useCase/revokeToken.ts';
 import { SaveDigestSubscriptionUseCase } from '../useCase/saveDigestSubscription.ts';
 import { SaveMarkersUseCase } from '../useCase/saveMarkers.ts';
@@ -1044,6 +1055,19 @@ export const createWorkerRuntimePorts = async (
         localAccountRegisteredStore,
         argon2idDerive: lazyWorkerArgon2idDerive,
       }),
+      issueRegistrationInviteUseCase: IssueRegistrationInviteUseCase.create({
+        isInstanceAdmin,
+        registrationInviteIssuedStore: createD1RegistrationInviteIssuedStore(db),
+      }),
+      listRegistrationInvitesUseCase: ListRegistrationInvitesUseCase.create({
+        isInstanceAdmin,
+        registrationInvitesResolver: createD1RegistrationInvitesResolver(db),
+      }),
+      revokeRegistrationInviteUseCase: RevokeRegistrationInviteUseCase.create({
+        isInstanceAdmin,
+        registrationInviteResolver: createD1RegistrationInviteResolver(db),
+        registrationInviteRevokedStore: createD1RegistrationInviteRevokedStore(db),
+      }),
       isInstanceAdmin,
     },
     core: {
@@ -1051,7 +1075,9 @@ export const createWorkerRuntimePorts = async (
         adminExistsResolver: createD1AdminExistsResolver(db),
         registrationModeResolver,
         userResolverByUsername: createD1UserResolverByUsername(db),
+        registrationInviteResolverByTokenHash: createD1RegistrationInviteResolverByTokenHash(db),
         localAccountRegisteredStore,
+        invitedLocalAccountRegisteredStore: createD1InvitedLocalAccountRegisteredStore(db),
         argon2idDerive: lazyWorkerArgon2idDerive,
       }),
       sendReplyUseCase: SendReplyUseCase.create({

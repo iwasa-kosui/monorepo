@@ -2,6 +2,7 @@ import { RA } from '@iwasa-kosui/result';
 import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
 
+import { InvalidInviteError } from '../../../domain/registration/registrationInvite.ts';
 import { SessionId } from '../../../domain/session/sessionId.ts';
 import { RegistrationClosedError, UsernameAlreadyTakenError } from '../../../domain/user/user.ts';
 import { Username } from '../../../domain/user/username.ts';
@@ -191,6 +192,55 @@ describe('createWorkerAuthFormRouter', () => {
 
       expect(response.status).toBe(303);
       expect(response.headers.get('Location')).toBe('/sign-up?error=username_taken');
+    });
+
+    describe('招待リンク', () => {
+      const invite = 'dGVzdC1pbnZpdGUtdG9rZW4tMzItYnl0ZXMtYmFzZTY0dXJs';
+
+      it('フォームの invite を、招待トークンとしてユースケースへ渡す', async () => {
+        const { app, signUpUseCase } = createApp();
+
+        const response = await post(app, '/auth/sign-up', { username: 'kosui', password: PASSWORD, invite });
+
+        expect(response.headers.get('Location')).toBe('/sign-in?registered=1');
+        expect(signUpUseCase.run).toHaveBeenCalledWith(expect.objectContaining({ inviteToken: invite }));
+      });
+
+      it('招待が無効なときは invite_invalid で /sign-up へ 303 にし、元のトークンをクエリに残す', async () => {
+        const { app } = createApp({
+          signUpUseCase: { run: vi.fn(async () => RA.err(InvalidInviteError.create())) },
+        } as never);
+
+        const response = await post(app, '/auth/sign-up', { username: 'alice', password: PASSWORD, invite });
+
+        expect(response.status).toBe(303);
+        expect(response.headers.get('Location')).toBe(`/sign-up?error=invite_invalid&invite=${invite}`);
+      });
+
+      it.each([
+        { name: '入力の誤り', password: 'short', expected: `/sign-up?error=invalid_input&invite=${invite}` },
+        { name: 'ユーザー名の重複', password: PASSWORD, expected: `/sign-up?error=username_taken&invite=${invite}` },
+      ])('$name のときも、invite をクエリに残す', async ({ password, expected }) => {
+        const { app } = createApp({
+          signUpUseCase: {
+            run: vi.fn(async () => RA.err(UsernameAlreadyTakenError.create(Username.orThrow('kosui')))),
+          },
+        } as never);
+
+        const response = await post(app, '/auth/sign-up', { username: 'kosui', password, invite });
+
+        expect(response.headers.get('Location')).toBe(expected);
+      });
+
+      it('invite が空なら、招待トークンなしで扱い、エラーのクエリにも残さない', async () => {
+        const run = vi.fn(async () => RA.err(InvalidInviteError.create()));
+        const { app } = createApp({ signUpUseCase: { run } } as never);
+
+        const response = await post(app, '/auth/sign-up', { username: 'alice', password: PASSWORD, invite: '' });
+
+        expect(response.headers.get('Location')).toBe('/sign-up?error=invite_invalid');
+        expect(run).toHaveBeenCalledWith(expect.objectContaining({ inviteToken: undefined }));
+      });
     });
   });
 

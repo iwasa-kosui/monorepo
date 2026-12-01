@@ -4,8 +4,19 @@ import { RA } from '@iwasa-kosui/result';
 import { Instant } from '../domain/instant/instant.ts';
 import type { Argon2idDerive } from '../domain/password/argon2idDerive.ts';
 import { Password } from '../domain/password/password.ts';
+import { InviteToken } from '../domain/registration/inviteToken.ts';
+import {
+  InvalidInviteError,
+  type InvitedLocalAccountRegisteredStore,
+  RegistrationInvite,
+  type RegistrationInviteResolverByTokenHash,
+} from '../domain/registration/registrationInvite.ts';
 import type { RegistrationModeResolver } from '../domain/registration/registrationPolicy.ts';
-import { type LocalAccountRegisteredStore, registerLocalAccount } from '../domain/user/registerLocalAccount.ts';
+import {
+  type LocalAccountRegistered,
+  type LocalAccountRegisteredStore,
+  registerLocalAccount,
+} from '../domain/user/registerLocalAccount.ts';
 import {
   type AdminExistsResolver,
   RegistrationClosedError,
@@ -20,6 +31,7 @@ import type { UseCase } from './useCase.ts';
 type Input = Readonly<{
   username: Username;
   password: Password;
+  inviteToken?: string | undefined;
   ctx: Context<unknown>;
 }>;
 
@@ -30,14 +42,16 @@ type Ok = Readonly<{
 type SignUpUseCase = UseCase<
   Input,
   Ok,
-  UsernameAlreadyTakenError | RegistrationClosedError
+  UsernameAlreadyTakenError | RegistrationClosedError | InvalidInviteError
 >;
 
 export type SignUpDeps = Readonly<{
   adminExistsResolver: AdminExistsResolver;
   registrationModeResolver: RegistrationModeResolver;
   userResolverByUsername: UserResolverByUsername;
+  registrationInviteResolverByTokenHash: RegistrationInviteResolverByTokenHash;
   localAccountRegisteredStore: LocalAccountRegisteredStore;
+  invitedLocalAccountRegisteredStore: InvitedLocalAccountRegisteredStore;
   argon2idDerive: Argon2idDerive;
 }>;
 
@@ -45,7 +59,9 @@ const create = ({
   adminExistsResolver,
   registrationModeResolver,
   userResolverByUsername,
+  registrationInviteResolverByTokenHash,
   localAccountRegisteredStore,
+  invitedLocalAccountRegisteredStore,
   argon2idDerive,
 }: SignUpDeps): SignUpUseCase => {
   const errIfUsernameTaken = (
@@ -56,18 +72,53 @@ const create = ({
     }
     return RA.ok(undefined);
   };
-  const resolveRole = async (
+  const resolveInvite = async (
+    inviteToken: string,
+    now: Instant,
+  ): RA<RegistrationInvite, InvalidInviteError> => {
+    const invite = (await registrationInviteResolverByTokenHash.resolve(await InviteToken.hash(inviteToken))).val;
+    if (invite === undefined || RegistrationInvite.statusOf(invite, now) !== 'active') {
+      return RA.err(InvalidInviteError.create());
+    }
+    return RA.ok(invite);
+  };
+  const resolveRegistration = async (
     username: Username,
     adminExists: boolean,
-  ): RA<UserRole, RegistrationClosedError> => {
+    inviteToken: string | undefined,
+    now: Instant,
+  ): RA<
+    Readonly<{ role: UserRole; invite: RegistrationInvite | undefined }>,
+    RegistrationClosedError | InvalidInviteError
+  > => {
     if (!adminExists) {
-      return RA.ok('admin');
+      return RA.ok({ role: 'admin', invite: undefined });
     }
     const mode = await registrationModeResolver.resolve();
     if (mode.ok && mode.val === 'open') {
-      return RA.ok('member');
+      return RA.ok({ role: 'member', invite: undefined });
+    }
+    if (mode.ok && mode.val === 'invite' && inviteToken !== undefined && inviteToken !== '') {
+      return RA.flow(
+        resolveInvite(inviteToken, now),
+        RA.map((invite) => ({ role: 'member' as const, invite })),
+      );
     }
     return RA.err(RegistrationClosedError.create(username));
+  };
+  const storeRegistered = (
+    now: Instant,
+    registered: LocalAccountRegistered,
+    invite: RegistrationInvite | undefined,
+  ): RA<void, RegistrationClosedError | UsernameAlreadyTakenError | InvalidInviteError> => {
+    if (invite === undefined) {
+      return localAccountRegisteredStore.store(registered);
+    }
+    const redeemed = RegistrationInvite.redeem(now)(invite, registered.userCreated.aggregateState.id);
+    if (!redeemed.ok) {
+      return RA.err(redeemed.err);
+    }
+    return invitedLocalAccountRegisteredStore.store({ registered, redeemed: redeemed.val });
   };
 
   const run = async (input: Input) => {
@@ -75,15 +126,19 @@ const create = ({
     return RA.flow(
       RA.ok(input),
       RA.andBind('adminExists', () => adminExistsResolver.resolve()),
-      RA.andBind('role', ({ username, adminExists }) => resolveRole(username, adminExists)),
+      RA.andBind(
+        'registration',
+        ({ username, adminExists, inviteToken }) => resolveRegistration(username, adminExists, inviteToken, now),
+      ),
       RA.andBind('existingUser', ({ username }) => userResolverByUsername.resolve(username)),
       RA.andThrough(({ existingUser }) => errIfUsernameTaken(existingUser)),
       RA.bind('hashedPassword', ({ password }) => Password.hashPassword(argon2idDerive)(password)),
       RA.bind(
         'registered',
-        ({ username, role, hashedPassword, ctx }) => registerLocalAccount(now)({ username, role, hashedPassword, ctx }),
+        ({ username, registration, hashedPassword, ctx }) =>
+          registerLocalAccount(now)({ username, role: registration.role, hashedPassword, ctx }),
       ),
-      RA.andThrough(({ registered }) => localAccountRegisteredStore.store(registered)),
+      RA.andThrough(({ registered, registration }) => storeRegistered(now, registered, registration.invite)),
       RA.map(({ registered }) => ({ user: registered.userCreated.aggregateState })),
     );
   };

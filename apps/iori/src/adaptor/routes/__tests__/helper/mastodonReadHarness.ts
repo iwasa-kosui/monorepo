@@ -58,7 +58,9 @@ import { GetRegistrationModeUseCase } from '../../../../useCase/getRegistrationM
 import { GetXFeedEntriesUseCase } from '../../../../useCase/getXFeedEntries.ts';
 import { notifyMentions } from '../../../../useCase/helper/notifyMentions.ts';
 import { IsInstanceAdmin } from '../../../../useCase/isInstanceAdmin.ts';
+import { IssueRegistrationInviteUseCase } from '../../../../useCase/issueRegistrationInvite.ts';
 import { LikeBlueskyPostUseCase } from '../../../../useCase/likeBlueskyPost.ts';
+import { ListRegistrationInvitesUseCase } from '../../../../useCase/listRegistrationInvites.ts';
 import { ListRemoteActorFollowsUseCase } from '../../../../useCase/listRemoteActorFollows.ts';
 import { MarkBlueskyNotificationsSeenUseCase } from '../../../../useCase/markBlueskyNotificationsSeen.ts';
 import { PostToBlueskyUseCase } from '../../../../useCase/postToBluesky.ts';
@@ -69,6 +71,7 @@ import { ReplyToBlueskyPostUseCase } from '../../../../useCase/replyToBlueskyPos
 import { RepostBlueskyPostUseCase } from '../../../../useCase/repostBlueskyPost.ts';
 import { ResolveRemoteAccountUseCase } from '../../../../useCase/resolveRemoteAccount.ts';
 import { ResolveRemotePostUseCase } from '../../../../useCase/resolveRemotePost.ts';
+import { RevokeRegistrationInviteUseCase } from '../../../../useCase/revokeRegistrationInvite.ts';
 import { SaveDigestSubscriptionUseCase } from '../../../../useCase/saveDigestSubscription.ts';
 import { SaveMarkersUseCase } from '../../../../useCase/saveMarkers.ts';
 import { SaveUserPreferencesUseCase } from '../../../../useCase/saveUserPreferences.ts';
@@ -218,6 +221,12 @@ import { createD1PushSubscriptionCreatedStore } from '../../../d1/pushSubscripti
 import { createD1PushSubscriptionResolverByEndpoint } from '../../../d1/pushSubscription/pushSubscriptionResolverByEndpoint.ts';
 import { createD1PushSubscriptionsResolverByUserId } from '../../../d1/pushSubscription/pushSubscriptionsResolverByUserId.ts';
 import { createD1RecommendableArticlesResolverByFetchedSince } from '../../../d1/recommendation/recommendableArticlesResolverByFetchedSince.ts';
+import { createD1RegistrationInviteIssuedStore } from '../../../d1/registration/registrationInviteIssuedStore.ts';
+import {
+  createD1RegistrationInviteResolver,
+  createD1RegistrationInvitesResolver,
+} from '../../../d1/registration/registrationInviteResolvers.ts';
+import { createD1RegistrationInviteRevokedStore } from '../../../d1/registration/registrationInviteRevokedStore.ts';
 import { createD1RegistrationModeChangedStore } from '../../../d1/registration/registrationModeChangedStore.ts';
 import { createD1RegistrationModeResolver } from '../../../d1/registration/registrationModeResolver.ts';
 import { createD1AcceptedRelaysResolver } from '../../../d1/relay/acceptedRelaysResolver.ts';
@@ -933,6 +942,19 @@ export const setupReadApi = (
             userResolverByUsername: createD1UserResolverByUsername(db),
             localAccountRegisteredStore: createD1LocalAccountRegisteredStore(db),
             argon2idDerive: nobleArgon2idDerive,
+          }),
+          issueRegistrationInviteUseCase: IssueRegistrationInviteUseCase.create({
+            isInstanceAdmin,
+            registrationInviteIssuedStore: createD1RegistrationInviteIssuedStore(db),
+          }),
+          listRegistrationInvitesUseCase: ListRegistrationInvitesUseCase.create({
+            isInstanceAdmin,
+            registrationInvitesResolver: createD1RegistrationInvitesResolver(db),
+          }),
+          revokeRegistrationInviteUseCase: RevokeRegistrationInviteUseCase.create({
+            isInstanceAdmin,
+            registrationInviteResolver: createD1RegistrationInviteResolver(db),
+            registrationInviteRevokedStore: createD1RegistrationInviteRevokedStore(db),
           }),
           createContext,
         }),

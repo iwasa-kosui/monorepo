@@ -19,6 +19,9 @@ import type {
 } from '../../adaptor/routes/workerIoriActionsRouter.ts';
 import type {
   IoriAdminAccountResponse,
+  IoriAdminInviteIssuedResponse,
+  IoriAdminInviteResponse,
+  IoriAdminInvitesResponse,
   IoriAdminRegistrationResponse,
 } from '../../adaptor/routes/workerIoriAdminRouter.ts';
 import type {
@@ -596,6 +599,32 @@ export const createAccountByAdmin = async (
   });
   if (!res.ok) throw await toApiError(res);
   return await res.json() as CreatedAccount;
+};
+
+export type IssuedInvite = IoriAdminInviteIssuedResponse;
+export type RegistrationInvite = IoriAdminInviteResponse;
+export type RegistrationInviteStatus = RegistrationInvite['status'];
+
+export const issueInvite = async (): Promise<IssuedInvite> => {
+  const res = await fetch('/api/iori/v1/admin/invites', {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+    credentials: 'same-origin',
+  });
+  if (!res.ok) throw await toApiError(res);
+  return await res.json() as IssuedInvite;
+};
+
+export const fetchInvites = async (): Promise<readonly RegistrationInvite[]> =>
+  (await request<IoriAdminInvitesResponse>('/api/iori/v1/admin/invites')).body.invites;
+
+export const revokeInvite = async (id: string): Promise<void> => {
+  const res = await fetch(`/api/iori/v1/admin/invites/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json' },
+    credentials: 'same-origin',
+  });
+  if (!res.ok) throw await toApiError(res);
 };
 
 export const fetchXPosts = async (limit?: number): Promise<IoriXPostsResponse> =>

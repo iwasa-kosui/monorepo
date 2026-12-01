@@ -105,7 +105,9 @@ import type { createGetTimelineUseCase } from '../useCase/getTimeline.ts';
 import type { GetXFeedEntriesUseCase } from '../useCase/getXFeedEntries.ts';
 import type { IsInstanceAdmin } from '../useCase/isInstanceAdmin.ts';
 import type { IssueAuthorizationCodeUseCase } from '../useCase/issueAuthorizationCode.ts';
+import type { IssueRegistrationInviteUseCase } from '../useCase/issueRegistrationInvite.ts';
 import type { ListPasskeysUseCase } from '../useCase/listPasskeys.ts';
+import type { ListRegistrationInvitesUseCase } from '../useCase/listRegistrationInvites.ts';
 import type { ListRemoteActorFollowsUseCase } from '../useCase/listRemoteActorFollows.ts';
 import type { PreviewDigestTopicsUseCase } from '../useCase/previewDigestTopics.ts';
 import type { PublishArticleUseCase } from '../useCase/publishArticle.ts';
@@ -113,6 +115,7 @@ import type { RefreshXPostsUseCase } from '../useCase/refreshXPosts.ts';
 import type { RegisterOAuthApplicationUseCase } from '../useCase/registerOAuthApplication.ts';
 import type { ResolveRemoteAccountUseCase } from '../useCase/resolveRemoteAccount.ts';
 import type { ResolveRemotePostUseCase } from '../useCase/resolveRemotePost.ts';
+import type { RevokeRegistrationInviteUseCase } from '../useCase/revokeRegistrationInvite.ts';
 import type { RevokeTokenUseCase } from '../useCase/revokeToken.ts';
 import type { SaveDigestSubscriptionUseCase } from '../useCase/saveDigestSubscription.ts';
 import type { SaveMarkersUseCase } from '../useCase/saveMarkers.ts';
@@ -327,6 +330,9 @@ export type IoriAdminRuntimePorts = Readonly<{
   getRegistrationModeUseCase: GetRegistrationModeUseCase;
   changeRegistrationModeUseCase: ChangeRegistrationModeUseCase;
   createAccountByAdminUseCase: CreateAccountByAdminUseCase;
+  issueRegistrationInviteUseCase: IssueRegistrationInviteUseCase;
+  listRegistrationInvitesUseCase: ListRegistrationInvitesUseCase;
+  revokeRegistrationInviteUseCase: RevokeRegistrationInviteUseCase;
   isInstanceAdmin: IsInstanceAdmin;
 }>;
 export type IoriCoreRuntimePorts = Readonly<{
