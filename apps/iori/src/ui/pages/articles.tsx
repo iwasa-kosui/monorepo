@@ -5,6 +5,7 @@ import type { Article } from '../../domain/article/article.ts';
 import { ARTICLES_URL } from '../api/mastodonClient.ts';
 import { keepsCachedView } from '../api/pageCache.ts';
 import { clearAllCache, readCache, writeCache } from '../api/responseCache.ts';
+import { articleHref } from './articleHref.ts';
 
 type ArticleWithStatus = Article & {
   isPublishing?: boolean;
@@ -43,6 +44,7 @@ const ArticlesPage = () => {
   const [articlesUrl] = useState(() => articlesUrlFor(authorFilter));
   const [cached] = useState(() => readCachedArticles(articlesUrl));
   const [articles, setArticles] = useState<ArticleWithStatus[]>(cached?.articles ?? []);
+  const [authorUsername, setAuthorUsername] = useState<string | null>(cached?.authorUsername ?? null);
   const [isLoading, setIsLoading] = useState(cached === null);
   const [error, setError] = useState<string | null>(null);
   const [isLoggedIn] = useState(() => getIsLoggedIn());
@@ -64,6 +66,7 @@ const ArticlesPage = () => {
       } else {
         if (res.ok && isLoggedIn) writeCache(articlesUrl, data);
         setArticles(data.articles);
+        setAuthorUsername(data.authorUsername ?? null);
       }
     } catch (err) {
       if (cached === null) setError((err as Error).message);
@@ -180,7 +183,9 @@ const ArticlesPage = () => {
       if ('error' in data) {
         setCreateError(data.error);
       } else {
-        setArticles((prev) => [data.article as ArticleWithStatus, ...prev]);
+        setArticles((
+          prev,
+        ) => [{ ...(data.article as ArticleWithStatus), authorUsername: authorUsername ?? undefined }, ...prev]);
         setShowCreateModal(false);
         setNewArticlePostId('');
         setNewArticleTitle('');
@@ -226,11 +231,6 @@ const ArticlesPage = () => {
   };
 
   const isPublicView = !isLoggedIn || authorFilter !== null;
-
-  const articleHref = (article: ArticleWithStatus) =>
-    article.authorUsername
-      ? `/users/${article.authorUsername}/articles/${article.articleId}`
-      : `/articles/${article.articleId}`;
 
   if (isLoading) {
     return (
@@ -342,7 +342,10 @@ const ArticlesPage = () => {
                   class='relative bg-cream dark:bg-gray-800 rounded-clay shadow-clay dark:shadow-clay-dark p-5 clay-hover-lift hover:shadow-clay-hover dark:hover:shadow-clay-dark-hover transition-all'
                 >
                   <h2 class='text-xl font-semibold text-charcoal dark:text-white mb-2'>
-                    <a href={articleHref(article)} class="after:content-[''] after:absolute after:inset-0">
+                    <a
+                      href={articleHref(article, authorUsername)}
+                      class="after:content-[''] after:absolute after:inset-0"
+                    >
                       {article.title}
                     </a>
                   </h2>
@@ -382,7 +385,7 @@ const ArticlesPage = () => {
                       )}
                     </div>
                     <a
-                      href={articleHref(article)}
+                      href={articleHref(article, authorUsername)}
                       class='text-lg font-medium text-charcoal dark:text-white truncate hover:text-terracotta dark:hover:text-terracotta-light transition-colors block'
                     >
                       {article.title}

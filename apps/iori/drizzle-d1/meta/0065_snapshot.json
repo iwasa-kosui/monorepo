@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "fb469fff-f782-4280-aba8-4e1ba2e04827",
+  "id": "fc3fbdeb-1361-4a78-91a9-6341effaa7bf",
   "prevId": "af357fc3-571f-478b-9242-91649a55d785",
   "tables": {
     "actors": {
@@ -548,11 +548,12 @@
           ],
           "isUnique": false
         },
-        "articles_author_user_id_status_idx": {
-          "name": "articles_author_user_id_status_idx",
+        "articles_author_user_id_status_published_at_idx": {
+          "name": "articles_author_user_id_status_published_at_idx",
           "columns": [
             "authorUserId",
-            "status"
+            "status",
+            "publishedAt"
           ],
           "isUnique": false
         },

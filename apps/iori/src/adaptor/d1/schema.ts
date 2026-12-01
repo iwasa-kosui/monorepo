@@ -453,7 +453,7 @@ export const articlesTable = sqliteTable('articles', {
   index('articles_author_actor_id_idx').on(table.authorActorId),
   index('articles_root_post_id_idx').on(table.rootPostId),
   index('articles_status_published_at_idx').on(table.status, table.publishedAt),
-  index('articles_author_user_id_status_idx').on(table.authorUserId, table.status),
+  index('articles_author_user_id_status_published_at_idx').on(table.authorUserId, table.status, table.publishedAt),
   uniqueIndex('article_root_post_unique').on(table.rootPostId),
 ]);
 
