@@ -78,7 +78,7 @@ export const createDigestSendingUseCases = (env: IoriWorkerEnv, deps: DigestSend
     timelineLinkTrendsResolverByUserId: createD1TimelineLinkTrendsResolverByUserId(db),
     interestVectorsResolverByUserId: createD1InterestVectorsResolverByUserId(db),
     recommendableArticlesResolverByFetchedSince: createD1RecommendableArticlesResolverByFetchedSince(db),
-    safeFetcher: createSafeFetcher(),
+    safeFetcher: createSafeFetcher({ origin: env.ORIGIN }),
     textGenerator: workersAi === undefined ? undefined : createWorkersAiTextGenerator(workersAi),
     digestDmSender: deps.dmSender,
     digestCreatedStore: createD1DigestCreatedStore(db),

@@ -3,7 +3,7 @@ import { RA } from '@iwasa-kosui/result';
 import { blockedReason } from '../../domain/feedSource/feedSourceUrl.ts';
 import { decodeBody } from './decodeBody.ts';
 
-export const SAFE_FETCH_USER_AGENT = 'iori-digest/1.0 (+https://blog.kosui.me)';
+export const safeFetchUserAgent = (origin: string): string => `iori/1.0 (+${origin})`;
 
 export type SafeFetchOptions = Readonly<{
   timeoutMs: number;
@@ -54,6 +54,7 @@ export type SafeFetcher = Readonly<{
 }>;
 
 type Deps = Readonly<{
+  origin: string;
   fetch?: typeof fetch;
   now?: () => Date;
 }>;
@@ -109,7 +110,8 @@ const readBytes = async (
   return bytes;
 };
 
-export const createSafeFetcher = (deps: Deps = {}): SafeFetcher => {
+export const createSafeFetcher = (deps: Deps): SafeFetcher => {
+  const userAgent = safeFetchUserAgent(deps.origin);
   const fetchImpl: typeof fetch = deps.fetch ?? ((input, init) => fetch(input, init));
 
   const fetchBytes = async (
@@ -131,7 +133,7 @@ export const createSafeFetcher = (deps: Deps = {}): SafeFetcher => {
           method: 'GET',
           redirect: 'manual',
           signal: controller.signal,
-          headers: { 'User-Agent': SAFE_FETCH_USER_AGENT, ...options.headers },
+          headers: { 'User-Agent': userAgent, ...options.headers },
         });
         if (isRedirect(response.status)) {
           await response.body?.cancel();

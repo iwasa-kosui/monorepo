@@ -250,6 +250,7 @@ export const createTargetControlPlane = ({ identity: supplied, token, fetchReque
     }
     const extraNames = new Set([
       'VAPID_SUBJECT',
+      'DEFAULT_TIME_ZONE',
       'EVENT_ARCHIVE_ENABLED',
       'IORI_PRUNE_FEDERATED_POSTS',
       'IORI_BLUESKY_CROSSPOST',

@@ -1,6 +1,7 @@
 import { DrizzleQueryError } from 'drizzle-orm';
 import type { ErrorHandler } from 'hono';
 
+import { InstanceLocale } from '../../../domain/instanceSettings/instanceSettings.ts';
 import { renderErrorPage } from '../../../errorPage.ts';
 import { describeErrorForLog, internalServerError } from './mastodonErrors.ts';
 
@@ -39,7 +40,7 @@ export const rootErrorHandler: ErrorHandler = (err, c) => {
     return plainTextError();
   }
   if (accept.includes('text/html')) {
-    return c.html(renderErrorPage(), 500);
+    return c.html(renderErrorPage(new URL(c.req.url).hostname, InstanceLocale.fallback), 500);
   }
   return plainTextError();
 };

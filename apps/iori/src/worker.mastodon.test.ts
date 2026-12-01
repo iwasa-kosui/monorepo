@@ -30,7 +30,7 @@ const setup = () => {
   const fixture = createSqliteD1Fixture();
   fixtures.push(fixture);
   const { sqlite } = fixture;
-  sqlite.prepare('INSERT INTO users(userId,username) VALUES (?,?)').run(userId, 'kosui');
+  sqlite.prepare('INSERT INTO users(userId,username,role) VALUES (?,?,?)').run(userId, 'kosui', 'admin');
   sqlite.prepare('INSERT INTO actors(actorId,uri,inboxUrl,type) VALUES (?,?,?,?)').run(
     actorId,
     `${origin}/users/kosui`,
@@ -73,11 +73,12 @@ const setup = () => {
     FEDIFY_QUEUE: { send: async () => undefined, sendBatch: async () => undefined },
     ASSETS: {
       fetch: async (input: RequestInfo | URL) =>
-        new URL(String(input)).pathname === '/manifest.json'
+        new URL(String(input)).pathname === '/favicon.ico'
           ? new Response('{}', { status: 200 })
           : new Response('Not Found', { status: 404 }),
     },
     ...admissionFixture(),
+    DEFAULT_TIME_ZONE: 'Asia/Tokyo',
     VAPID_SUBJECT: 'mailto:admin@example.invalid',
     VAPID_PUBLIC_KEY: 'fixture-public',
     VAPID_PRIVATE_KEY: 'fixture-private',
@@ -156,10 +157,49 @@ describe('Worker の Mastodon 互換 API', () => {
     expect(body).toMatchObject({
       domain: 'worker.test',
       title: 'worker.test',
-      description: 'A microblog by kosui',
+      description: '',
+      languages: ['ja'],
       contact: { account: { username: 'kosui', statuses_count: 1 } },
       usage: { users: { active_month: 0 } },
       configuration: { vapid: { public_key: 'fixture-public' } },
+    });
+  });
+
+  it('保存したインスタンス設定を、instance の title と description に使う', async () => {
+    const { request, sqlite } = setup();
+    sqlite.prepare(
+      'INSERT INTO instance_settings(id,site_name,site_description,about_text,time_zone,locale,updated_at) VALUES (1,?,?,?,?,?,?)',
+    ).run('My Site', 'A site for tests', '', 'Asia/Tokyo', 'ja', 0);
+
+    const body = InstanceV2Schema.parse(await (await request('/api/v2/instance')).json());
+
+    expect(body).toMatchObject({ title: 'My Site', description: 'A site for tests' });
+  });
+
+  it('/manifest.json を認証なしで、設定から作って返し、それ以外の項目を保つ', async () => {
+    const { request, sqlite } = setup();
+
+    const defaults = await request('/manifest.json');
+
+    expect(defaults.status).toBe(200);
+    expect(defaults.headers.get('Content-Type')).toContain('application/json');
+    expect(await defaults.json()).toMatchObject({
+      name: 'worker.test',
+      short_name: 'worker.test',
+      description: '',
+      start_url: '/',
+      display: 'standalone',
+      icons: [{ src: '/icon-192.png' }, { src: '/icon-512.png' }],
+    });
+
+    sqlite.prepare(
+      'INSERT INTO instance_settings(id,site_name,site_description,about_text,time_zone,locale,updated_at) VALUES (1,?,?,?,?,?,?)',
+    ).run('A Very Long Site Name', 'A site for tests', '', 'Asia/Tokyo', 'ja', 0);
+
+    expect(await (await request('/manifest.json')).json()).toMatchObject({
+      name: 'A Very Long Site Name',
+      short_name: 'A Very Long Site Name',
+      description: 'A site for tests',
     });
   });
 

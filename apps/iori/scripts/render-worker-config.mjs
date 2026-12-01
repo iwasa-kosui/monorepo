@@ -14,6 +14,7 @@ export const workerConfigTokens = [
   '__R2_EVENT_ARCHIVE_BUCKET_NAME__',
   '__QUEUE_NAME__',
   '__ORIGIN__',
+  '__DEFAULT_TIME_ZONE__',
   '__IORI_ADMISSION_MODE__',
   '__IORI_ADMISSION_IDENTITY__',
   '__VAPID_SUBJECT__',

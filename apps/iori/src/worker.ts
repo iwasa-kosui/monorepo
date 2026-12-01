@@ -3,6 +3,7 @@ import type { ExecutionContext, MessageBatch, ScheduledController } from '@cloud
 import { createD1ArticleResolver } from './adaptor/d1/article/articleResolver.ts';
 import { createD1SessionResolver } from './adaptor/d1/session/sessionResolver.ts';
 import { federationWithObjectNotFound } from './adaptor/fedify/activityPubObjectNotFound.ts';
+import { buildWebAppManifest } from './adaptor/http/webAppManifest.ts';
 import { generateOgImageOnDemand, type OgImageFailureLog } from './adaptor/ogImage/generateOgImageOnDemand.ts';
 import { fetchOgFont } from './adaptor/ogImage/ogImageFont.ts';
 import { renderWorkerOgImage } from './adaptor/ogImage/workerOgImageRenderer.ts';
@@ -24,6 +25,7 @@ import { createWorkerIoriBlueskyProfileRouter } from './adaptor/routes/workerIor
 import { createWorkerIoriBlueskyRouter } from './adaptor/routes/workerIoriBlueskyRouter.ts';
 import { createWorkerIoriDigestRouter } from './adaptor/routes/workerIoriDigestRouter.ts';
 import { createWorkerIoriFediverseConversationsRouter } from './adaptor/routes/workerIoriFediverseConversationsRouter.ts';
+import { createWorkerIoriInstanceSettingsRouter } from './adaptor/routes/workerIoriInstanceSettingsRouter.ts';
 import { createWorkerIoriPreferencesRouter } from './adaptor/routes/workerIoriPreferencesRouter.ts';
 import { createWorkerIoriSearchRouter } from './adaptor/routes/workerIoriSearchRouter.ts';
 import { createWorkerIoriSummaryRouter } from './adaptor/routes/workerIoriSummaryRouter.ts';
@@ -48,7 +50,6 @@ import { ArticleId } from './domain/article/articleId.ts';
 import { Instant } from './domain/instant/instant.ts';
 import { Session } from './domain/session/session.ts';
 import { SessionId } from './domain/session/sessionId.ts';
-import { Username } from './domain/user/username.ts';
 import { processCloudflareFedifyQueueBatch } from './federation.cloudflare.ts';
 import { withD1ReadRetry } from './runtime/d1ReadRetry.ts';
 import { createD1TimingCollector, instrumentEnvD1, logD1Timing } from './runtime/d1Timing.ts';
@@ -64,7 +65,7 @@ import {
   smokeMarker,
 } from './workerAdmission.ts';
 import type { IoriWorkerEnv } from './workerEnv.ts';
-import { createWorkerPageFallback, SITE_DESCRIPTION } from './workerPageFallback.ts';
+import { createWorkerPageFallback } from './workerPageFallback.ts';
 
 import './logging.cloudflare.ts';
 
@@ -152,18 +153,18 @@ export default {
       registerRoutes: (app) => {
         app.get('/readyz', async (c) => {
           try {
-            const [database, _r2, _kv, manifest] = await Promise.all([
+            const [database, _r2, _kv, staticAsset] = await Promise.all([
               env.DB.prepare('SELECT 1 AS ok').first<{ ok: number }>(),
               env.UPLOADS.head('__iori_readiness__'),
               env.FEDIFY_KV.get('__iori_readiness__'),
-              fetchAsset(env, new URL('/manifest.json', c.req.url).href),
+              fetchAsset(env, new URL('/favicon.ico', c.req.url).href),
             ]);
             const bindings = {
               database: database?.ok === 1,
               r2: typeof env.UPLOADS.get === 'function' && typeof env.UPLOADS.put === 'function',
               kv: typeof env.FEDIFY_KV.get === 'function',
               queue: typeof env.FEDIFY_QUEUE.send === 'function',
-              assets: manifest?.status === 200,
+              assets: staticAsset?.status === 200,
               auth: typeof env.VAPID_PUBLIC_KEY === 'string' && typeof env.VAPID_PRIVATE_KEY === 'string',
             };
             return c.json(
@@ -176,6 +177,10 @@ export default {
           } catch {
             return c.json({ ok: false, error: 'Readiness check failed.' }, 503);
           }
+        });
+        app.get('/manifest.json', async (c) => {
+          const settings = (await runtime.instanceSettings.getInstanceSettingsUseCase.run()).val;
+          return c.json(buildWebAppManifest(settings), 200, { 'Cache-Control': 'no-cache' });
         });
         app.get('/authorize_interaction', (c) => {
           const url = new URL(c.req.url);
@@ -241,13 +246,11 @@ export default {
           '/api',
           createWorkerMastodonCoreRouter({
             ...runtime.mastodon,
+            ...runtime.instanceSettings,
             authn,
             createContext,
             instance: {
               domain: admission.identity.hostname,
-              title: admission.identity.hostname,
-              description: SITE_DESCRIPTION,
-              contactUsername: Username.parseOrThrow('kosui'),
               vapidPublicKey: runtime.core.vapidPublicKey,
               translationEnabled: runtime.textGenerator !== undefined,
             },
@@ -299,6 +302,7 @@ export default {
         app.route('/api', createWorkerMastodonTranslateRouter({ ...runtime.mastodon, authn }));
         app.route('/api', createWorkerIoriDigestRouter({ ...runtime.digest, authn }));
         app.route('/api', createWorkerIoriPreferencesRouter({ ...runtime.preferences, authn }));
+        app.route('/api', createWorkerIoriInstanceSettingsRouter({ ...runtime.instanceSettings, authn }));
         app.route(
           '/api',
           createWorkerIoriBlueskyRouter({
@@ -363,7 +367,11 @@ export default {
           && identity.isLoggedIn
           && !(await runtime.digest.isInstanceAdmin(identity.userId))
         ) return undefined;
-        return createWorkerPageFallback(pageRequest, identity);
+        return createWorkerPageFallback(
+          pageRequest,
+          identity,
+          async () => (await runtime.instanceSettings.getInstanceSettingsUseCase.run()).val,
+        );
       },
       serveUpload: async (filename) => {
         const imageIdResult = parseUploadFilenameImageId(filename);
@@ -409,6 +417,7 @@ export default {
               ? { status: 'published', title: article.val.title }
               : { status: 'notFound' };
           },
+          loadSiteName: async () => (await runtime.instanceSettings.getInstanceSettingsUseCase.run()).val.siteName,
           loadFont: (text) => fetchOgFont({ text }),
           render: renderWorkerOgImage,
           now: Date.now,

@@ -6,6 +6,7 @@ export type BuildInstanceProps = Readonly<{
   domain: string;
   title: string;
   description: string;
+  languages: ReadonlyArray<string>;
   ioriVersion: string;
   contactAccount: Account | null;
   stats: InstanceStats;
@@ -17,7 +18,6 @@ export type BuildInstanceProps = Readonly<{
 }>;
 
 const SOURCE_URL = 'https://github.com/iwasa-kosui/monorepo';
-const languages = (): string[] => ['ja', 'en'];
 
 const toVersion = (ioriVersion: string): string => `4.3.0 (compatible; iori ${ioriVersion})`;
 
@@ -56,7 +56,7 @@ export const buildInstanceV2 = (props: BuildInstanceProps): InstanceV2 => ({
   description: props.description,
   usage: { users: { active_month: props.stats.activeUserCountMonth } },
   thumbnail: props.thumbnailUrl === undefined ? null : { url: props.thumbnailUrl },
-  languages: languages(),
+  languages: [...props.languages],
   configuration: {
     urls: {},
     ...vapidOf(props.vapidPublicKey),
@@ -86,7 +86,7 @@ export const buildInstanceV1 = (props: BuildInstanceProps): InstanceV1 => ({
     domain_count: props.stats.domainCount,
   },
   thumbnail: props.thumbnailUrl ?? null,
-  languages: languages(),
+  languages: [...props.languages],
   registrations: props.registrationMode === 'open',
   approval_required: false,
   invites_enabled: false,

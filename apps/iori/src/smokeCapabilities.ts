@@ -15,6 +15,7 @@ const tables = new Set([
   'local_posts',
   'remote_posts',
   'articles',
+  'instance_settings',
 ]);
 const words = new Set([
   'select',

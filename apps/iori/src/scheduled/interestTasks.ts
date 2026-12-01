@@ -43,7 +43,7 @@ export const createInterestUseCases = (env: IoriWorkerEnv) => {
       interestSourceContentChangedStore,
       interestSourceDeletedStore,
       interestSourceEmbeddedStore,
-      safeFetcher: createSafeFetcher(),
+      safeFetcher: createSafeFetcher({ origin: env.ORIGIN }),
       textEmbedder,
       now,
     }),

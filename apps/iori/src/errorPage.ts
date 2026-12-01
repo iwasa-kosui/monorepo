@@ -1,13 +1,17 @@
+import type { InstanceLocale } from './domain/instanceSettings/instanceSettings.ts';
 import { layoutStyle, tailwindConfigScript } from './layoutAssets.ts';
 
-export const renderErrorPage = (): string =>
+const escapeHtml = (value: string): string =>
+  value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+
+export const renderErrorPage = (siteName: string, locale: InstanceLocale): string =>
   `<!doctype html>
-<html lang="ja">
+<html lang="${locale}">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="color-scheme" content="light dark">
-    <title>ページを表示できませんでした | blog.kosui.me</title>
+    <title>ページを表示できませんでした | ${escapeHtml(siteName)}</title>
     <meta name="robots" content="noindex">
     <script src="https://cdn.tailwindcss.com"></script>
     <style>${layoutStyle}</style>

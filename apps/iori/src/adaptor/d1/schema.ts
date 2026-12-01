@@ -596,6 +596,18 @@ export const userPreferencesTable = sqliteTable('user_preferences', {
   updatedAt: timestamp().notNull(),
 });
 
+export const instanceSettingsTable = sqliteTable('instance_settings', {
+  id: integer('id').primaryKey(),
+  siteName: text('site_name').notNull(),
+  siteDescription: text('site_description').notNull(),
+  aboutText: text('about_text').notNull(),
+  timeZone: text('time_zone').notNull(),
+  locale: text('locale').notNull(),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+}, (table) => [
+  check('instance_settings_singleton', sql`${table.id} = 1`),
+]);
+
 export const registrationPolicyTable = sqliteTable('registration_policy', {
   id: integer('id').primaryKey(),
   mode: text('mode').notNull(),
@@ -1021,6 +1033,7 @@ export const schema = {
   feedEntriesTable,
   digestSubscriptionsTable,
   userPreferencesTable,
+  instanceSettingsTable,
   registrationPolicyTable,
   digestsTable,
   digestTopicsTable,

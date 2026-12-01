@@ -1,7 +1,6 @@
 import type { ArticleId } from '../../domain/article/articleId.ts';
 import type { OgImageStore } from '../../ports/ogImageStore.ts';
 import { ogImageCacheControl } from '../r2/ogImageStore.ts';
-import { OG_IMAGE_FOOTER_TEXT } from './ogImageElement.ts';
 
 export type PublishedTitleResult =
   | Readonly<{ status: 'published'; title: string }>
@@ -18,8 +17,9 @@ export type OgImageFailureLog = Map<string, number>;
 export type GenerateOgImageOnDemandDeps = Readonly<{
   store: OgImageStore;
   resolvePublishedTitle: (articleId: ArticleId) => Promise<PublishedTitleResult>;
+  loadSiteName: () => Promise<string>;
   loadFont: (text: string) => Promise<ArrayBuffer>;
-  render: (input: Readonly<{ title: string; fontData: ArrayBuffer }>) => Promise<Uint8Array>;
+  render: (input: Readonly<{ title: string; siteName: string; fontData: ArrayBuffer }>) => Promise<Uint8Array>;
   now: () => number;
   failures: OgImageFailureLog;
 }>;
@@ -38,7 +38,7 @@ const recordFailure = (failures: OgImageFailureLog, articleId: ArticleId, failed
 };
 
 export const generateOgImageOnDemand = (
-  { store, resolvePublishedTitle, loadFont, render, now, failures }: GenerateOgImageOnDemandDeps,
+  { store, resolvePublishedTitle, loadSiteName, loadFont, render, now, failures }: GenerateOgImageOnDemandDeps,
 ) =>
 async (articleId: ArticleId): Promise<GenerateOgImageResult> => {
   let resolved: PublishedTitleResult;
@@ -72,7 +72,8 @@ async (articleId: ArticleId): Promise<GenerateOgImageResult> => {
   let png: Uint8Array;
   try {
     const { title } = resolved;
-    png = await render({ title, fontData: await loadFont(`${title}${OG_IMAGE_FOOTER_TEXT}`) });
+    const siteName = await loadSiteName();
+    png = await render({ title, siteName, fontData: await loadFont(`${title}${siteName}`) });
   } catch (error) {
     console.error('Failed to generate OGP image.', error);
     recordFailure(failures, articleId, now());

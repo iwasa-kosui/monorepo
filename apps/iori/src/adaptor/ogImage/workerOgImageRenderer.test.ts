@@ -14,7 +14,11 @@ describe('renderWorkerOgImage', () => {
     const font = await readFile(fontPath);
     const fontData = font.buffer.slice(font.byteOffset, font.byteOffset + font.byteLength) as ArrayBuffer;
 
-    const png = await renderWorkerOgImage({ title: 'Cloudflare Workers で OGP 画像を生成する', fontData });
+    const png = await renderWorkerOgImage({
+      title: 'Cloudflare Workers で OGP 画像を生成する',
+      siteName: 'iori.example.invalid',
+      fontData,
+    });
 
     expect([...png.slice(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
   }, 30_000);

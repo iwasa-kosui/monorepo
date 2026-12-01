@@ -175,9 +175,9 @@ export const createRepostBlueskyPostUseCases = (
   };
 };
 
-const createLinkPreviewDeps = (deps: Readonly<{ fetch?: typeof fetch }>) => ({
-  ogpFetcher: createOgpFetcher({ fetch: deps.fetch }),
-  thumbnailFetcher: createBlueskyThumbnailFetcher({ fetch: deps.fetch }),
+const createLinkPreviewDeps = (env: IoriWorkerEnv, deps: Readonly<{ fetch?: typeof fetch }>) => ({
+  ogpFetcher: createOgpFetcher({ origin: env.ORIGIN, fetch: deps.fetch }),
+  thumbnailFetcher: createBlueskyThumbnailFetcher({ origin: env.ORIGIN, fetch: deps.fetch }),
 });
 
 export const createReplyToBlueskyPostUseCase = (
@@ -194,7 +194,7 @@ export const createReplyToBlueskyPostUseCase = (
     query: client.query,
     targetResolver: createD1BlueskyLikeTargetResolver(db, account.userId),
     now: Instant.now,
-    linkPreview: createLinkPreviewDeps(deps),
+    linkPreview: createLinkPreviewDeps(env, deps),
   });
 };
 
@@ -211,7 +211,7 @@ export const createPostToBlueskyUseCase = (
     client,
     query: client.query,
     now: Instant.now,
-    linkPreview: createLinkPreviewDeps(deps),
+    linkPreview: createLinkPreviewDeps(env, deps),
   });
 };
 
@@ -244,7 +244,7 @@ export const createQuoteBlueskyPostUseCase = (
     client,
     query: client.query,
     now: Instant.now,
-    linkPreview: createLinkPreviewDeps(deps),
+    linkPreview: createLinkPreviewDeps(env, deps),
   });
 };
 

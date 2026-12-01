@@ -21,6 +21,14 @@ import { createWorkerMastodonCoreRouter } from '../workerMastodonCoreRouter.ts';
 import { createWorkerMastodonFallbackRouter } from '../workerMastodonFallbackRouter.ts';
 import { createOAuthHarness, ORIGIN } from './helper/oauthHarness.ts';
 
+const instanceSettings = {
+  siteName: 'My Site',
+  siteDescription: 'A site for tests',
+  aboutText: '',
+  timeZone: 'UTC',
+  locale: 'ja',
+} as const;
+
 const setup = (
   { failUserResolve = false, translationEnabled = false, registrationMode = 'invite' }: {
     failUserResolve?: boolean;
@@ -36,8 +44,8 @@ const setup = (
   const actorId = ActorId.generate();
   const users = new Map<string, User>();
   const actors = new Map<string, LocalActor>();
-  const addUser = (userId: string, username: string) => {
-    const user = { id: userId, username: Username.orThrow(username) } as User;
+  const addUser = (userId: string, username: string, role: User['role'] = 'member') => {
+    const user = { id: userId, username: Username.orThrow(username), role } as User;
     users.set(userId, user);
     actors.set(userId, {
       id: actorId,
@@ -74,9 +82,10 @@ const setup = (
   const router = createWorkerMastodonCoreRouter({
     authn,
     userResolver,
-    userResolverByUsername: {
-      resolve: (username: string) => RA.ok([...users.values()].find((user) => user.username === username)),
-    } as never,
+    adminUsersResolver: {
+      resolve: () => RA.ok([...users.values()].filter((user) => user.role === 'admin')),
+    },
+    getInstanceSettingsUseCase: { run: async () => RA.ok(instanceSettings) },
     actorResolverByUserId,
     updateProfileUseCase: UpdateProfileUseCase.create({
       userResolver,
@@ -145,9 +154,6 @@ const setup = (
     registrationModeResolver: { resolve: () => RA.ok(registrationMode) },
     instance: {
       domain: 'iori.test',
-      title: 'iori.test',
-      description: 'A microblog by kosui',
-      contactUsername: Username.orThrow('kosui'),
       vapidPublicKey: 'vapid-key',
       translationEnabled,
     },
@@ -500,7 +506,7 @@ describe('createWorkerMastodonCoreRouter', () => {
   describe('instance', () => {
     it('v1 と v2 を認証なしで返し、スキーマで parse できる', async () => {
       const h = setup();
-      h.addUser(crypto.randomUUID(), 'kosui');
+      h.addUser(crypto.randomUUID(), 'kosui', 'admin');
 
       const [v1, v2] = await Promise.all([h.request('/api/v1/instance'), h.request('/api/v2/instance')]);
 
@@ -510,8 +516,9 @@ describe('createWorkerMastodonCoreRouter', () => {
       const v2Body = InstanceV2Schema.parse(await v2.json());
       expect(v1Body).toMatchObject({
         uri: 'iori.test',
-        title: 'iori.test',
-        description: 'A microblog by kosui',
+        title: 'My Site',
+        description: 'A site for tests',
+        languages: ['ja'],
         contact_account: { username: 'kosui' },
         configuration: { vapid: { public_key: 'vapid-key' } },
         stats: { user_count: 3, status_count: 41, domain_count: 17 },
@@ -522,6 +529,16 @@ describe('createWorkerMastodonCoreRouter', () => {
         configuration: { vapid: { public_key: 'vapid-key' } },
         usage: { users: { active_month: 2 } },
       });
+    });
+
+    it('管理者がいなければ、連絡先のアカウントを省く', async () => {
+      const h = setup();
+      h.addUser(crypto.randomUUID(), 'alice');
+
+      const [v1, v2] = await Promise.all([h.request('/api/v1/instance'), h.request('/api/v2/instance')]);
+
+      expect(InstanceV1Schema.parse(await v1.json()).contact_account).toBeNull();
+      expect(InstanceV2Schema.parse(await v2.json()).contact.account).toBeNull();
     });
 
     it.each([
@@ -569,9 +586,9 @@ describe('createWorkerMastodonCoreRouter', () => {
 
     it('v2/instance の translation.enabled は AI の設定に従う', async () => {
       const enabled = setup({ translationEnabled: true });
-      enabled.addUser(crypto.randomUUID(), 'kosui');
+      enabled.addUser(crypto.randomUUID(), 'kosui', 'admin');
       const disabled = setup();
-      disabled.addUser(crypto.randomUUID(), 'kosui');
+      disabled.addUser(crypto.randomUUID(), 'kosui', 'admin');
 
       const enabledBody = InstanceV2Schema.parse(await (await enabled.request('/api/v2/instance')).json());
       const disabledBody = InstanceV2Schema.parse(await (await disabled.request('/api/v2/instance')).json());

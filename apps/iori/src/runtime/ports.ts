@@ -63,6 +63,7 @@ import type { RepostResolver, RepostResolverById } from '../domain/repost/repost
 import type { SessionResolver } from '../domain/session/session.ts';
 import type { TimelineItemsResolverByActorIds } from '../domain/timeline/timelineItem.ts';
 import type { UserResolver, UserResolverByUsername } from '../domain/user/user.ts';
+import type { AdminUsersResolver } from '../domain/user/user.ts';
 import type { UserId } from '../domain/user/userId.ts';
 import type { UserPreferencesResolverByUserId } from '../domain/userPreferences/userPreferences.ts';
 import type { TextEmbedder } from '../ports/textEmbedder.ts';
@@ -96,6 +97,7 @@ import type { FinishPasskeyRegistrationUseCase } from '../useCase/finishPasskeyR
 import type { GetArticleForEditUseCase } from '../useCase/getArticleForEdit.ts';
 import type { GetArticlesUseCase } from '../useCase/getArticles.ts';
 import type { GetArticleWithThreadUseCase } from '../useCase/getArticleWithThread.ts';
+import type { GetInstanceSettingsUseCase } from '../useCase/getInstanceSettings.ts';
 import type { GetMediaUploadUseCase } from '../useCase/getMediaUpload.ts';
 import type { GetPostInteractionsUseCase } from '../useCase/getPostInteractions.ts';
 import type { GetRegistrationModeUseCase } from '../useCase/getRegistrationMode.ts';
@@ -132,6 +134,7 @@ import type { UndoLikeUseCase } from '../useCase/undoLike.ts';
 import type { UndoRepostUseCase } from '../useCase/undoRepost.ts';
 import type { UnpublishArticleUseCase } from '../useCase/unpublishArticle.ts';
 import type { UpdateArticleBodyUseCase } from '../useCase/updateArticleBody.ts';
+import type { UpdateInstanceSettingsUseCase } from '../useCase/updateInstanceSettings.ts';
 import type { UpdateMediaDescriptionUseCase } from '../useCase/updateMediaDescription.ts';
 import type { UpdatePostUseCase } from '../useCase/updatePost.ts';
 import type { UpdateProfileUseCase } from '../useCase/updateProfile.ts';
@@ -311,6 +314,11 @@ export type IoriMutesRelaysRuntimePorts = Readonly<{
   allRelaysResolver: AllRelaysResolver;
   isInstanceAdmin: IsInstanceAdmin;
 }>;
+export type IoriInstanceSettingsRuntimePorts = Readonly<{
+  getInstanceSettingsUseCase: GetInstanceSettingsUseCase;
+  updateInstanceSettingsUseCase: UpdateInstanceSettingsUseCase;
+  adminUsersResolver: AdminUsersResolver;
+}>;
 export type IoriAdminRuntimePorts = Readonly<{
   getRegistrationModeUseCase: GetRegistrationModeUseCase;
   changeRegistrationModeUseCase: ChangeRegistrationModeUseCase;
@@ -353,6 +361,7 @@ export type IoriRuntimePorts = Readonly<{
   socialActions: IoriSocialActionsRuntimePorts;
   articles: IoriArticlesRuntimePorts;
   mutesRelays: IoriMutesRelaysRuntimePorts;
+  instanceSettings: IoriInstanceSettingsRuntimePorts;
   admin: IoriAdminRuntimePorts;
   core: IoriCoreRuntimePorts;
   uploads: UploadObjectStore;

@@ -61,6 +61,9 @@ const runtime = vi.hoisted(() => ({
     subscribeRelayUseCase: {},
     allRelaysResolver: {},
   },
+  instanceSettings: {
+    getInstanceSettingsUseCase: { run: async () => ({ ok: true, val: { siteName: 'My Site' } }) },
+  },
   uploads: { get: async () => undefined },
   federation: { createContext: () => ({}) },
 }));
@@ -137,6 +140,7 @@ describe('Task 8 Worker OGP route', () => {
     expect(response.headers.get('Content-Type')).toBe('image/png');
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(png);
     expect(put).toHaveBeenCalledWith(`og/${articleId}.png`, png, expect.anything());
+    expect(ogImage.render).toHaveBeenCalledWith(expect.objectContaining({ title: '公開記事', siteName: 'My Site' }));
   });
 
   it('returns 503 with retry headers when generation fails, then skips generation within the window', async () => {
