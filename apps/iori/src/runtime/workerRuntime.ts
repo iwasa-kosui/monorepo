@@ -310,7 +310,7 @@ export const createWorkerRuntimePorts = async (
   const blueskyCrosspost = createBlueskyCrosspostUseCases(env, waitUntil);
   const db = createD1Db(env.DB);
   const blueskyAccounts = createBlueskyAccounts(
-    resolveBlueskyRuntimeConfig(env) ?? { envCredentials: undefined, credentialKey: undefined },
+    resolveBlueskyRuntimeConfig(env) ?? { credentialKey: undefined },
     db,
   );
   const workersAi = env.AI as unknown as WorkersAiRunner | undefined;

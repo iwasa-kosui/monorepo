@@ -6,7 +6,6 @@ import { UserId } from '../domain/user/userId.ts';
 import { type BlueskyRuntimeConfig, createBlueskyAccounts, resolveBlueskyRuntimeConfig } from './blueskyCredential.ts';
 
 const VALID_KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
-const envCredentials = { BLUESKY_IDENTIFIER: 'iori.example.com', BLUESKY_APP_PASSWORD: 'app-pass' };
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -20,7 +19,7 @@ describe('resolveBlueskyRuntimeConfig の鍵の警告', () => {
   ])('%s では、鍵の値を含めずに warn を 1 回出す', (_label, key) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    const config = resolveBlueskyRuntimeConfig({ ...envCredentials, BLUESKY_CREDENTIAL_KEY: key });
+    const config = resolveBlueskyRuntimeConfig({ BLUESKY_CREDENTIAL_KEY: key });
 
     expect(config?.credentialKey).toBeUndefined();
     expect(warn).toHaveBeenCalledTimes(1);
@@ -36,15 +35,24 @@ describe('resolveBlueskyRuntimeConfig の鍵の警告', () => {
   ])('%s では warn を出さない', (_label, key) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    resolveBlueskyRuntimeConfig({ ...envCredentials, BLUESKY_CREDENTIAL_KEY: key });
+    resolveBlueskyRuntimeConfig({ BLUESKY_CREDENTIAL_KEY: key });
 
     expect(warn).not.toHaveBeenCalled();
   });
 });
 
-describe('createBlueskyAccounts', () => {
-  const ENV = { identifier: 'kosui.me', appPassword: 'app-pass' };
+describe('resolveBlueskyRuntimeConfig', () => {
+  it('環境変数に識別子とアプリパスワードがあっても、有効な鍵が無ければ設定を返さない', () => {
+    const env = { BLUESKY_IDENTIFIER: 'iori.example.com', BLUESKY_APP_PASSWORD: 'app-pass' };
 
+    expect(resolveBlueskyRuntimeConfig({ ...env, BLUESKY_CREDENTIAL_KEY: undefined })).toBeUndefined();
+    expect(resolveBlueskyRuntimeConfig({ ...env, BLUESKY_CREDENTIAL_KEY: VALID_KEY })).toEqual({
+      credentialKey: VALID_KEY,
+    });
+  });
+});
+
+describe('createBlueskyAccounts', () => {
   const setup = (config: BlueskyRuntimeConfig) => {
     const fixture = createSqliteD1Fixture();
     const seed = createMastodonSeed(fixture);
@@ -58,32 +66,31 @@ describe('createBlueskyAccounts', () => {
     return { accounts: createBlueskyAccounts(config, fixture.db), seed, owner, alice, bob, link };
   };
 
-  it('環境変数の資格情報は管理者にだけ渡し、鍵はだれにでも渡す', async () => {
-    const t = setup({ envCredentials: ENV, credentialKey: VALID_KEY });
+  it('鍵はだれの設定にも入る', async () => {
+    const t = setup({ credentialKey: VALID_KEY });
 
-    expect(await t.accounts.configFor(t.owner)).toEqual({
-      userId: t.owner,
-      envCredentials: ENV,
-      credentialKey: VALID_KEY,
-    });
-    expect(await t.accounts.configFor(t.alice)).toEqual({
-      userId: t.alice,
-      envCredentials: undefined,
-      credentialKey: VALID_KEY,
-    });
+    expect(await t.accounts.configFor(t.owner)).toEqual({ userId: t.owner, credentialKey: VALID_KEY });
+    expect(await t.accounts.configFor(t.alice)).toEqual({ userId: t.alice, credentialKey: VALID_KEY });
   });
 
-  it('オーナーは環境変数の資格情報でつながっているとみなし、ほかのユーザーは保存済みの資格情報があるときだけつながっている', async () => {
-    const t = setup({ envCredentials: ENV, credentialKey: VALID_KEY });
+  it('管理者も、保存済みの資格情報があるときだけつながっている', async () => {
+    const t = setup({ credentialKey: VALID_KEY });
     t.link(t.alice, 'did:plc:alice');
 
-    expect(await t.accounts.isLinked(t.owner)).toBe(true);
+    expect(await t.accounts.isLinked(t.owner)).toBe(false);
     expect(await t.accounts.isLinked(t.alice)).toBe(true);
     expect(await t.accounts.isLinked(t.bob)).toBe(false);
   });
 
-  it('linkedConfigs には、資格情報を保存したユーザーと環境変数の資格情報を持つオーナーが重複なく入る', async () => {
-    const t = setup({ envCredentials: ENV, credentialKey: VALID_KEY });
+  it('linkedConfigs には、資格情報を保存したユーザーだけが入り、資格情報を保存していない管理者は入らない', async () => {
+    const t = setup({ credentialKey: VALID_KEY });
+    t.link(t.alice, 'did:plc:alice');
+
+    expect(await t.accounts.linkedConfigs()).toEqual([{ userId: t.alice, credentialKey: VALID_KEY }]);
+  });
+
+  it('linkedConfigs には、資格情報を保存した管理者も入る', async () => {
+    const t = setup({ credentialKey: VALID_KEY });
     t.link(t.owner, 'did:plc:owner');
     t.link(t.alice, 'did:plc:alice');
 
@@ -91,27 +98,9 @@ describe('createBlueskyAccounts', () => {
 
     expect([...configs].sort((a, b) => a.userId.localeCompare(b.userId))).toEqual(
       [
-        { userId: t.owner, envCredentials: ENV, credentialKey: VALID_KEY },
-        { userId: t.alice, envCredentials: undefined, credentialKey: VALID_KEY },
+        { userId: t.owner, credentialKey: VALID_KEY },
+        { userId: t.alice, credentialKey: VALID_KEY },
       ].sort((a, b) => a.userId.localeCompare(b.userId)),
     );
-  });
-
-  it('環境変数の資格情報が無ければ、資格情報を保存していないオーナーは linkedConfigs に入らない', async () => {
-    const t = setup({ envCredentials: undefined, credentialKey: VALID_KEY });
-    t.link(t.alice, 'did:plc:alice');
-
-    expect(await t.accounts.linkedConfigs()).toEqual([
-      { userId: t.alice, envCredentials: undefined, credentialKey: VALID_KEY },
-    ]);
-    expect(await t.accounts.isLinked(t.owner)).toBe(false);
-  });
-
-  it('環境変数の資格情報があれば、資格情報を保存していないオーナーも linkedConfigs に入る', async () => {
-    const t = setup({ envCredentials: ENV, credentialKey: undefined });
-
-    expect(await t.accounts.linkedConfigs()).toEqual([
-      { userId: t.owner, envCredentials: ENV, credentialKey: undefined },
-    ]);
   });
 });

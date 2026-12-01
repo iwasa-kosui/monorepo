@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { createAesGcmCipherFactory } from '../adaptor/crypto/aesGcmCipher.ts';
 import { createSqliteD1Fixture } from '../adaptor/d1/__tests__/sqliteFixture.ts';
+import { blueskyCredentialAad } from '../domain/blueskyCredential/blueskyCredential.ts';
 import { UserId } from '../domain/user/userId.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
 import type { BlueskyAccountConfig } from './blueskyCredential.ts';
@@ -10,7 +12,6 @@ const VALID_KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
 const USER_ID = UserId.orThrow('00000000-0000-4000-8000-000000000001');
 const ACCOUNT: BlueskyAccountConfig = {
   userId: USER_ID,
-  envCredentials: { identifier: 'kosui.me', appPassword: 'app-pass' },
   credentialKey: undefined,
 };
 
@@ -20,32 +21,20 @@ const fixtureWithUser = () => {
   return fixture;
 };
 
-const enabled = {
-  IORI_BLUESKY_TIMELINE: 'enabled',
-  BLUESKY_IDENTIFIER: ' kosui.me ',
-  BLUESKY_APP_PASSWORD: 'app-pass',
-};
+const enabled = { IORI_BLUESKY_TIMELINE: 'enabled', BLUESKY_CREDENTIAL_KEY: VALID_KEY };
 
 describe('resolveBlueskyTimelineConfig', () => {
-  it('IORI_BLUESKY_TIMELINE が enabled で、2 つの secret が空でないときだけ設定を返す', () => {
-    expect(resolveBlueskyTimelineConfig(enabled)).toEqual({
-      envCredentials: { identifier: 'kosui.me', appPassword: 'app-pass' },
-      credentialKey: undefined,
-    });
+  it('IORI_BLUESKY_TIMELINE が enabled で、有効な鍵があるときだけ設定を返す', () => {
+    expect(resolveBlueskyTimelineConfig(enabled)).toEqual({ credentialKey: VALID_KEY });
     expect(resolveBlueskyTimelineConfig({ ...enabled, IORI_BLUESKY_TIMELINE: 'disabled' })).toBeUndefined();
     expect(resolveBlueskyTimelineConfig({ ...enabled, IORI_BLUESKY_TIMELINE: undefined })).toBeUndefined();
-    expect(resolveBlueskyTimelineConfig({ ...enabled, BLUESKY_IDENTIFIER: '' })).toBeUndefined();
-    expect(resolveBlueskyTimelineConfig({ ...enabled, BLUESKY_APP_PASSWORD: undefined })).toBeUndefined();
+    expect(resolveBlueskyTimelineConfig({ ...enabled, BLUESKY_CREDENTIAL_KEY: 'not-a-key' })).toBeUndefined();
+    expect(resolveBlueskyTimelineConfig({ IORI_BLUESKY_TIMELINE: 'enabled' })).toBeUndefined();
   });
 
-  it('secret が無くても、有効な鍵があれば設定を返す。鍵が不正なら返さない', () => {
-    const withoutSecrets = { IORI_BLUESKY_TIMELINE: 'enabled' };
-    expect(resolveBlueskyTimelineConfig({ ...withoutSecrets, BLUESKY_CREDENTIAL_KEY: VALID_KEY })).toEqual({
-      envCredentials: undefined,
-      credentialKey: VALID_KEY,
-    });
-    expect(resolveBlueskyTimelineConfig({ ...withoutSecrets, BLUESKY_CREDENTIAL_KEY: 'not-a-key' })).toBeUndefined();
-    expect(resolveBlueskyTimelineConfig(withoutSecrets)).toBeUndefined();
+  it('識別子とアプリパスワードの環境変数があっても、鍵が無ければ設定を返さない', () => {
+    const env = { IORI_BLUESKY_TIMELINE: 'enabled', BLUESKY_IDENTIFIER: 'kosui.me', BLUESKY_APP_PASSWORD: 'app-pass' };
+    expect(resolveBlueskyTimelineConfig(env)).toBeUndefined();
   });
 
   it('IORI_BLUESKY_CROSSPOST とは独立している', () => {
@@ -166,13 +155,19 @@ describe('ログイン失敗後の待ち時間', () => {
     const { binding, sqlite } = fixtureWithUser();
     const { requests, fetchStub } = failingLogin();
     const env = { ...enabled, DB: binding } as unknown as IoriWorkerEnv;
+    const cipherFor = createAesGcmCipherFactory({ key: VALID_KEY, aadOf: blueskyCredentialAad })!;
+    const encrypted = await cipherFor('did:plc:me').encrypt('app-pass');
+    sqlite.prepare(
+      'INSERT INTO bluesky_credentials(userId,identifier,did,handle,appPasswordCiphertext,appPasswordIv,keyVersion,chatPermitted,verifiedAt,updatedAt) VALUES (?,?,?,?,?,?,?,?,?,?)',
+    ).run(USER_ID, 'kosui.me', 'did:plc:me', 'kosui.me', encrypted.ciphertext, encrypted.iv, 1, 1, 1, 1);
+    const account = { ...ACCOUNT, credentialKey: VALID_KEY };
 
-    const first = await createCollectBlueskyTimelineUseCase(env, ACCOUNT, {
+    const first = await createCollectBlueskyTimelineUseCase(env, account, {
       fetch: fetchStub,
       holdLoginAfterFailure: true,
     })
       ?.run();
-    const second = await createCollectBlueskyTimelineUseCase(env, ACCOUNT, {
+    const second = await createCollectBlueskyTimelineUseCase(env, account, {
       fetch: fetchStub,
       holdLoginAfterFailure: true,
     })

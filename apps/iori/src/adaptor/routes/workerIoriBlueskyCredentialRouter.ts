@@ -36,7 +36,7 @@ export type WorkerIoriBlueskyCredentialRouterDeps = Readonly<{
 }>;
 
 export type IoriBlueskyCredentialResponse = Readonly<{
-  source: 'settings' | 'secret' | 'none';
+  source: 'settings' | 'none';
   handle: string | null;
   did: string | null;
   chatPermitted: boolean | null;
@@ -133,8 +133,6 @@ export const createWorkerIoriBlueskyCredentialRouter = ({
         switch (deleted.err.type) {
           case 'BlueskyAccountSwitchInProgress':
             return c.json({ error: 'switch_in_progress' }, 409);
-          case 'BlueskyEnvAccountDiffers':
-            return c.json({ error: 'env_account_differs' }, 409);
         }
       },
     )

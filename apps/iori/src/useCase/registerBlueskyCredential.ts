@@ -15,7 +15,7 @@ import {
 import type { BlueskySession, BlueskySessionResolver } from '../domain/blueskyCrosspost/blueskyCrosspost.ts';
 import type { Instant } from '../domain/instant/instant.ts';
 import type { UserId } from '../domain/user/userId.ts';
-import type { BlueskyClientError, BlueskyCredentials } from '../ports/blueskyClient.ts';
+import type { BlueskyClientError } from '../ports/blueskyClient.ts';
 import type { BlueskyCredentialCipherFactory } from '../ports/blueskyCredentialCipher.ts';
 import type { BlueskyCredentialVerifier } from '../ports/blueskyCredentialVerifier.ts';
 import { resolveCurrentBlueskyAccount } from './helper/resolveCurrentBlueskyAccount.ts';
@@ -59,7 +59,6 @@ export type RegisterBlueskyCredentialUseCase = UseCase<Input, BlueskyCredentialV
 
 type Deps = Readonly<{
   cipherFor: BlueskyCredentialCipherFactory | undefined;
-  envCredentials: BlueskyCredentials | undefined;
   verifyCurrentPassword: VerifyCurrentPasswordUseCase;
   verifier: BlueskyCredentialVerifier;
   storedResolver: BlueskyStoredCredentialResolver;
@@ -72,7 +71,6 @@ type Deps = Readonly<{
 
 const create = ({
   cipherFor,
-  envCredentials,
   verifyCurrentPassword,
   verifier,
   storedResolver,
@@ -107,14 +105,9 @@ const create = ({
       return RA.err(BlueskyAccountLinkedElsewhere.create());
     }
 
-    const { current, envSession } = await resolveCurrentBlueskyAccount({
-      storedResolver,
-      sessionResolver,
-      envCredentials,
-      verifier,
-    });
+    const current = await resolveCurrentBlueskyAccount({ storedResolver, sessionResolver });
     if (current !== undefined && current.did !== session.did) {
-      await Promise.all([discard(session), discard(envSession)]);
+      await discard(session);
       return RA.err({
         type: 'BlueskyDidMismatch',
         message: 'The account differs from the connected one.',
@@ -122,8 +115,6 @@ const create = ({
         next: { did: session.did, handle: session.handle },
       });
     }
-    await discard(envSession);
-
     const chatPermitted = await verifier.probeChat(session);
     const encrypted = await cipherFor(session.did).encrypt(input.appPassword);
     const at = now();

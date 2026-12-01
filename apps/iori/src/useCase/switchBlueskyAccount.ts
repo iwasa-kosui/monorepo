@@ -17,7 +17,6 @@ import {
 import type { BlueskySession, BlueskySessionResolver } from '../domain/blueskyCrosspost/blueskyCrosspost.ts';
 import type { Instant } from '../domain/instant/instant.ts';
 import type { UserId } from '../domain/user/userId.ts';
-import type { BlueskyCredentials } from '../ports/blueskyClient.ts';
 import type { BlueskyCredentialCipherFactory } from '../ports/blueskyCredentialCipher.ts';
 import type { BlueskyCredentialVerifier } from '../ports/blueskyCredentialVerifier.ts';
 import { resolveCurrentBlueskyAccount } from './helper/resolveCurrentBlueskyAccount.ts';
@@ -46,7 +45,6 @@ export type SwitchBlueskyAccountUseCase = UseCase<Input, BlueskyAccountSwitchVie
 
 type Deps = Readonly<{
   cipherFor: BlueskyCredentialCipherFactory | undefined;
-  envCredentials: BlueskyCredentials | undefined;
   verifyCurrentPassword: VerifyCurrentPasswordUseCase;
   verifier: BlueskyCredentialVerifier;
   storedResolver: BlueskyStoredCredentialResolver;
@@ -59,7 +57,6 @@ type Deps = Readonly<{
 
 const create = ({
   cipherFor,
-  envCredentials,
   verifyCurrentPassword,
   verifier,
   storedResolver,
@@ -94,13 +91,7 @@ const create = ({
       return RA.err(BlueskyAccountLinkedElsewhere.create());
     }
 
-    const { current, envSession } = await resolveCurrentBlueskyAccount({
-      storedResolver,
-      sessionResolver,
-      envCredentials,
-      verifier,
-    });
-    await discard(envSession);
+    const current = await resolveCurrentBlueskyAccount({ storedResolver, sessionResolver });
     const at = now();
     const started = current !== undefined && current.did === input.fromDid && session.did === input.toDid
       ? BlueskyAccountSwitch.start(at)({ fromDid: input.fromDid, toDid: input.toDid })
