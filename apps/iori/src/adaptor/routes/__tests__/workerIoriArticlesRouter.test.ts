@@ -55,7 +55,7 @@ const createApp = (authn: MastodonAuthn, deps: Partial<Omit<WorkerIoriArticlesRo
           deleteArticleUseCase: unused,
           getArticleForEditUseCase: unused,
           editArticleUseCase: unused,
-          publishedArticlesResolver: { resolve: async () => RA.ok({ articles: [], authorUsername: null }) },
+          publishedArticlesResolver: { resolve: async () => RA.ok({ articles: [] }) },
           createContext: () => createMockRequestContext(),
           ...deps,
           authn,
@@ -136,8 +136,7 @@ describe('createWorkerIoriArticlesRouter', () => {
       publishedArticlesResolver: {
         resolve: async () =>
           RA.ok({
-            articles: [{ ...article, status: 'published' }],
-            authorUsername: Username.orThrow('kosui'),
+            articles: [{ article: { ...article, status: 'published' }, authorUsername: Username.orThrow('kosui') }],
           }),
       },
       publishOgImage,
@@ -159,6 +158,77 @@ describe('createWorkerIoriArticlesRouter', () => {
     await expect(privateList.json()).resolves.toMatchObject({ articles: [{ status: 'draft' }] });
     await expect(detail.json()).resolves.toMatchObject({
       thread: [{ content: '<p>thread <a href="https://example.com/x">link</a></p>' }],
+    });
+  });
+
+  describe('GET /iori/v1/articles の著者', () => {
+    const publishedBy = (authorUsername: string, title: string) => ({
+      article: { ...draftOf(UserId.generate()), articleId: ArticleId.generate(), title, status: 'published' as const },
+      authorUsername: Username.orThrow(authorUsername),
+    });
+
+    const setup = () => {
+      const auth = createAuth();
+      const all = [publishedBy('alice', 'by alice'), publishedBy('bob', 'by bob')];
+      const resolve = vi.fn(async ({ authorUsername }: { authorUsername?: Username }) =>
+        RA.ok({ articles: all.filter((a) => authorUsername === undefined || a.authorUsername === authorUsername) })
+      );
+      const getArticlesUseCase: GetArticlesUseCase = {
+        run: vi.fn(async () => RA.ok({ articles: [draftOf(UserId.generate())], authorUsername: 'carol' })),
+      };
+      const app = createApp(auth.authn, { publishedArticlesResolver: { resolve }, getArticlesUseCase });
+      return { app, auth, resolve, getArticlesUseCase };
+    };
+
+    it('匿名には、記事ごとの著者名を付けて全著者の公開記事を返す', async () => {
+      const { app } = setup();
+
+      const response = await app.request(articlesPath);
+
+      await expect(response.json()).resolves.toMatchObject({
+        articles: [
+          { title: 'by alice', authorUsername: 'alice' },
+          { title: 'by bob', authorUsername: 'bob' },
+        ],
+        authorUsername: null,
+      });
+    });
+
+    it('author を指定すると、ログイン中でも公開記事をその著者で絞って返す', async () => {
+      const { app, auth, getArticlesUseCase } = setup();
+
+      const response = await app.request(`${articlesPath}?author=bob`, {
+        headers: { Cookie: auth.cookieFor(UserId.generate()) },
+      });
+
+      await expect(response.json()).resolves.toMatchObject({
+        articles: [{ title: 'by bob', authorUsername: 'bob', status: 'published' }],
+        authorUsername: 'bob',
+      });
+      expect(getArticlesUseCase.run).not.toHaveBeenCalled();
+    });
+
+    it('author を指定しないログイン中は、自分の記事に本人の著者名を付けて返す', async () => {
+      const { app, auth, resolve } = setup();
+
+      const response = await app.request(articlesPath, { headers: { Cookie: auth.cookieFor(UserId.generate()) } });
+
+      await expect(response.json()).resolves.toMatchObject({
+        articles: [{ status: 'draft', authorUsername: 'carol' }],
+        authorUsername: 'carol',
+      });
+      expect(resolve).not.toHaveBeenCalled();
+    });
+
+    it('空の author は未指定として扱い、不正な author は 400 にする', async () => {
+      const { app } = setup();
+
+      const empty = await app.request(`${articlesPath}?author=`);
+      const invalid = await app.request(`${articlesPath}?author=${'x'.repeat(256)}`);
+
+      await expect(empty.json()).resolves.toMatchObject({ articles: [{}, {}] });
+      expect(invalid.status).toBe(400);
+      await expect(invalid.json()).resolves.toEqual({ error: 'Invalid author' });
     });
   });
 

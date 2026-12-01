@@ -5,11 +5,13 @@ import type { Article } from '../../domain/article/article.ts';
 import { ARTICLES_URL } from '../api/mastodonClient.ts';
 import { keepsCachedView } from '../api/pageCache.ts';
 import { clearAllCache, readCache, writeCache } from '../api/responseCache.ts';
+import { articleHref } from './articleHref.ts';
 
 type ArticleWithStatus = Article & {
   isPublishing?: boolean;
   isUnpublishing?: boolean;
   isDeleting?: boolean;
+  authorUsername?: string;
 };
 
 type ArticlesResponse = {
@@ -22,15 +24,25 @@ const getIsLoggedIn = (): boolean => {
   return root?.dataset.isLoggedIn === 'true';
 };
 
-const readCachedArticles = (): ArticlesResponse | null => {
-  const body = readCache(ARTICLES_URL)?.body;
+const getAuthorFilter = (): string | null => {
+  const author = new URLSearchParams(globalThis.location?.search ?? '').get('author');
+  return author === null || author === '' ? null : author;
+};
+
+const articlesUrlFor = (author: string | null): string =>
+  author === null ? ARTICLES_URL : `${ARTICLES_URL}?author=${encodeURIComponent(author)}`;
+
+const readCachedArticles = (url: string): ArticlesResponse | null => {
+  const body = readCache(url)?.body;
   return typeof body === 'object' && body !== null && 'articles' in body && Array.isArray(body.articles)
     ? body as ArticlesResponse
     : null;
 };
 
 const ArticlesPage = () => {
-  const [cached] = useState(readCachedArticles);
+  const [authorFilter] = useState(getAuthorFilter);
+  const [articlesUrl] = useState(() => articlesUrlFor(authorFilter));
+  const [cached] = useState(() => readCachedArticles(articlesUrl));
   const [articles, setArticles] = useState<ArticleWithStatus[]>(cached?.articles ?? []);
   const [authorUsername, setAuthorUsername] = useState<string | null>(cached?.authorUsername ?? null);
   const [isLoading, setIsLoading] = useState(cached === null);
@@ -44,7 +56,7 @@ const ArticlesPage = () => {
 
   const fetchArticles = async () => {
     try {
-      const res = await fetch(ARTICLES_URL);
+      const res = await fetch(articlesUrl);
       const isUnauthorized = res.status === 401;
       if (isUnauthorized) clearAllCache();
       const data = (await res.json()) as ArticlesResponse | { error: string };
@@ -52,9 +64,9 @@ const ArticlesPage = () => {
       if ('error' in data) {
         if (!keepsCachedView(cached !== null, isUnauthorized)) setError(data.error);
       } else {
-        if (res.ok && isLoggedIn) writeCache(ARTICLES_URL, data);
+        if (res.ok && isLoggedIn) writeCache(articlesUrl, data);
         setArticles(data.articles);
-        setAuthorUsername(data.authorUsername);
+        setAuthorUsername(data.authorUsername ?? null);
       }
     } catch (err) {
       if (cached === null) setError((err as Error).message);
@@ -82,7 +94,7 @@ const ArticlesPage = () => {
         setArticles((prev) =>
           prev.map((a) =>
             a.articleId === articleId
-              ? { ...data.article, isPublishing: false }
+              ? { ...data.article, authorUsername: a.authorUsername, isPublishing: false }
               : a
           )
         );
@@ -109,7 +121,7 @@ const ArticlesPage = () => {
         setArticles((prev) =>
           prev.map((a) =>
             a.articleId === articleId
-              ? { ...data.article, isUnpublishing: false }
+              ? { ...data.article, authorUsername: a.authorUsername, isUnpublishing: false }
               : a
           )
         );
@@ -171,7 +183,9 @@ const ArticlesPage = () => {
       if ('error' in data) {
         setCreateError(data.error);
       } else {
-        setArticles((prev) => [data.article as ArticleWithStatus, ...prev]);
+        setArticles((
+          prev,
+        ) => [{ ...(data.article as ArticleWithStatus), authorUsername: authorUsername ?? undefined }, ...prev]);
         setShowCreateModal(false);
         setNewArticlePostId('');
         setNewArticleTitle('');
@@ -216,6 +230,8 @@ const ArticlesPage = () => {
     }
   };
 
+  const isPublicView = !isLoggedIn || authorFilter !== null;
+
   if (isLoading) {
     return (
       <div class='flex items-center justify-center py-8'>
@@ -254,7 +270,7 @@ const ArticlesPage = () => {
         <h1 class='text-xl font-semibold text-charcoal dark:text-white'>
           記事
         </h1>
-        {isLoggedIn && (
+        {!isPublicView && (
           <button
             type='button'
             onClick={() => setShowCreateModal(true)}
@@ -268,9 +284,23 @@ const ArticlesPage = () => {
         )}
       </div>
 
+      {authorFilter !== null && (
+        <div class='flex items-center justify-between gap-4 mb-4 flex-shrink-0'>
+          <h2 class='text-lg font-medium text-charcoal dark:text-white truncate'>
+            @{authorFilter} の記事
+          </h2>
+          <a
+            href='/articles'
+            class='text-sm text-terracotta hover:text-terracotta-dark dark:hover:text-terracotta-light transition-colors flex-shrink-0'
+          >
+            すべての記事
+          </a>
+        </div>
+      )}
+
       {/* Articles List */}
       {(() => {
-        const displayArticles = isLoggedIn ? articles : articles.filter((a) => a.status === 'published');
+        const displayArticles = isPublicView ? articles.filter((a) => a.status === 'published') : articles;
 
         if (displayArticles.length === 0) {
           return (
@@ -291,9 +321,9 @@ const ArticlesPage = () => {
                 </svg>
               </div>
               <p class='text-charcoal-light dark:text-gray-400'>
-                {isLoggedIn ? 'まだ記事がありません' : '公開中の記事がありません'}
+                {isPublicView ? '公開中の記事がありません' : 'まだ記事がありません'}
               </p>
-              {isLoggedIn && (
+              {!isPublicView && (
                 <p class='text-warm-gray-dark dark:text-gray-500 text-sm mt-1'>
                   投稿とそのスレッドを記事として公開できます
                 </p>
@@ -302,25 +332,35 @@ const ArticlesPage = () => {
           );
         }
 
-        // Non-logged-in users: card view without admin buttons
-        if (!isLoggedIn) {
+        // Public view: card view without admin buttons
+        if (isPublicView) {
           return (
             <div class='space-y-6'>
               {displayArticles.map((article) => (
-                <a
+                <div
                   key={article.articleId}
-                  href={authorUsername
-                    ? `/users/${authorUsername}/articles/${article.articleId}`
-                    : `/articles/${article.articleId}`}
-                  class='block bg-cream dark:bg-gray-800 rounded-clay shadow-clay dark:shadow-clay-dark p-5 clay-hover-lift hover:shadow-clay-hover dark:hover:shadow-clay-dark-hover transition-all'
+                  class='relative bg-cream dark:bg-gray-800 rounded-clay shadow-clay dark:shadow-clay-dark p-5 clay-hover-lift hover:shadow-clay-hover dark:hover:shadow-clay-dark-hover transition-all'
                 >
                   <h2 class='text-xl font-semibold text-charcoal dark:text-white mb-2'>
-                    {article.title}
+                    <a
+                      href={articleHref(article, authorUsername)}
+                      class="after:content-[''] after:absolute after:inset-0"
+                    >
+                      {article.title}
+                    </a>
                   </h2>
                   <p class='text-sm text-charcoal-light dark:text-gray-400'>
                     {article.publishedAt && formatDate(article.publishedAt)}
                   </p>
-                </a>
+                  {article.authorUsername && (
+                    <a
+                      href={`/articles?author=${encodeURIComponent(article.authorUsername)}`}
+                      class='relative z-10 inline-block mt-2 text-sm text-terracotta hover:text-terracotta-dark dark:hover:text-terracotta-light transition-colors'
+                    >
+                      @{article.authorUsername}
+                    </a>
+                  )}
+                </div>
               ))}
             </div>
           );
@@ -345,9 +385,7 @@ const ArticlesPage = () => {
                       )}
                     </div>
                     <a
-                      href={authorUsername
-                        ? `/users/${authorUsername}/articles/${article.articleId}`
-                        : `/articles/${article.articleId}`}
+                      href={articleHref(article, authorUsername)}
                       class='text-lg font-medium text-charcoal dark:text-white truncate hover:text-terracotta dark:hover:text-terracotta-light transition-colors block'
                     >
                       {article.title}
@@ -395,7 +433,7 @@ const ArticlesPage = () => {
       })()}
 
       {/* Create Modal */}
-      {isLoggedIn && showCreateModal && (
+      {!isPublicView && showCreateModal && (
         <div
           class='fixed inset-0 bg-charcoal/50 backdrop-blur-sm flex items-center justify-center z-50'
           onClick={() => setShowCreateModal(false)}
