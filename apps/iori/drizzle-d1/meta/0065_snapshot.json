@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "189645cf-11bf-4fcd-a90f-a9854629f657",
+  "id": "4e62daf7-9787-4a20-887d-39de8e4ffd3c",
   "prevId": "af357fc3-571f-478b-9242-91649a55d785",
   "tables": {
     "actors": {
@@ -6459,6 +6459,14 @@
             "username"
           ],
           "isUnique": true
+        },
+        "users_single_admin": {
+          "name": "users_single_admin",
+          "columns": [
+            "role"
+          ],
+          "isUnique": true,
+          "where": "\"users\".\"role\" = 'admin'"
         }
       },
       "foreignKeys": {},

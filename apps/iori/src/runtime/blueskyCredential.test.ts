@@ -73,16 +73,6 @@ describe('createBlueskyAccounts', () => {
     });
   });
 
-  it('管理者が複数いるときは、userId が最も小さい管理者にだけ環境変数の資格情報を渡す', async () => {
-    const t = setup({ envCredentials: ENV, credentialKey: VALID_KEY });
-    const smaller = UserId.orThrow(
-      t.seed.addLocalActor('second', '00000000-0000-4000-8000-000000000000', 'admin').userId,
-    );
-
-    expect((await t.accounts.configFor(smaller)).envCredentials).toEqual(ENV);
-    expect((await t.accounts.configFor(t.owner)).envCredentials).toBeUndefined();
-  });
-
   it('オーナーは環境変数の資格情報でつながっているとみなし、ほかのユーザーは保存済みの資格情報があるときだけつながっている', async () => {
     const t = setup({ envCredentials: ENV, credentialKey: VALID_KEY });
     t.link(t.alice, 'did:plc:alice');

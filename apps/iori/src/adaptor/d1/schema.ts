@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 import { embeddingBlob } from './embeddingColumn.ts';
@@ -10,6 +11,7 @@ export const usersTable = sqliteTable('users', {
   role: text('role').notNull().default('member'),
 }, (table) => [
   uniqueIndex('users_username_unique').on(table.username),
+  uniqueIndex('users_single_admin').on(table.role).where(sql`${table.role} = 'admin'`),
 ]);
 
 export const keysTable = sqliteTable('keys', {

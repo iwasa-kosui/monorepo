@@ -24,15 +24,15 @@ describe('管理者の resolver', () => {
     expect((await createD1AdminExistsResolver(fixture.db).resolve()).val).toBe(false);
   });
 
-  it('管理者だけを userId の昇順で返し、存在すると答える', async () => {
+  it('管理者だけを返し、存在すると答える', async () => {
     const { fixture, seed } = setup();
-    seed.addLocalActor('later', '00000000-0000-4000-8000-0000000000bb', 'admin');
     seed.addLocalActor('member');
-    seed.addLocalActor('earlier', '00000000-0000-4000-8000-0000000000aa', 'admin');
+    seed.addLocalActor('owner', '00000000-0000-4000-8000-0000000000aa', 'admin');
+    seed.addLocalActor('another-member');
 
     const admins = (await createD1AdminUsersResolver(fixture.db).resolve()).val;
 
-    expect(admins.map((user) => [user.username, user.role])).toEqual([['earlier', 'admin'], ['later', 'admin']]);
+    expect(admins.map((user) => [user.username, user.role])).toEqual([['owner', 'admin']]);
     expect((await createD1AdminExistsResolver(fixture.db).resolve()).val).toBe(true);
   });
 });

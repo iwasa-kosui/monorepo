@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { RA } from '@iwasa-kosui/result';
+import { describe, expect, it, vi } from 'vitest';
 
 import { nobleArgon2idDerive } from '../../domain/password/argon2idDerive.ts';
 import type { Password } from '../../domain/password/password.ts';
-import type { User } from '../../domain/user/user.ts';
+import { RegistrationClosedError, type User } from '../../domain/user/user.ts';
 import type { Username } from '../../domain/user/username.ts';
 import { SignUpUseCase } from '../signUp.ts';
 import {
@@ -66,6 +67,23 @@ describe('SignUpUseCase', () => {
         expect(result.err.type).toBe('RegistrationClosedError');
       }
       expect(deps.userCreatedStore.store).not.toHaveBeenCalled();
+      expect(deps.localActorCreatedStore.store).not.toHaveBeenCalled();
+      expect(deps.userPasswordSetStore.store).not.toHaveBeenCalled();
+    });
+
+    it('管理者の確認の後に別の登録が管理者を作っていて保存が失敗したら、RegistrationClosedError を返して以降を作らない', async () => {
+      const deps = {
+        ...createDeps(false),
+        userCreatedStore: { store: vi.fn(() => RA.err(RegistrationClosedError.create('alice' as Username))) },
+      };
+      const useCase = SignUpUseCase.create(deps);
+
+      const result = await useCase.run(input('alice'));
+
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.err.type).toBe('RegistrationClosedError');
+      }
       expect(deps.localActorCreatedStore.store).not.toHaveBeenCalled();
       expect(deps.userPasswordSetStore.store).not.toHaveBeenCalled();
     });
