@@ -37,6 +37,22 @@ export const RegistrationClosedError = {
   }),
 } as const;
 
+export type NotInstanceAdminError = Readonly<{
+  type: 'NotInstanceAdminError';
+  message: string;
+  detail: {
+    userId: UserId;
+  };
+}>;
+
+export const NotInstanceAdminError = {
+  create: (userId: UserId): NotInstanceAdminError => ({
+    type: 'NotInstanceAdminError',
+    message: `The user "${userId}" is not an admin of the instance.`,
+    detail: { userId },
+  }),
+} as const;
+
 export type UsernameAlreadyTakenError = Readonly<{
   type: 'UsernameAlreadyTakenError';
   message: string;

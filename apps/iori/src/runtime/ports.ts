@@ -57,6 +57,7 @@ import type {
   PostVersionsResolverByPostId,
   ThreadResolver,
 } from '../domain/post/post.ts';
+import type { RegistrationModeResolver } from '../domain/registration/registrationPolicy.ts';
 import type { AllRelaysResolver } from '../domain/relay/relay.ts';
 import type { RepostResolver, RepostResolverById } from '../domain/repost/repost.ts';
 import type { SessionResolver } from '../domain/session/session.ts';
@@ -71,7 +72,9 @@ import type { AddFeedSourceUseCase } from '../useCase/addFeedSource.ts';
 import type { ChangeDigestTopicEnabledUseCase } from '../useCase/changeDigestTopicEnabled.ts';
 import type { ChangeDigestTopicMaterialWindowUseCase } from '../useCase/changeDigestTopicMaterialWindow.ts';
 import type { ChangeFeedSourceEnabledUseCase } from '../useCase/changeFeedSourceEnabled.ts';
+import type { ChangeRegistrationModeUseCase } from '../useCase/changeRegistrationMode.ts';
 import type { ClearNotificationsUseCase } from '../useCase/clearNotifications.ts';
+import type { CreateAccountByAdminUseCase } from '../useCase/createAccountByAdmin.ts';
 import type { CreateArticleUseCase } from '../useCase/createArticle.ts';
 import type { CreateArticleWithBodyUseCase } from '../useCase/createArticleWithBody.ts';
 import type { CreateBookmarkUseCase } from '../useCase/createBookmark.ts';
@@ -95,6 +98,7 @@ import type { GetArticlesUseCase } from '../useCase/getArticles.ts';
 import type { GetArticleWithThreadUseCase } from '../useCase/getArticleWithThread.ts';
 import type { GetMediaUploadUseCase } from '../useCase/getMediaUpload.ts';
 import type { GetPostInteractionsUseCase } from '../useCase/getPostInteractions.ts';
+import type { GetRegistrationModeUseCase } from '../useCase/getRegistrationMode.ts';
 import type { createGetTimelineUseCase } from '../useCase/getTimeline.ts';
 import type { GetXFeedEntriesUseCase } from '../useCase/getXFeedEntries.ts';
 import type { IsInstanceAdmin } from '../useCase/isInstanceAdmin.ts';
@@ -184,6 +188,7 @@ export type IoriMastodonRuntimePorts = Readonly<{
   actorResolverById: ActorResolverById;
   accountStatsResolver: AccountStatsResolverByActorId;
   instanceStatsResolver: InstanceStatsResolver;
+  registrationModeResolver: RegistrationModeResolver;
   actorsResolverByFollowerId: ActorsResolverByFollowerId;
   mutedActorIdsResolverByUserId: MutedActorIdsResolverByUserId;
   timelineItemsResolverByActorIds: TimelineItemsResolverByActorIds;
@@ -310,6 +315,12 @@ export type IoriMutesRelaysRuntimePorts = Readonly<{
   allRelaysResolver: AllRelaysResolver;
   isInstanceAdmin: IsInstanceAdmin;
 }>;
+export type IoriAdminRuntimePorts = Readonly<{
+  getRegistrationModeUseCase: GetRegistrationModeUseCase;
+  changeRegistrationModeUseCase: ChangeRegistrationModeUseCase;
+  createAccountByAdminUseCase: CreateAccountByAdminUseCase;
+  isInstanceAdmin: IsInstanceAdmin;
+}>;
 export type IoriCoreRuntimePorts = Readonly<{
   signUpUseCase: ReturnType<typeof createSignUpUseCase>;
   sendReplyUseCase: SendReplyUseCase;
@@ -346,6 +357,7 @@ export type IoriRuntimePorts = Readonly<{
   socialActions: IoriSocialActionsRuntimePorts;
   articles: IoriArticlesRuntimePorts;
   mutesRelays: IoriMutesRelaysRuntimePorts;
+  admin: IoriAdminRuntimePorts;
   core: IoriCoreRuntimePorts;
   uploads: UploadObjectStore;
   federation: Federation<void>;

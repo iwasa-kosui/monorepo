@@ -18,6 +18,10 @@ import type {
   IoriStatusInteractionsResponse,
 } from '../../adaptor/routes/workerIoriActionsRouter.ts';
 import type {
+  IoriAdminAccountResponse,
+  IoriAdminRegistrationResponse,
+} from '../../adaptor/routes/workerIoriAdminRouter.ts';
+import type {
   IoriBlueskyDeletePostResponse,
   IoriBlueskyLikeResponse,
   IoriBlueskyPostResponse,
@@ -562,6 +566,37 @@ export const searchRemoteStatuses = async (url: string): Promise<readonly Status
 
 export const fetchIsInstanceAdmin = async (): Promise<boolean> =>
   (await request<IoriMeResponse>('/api/iori/v1/me')).body.isAdmin;
+
+export type RegistrationMode = IoriAdminRegistrationResponse['mode'];
+
+export const fetchRegistrationMode = async (): Promise<RegistrationMode> =>
+  (await request<IoriAdminRegistrationResponse>('/api/iori/v1/admin/registration')).body.mode;
+
+export const saveRegistrationMode = async (mode: RegistrationMode): Promise<RegistrationMode> => {
+  const res = await fetch('/api/iori/v1/admin/registration', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({ mode }),
+  });
+  if (!res.ok) throw await toApiError(res);
+  return (await res.json() as IoriAdminRegistrationResponse).mode;
+};
+
+export type CreatedAccount = IoriAdminAccountResponse;
+
+export const createAccountByAdmin = async (
+  account: Readonly<{ username: string; password: string }>,
+): Promise<CreatedAccount> => {
+  const res = await fetch('/api/iori/v1/admin/accounts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify(account),
+  });
+  if (!res.ok) throw await toApiError(res);
+  return await res.json() as CreatedAccount;
+};
 
 export const fetchXPosts = async (limit?: number): Promise<IoriXPostsResponse> =>
   (await request<IoriXPostsResponse>('/api/iori/v1/x-posts', { limit })).body;

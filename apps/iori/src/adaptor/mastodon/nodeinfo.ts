@@ -1,14 +1,19 @@
 import type { NodeInfo } from '@fedify/fedify';
 
 import type { InstanceStats } from '../../domain/instance/instanceStats.ts';
+import type { RegistrationMode } from '../../domain/registration/registrationMode.ts';
 
-export const buildNodeInfo = (ioriVersion: string, stats: InstanceStats): NodeInfo => ({
+export const buildNodeInfo = (
+  ioriVersion: string,
+  stats: InstanceStats,
+  registrationMode: RegistrationMode,
+): NodeInfo => ({
   software: {
     name: 'iori',
     version: ioriVersion,
   },
   protocols: ['activitypub'],
-  openRegistrations: false,
+  openRegistrations: registrationMode === 'open',
   usage: {
     users: {
       total: stats.userCount,

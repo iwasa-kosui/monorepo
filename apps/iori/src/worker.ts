@@ -14,6 +14,7 @@ import { createWorkerAuthApiRouter } from './adaptor/routes/workerAuthApiRouter.
 import { createWorkerAuthFormRouter } from './adaptor/routes/workerAuthFormRouter.ts';
 import { createWorkerCoreApiRouter } from './adaptor/routes/workerCoreApiRouter.ts';
 import { createWorkerIoriActionsRouter } from './adaptor/routes/workerIoriActionsRouter.ts';
+import { createWorkerIoriAdminRouter } from './adaptor/routes/workerIoriAdminRouter.ts';
 import { createWorkerIoriArticlesRouter } from './adaptor/routes/workerIoriArticlesRouter.ts';
 import { createWorkerIoriBlueskyBookmarkRouter } from './adaptor/routes/workerIoriBlueskyBookmarkRouter.ts';
 import { createWorkerIoriBlueskyCredentialRouter } from './adaptor/routes/workerIoriBlueskyCredentialRouter.ts';
@@ -339,6 +340,7 @@ export default {
             createContext,
           }),
         );
+        app.route('/api', createWorkerIoriAdminRouter({ ...runtime.admin, authn, createContext }));
         app.route(
           '/api',
           createWorkerIoriArticlesRouter({

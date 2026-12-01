@@ -1,13 +1,11 @@
 import type { Context } from '@fedify/fedify';
 import { RA } from '@iwasa-kosui/result';
 
-import type { LocalActorCreatedStore } from '../domain/actor/createLocalActor.ts';
-import { LocalActor } from '../domain/actor/localActor.ts';
 import { Instant } from '../domain/instant/instant.ts';
 import type { Argon2idDerive } from '../domain/password/argon2idDerive.ts';
 import { Password } from '../domain/password/password.ts';
-import { UserPassword } from '../domain/password/userPassword.ts';
-import type { UserCreatedStore } from '../domain/user/createUser.ts';
+import type { RegistrationModeResolver } from '../domain/registration/registrationPolicy.ts';
+import { type LocalAccountRegisteredStore, registerLocalAccount } from '../domain/user/registerLocalAccount.ts';
 import {
   type AdminExistsResolver,
   RegistrationClosedError,
@@ -16,7 +14,7 @@ import {
   type UserResolverByUsername,
 } from '../domain/user/user.ts';
 import type { Username } from '../domain/user/username.ts';
-import type { UserPasswordSetStore } from './../domain/password/userPassword.ts';
+import type { UserRole } from '../domain/user/userRole.ts';
 import type { UseCase } from './useCase.ts';
 
 type Input = Readonly<{
@@ -37,19 +35,17 @@ type SignUpUseCase = UseCase<
 
 export type SignUpDeps = Readonly<{
   adminExistsResolver: AdminExistsResolver;
+  registrationModeResolver: RegistrationModeResolver;
   userResolverByUsername: UserResolverByUsername;
-  userCreatedStore: UserCreatedStore;
-  localActorCreatedStore: LocalActorCreatedStore;
-  userPasswordSetStore: UserPasswordSetStore;
+  localAccountRegisteredStore: LocalAccountRegisteredStore;
   argon2idDerive: Argon2idDerive;
 }>;
 
 const create = ({
   adminExistsResolver,
+  registrationModeResolver,
   userResolverByUsername,
-  userCreatedStore,
-  localActorCreatedStore,
-  userPasswordSetStore,
+  localAccountRegisteredStore,
   argon2idDerive,
 }: SignUpDeps): SignUpUseCase => {
   const errIfUsernameTaken = (
@@ -60,39 +56,37 @@ const create = ({
     }
     return RA.ok(undefined);
   };
-  const errIfRegistrationClosed = (
+  const resolveRole = async (
     username: Username,
     adminExists: boolean,
-  ): RA<void, RegistrationClosedError> => {
-    if (adminExists) {
-      return RA.err(RegistrationClosedError.create(username));
+  ): RA<UserRole, RegistrationClosedError> => {
+    if (!adminExists) {
+      return RA.ok('admin');
     }
-    return RA.ok(undefined);
+    const mode = await registrationModeResolver.resolve();
+    if (mode.ok && mode.val === 'open') {
+      return RA.ok('member');
+    }
+    return RA.err(RegistrationClosedError.create(username));
   };
-  const now = Instant.now();
 
-  const run = async (input: Input) =>
-    RA.flow(
+  const run = async (input: Input) => {
+    const now = Instant.now();
+    return RA.flow(
       RA.ok(input),
       RA.andBind('adminExists', () => adminExistsResolver.resolve()),
-      RA.andThrough(({ username, adminExists }) => errIfRegistrationClosed(username, adminExists)),
+      RA.andBind('role', ({ username, adminExists }) => resolveRole(username, adminExists)),
       RA.andBind('existingUser', ({ username }) => userResolverByUsername.resolve(username)),
       RA.andThrough(({ existingUser }) => errIfUsernameTaken(existingUser)),
-      RA.mapErr((x) => x),
-      RA.bind('userCreated', ({ username }) => User.createUser(now)({ username, role: 'admin' })),
-      RA.andThrough(({ userCreated }) => userCreatedStore.store(userCreated)),
-      RA.bind('user', ({ userCreated }) => userCreated.aggregateState),
-      RA.bind('localActorCreated', ({ user, ctx }) => LocalActor.createLocalActor(user, ctx, now)),
-      RA.andThrough(async ({ user }) => {
-        const hashedPassword = await Password.hashPassword(argon2idDerive)(input.password);
-        const userPasswordSet = UserPassword.setUserPassword(now)({
-          userId: user.id,
-          hashedPassword,
-        });
-        return userPasswordSetStore.store(userPasswordSet);
-      }),
-      RA.andThrough(({ localActorCreated }) => localActorCreatedStore.store(localActorCreated)),
+      RA.bind('hashedPassword', ({ password }) => Password.hashPassword(argon2idDerive)(password)),
+      RA.bind(
+        'registered',
+        ({ username, role, hashedPassword, ctx }) => registerLocalAccount(now)({ username, role, hashedPassword, ctx }),
+      ),
+      RA.andThrough(({ registered }) => localAccountRegisteredStore.store(registered)),
+      RA.map(({ registered }) => ({ user: registered.userCreated.aggregateState })),
     );
+  };
 
   return { run };
 };
