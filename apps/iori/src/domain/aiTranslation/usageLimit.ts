@@ -2,7 +2,7 @@ import type { RA } from '@iwasa-kosui/result';
 
 import type { UserId } from '../user/userId.ts';
 
-export { secondsUntilNextJstDay } from '../aiSummary/usageLimit.ts';
+export { secondsUntilNextDay } from '../aiSummary/usageLimit.ts';
 
 export const DAILY_TRANSLATION_LIMIT = 50;
 

@@ -61,12 +61,18 @@ describe('toSummaryDocuments', () => {
     const documents = toSummaryDocuments([
       item('一つ目', Date.UTC(2026, 10, 4, 0, 0)),
       item('二つ目', Date.UTC(2026, 10, 4, 1, 30), 'bob'),
-    ]);
+    ], 'Asia/Tokyo');
 
     expect(documents).toEqual([
-      '[1] @alice 2026-11-04 09:00（JST）\n一つ目',
-      '[2] @bob 2026-11-04 10:30（JST）\n二つ目',
+      '[1] @alice 2026-11-04 09:00（Asia/Tokyo）\n一つ目',
+      '[2] @bob 2026-11-04 10:30（Asia/Tokyo）\n二つ目',
     ]);
+  });
+
+  it('見出しの日時とタイムゾーン名に、設定のタイムゾーンを使う', () => {
+    const documents = toSummaryDocuments([item('一つ目', Date.UTC(2026, 10, 4, 0, 0))], 'America/New_York');
+
+    expect(documents).toEqual(['[1] @alice 2026-11-03 19:00（America/New_York）\n一つ目']);
   });
 });
 

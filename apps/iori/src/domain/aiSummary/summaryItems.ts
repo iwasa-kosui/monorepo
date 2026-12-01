@@ -1,6 +1,5 @@
-import type { Instant } from '../instant/instant.ts';
+import { Instant } from '../instant/instant.ts';
 import type { PostId } from '../post/postId.ts';
-import { JST_OFFSET_MS } from './jst.ts';
 
 export const MAX_SUMMARY_INPUT_CHARS = 12_000;
 
@@ -38,13 +37,11 @@ export const truncateSummaryItems = (
   return { items: items.filter((item) => kept.has(item)), truncated: kept.size < items.length };
 };
 
-export const formatSummaryHeading = (index: number, item: SummaryItem): string => {
-  const jst = new Date(item.createdAt + JST_OFFSET_MS).toISOString();
-  return `[${index}] @${item.username} ${jst.slice(0, 10)} ${jst.slice(11, 16)}（JST）`;
-};
+export const formatSummaryHeading = (index: number, item: SummaryItem, timeZone: string): string =>
+  `[${index}] @${item.username} ${Instant.toLocalDateTime(item.createdAt, timeZone)}（${timeZone}）`;
 
-export const toSummaryDocuments = (items: ReadonlyArray<SummaryItem>): string[] =>
-  items.map((item, index) => `${formatSummaryHeading(index + 1, item)}\n${item.text}`);
+export const toSummaryDocuments = (items: ReadonlyArray<SummaryItem>, timeZone: string): string[] =>
+  items.map((item, index) => `${formatSummaryHeading(index + 1, item, timeZone)}\n${item.text}`);
 
 export const readSourceNumbers = (output: string, documentCount: number): number[] => {
   const numbers = new Set<number>();

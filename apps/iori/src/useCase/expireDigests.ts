@@ -6,6 +6,7 @@ import {
   type DigestHeadersResolverByDigestDateBefore,
 } from '../domain/digest/digest.ts';
 import { Instant } from '../domain/instant/instant.ts';
+import type { GetInstanceSettingsUseCase } from './getInstanceSettings.ts';
 import type { UseCase } from './useCase.ts';
 
 export const DIGEST_RETENTION_DAYS = 365;
@@ -24,17 +25,23 @@ export type ExpireDigestsUseCase = UseCase<Input, Ok, Err>;
 type Deps = Readonly<{
   digestHeadersResolverByDigestDateBefore: DigestHeadersResolverByDigestDateBefore;
   digestExpiredStore: DigestExpiredStore;
+  getInstanceSettingsUseCase: GetInstanceSettingsUseCase;
   now: () => Instant;
 }>;
 
 const create = ({
   digestHeadersResolverByDigestDateBefore,
   digestExpiredStore,
+  getInstanceSettingsUseCase,
   now,
 }: Deps): ExpireDigestsUseCase => {
   const run = async () => {
     const timestamp = now();
-    const digestDateBefore = Instant.toJstDate(Instant.addDuration(timestamp, -DIGEST_RETENTION_DAYS * DAY_MS));
+    const { timeZone } = (await getInstanceSettingsUseCase.run()).val;
+    const digestDateBefore = Instant.toLocalDate(
+      Instant.addDuration(timestamp, -DIGEST_RETENTION_DAYS * DAY_MS),
+      timeZone,
+    );
     let expired = 0;
     for (let batch = 0; batch < EXPIRE_MAX_BATCHES; batch += 1) {
       const headers = await digestHeadersResolverByDigestDateBefore.resolve({
