@@ -10,11 +10,11 @@ import { SecuritySettingsSection } from './SecuritySettingsSection.tsx';
 import { XFeedSourcesSettingsSection } from './XFeedSourcesSettingsSection.tsx';
 
 type Props = Readonly<{
-  isOwner: boolean;
+  isAdmin: boolean;
   onProfileLoaded?: () => void;
 }>;
 
-export const SettingsView = ({ isOwner, onProfileLoaded }: Props) => {
+export const SettingsView = ({ isAdmin, onProfileLoaded }: Props) => {
   const [blueskyProfileRevision, setBlueskyProfileRevision] = useState(0);
   return (
     <div>
@@ -27,9 +27,9 @@ export const SettingsView = ({ isOwner, onProfileLoaded }: Props) => {
       <PostingSettingsSection />
       <BlueskySettingsSection />
       <BlueskyProfileSettingsSection revision={blueskyProfileRevision} />
-      {isOwner && <RelaysSettingsSection />}
+      {isAdmin && <RelaysSettingsSection />}
       <SecuritySettingsSection />
-      {isOwner && <XFeedSourcesSettingsSection />}
+      {isAdmin && <XFeedSourcesSettingsSection />}
     </div>
   );
 };

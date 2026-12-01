@@ -158,7 +158,7 @@ describe('bot が所有者に送る digest の DM', () => {
       core: { sendReplyUseCase: t.sendReplyUseCase },
     } as unknown as WorkerRuntimePorts;
     const bot = {
-      user: { id: UserId.orThrow(t.agent.userId), username: Username.orThrow('agent') },
+      user: { id: UserId.orThrow(t.agent.userId), username: Username.orThrow('agent'), role: 'member' as const },
       actor: {
         id: ActorId.orThrow(t.agent.actorId),
         userId: UserId.orThrow(t.agent.userId),

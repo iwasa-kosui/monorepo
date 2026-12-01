@@ -52,7 +52,7 @@ import { FetchReplyNotesRecursiveUseCase } from '../../../../useCase/fetchReplyN
 import { GetPostInteractionsUseCase } from '../../../../useCase/getPostInteractions.ts';
 import { GetXFeedEntriesUseCase } from '../../../../useCase/getXFeedEntries.ts';
 import { notifyMentions } from '../../../../useCase/helper/notifyMentions.ts';
-import { IsDigestOwner } from '../../../../useCase/isDigestOwner.ts';
+import { IsInstanceAdmin } from '../../../../useCase/isInstanceAdmin.ts';
 import { LikeBlueskyPostUseCase } from '../../../../useCase/likeBlueskyPost.ts';
 import { ListRemoteActorFollowsUseCase } from '../../../../useCase/listRemoteActorFollows.ts';
 import { MarkBlueskyNotificationsSeenUseCase } from '../../../../useCase/markBlueskyNotificationsSeen.ts';
@@ -889,7 +889,7 @@ export const setupReadApi = (
         '/api',
         createWorkerIoriFediverseConversationsRouter({
           authn,
-          isDigestOwner: IsDigestOwner.create({ userResolverByUsername: createD1UserResolverByUsername(db) }),
+          isInstanceAdmin: IsInstanceAdmin.create({ userResolver: createD1UserResolver(db) }),
           actorResolverByUserId,
           postsWithAuthorResolverByPostIds: createD1PostsWithAuthorResolverByPostIds(db),
           statusAssembler,
@@ -934,7 +934,7 @@ export const setupReadApi = (
             feedSourceEnabledChangedStore: createD1FeedSourceEnabledChangedStore(db),
             now: Instant.now,
           }),
-          isDigestOwner: IsDigestOwner.create({ userResolverByUsername: createD1UserResolverByUsername(db) }),
+          isInstanceAdmin: IsInstanceAdmin.create({ userResolver: createD1UserResolver(db) }),
           digestTopicsResolverByUserId,
           addDigestTopicUseCase: AddDigestTopicUseCase.create({
             digestTopicsResolverByUserId,
@@ -979,14 +979,14 @@ export const setupReadApi = (
             now: Instant.now,
           }),
           refreshXPostsUseCase: options.refreshXPosts,
-          isDigestOwner: IsDigestOwner.create({ userResolverByUsername: createD1UserResolverByUsername(db) }),
+          isInstanceAdmin: IsInstanceAdmin.create({ userResolver: createD1UserResolver(db) }),
         }),
       );
       root.route(
         '/api',
         createWorkerIoriActionsRouter({
           authn,
-          isDigestOwner: IsDigestOwner.create({ userResolverByUsername: createD1UserResolverByUsername(db) }),
+          isInstanceAdmin: IsInstanceAdmin.create({ userResolver: createD1UserResolver(db) }),
           actorResolverByUserId,
           postsWithAuthorResolverByPostIds: createD1PostsWithAuthorResolverByPostIds(db),
           statusAssembler,
@@ -1075,7 +1075,7 @@ export const setupReadApi = (
 
   const signIn = async (scope = 'read') => {
     const issued = await harness.issueUserToken(scope);
-    const me = seed.addLocalActor('kosui', issued.userId);
+    const me = seed.addLocalActor('kosui', issued.userId, 'admin');
     return {
       ...me,
       token: issued.token,

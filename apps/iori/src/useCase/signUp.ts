@@ -9,7 +9,8 @@ import { Password } from '../domain/password/password.ts';
 import { UserPassword } from '../domain/password/userPassword.ts';
 import type { UserCreatedStore } from '../domain/user/createUser.ts';
 import {
-  UnacceptableUsernameError,
+  type AdminExistsResolver,
+  RegistrationClosedError,
   User,
   UsernameAlreadyTakenError,
   type UserResolverByUsername,
@@ -31,10 +32,11 @@ type Ok = Readonly<{
 type SignUpUseCase = UseCase<
   Input,
   Ok,
-  UsernameAlreadyTakenError | UnacceptableUsernameError
+  UsernameAlreadyTakenError | RegistrationClosedError
 >;
 
 export type SignUpDeps = Readonly<{
+  adminExistsResolver: AdminExistsResolver;
   userResolverByUsername: UserResolverByUsername;
   userCreatedStore: UserCreatedStore;
   localActorCreatedStore: LocalActorCreatedStore;
@@ -43,6 +45,7 @@ export type SignUpDeps = Readonly<{
 }>;
 
 const create = ({
+  adminExistsResolver,
   userResolverByUsername,
   userCreatedStore,
   localActorCreatedStore,
@@ -57,16 +60,26 @@ const create = ({
     }
     return RA.ok(undefined);
   };
+  const errIfRegistrationClosed = (
+    username: Username,
+    adminExists: boolean,
+  ): RA<void, RegistrationClosedError> => {
+    if (adminExists) {
+      return RA.err(RegistrationClosedError.create(username));
+    }
+    return RA.ok(undefined);
+  };
   const now = Instant.now();
 
   const run = async (input: Input) =>
     RA.flow(
       RA.ok(input),
-      RA.andThrough(({ username }) => User.checkIfUsernameAcceptable(username)),
+      RA.andBind('adminExists', () => adminExistsResolver.resolve()),
+      RA.andThrough(({ username, adminExists }) => errIfRegistrationClosed(username, adminExists)),
       RA.andBind('existingUser', ({ username }) => userResolverByUsername.resolve(username)),
       RA.andThrough(({ existingUser }) => errIfUsernameTaken(existingUser)),
       RA.mapErr((x) => x),
-      RA.bind('userCreated', ({ username }) => User.createUser(now)({ username })),
+      RA.bind('userCreated', ({ username }) => User.createUser(now)({ username, role: 'admin' })),
       RA.andThrough(({ userCreated }) => userCreatedStore.store(userCreated)),
       RA.bind('user', ({ userCreated }) => userCreated.aggregateState),
       RA.bind('localActorCreated', ({ user, ctx }) => LocalActor.createLocalActor(user, ctx, now)),

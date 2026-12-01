@@ -96,7 +96,7 @@ import type { GetMediaUploadUseCase } from '../useCase/getMediaUpload.ts';
 import type { GetPostInteractionsUseCase } from '../useCase/getPostInteractions.ts';
 import type { createGetTimelineUseCase } from '../useCase/getTimeline.ts';
 import type { GetXFeedEntriesUseCase } from '../useCase/getXFeedEntries.ts';
-import type { IsDigestOwner } from '../useCase/isDigestOwner.ts';
+import type { IsInstanceAdmin } from '../useCase/isInstanceAdmin.ts';
 import type { IssueAuthorizationCodeUseCase } from '../useCase/issueAuthorizationCode.ts';
 import type { ListPasskeysUseCase } from '../useCase/listPasskeys.ts';
 import type { ListRemoteActorFollowsUseCase } from '../useCase/listRemoteActorFollows.ts';
@@ -241,7 +241,7 @@ export type IoriDigestRuntimePorts = Readonly<{
   changeFeedSourceEnabledUseCase: ChangeFeedSourceEnabledUseCase;
   getXFeedEntriesUseCase: GetXFeedEntriesUseCase;
   refreshXPostsUseCase: RefreshXPostsUseCase | undefined;
-  isDigestOwner: IsDigestOwner;
+  isInstanceAdmin: IsInstanceAdmin;
 }>;
 /** Bluesky の口はユーザーごとのアカウントで動くので、ログイン中のユーザーを渡して組み立てる */
 type BlueskyPortsForUser<T> = Readonly<{ forUser: (userId: UserId) => Promise<T> }>;
@@ -260,7 +260,7 @@ export type IoriFediverseConversationsRuntimePorts = Readonly<{
   directMessagePostsResolver: DirectMessagePostsResolver;
   directMessageActorsResolverByUris: DirectMessageActorsResolverByUris;
   directMessageNotificationsReadMarker: DirectMessageNotificationsReadMarker;
-  isDigestOwner: IsDigestOwner;
+  isInstanceAdmin: IsInstanceAdmin;
 }>;
 export type IoriTimelineRuntimePorts = Readonly<{
   getTimelineUseCase: ReturnType<typeof createGetTimelineUseCase>;
@@ -306,7 +306,7 @@ export type IoriMutesRelaysRuntimePorts = Readonly<{
   deleteMuteUseCase: DeleteMuteUseCase;
   subscribeRelayUseCase: SubscribeRelayUseCase;
   allRelaysResolver: AllRelaysResolver;
-  isDigestOwner: IsDigestOwner;
+  isInstanceAdmin: IsInstanceAdmin;
 }>;
 export type IoriCoreRuntimePorts = Readonly<{
   signUpUseCase: ReturnType<typeof createSignUpUseCase>;

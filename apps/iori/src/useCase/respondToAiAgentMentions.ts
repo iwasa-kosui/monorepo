@@ -41,7 +41,7 @@ import {
 import { createDigestTool, type SendDigestTo } from './aiAgent/digestTool.ts';
 import { createFollowupTools, type FollowupSchedulerDeps } from './aiAgent/followupScheduler.ts';
 import { type AgentMemoryDeps, loadAgentMemory } from './aiAgent/memoryTools.ts';
-import type { IsDigestOwner } from './isDigestOwner.ts';
+import type { IsInstanceAdmin } from './isInstanceAdmin.ts';
 import type { UseCase } from './useCase.ts';
 
 /** 1 回の実行で答えるトリガーの数。cron は 1 分ごとに動くので、少しずつ片付ける */
@@ -90,7 +90,7 @@ type Deps =
     triggersHandledStore: AiAgentBotTriggersHandledStore;
     repliedCountResolverSince: AiAgentBotRepliedCountResolverSince;
     actorResolverById: ActorResolverById;
-    isDigestOwner: IsDigestOwner;
+    isInstanceAdmin: IsInstanceAdmin;
     chatModel: AgentChatModel;
     now: () => Instant;
   }>;
@@ -199,7 +199,7 @@ const create = (deps: Deps): RespondToAiAgentMentionsUseCase => {
     });
 
     const ownerUserId = author?.type === 'local' && sendDigest !== undefined
-        && await deps.isDigestOwner(author.userId)
+        && await deps.isInstanceAdmin(author.userId)
       ? author.userId
       : undefined;
     const digestTools = ownerUserId === undefined || sendDigest === undefined

@@ -1,12 +1,11 @@
 import { RA } from '@iwasa-kosui/result';
 import { eq } from 'drizzle-orm';
 
-import type { User, UserResolverByUsername } from '../../../domain/user/user.ts';
-import { UserId } from '../../../domain/user/userId.ts';
-import { Username } from '../../../domain/user/username.ts';
+import type { UserResolverByUsername } from '../../../domain/user/user.ts';
 import type { IoriD1Db } from '../client.ts';
 import { fromD1 } from '../query.ts';
 import { usersTable } from '../schema.ts';
+import { toUser } from './userResolver.ts';
 
 export const createD1UserResolverByUsername = (db: IoriD1Db): UserResolverByUsername => ({
   resolve: (username) =>
@@ -19,10 +18,7 @@ export const createD1UserResolverByUsername = (db: IoriD1Db): UserResolverByUser
         if (rest.length > 0) {
           throw new Error(`Multiple users found with the same username: ${username}`);
         }
-        return {
-          id: UserId.parseOrThrow(row.userId),
-          username: Username.parseOrThrow(row.username),
-        } satisfies User;
+        return toUser(row);
       }),
       RA.mapErr((error): never => {
         throw error;

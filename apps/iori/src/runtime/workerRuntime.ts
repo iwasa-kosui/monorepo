@@ -170,6 +170,7 @@ import { createD1TimelineItemDeletedStore } from '../adaptor/d1/timeline/timelin
 import { createD1TimelineItemResolverByRepostId } from '../adaptor/d1/timeline/timelineItemResolverByRepostId.ts';
 import { createD1TimelineItemsResolverByActorIds } from '../adaptor/d1/timeline/timelineItemsResolverByActorIds.ts';
 import { createD1TimelineSearchCandidatesResolver } from '../adaptor/d1/timelineSearch/timelineSearchCandidatesResolver.ts';
+import { createD1AdminExistsResolver } from '../adaptor/d1/user/adminUsersResolver.ts';
 import { createD1UserCreatedStore } from '../adaptor/d1/user/userCreatedStore.ts';
 import { createD1UserResolver } from '../adaptor/d1/user/userResolver.ts';
 import { createD1UserResolverByUsername } from '../adaptor/d1/user/userResolverByUsername.ts';
@@ -234,7 +235,7 @@ import { GetPostInteractionsUseCase } from '../useCase/getPostInteractions.ts';
 import { createGetTimelineUseCase } from '../useCase/getTimeline.ts';
 import { GetXFeedEntriesUseCase } from '../useCase/getXFeedEntries.ts';
 import { notifyMentions } from '../useCase/helper/notifyMentions.ts';
-import { IsDigestOwner } from '../useCase/isDigestOwner.ts';
+import { IsInstanceAdmin } from '../useCase/isInstanceAdmin.ts';
 import { IssueAuthorizationCodeUseCase } from '../useCase/issueAuthorizationCode.ts';
 import { ListPasskeysUseCase } from '../useCase/listPasskeys.ts';
 import { ListRemoteActorFollowsUseCase } from '../useCase/listRemoteActorFollows.ts';
@@ -338,7 +339,7 @@ export const createWorkerRuntimePorts = async (
   const timelineItemCreatedStore = createD1TimelineItemCreatedStore(db);
   const articleResolver = createD1ArticleResolver(db);
   const articleBodyResolver = createD1ArticleBodyResolver(db);
-  const isDigestOwner = IsDigestOwner.create({ userResolverByUsername: createD1UserResolverByUsername(db) });
+  const isInstanceAdmin = IsInstanceAdmin.create({ userResolver });
   const articleBodyWrittenStore = createD1ArticleBodyWrittenStore(db);
   const likeResolver = createD1LikeResolver(db);
   const bookmarkResolver = createD1BookmarkResolver(db);
@@ -697,7 +698,7 @@ export const createWorkerRuntimePorts = async (
         feedSourceEnabledChangedStore: createD1FeedSourceEnabledChangedStore(db),
         now: Instant.now,
       }),
-      isDigestOwner,
+      isInstanceAdmin,
       getXFeedEntriesUseCase: GetXFeedEntriesUseCase.create({
         xFeedEntriesResolver: createD1XFeedEntriesResolver(db),
         now: Instant.now,
@@ -746,7 +747,7 @@ export const createWorkerRuntimePorts = async (
       directMessagePostsResolver: createD1DirectMessagePostsResolver(db),
       directMessageActorsResolverByUris: createD1DirectMessageActorsResolverByUris(db),
       directMessageNotificationsReadMarker: createD1DirectMessageNotificationsReadMarker(db),
-      isDigestOwner,
+      isInstanceAdmin,
     },
     timeline: {
       getTimelineUseCase: createGetTimelineUseCase({
@@ -994,10 +995,11 @@ export const createWorkerRuntimePorts = async (
         relaySubscriptionRequestedStore: createD1RelaySubscriptionRequestedStore(db),
       }),
       allRelaysResolver: createD1AllRelaysResolver(db),
-      isDigestOwner,
+      isInstanceAdmin,
     },
     core: {
       signUpUseCase: createSignUpUseCase({
+        adminExistsResolver: createD1AdminExistsResolver(db),
         userResolverByUsername: createD1UserResolverByUsername(db),
         userCreatedStore: createD1UserCreatedStore(db),
         localActorCreatedStore: createD1LocalActorCreatedStore(db),

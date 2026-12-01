@@ -39,7 +39,7 @@ const createContext = () =>
   }) as unknown as RequestContext<unknown>;
 
 const createArticleUserResolver = (article: Article, users: readonly User[] = []) => {
-  const known = [{ id: article.authorUserId, username: Username.orThrow('kosui') }, ...users];
+  const known = [{ id: article.authorUserId, username: Username.orThrow('kosui'), role: 'member' }, ...users];
   return {
     resolve: vi.fn(async (username: string) => RA.ok(known.find((user) => user.username === username))),
   } as never;
@@ -92,7 +92,7 @@ describe('createObjectDispatcher ofArticle', () => {
 
   it('作者と別のユーザーの identifier なら null を返す', async () => {
     const article = createArticle('published');
-    const other: User = { id: UserId.generate(), username: Username.orThrow('someone') };
+    const other: User = { id: UserId.generate(), username: Username.orThrow('someone'), role: 'member' };
 
     const result = await createDispatcher(article, [other]).ofArticle(createContext(), {
       id: article.articleId,
@@ -162,7 +162,7 @@ describe('createObjectDispatcher ofArticle', () => {
   });
 });
 
-const author: User = { id: UserId.generate(), username: Username.orThrow('kosui') };
+const author: User = { id: UserId.generate(), username: Username.orThrow('kosui'), role: 'member' };
 
 const createLocalPost = (): LocalPost => ({
   type: 'local',
@@ -274,7 +274,7 @@ describe('createObjectDispatcher ofNote', () => {
 
   it('作者と別のユーザーの identifier なら null を返す', async () => {
     const post = createLocalPost();
-    const other: User = { id: UserId.generate(), username: Username.orThrow('someone') };
+    const other: User = { id: UserId.generate(), username: Username.orThrow('someone'), role: 'member' };
 
     const result = await createNoteDispatcher(post, [author, other]).ofNote(createContext(), {
       id: post.postId,

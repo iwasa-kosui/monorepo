@@ -231,7 +231,7 @@ describe('collectFeedsTask', () => {
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
     const t = setup({ feedBody: rssItems(['fresh1', 'fresh2', 'fresh3']) });
     const seed = createMastodonSeed(t.fixture);
-    const me = seed.addLocalActor('kosui');
+    const me = seed.addLocalActor('kosui', undefined, 'admin');
     t.fixture.sqlite.prepare(
       'INSERT INTO interest_sources(interestSourceId,userId,kind,ref,contentHash,weight,occurredAt,embedding,embeddedAt,deletedAt,createdAt,updatedAt) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
     ).run(

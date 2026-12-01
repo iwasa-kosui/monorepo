@@ -6,6 +6,7 @@ import { createSqliteD1Fixture } from '../adaptor/d1/__tests__/sqliteFixture.ts'
 import { PostId } from '../domain/post/postId.ts';
 import {
   createDailyDigestTask,
+  createDailyDigestTaskFrom,
   removeExpiredDigestXPostsTask,
   removeExpiredDigestXPostsTaskFrom,
 } from './digestTasks.ts';
@@ -16,7 +17,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const setup = (env: Record<string, unknown> = {}) => {
   const fixture = createSqliteD1Fixture();
   const seed = createMastodonSeed(fixture);
-  const me = seed.addLocalActor('kosui');
+  const me = seed.addLocalActor('kosui', undefined, 'admin');
   const context = {
     env: { DB: fixture.binding, ...env },
     scheduledTime: new Date(),
@@ -51,6 +52,24 @@ describe('bot が無効なとき', () => {
     expect(warn).toHaveBeenCalledTimes(2);
     expect(t.xPostsPostIds().map((row) => row.xPostsPostId)).not.toContain(null);
     expect(t.fixture.sqlite.prepare('SELECT count(*) AS n FROM digests').get()).toEqual({ n: 1 });
+  });
+});
+
+describe('createDailyDigestTaskFrom', () => {
+  it('管理者がいないときは、警告を出して送信の準備もしない', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const fixture = createSqliteD1Fixture();
+    createMastodonSeed(fixture).addLocalActor('member');
+    const resolveSending = vi.fn(async () => undefined);
+
+    await createDailyDigestTaskFrom(resolveSending).run({
+      env: { DB: fixture.binding },
+      scheduledTime: new Date(),
+      waitUntil: () => undefined,
+    } as unknown as ScheduledTaskContext);
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(resolveSending).not.toHaveBeenCalled();
   });
 });
 

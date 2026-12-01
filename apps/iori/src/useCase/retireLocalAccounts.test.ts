@@ -10,7 +10,11 @@ import { UserId } from '../domain/user/userId.ts';
 import { Username } from '../domain/user/username.ts';
 import { RetireLocalAccountsUseCase } from './retireLocalAccounts.ts';
 
-const user = (username: string): User => ({ id: UserId.generate(), username: Username.orThrow(username) });
+const user = (username: string): User => ({
+  id: UserId.generate(),
+  username: Username.orThrow(username),
+  role: 'member',
+});
 
 const setup = (users: readonly User[], announce: () => Result<void, string> = () => Result.ok(undefined)) => {
   const existing = new Map(users.map((entry) => [entry.username as string, entry]));

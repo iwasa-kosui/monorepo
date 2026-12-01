@@ -6,6 +6,7 @@ import type { User } from '../../domain/user/user.ts';
 import type { Username } from '../../domain/user/username.ts';
 import { SignUpUseCase } from '../signUp.ts';
 import {
+  createMockAdminExistsResolver,
   createMockFedifyContext,
   createMockLocalActorCreatedStore,
   createMockUserCreatedStore,
@@ -14,12 +15,13 @@ import {
 } from './helper/mockAdaptors.ts';
 
 describe('SignUpUseCase', () => {
-  const createDeps = () => {
+  const createDeps = (adminExists = false) => {
     const userResolverByUsername = createMockUserResolverByUsername();
     const userCreatedStore = createMockUserCreatedStore();
     const localActorCreatedStore = createMockLocalActorCreatedStore();
     const userPasswordSetStore = createMockUserPasswordSetStore();
     return {
+      adminExistsResolver: createMockAdminExistsResolver(adminExists),
       userResolverByUsername,
       userCreatedStore,
       localActorCreatedStore,
@@ -28,21 +30,23 @@ describe('SignUpUseCase', () => {
     };
   };
 
-  describe('正常系', () => {
-    it('新規ユーザー登録が成功する', async () => {
-      const deps = createDeps();
-      const useCase = SignUpUseCase.create(deps);
-      const ctx = createMockFedifyContext();
+  const input = (username: string) => ({
+    username: username as Username,
+    password: 'securepassword1234' as Password,
+    ctx: createMockFedifyContext(),
+  });
 
-      const result = await useCase.run({
-        username: 'kosui' as Username,
-        password: 'securepassword1234' as Password,
-        ctx,
-      });
+  describe('正常系', () => {
+    it('管理者がいなければ、登録した人を admin として作る', async () => {
+      const deps = createDeps(false);
+      const useCase = SignUpUseCase.create(deps);
+
+      const result = await useCase.run(input('alice'));
 
       expect(result.ok).toBe(true);
       if (result.ok) {
-        expect(result.val.user.username).toBe('kosui');
+        expect(result.val.user.username).toBe('alice');
+        expect(result.val.user.role).toBe('admin');
         expect(deps.userCreatedStore.store).toHaveBeenCalledTimes(1);
         expect(deps.localActorCreatedStore.store).toHaveBeenCalledTimes(1);
         expect(deps.userPasswordSetStore.store).toHaveBeenCalledTimes(1);
@@ -51,59 +55,40 @@ describe('SignUpUseCase', () => {
   });
 
   describe('異常系', () => {
-    describe.each([
-      { errorType: 'UsernameAlreadyTakenError', description: 'ユーザー名が既に使用されている場合' },
-      { errorType: 'UnacceptableUsernameError', description: '許可されていないユーザー名の場合' },
-    ])('$description', ({ errorType }) => {
-      if (errorType === 'UsernameAlreadyTakenError') {
-        it('UsernameAlreadyTakenError を返す', async () => {
-          const deps = createDeps();
-          const existingUser: User = {
-            id: crypto.randomUUID() as User['id'],
-            username: 'kosui' as Username,
-          };
-          deps.userResolverByUsername.setUser(existingUser);
+    it('管理者が既にいれば、RegistrationClosedError を返して何も作らない', async () => {
+      const deps = createDeps(true);
+      const useCase = SignUpUseCase.create(deps);
 
-          const useCase = SignUpUseCase.create(deps);
-          const ctx = createMockFedifyContext();
+      const result = await useCase.run(input('alice'));
 
-          const result = await useCase.run({
-            username: 'kosui' as Username,
-            password: 'securepassword1234' as Password,
-            ctx,
-          });
-
-          expect(result.ok).toBe(false);
-          if (!result.ok) {
-            expect(result.err.type).toBe('UsernameAlreadyTakenError');
-          }
-          expect(deps.userCreatedStore.store).not.toHaveBeenCalled();
-          expect(deps.localActorCreatedStore.store).not.toHaveBeenCalled();
-          expect(deps.userPasswordSetStore.store).not.toHaveBeenCalled();
-        });
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.err.type).toBe('RegistrationClosedError');
       }
+      expect(deps.userCreatedStore.store).not.toHaveBeenCalled();
+      expect(deps.localActorCreatedStore.store).not.toHaveBeenCalled();
+      expect(deps.userPasswordSetStore.store).not.toHaveBeenCalled();
+    });
 
-      if (errorType === 'UnacceptableUsernameError') {
-        it.each([
-          { username: 'admin', reason: '予約済みのユーザー名' },
-          { username: 'another', reason: 'kosui以外のユーザー名' },
-        ])('$reason ($username) の場合、UnacceptableUsernameError を返す', async ({ username }) => {
-          const deps = createDeps();
-          const useCase = SignUpUseCase.create(deps);
-          const ctx = createMockFedifyContext();
+    it('ユーザー名が既に使われていれば、UsernameAlreadyTakenError を返して何も作らない', async () => {
+      const deps = createDeps(false);
+      const existingUser: User = {
+        id: crypto.randomUUID() as User['id'],
+        username: 'alice' as Username,
+        role: 'member',
+      };
+      deps.userResolverByUsername.setUser(existingUser);
+      const useCase = SignUpUseCase.create(deps);
 
-          const result = await useCase.run({
-            username: username as Username,
-            password: 'securepassword1234' as Password,
-            ctx,
-          });
+      const result = await useCase.run(input('alice'));
 
-          expect(result.ok).toBe(false);
-          if (!result.ok) {
-            expect(result.err.type).toBe('UnacceptableUsernameError');
-          }
-        });
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.err.type).toBe('UsernameAlreadyTakenError');
       }
+      expect(deps.userCreatedStore.store).not.toHaveBeenCalled();
+      expect(deps.localActorCreatedStore.store).not.toHaveBeenCalled();
+      expect(deps.userPasswordSetStore.store).not.toHaveBeenCalled();
     });
   });
 });

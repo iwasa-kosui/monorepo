@@ -62,7 +62,7 @@ describe('AcceptFollowRequestUseCase', () => {
         },
         blockResolver,
       };
-      const user: User = { id: crypto.randomUUID() as User['id'], username: 'kosui' as Username };
+      const user: User = { id: crypto.randomUUID() as User['id'], username: 'kosui' as Username, role: 'member' };
       setupLocalUser(deps as never, user, {
         id: crypto.randomUUID() as LocalActor['id'],
         userId: user.id,

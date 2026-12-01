@@ -13,6 +13,7 @@ export const createD1UserCreatedStore = (db: IoriD1Db): UserCreatedStore => ({
           db.insert(usersTable).values({
             userId: event.aggregateState.id,
             username: event.aggregateState.username,
+            role: event.aggregateState.role,
           }),
           db.insert(domainEventsTable).values({
             eventId: event.eventId,

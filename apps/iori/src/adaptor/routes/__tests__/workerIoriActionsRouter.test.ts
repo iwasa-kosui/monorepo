@@ -397,6 +397,30 @@ describe('PUT と DELETE /api/iori/v1/statuses/:id/reactions/:emoji', () => {
   });
 });
 
+describe('GET /api/iori/v1/me', () => {
+  it('管理者には isAdmin: true、管理者でないユーザーには isAdmin: false を返す', async () => {
+    const t = await seedReactions('read');
+    const other = await t.issueUserToken('read');
+    t.seed.addLocalActor('other', other.userId);
+
+    const admin = await t.request('/api/iori/v1/me', { headers: t.me.bearer });
+    const member = await t.request('/api/iori/v1/me', { headers: { Authorization: `Bearer ${other.token}` } });
+
+    expect(admin.status).toBe(200);
+    expect(await admin.json()).toEqual({ isAdmin: true });
+    expect(member.status).toBe(200);
+    expect(await member.json()).toEqual({ isAdmin: false });
+  });
+
+  it('トークンがないと 401 にする', async () => {
+    const t = await seedReactions('read');
+
+    const response = await t.request('/api/iori/v1/me');
+
+    expect(response.status).toBe(401);
+  });
+});
+
 describe('GET と POST /api/iori/v1/relays', () => {
   const relayActor = 'https://relay.example/actor';
   const serveRelayActor = (t: Awaited<ReturnType<typeof seedReactions>>) =>

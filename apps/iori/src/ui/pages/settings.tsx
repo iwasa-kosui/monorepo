@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'hono/jsx';
 import { render } from 'hono/jsx/dom';
 
 import { SettingsView } from '../components/settings/SettingsView.tsx';
-import { useIsXOwner } from '../hooks/useIsXOwner.ts';
+import { useIsInstanceAdmin } from '../hooks/useIsInstanceAdmin.ts';
 
 const SettingsPage = () => {
-  const { isOwner, isResolved } = useIsXOwner();
+  const { isAdmin, isResolved } = useIsInstanceAdmin();
   const [isProfileLoaded, setIsProfileLoaded] = useState(false);
   const hasScrolled = useRef(false);
 
@@ -16,7 +16,7 @@ const SettingsPage = () => {
     if (id !== '') document.getElementById(id)?.scrollIntoView();
   }, [isResolved, isProfileLoaded]);
 
-  return <SettingsView isOwner={isOwner} onProfileLoaded={() => setIsProfileLoaded(true)} />;
+  return <SettingsView isAdmin={isAdmin} onProfileLoaded={() => setIsProfileLoaded(true)} />;
 };
 
 if (globalThis.window) {

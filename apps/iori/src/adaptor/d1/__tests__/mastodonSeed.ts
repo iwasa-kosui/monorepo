@@ -8,9 +8,9 @@ export const createMastodonSeed = ({ sqlite }: Fixture) => {
   let counter = 0;
   const uuid = (): string => `00000000-0000-4000-8000-${String(++counter).padStart(12, '0')}`;
 
-  const addLocalActor = (username: string, userId: string = uuid()) => {
+  const addLocalActor = (username: string, userId: string = uuid(), role: 'admin' | 'member' = 'member') => {
     const actorId = uuid();
-    sqlite.prepare('INSERT INTO users(userId,username) VALUES (?,?)').run(userId, username);
+    sqlite.prepare('INSERT INTO users(userId,username,role) VALUES (?,?,?)').run(userId, username, role);
     sqlite.prepare('INSERT INTO actors(actorId,uri,inboxUrl,type) VALUES (?,?,?,?)').run(
       actorId,
       `${SEED_ORIGIN}/users/${username}`,

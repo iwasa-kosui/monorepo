@@ -7,6 +7,7 @@ const timestamp = () => integer({ mode: 'timestamp_ms' });
 export const usersTable = sqliteTable('users', {
   userId: text('userId').primaryKey(),
   username: text('username').notNull(),
+  role: text('role').notNull().default('member'),
 }, (table) => [
   uniqueIndex('users_username_unique').on(table.username),
 ]);

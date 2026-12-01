@@ -70,7 +70,7 @@ const setup = () => {
   const actors = new Map<string, LocalActor | RemoteActor>(
     [reporter, target, localOther, otherRemote].map((actor) => [actor.id, actor]),
   );
-  const user: User = { id: userId, username: 'kosui' as Username };
+  const user: User = { id: userId, username: 'kosui' as Username, role: 'member' };
   const reportSubmittedStore = { store: vi.fn(async () => RA.ok(undefined)) };
   const sendActivity = vi.fn(async () => undefined);
   const action = createWorkerReportAction({

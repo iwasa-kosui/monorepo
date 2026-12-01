@@ -46,9 +46,10 @@ describe('createBlueskyCrosspostUseCases', () => {
   it('有効なときは、保存済みセッションで Bluesky に投稿し、対応表に sent を残す', async () => {
     const { binding, sqlite } = createSqliteD1Fixture();
     const now = Date.UTC(2026, 10, 8);
-    sqlite.prepare('INSERT INTO users(userId,username) VALUES (?,?)').run(
+    sqlite.prepare('INSERT INTO users(userId,username,role) VALUES (?,?,?)').run(
       '00000000-0000-4000-8000-000000000001',
       'kosui',
+      'admin',
     );
     sqlite.prepare('INSERT INTO actors(actorId,uri,inboxUrl,type) VALUES (?,?,?,?)').run(
       '00000000-0000-4000-8000-000000000002',
