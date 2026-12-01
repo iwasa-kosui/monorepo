@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { FeedSource } from './feedSource.ts';
+import { FeedSource, RETIRED_FEED_SOURCE_KIND } from './feedSource.ts';
 
 describe('FeedSource.parseNew', () => {
   it('http の URL は受け付けない', () => {
@@ -17,18 +17,6 @@ describe('FeedSource.parseNew', () => {
     'https://[::1]/',
     'https://2130706433/',
   ])('取得で拒否される URL %s は受け付けない', (url) => {
-    expect(FeedSource.parseNew({ kind: 'rss', url, title: 'ブログ' }).ok).toBe(false);
-  });
-
-  it.each([
-    'https://x.com/jack',
-    'https://www.x.com/jack',
-    'https://twitter.com/jack',
-    'https://www.twitter.com/jack',
-    'https://X.COM/jack',
-    'https://Www.Twitter.Com/jack',
-    'https://x.com./jack',
-  ])('rss には x.com と twitter.com の URL %s を受け付けない', (url) => {
     expect(FeedSource.parseNew({ kind: 'rss', url, title: 'ブログ' }).ok).toBe(false);
   });
 
@@ -55,17 +43,8 @@ describe('FeedSource.parseNew', () => {
   });
 });
 
-describe('FeedSource.parseNew の x_user', () => {
-  it('ユーザー名から https://x.com/<小文字のユーザー名> の URL と @<ユーザー名> の title を作る', () => {
-    expect(FeedSource.parseNew({ kind: 'x_user', username: 'Kosui_Iwasa' })).toMatchObject({
-      ok: true,
-      val: { kind: 'x_user', url: 'https://x.com/kosui_iwasa', title: '@Kosui_Iwasa' },
-    });
-  });
-
-  it('url と title を渡しても使わない', () => {
-    expect(
-      FeedSource.parseNew({ kind: 'x_user', username: 'jack', url: 'https://example.com/', title: '別名' }),
-    ).toMatchObject({ ok: true, val: { url: 'https://x.com/jack', title: '@jack' } });
+describe('FeedSource.parseNew の廃止した種類', () => {
+  it('廃止した種類の情報源は受け付けない', () => {
+    expect(FeedSource.parseNew({ kind: RETIRED_FEED_SOURCE_KIND, username: 'jack' }).ok).toBe(false);
   });
 });

@@ -22,12 +22,13 @@ import type {
   PreviewTopicCandidates,
   TopicSimilarity,
 } from '../../domain/digestTopic/topicPreview.ts';
-import type {
-  AllFeedSourcesResolver,
-  FeedSource,
-  FeedSourceAlreadyExistsError,
-  FeedSourceNotFoundError,
-  FeedSourceParseError,
+import {
+  type AllFeedSourcesResolver,
+  type FeedSource,
+  type FeedSourceAlreadyExistsError,
+  type FeedSourceNotFoundError,
+  type FeedSourceParseError,
+  RETIRED_FEED_SOURCE_KIND,
 } from '../../domain/feedSource/feedSource.ts';
 import { FeedSourceId } from '../../domain/feedSource/feedSourceId.ts';
 import { Instant } from '../../domain/instant/instant.ts';
@@ -148,7 +149,7 @@ const previewQuery = z.object({
   withJev: z.enum(['true', 'false']).default('false').transform((value) => value === 'true'),
 });
 
-export type IoriFeedSourceBody = Readonly<{
+type IoriFeedSourceBody = Readonly<{
   feedSourceId: string;
   kind: string;
   url: string;
@@ -321,22 +322,12 @@ export const createWorkerIoriDigestRouter = ({
     .get('/iori/v1/feed-sources', authn.requireUser(readStatuses), async (c) => {
       const sources = await allFeedSourcesResolver.resolve();
       if (!sources.ok) return c.json(internalServerError, 500);
-      const visible = (await isInstanceAdmin(userIdOf(c)))
-        ? sources.val
-        : sources.val.filter((source) => source.kind !== 'x_user');
+      const visible = sources.val.filter((source) => (source.kind as string) !== RETIRED_FEED_SOURCE_KIND);
       return c.json({ sources: visible.map(toFeedSourceBody) });
     })
     .post('/iori/v1/feed-sources', requireSameOriginForCookie, authn.requireUser(writeAccounts), async (c) => {
       if (!(await isInstanceAdmin(userIdOf(c)))) return c.json(forbidden, 403);
       const body = await readRequestBody(c);
-      if (bodyString(body, 'kind')?.trim() === 'x_user') {
-        const username = bodyString(body, 'username')?.trim();
-        if (username === undefined) return c.json({ error: 'Validation failed: username' }, 400);
-        const added = await addFeedSourceUseCase.run({ kind: 'x_user', username });
-        return added.ok
-          ? c.json({ source: toFeedSourceBody(added.val) }, 201)
-          : feedSourceErrorResponse(c, added.err);
-      }
       const url = bodyString(body, 'url')?.trim();
       if (url === undefined) return c.json({ error: 'Validation failed: url' }, 400);
       const title = bodyString(body, 'title')?.trim();
@@ -349,7 +340,6 @@ export const createWorkerIoriDigestRouter = ({
       requireSameOriginForCookie,
       authn.requireUser(writeAccounts),
       async (c) => {
-        // GET が所有者以外から x_user を隠すので、存在しない情報源と同じ 404 にして区別させない。
         if (!(await isInstanceAdmin(userIdOf(c)))) return c.json(feedSourceNotFound, 404);
         const feedSourceId = FeedSourceId.parse(c.req.param('feedSourceId'));
         if (!feedSourceId.ok) return c.json(feedSourceNotFound, 404);

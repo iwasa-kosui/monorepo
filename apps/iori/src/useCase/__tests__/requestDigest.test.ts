@@ -25,7 +25,6 @@ const created = {
   topics: 2,
   items: 7,
   trends: 0,
-  xPosts: 0,
   summarized: 0,
   recommendation: {
     materials: 0,

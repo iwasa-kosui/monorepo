@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { RETIRED_FEED_SOURCE_KIND } from '../../../domain/feedSource/feedSource.ts';
 import { Instant } from '../../../domain/instant/instant.ts';
 import { EMBEDDING_DIMENSIONS } from '../../../domain/interestSource/embedding.ts';
 import { float32ToBytes } from '../../../domain/interestSource/embeddingBytes.ts';
@@ -263,7 +264,7 @@ describe('RelatedArticlesResolverByEmbedding', () => {
   it('埋め込み済みの x_user の情報源の記事は返さない', async () => {
     const { addFeedSource, addEntry, resolveRelated } = setup();
     const rss = addFeedSource('rss');
-    const xUser = addFeedSource('x_user');
+    const xUser = addFeedSource(RETIRED_FEED_SOURCE_KIND);
     const kept = addEntry(rss, { embedding: angled(0.2) });
     addEntry(xUser, { embedding: angled(0.1) });
 

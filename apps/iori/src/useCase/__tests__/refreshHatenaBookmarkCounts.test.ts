@@ -8,7 +8,7 @@ import { createD1FeedEntriesResolverByFetchedSinceExcludingKinds } from '../../a
 import { createD1FeedEntryBookmarkCountUpdatedStore } from '../../adaptor/d1/feedEntry/feedEntryBookmarkCountUpdatedStore.ts';
 import { domainEventsTable, feedEntriesTable, feedSourcesTable } from '../../adaptor/d1/schema.ts';
 import type { SafeFetcher, SafeFetchError, SafeFetchResult } from '../../adaptor/http/safeFetch.ts';
-import type { FeedSourceKind } from '../../domain/feedSource/feedSource.ts';
+import { type FeedSourceKind, RETIRED_FEED_SOURCE_KIND } from '../../domain/feedSource/feedSource.ts';
 import { Instant } from '../../domain/instant/instant.ts';
 import { RefreshHatenaBookmarkCountsUseCase } from '../refreshHatenaBookmarkCounts.ts';
 
@@ -38,7 +38,7 @@ const setup = (fetchText: SafeFetcher['fetchText']) => {
     sleep,
     now: () => NOW,
   });
-  const addSource = async (kind: FeedSourceKind, label: string = kind) => {
+  const addSource = async (kind: FeedSourceKind | typeof RETIRED_FEED_SOURCE_KIND, label: string = kind) => {
     const feedSourceId = randomUUID();
     await db.insert(feedSourcesTable).values({
       feedSourceId,
@@ -88,7 +88,7 @@ describe('RefreshHatenaBookmarkCountsUseCase', () => {
     const hotentry = await addSource('hatena_hotentry');
     const entrylist = await addSource('hatena_entrylist');
     const radar = await addSource('thoughtworks_radar');
-    const xUser = await addSource('x_user');
+    const xUser = await addSource(RETIRED_FEED_SOURCE_KIND);
     await addEntry(rss, 'recent');
     await addEntry(rss, 'edge', { ageDays: 3 });
     await addEntry(rss, 'stale', { ageDays: 3.5 });

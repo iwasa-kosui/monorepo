@@ -6,7 +6,6 @@ export const SPECULATION_PREFETCH_PATHS = [
   '/likes',
   '/bookmarks',
   '/articles',
-  '/x',
   '/search',
 ] as const;
 
