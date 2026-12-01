@@ -467,8 +467,15 @@
     {
       "idx": 66,
       "version": "6",
-      "when": 1796111499169,
-      "tag": "0066_instance_settings",
+      "when": 1796111094426,
+      "tag": "0066_article_listing_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "6",
+      "when": 1796112565493,
+      "tag": "0067_instance_settings",
       "breakpoints": true
     }
   ]

@@ -11,6 +11,7 @@ import { Scope } from '../../domain/oauth/scope.ts';
 import { PostId } from '../../domain/post/postId.ts';
 import { sanitizePostContent } from '../../domain/post/sanitizePostContent.ts';
 import type { UserId } from '../../domain/user/userId.ts';
+import { Username } from '../../domain/user/username.ts';
 import type { CreateArticleUseCase } from '../../useCase/createArticle.ts';
 import type { DeleteArticleUseCase } from '../../useCase/deleteArticle.ts';
 import type { EditArticleUseCase } from '../../useCase/editArticle.ts';
@@ -49,6 +50,7 @@ export type WorkerIoriArticlesRouterDeps = Readonly<{
 
 const invalidToken = { error: 'The access token is invalid' } as const;
 const invalidArticleId = { error: 'Invalid article ID' } as const;
+const invalidAuthor = { error: 'Invalid author' } as const;
 const readStatuses = Scope.orThrow('read:statuses');
 const writeStatuses = Scope.orThrow('write:statuses');
 const createArticleBody = z.object({ rootPostId: PostId.zodType, title: z.string().min(1).max(200) });
@@ -122,16 +124,24 @@ export const createWorkerIoriArticlesRouter = ({
     .get('/iori/v1/articles', authn.optionalAuth, async (c) => {
       const rejection = rejectUnlessTokenScope(c, getMastodonPrincipal(c), [readStatuses]);
       if (rejection !== undefined) return rejection;
+      const authorQuery = c.req.query('author');
+      const author = authorQuery === undefined || authorQuery === '' ? undefined : Username.parse(authorQuery);
+      if (author !== undefined && !author.ok) return c.json(invalidAuthor, 400);
       const userId = userIdOf(c);
-      if (userId === undefined) {
-        const result = await publishedArticlesResolver.resolve();
-        return result.ok
-          ? c.json({ articles: result.val.articles, authorUsername: result.val.authorUsername })
-          : c.json({ error: 'Failed to get articles' }, 400);
+      if (author !== undefined || userId === undefined) {
+        const result = await publishedArticlesResolver.resolve({ authorUsername: author?.val });
+        if (!result.ok) return c.json({ error: 'Failed to get articles' }, 400);
+        return c.json({
+          articles: result.val.articles.map(({ article, authorUsername }) => ({ ...article, authorUsername })),
+          authorUsername: author?.val ?? null,
+        });
       }
       const result = await getArticlesUseCase.run({ userId });
       if (!result.ok) return c.json({ error: `Failed to get articles: ${JSON.stringify(result.err)}` }, 400);
-      return c.json({ articles: result.val.articles, authorUsername: result.val.authorUsername });
+      return c.json({
+        articles: result.val.articles.map((article) => ({ ...article, authorUsername: result.val.authorUsername })),
+        authorUsername: result.val.authorUsername,
+      });
     })
     .post('/iori/v1/articles', authn.requireUser(writeStatuses), async (c) => {
       const userId = userIdOf(c);

@@ -1,0 +1,2 @@
+CREATE INDEX `articles_status_published_at_idx` ON `articles` (`status`,`publishedAt`);--> statement-breakpoint
+CREATE INDEX `articles_author_user_id_status_published_at_idx` ON `articles` (`authorUserId`,`status`,`publishedAt`);
