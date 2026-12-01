@@ -21,7 +21,7 @@ Jxck さんは、標準化活動の価値は、すぐには認められないと
 
 クライアント証明書は、接続する側の身元を証明する証明書だ。Web サイトの証明書は、サーバーの身元を証明する。それに対して、クライアント証明書は、サーバーに接続する端末や利用者やシステムの身元を証明する。サーバーは、クライアント証明書を検証して、接続してきた相手を認証する。
 
-クライアント証明書は、止まると業務が止まる現場を支えている。クライアント証明書を使う分野は、医療、金融、製造、IoT などに広がっている。例えば医療では、オンライン資格確認の端末が、オンライン資格確認等システムに接続するたびに、電子証明書で[「どの医療機関の端末か」を証明している](https://business.ntt-east.co.jp/service/online-shikakukakunin/download/onshikaku-help_03.pdf)。この電子証明書の期限が切れれば、医療機関は資格確認も請求もできなくなる。このような現場は、Web の外側に広く存在している。
+クライアント証明書は、止まると業務が止まる現場を支えている。クライアント証明書を使う分野は、医療、金融、製造、IoT などに広がっている。例えば医療では、医療機関と薬局が、オンライン資格確認等システムに接続する端末ごとに、[機関認証に用いる電子証明書](https://www.mhlw.go.jp/content/10200000/000575785.pdf)を設定している。この電子証明書の[有効期限が切れると、医療機関は、電子証明書を再設定するまで、オンライン資格確認等システムとオンライン請求システムを利用できなくなる](https://business.ntt-east.co.jp/support/online-shikakukakunin/download/onshikaku-help_03.pdf)。このような現場は、Web の外側に広く存在している。
 
 ## いま何が起きているか
 
@@ -55,7 +55,7 @@ Jxck さんは、標準化活動の価値は、すぐには認められないと
 
 eMudhra の事故は、認証局の秘密鍵の欠陥を、外部の研究者が見つけた事例だ。インドの認証局 eMudhra は、2025 年 4 月の鍵生成セレモニーで、中間 CA 証明書 8 本の秘密鍵を弱い乱数から生成していた。eMudhra は [Bugzilla の報告](https://bugzilla.mozilla.org/show_bug.cgi?id=2083449)に「The 8 impacted keys all used integers less than 256.」と書いている。eMudhra の秘密鍵は、1 年半にわたって誰でも計算できる状態にあった。
 
-外部の研究者が報告してから、認証局とルートプログラムは数日で対処した。2026 年 10 月 17 日に外部の研究者がこの問題を報告し、Mozilla は同日中に eMudhra の秘密鍵を復元した。eMudhra は翌日に 8 本の中間 CA 証明書を失効し、Mozilla は該当するルート証明書の信頼を取り消した。eMudhra はその後、公開 TLS 証明書の事業から撤退すると表明した（[CSO Online の報道](https://www.csoonline.com/article/4238338/google-mozilla-revoke-emudhra-intermediates-after-private-key-compromise.html)）。Jxck さんも「[eMudhra のインシデントは Web にとって何を意味するのか](https://blog.jxck.io/entries/2026-10-25/emudhra.html)」で、この事故を詳しく論じている。
+外部の研究者が報告してから、認証局とルートプログラムは数日で対処した。2026 年 10 月 17 日に外部の研究者がこの問題を報告し、Mozilla は同日中に eMudhra の秘密鍵を復元した。eMudhra は翌日に 8 本の中間 CA 証明書を失効し、Mozilla は該当するルート証明書の信頼を取り消した（[CSO Online の報道](https://www.csoonline.com/article/4238338/google-mozilla-revoke-emudhra-intermediates-after-private-key-compromise.html)）。eMudhra はその後、同じ Bugzilla の報告の中で、公開 TLS 証明書の事業から撤退すると表明した。Jxck さんも「[eMudhra のインシデントは Web にとって何を意味するのか](https://blog.jxck.io/entries/2026-10-25/emudhra.html)」で、この事故を詳しく論じている。
 
 日本の開発者の多くは、この事故をどこか対岸の火事として受け止めていると私は考える。
 
@@ -65,11 +65,11 @@ eMudhra の事故は、認証局の秘密鍵の欠陥を、外部の研究者が
 
 発端は、サイバートラスト向けの中間 CA 証明書だった。サイバートラストの中間 CA は、セコムのルート証明書の下にある。2026 年 8 月 5 日、セコムは、サイバートラスト向けの新しい中間 CA 証明書 5 本を、Apple の事前承認を得ないまま発行した（[Bug 2068053](https://bugzilla.mozilla.org/show_bug.cgi?id=2068053)）。セコムは 9 月 5 日にこの 5 本を失効し、サイバートラストは [9 月 15 日から、自社の証明書の代わりにセコムの証明書を顧客に提供している](https://www.cybertrust.co.jp/info/2026/0904-tls-announce.html)。サイバートラストは、[11 月 2 日の告知](https://www.cybertrust.co.jp/info/2026/1102-ssl-information.html)の時点でも、自社の証明書の発行を再開する日を決めていない。
 
-その後の 1 か月の間に、外部の第三者がセコムの問題を 4 件報告した。
+その後の 1 か月の間に、外部の第三者とルートプログラムが、セコムの問題を 4 件報告した。
 
 - 10 月 19 日、第三者が、同じ発行者と同じシリアル番号を持つ証明書が 16 本あることをセコムに報告した（[Bug 2084449](https://bugzilla.mozilla.org/show_bug.cgi?id=2084449)）。
 - 10 月 30 日、第三者が、サイバートラスト向けの中間 CA 証明書 2 本のシリアル番号の乱数が、Baseline Requirements の求める 64 bit に足りないことをセコムに報告した（[Bug 2087990](https://bugzilla.mozilla.org/show_bug.cgi?id=2087990)）。Baseline Requirements は、パブリック CA が TLS サーバー証明書を発行するときに守る基準だ。
-- 同じ 10 月 30 日、第三者の研究者が、セコムの加入者証明書のシリアル番号を予測できることを報告した。この問題は、有効な証明書だけで 116,740 本以上に影響する（[Bug 2096366](https://bugzilla.mozilla.org/show_bug.cgi?id=2096366)）。
+- 同じ 10 月 30 日、Mozilla のルートプログラムが、セコムの加入者証明書のシリアル番号を予測できることをセコムに通知した。この問題は、有効な証明書だけで 116,740 本以上に影響する（[Bug 2096366](https://bugzilla.mozilla.org/show_bug.cgi?id=2096366)）。
 - 11 月 13 日、第三者が、セコムの OCSP レスポンスの署名アルゴリズムが要件に合っていないことを報告した（[Bug 2093291](https://bugzilla.mozilla.org/show_bug.cgi?id=2093291)）。
 
 シリアル番号の乱数の件では、セコムは影響範囲の特定を外部の指摘に頼った。セコムが最初に報告した対象は 2 本だった。11 月 3 日、外部の参加者が、同じ問題を持つ有効な中間 CA 証明書をさらに 2 本指摘した。この 2 本は、セコムがクライアント証明書の発行に使ってきた「SECOM Passport for Member PUB CA4」と「SECOM Passport for Member PUB CA8」だ。セコムは、この 2 本を TLS 以外の用途だけで運用しており、Baseline Requirements の監査の対象に含めていなかったと説明している。セコムは自社の全ての CA 証明書を調べ直し、対象を 42 本に広げた。11 月 13 日、別の外部の参加者が、Mozilla のポリシーを根拠にもう 1 本を指摘し、セコムは対象を 43 本に広げた。有効なまま残っていた証明書の追加分は、すべて外部の参加者が見つけている。セコム自身も、最初の報告で影響範囲の全体を特定できていなかったことを認めている。
@@ -130,7 +130,7 @@ eMudhra の事故は、認証局の秘密鍵の欠陥を、外部の研究者が
 
 ### Chrome Root Program が挙げる理由
 
-Chrome Root Program は、クライアント認証を除外する理由を 4 つ挙げている。4 つの理由は、攻撃面の縮小、単純化、イノベーションへの集中、公開の PKI と私的な PKI の分離だ（[Moving Forward, Together](https://googlechrome.github.io/chromerootprogram/crp/moving-forward-together)）。Chrome Root Program は、クライアント認証を次のように位置づけている。
+Chrome Root Program は、ルートストアを TLS サーバー認証専用の階層にする理由を 4 つ挙げている。4 つの理由は、攻撃面の縮小、単純化、イノベーションへの集中、公開の PKI と私的な PKI の分離だ（[Moving Forward, Together](https://googlechrome.github.io/chromerootprogram/crp/moving-forward-together)）。このうち、クライアント認証に直接触れている理由は、公開の PKI と私的な PKI の分離だ。Chrome Root Program は、クライアント認証を次のように位置づけている。
 
 > Client authentication represents a private PKI use case that web browsers do not rely upon for website authentication.
 
@@ -170,7 +170,7 @@ Chrome Root Program は同じページで、パブリックなルート証明書
 - 認証局の事業者は、公然とユースケースを理解したうえで、クライアント証明書としての販売を続けてきた。DigiCert は、長年にわたって多くの組織がパブリックな TLS 証明書をサーバー認証とクライアント認証の両方に使ってきたことを、[自社のブログ](https://www.digicert.com/jp/blog/do-you-use-public-tls-certificates-for-mtls)に書いている。セコムトラストシステムズも、Apple と Microsoft のルートプログラムに準拠する「TLS クライアント認証証明書」を発行することを、[証明書ポリシー](https://repo1.secomtrust.net/spcpp/pfm20pub/archive/PfM20PUB-CP-0609.pdf)に定めている。しかし、事業者は、その証明書が何を保証して何を保証しないのかを、利用者に説明してこなかった。
 - Chrome Root Program は、分離した後のクライアント認証を誰がどう担うのかを示さないまま、クライアント認証を自らのルートストアから除外する道を選んだ。
 
-ただし、認証局の事業者がこの方針を決めたわけではなく、事業者が突然発行を止めたわけでもない。この方針を決めたのは Chrome Root Program だ。2025 年 3 月の CA/Browser Forum の会合の[議事録](https://cabforum.org/2025/03/27/minutes-of-the-f2f-64-meeting-in-tokyo-japan-scwg-march-26-27-2025/)には、今の時点では代替手段がないという参加者の発言と、DigiCert と Microsoft の参加者が影響を懸念した発言が残っている。Chrome Root Program は 2022 年 9 月から、新しく申請するルート証明書を TLS 専用に絞っている。セコムも 2023 年 10 月には、大学向けの証明書発行サービスに対して、個人認証用の証明書の発行元をプライベート CA に切り替えることを[提案している](https://www.nii.ac.jp/openforum/upload/3-3_setsumeikai2023_upki.pdf)。
+ただし、認証局の事業者がこの方針を決めたわけではなく、事業者が突然発行を止めたわけでもない。この方針を決めたのは Chrome Root Program だ。2025 年 3 月の CA/Browser Forum の会合の[議事録](https://cabforum.org/2025/03/27/minutes-of-the-f2f-64-meeting-in-tokyo-japan-scwg-march-26-27-2025/)には、今の時点では代替手段がないという参加者の発言と、DigiCert と Microsoft の参加者が影響を懸念した発言が残っている。Chrome Root Program は 2022 年 9 月から、新しく申請するルート証明書を TLS 専用に絞っている。国立情報学研究所も 2023 年 10 月に、セコムトラストシステムズからの提案を受けて、大学向けの証明書発行サービスの個人認証用証明書の発行元をプライベート CA に切り替えると[告知している](https://certs.nii.ac.jp/news/20231013)。
 
 それでも私は、3 者の進め方に誠実さがあるのかを問いたい。3 者は、検証の基準を作らないまま、エンドユーザーの数多くの端末に証明書がインストールされる状況を長年続けてきた。そして現在、Chrome Root Program はクライアント認証を公開の階層から除外し、認証局の事業者は利用者にプライベート CA への移行を案内している。CA/Browser Forum は、クライアント認証の基準を今も定めていない。検証の基準がなかったという問題は解決されないまま、移行の負担だけが利用者に移る。この進め方に、果たして誠実さはあるだろうか。
 
@@ -178,7 +178,7 @@ Chrome Root Program は同じページで、パブリックなルート証明書
 
 私は、プライベート CA への切り替えが本質的な問題解決になっているとは考えない。プライベート CA なら、認証局は Baseline Requirements を満たさなくていい。そうして様々な事業者がプライベート CA に切り替えていく。しかし、それは本質的な問題解決なのだろうか。ただ世の中にカオスが広がっているだけではないだろうか。私がそう考える理由は 3 つある。
 
-1 つ目に、組織をまたぐクライアント認証では、プライベート CA は答えにならない。プライベート CA への移行を支持する Hurst 自身が、「Private PKI doesn't solve cross-organizational trust」と書いている。DigiCert も、インターネット越しのクライアント認証について「an internal PKI won't solve that」と[自社のブログ](https://www.digicert.com/blog/do-you-use-public-tls-certificates-for-mtls)に書いている。
+1 つ目に、組織をまたぐクライアント認証では、プライベート CA は答えにならない。プライベート CA への移行を支持する Hurst 自身が、「Private PKI doesn't solve cross-organizational trust」と書いている。DigiCert も、インターネット越しのクライアント認証について「an internal PKI won't solve the problem」と[自社のブログ](https://www.digicert.com/blog/do-you-use-public-tls-certificates-for-mtls)に書いている。
 
 2 つ目に、移行そのものが混乱している。ギリシャの認証局 HARICA は、Chrome Root Program の期限の変更に自社の運用規程の改定が間に合わず、約 66,000 本の証明書を自社の規程に反して発行した。HARICA は、そのうち約 63,500 本を失効した（[Bug 2055551](https://bugzilla.mozilla.org/show_bug.cgi?id=2055551)）。
 
@@ -190,7 +190,7 @@ Chrome Root Program は同じページで、パブリックなルート証明書
 
 ### 業界ごとに枠組みを作る
 
-1 つ目の道は、業界が自分たちで監査の枠組みを作ることだ。この道はすでに存在する。医療には HPKI がある。HPKI は、医師や薬剤師の資格を証明する電子証明書の基盤だ。HPKI の認証局は、厚生労働省が定める証明書ポリシーへの準拠性の[監査](https://www.mhlw.go.jp/content/10808000/001000586.pdf)を受ける。金融には、ASC X9 が方針を管理する X9 PKI がある。DigiCert は、X9 PKI を[ブラウザのルートプログラムから独立した枠組み](https://www.digicert.com/blog/how-the-clientauth-crackdown-is-pushing-finance-toward-x9-pki)として推している。
+1 つ目の道は、業界が自分たちで監査の枠組みを作ることだ。この道はすでに存在する。医療には HPKI がある。HPKI は、医師や薬剤師の資格を証明する電子証明書の基盤だ。厚生労働省は、HPKI の認証局が証明書ポリシーに準拠しているかを監査するための[報告書の様式](https://www.mhlw.go.jp/content/10808000/001000586.pdf)を定めている。金融には、米国の金融業界の標準化団体である ASC X9 が進める X9 PKI がある。DigiCert は、クライアント認証の移行先として [X9 PKI を推している](https://www.digicert.com/blog/how-the-clientauth-crackdown-is-pushing-finance-toward-x9-pki)。
 
 しかし、業界が枠組みを作っても、その枠組みが現場に普及するとは限らない。HPKI は普及率に難がある。日本医師会の[発表](https://www.med.or.jp/dl-med/teireikaiken/20250122_4.pdf)によれば、医師資格証を持っている医師は、2025 年 1 月の時点で全医師の 29.1% だ。日本医師会は、半導体不足を理由に、医師資格証の IC カードの[発行を一時停止](https://www.med.or.jp/nichiionline/article/011683.html)したこともある。枠組みのない分野の現場や、枠組みがまだ普及していない現場は、事業者に品質を委ねたプライベート CA に依存し続けることになる。
 
