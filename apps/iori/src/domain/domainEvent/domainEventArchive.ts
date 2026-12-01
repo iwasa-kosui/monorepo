@@ -1,7 +1,7 @@
 import type { RA } from '@iwasa-kosui/result';
 
 import type { Agg } from '../aggregate/index.ts';
-import type { FeedSourceKind } from '../feedSource/feedSource.ts';
+import { RETIRED_FEED_SOURCE_KIND } from '../feedSource/feedSource.ts';
 import { Instant } from '../instant/instant.ts';
 
 export const ARCHIVE_RETENTION_DAYS = 7;
@@ -35,7 +35,7 @@ export const ARCHIVE_REDACTED_EVENT_NAMES = [
 ] as const;
 
 // X の投稿は 7 日で消す約束なので、x_user の情報源のイベントだけ aggregateState の kind で伏せる
-export const ARCHIVE_REDACTED_FEED_SOURCE_KINDS = ['x_user'] as const satisfies ReadonlyArray<FeedSourceKind>;
+export const ARCHIVE_REDACTED_FEED_SOURCE_KINDS = [RETIRED_FEED_SOURCE_KIND] as const;
 export const ARCHIVE_FEED_SOURCE_KIND_CHECKED_EVENT_NAMES = [
   'feedSource.created',
   'feedSource.enabledChanged',

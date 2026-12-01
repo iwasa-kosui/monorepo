@@ -2,12 +2,15 @@ import { RA } from '@iwasa-kosui/result';
 import { and, asc, desc, eq, gte, notInArray, sql } from 'drizzle-orm';
 
 import type { PopularArticlesResolverByFetchedSince } from '../../../domain/aiAgentBot/aiAgentBotMaterial.ts';
-import type { FeedSourceKind } from '../../../domain/feedSource/feedSource.ts';
+import { type FeedSourceKind, RETIRED_FEED_SOURCE_KIND } from '../../../domain/feedSource/feedSource.ts';
 import type { IoriD1Db } from '../client.ts';
 import { feedEntriesTable, feedSourcesTable } from '../schema.ts';
 
 /** X の投稿と Technology Radar は記事ではないので、人気の記事に含めない */
-const NON_ARTICLE_KINDS: readonly FeedSourceKind[] = ['x_user', 'thoughtworks_radar'];
+const NON_ARTICLE_KINDS: ReadonlyArray<FeedSourceKind | typeof RETIRED_FEED_SOURCE_KIND> = [
+  RETIRED_FEED_SOURCE_KIND,
+  'thoughtworks_radar',
+];
 
 /**
  * 最近集めた記事を、はてなブックマークの多い順に読む。同じ URL の記事は 1 件にまとめる。

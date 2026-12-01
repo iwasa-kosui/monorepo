@@ -7,7 +7,6 @@ const loggedIn = () => ({ isLoggedIn: true, userId: UserId.generate() });
 
 describe('createWorkerPageFallback', () => {
   it.each([
-    '/x',
     '/federated',
     '/bookmarks',
     '/settings',
@@ -26,7 +25,7 @@ describe('createWorkerPageFallback', () => {
 
   it('redirects a private page for an expired session cookie', async () => {
     const response = await createWorkerPageFallback(
-      new Request('https://worker.test/x', { headers: { Cookie: 'sessionId=expired' } }),
+      new Request('https://worker.test/bookmarks', { headers: { Cookie: 'sessionId=expired' } }),
       { isLoggedIn: false },
     );
 

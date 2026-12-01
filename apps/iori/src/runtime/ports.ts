@@ -96,14 +96,12 @@ import type { GetArticleWithThreadUseCase } from '../useCase/getArticleWithThrea
 import type { GetMediaUploadUseCase } from '../useCase/getMediaUpload.ts';
 import type { GetPostInteractionsUseCase } from '../useCase/getPostInteractions.ts';
 import type { createGetTimelineUseCase } from '../useCase/getTimeline.ts';
-import type { GetXFeedEntriesUseCase } from '../useCase/getXFeedEntries.ts';
 import type { IsInstanceAdmin } from '../useCase/isInstanceAdmin.ts';
 import type { IssueAuthorizationCodeUseCase } from '../useCase/issueAuthorizationCode.ts';
 import type { ListPasskeysUseCase } from '../useCase/listPasskeys.ts';
 import type { ListRemoteActorFollowsUseCase } from '../useCase/listRemoteActorFollows.ts';
 import type { PreviewDigestTopicsUseCase } from '../useCase/previewDigestTopics.ts';
 import type { PublishArticleUseCase } from '../useCase/publishArticle.ts';
-import type { RefreshXPostsUseCase } from '../useCase/refreshXPosts.ts';
 import type { RegisterOAuthApplicationUseCase } from '../useCase/registerOAuthApplication.ts';
 import type { ResolveRemoteAccountUseCase } from '../useCase/resolveRemoteAccount.ts';
 import type { ResolveRemotePostUseCase } from '../useCase/resolveRemotePost.ts';
@@ -241,8 +239,6 @@ export type IoriDigestRuntimePorts = Readonly<{
   allFeedSourcesResolver: AllFeedSourcesResolver;
   addFeedSourceUseCase: AddFeedSourceUseCase;
   changeFeedSourceEnabledUseCase: ChangeFeedSourceEnabledUseCase;
-  getXFeedEntriesUseCase: GetXFeedEntriesUseCase;
-  refreshXPostsUseCase: RefreshXPostsUseCase | undefined;
   isInstanceAdmin: IsInstanceAdmin;
 }>;
 /** Bluesky の口はユーザーごとのアカウントで動くので、ログイン中のユーザーを渡して組み立てる */

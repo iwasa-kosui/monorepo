@@ -4,7 +4,7 @@ import z from 'zod/v4';
 import { Schema } from '../../helper/schema.ts';
 import { AggregateEvent, type DomainEvent } from '../aggregate/event.ts';
 import type { Agg } from '../aggregate/index.ts';
-import type { FeedSourceKind } from '../feedSource/feedSource.ts';
+import type { FeedSourceKind, RETIRED_FEED_SOURCE_KIND } from '../feedSource/feedSource.ts';
 import { FeedSourceId } from '../feedSource/feedSourceId.ts';
 import { Instant } from '../instant/instant.ts';
 import { Embedding, type EmbeddingDimensionsError } from '../interestSource/embedding.ts';
@@ -139,22 +139,22 @@ export type FeedEntriesResolverByFeedSourceIdAndGuids = Agg.Resolver<
   { feedSourceId: FeedSourceId; guids: ReadonlyArray<string> },
   ReadonlyArray<FeedEntry>
 >;
+type FilterableFeedSourceKind = FeedSourceKind | typeof RETIRED_FEED_SOURCE_KIND;
 export type FeedEntriesResolverByFetchedBefore = Agg.Resolver<
   {
     fetchedBefore: Instant;
     limit: number;
-    kinds?: ReadonlyArray<FeedSourceKind>;
-    excludedKinds?: ReadonlyArray<FeedSourceKind>;
+    kinds?: ReadonlyArray<FilterableFeedSourceKind>;
+    excludedKinds?: ReadonlyArray<FilterableFeedSourceKind>;
   },
   ReadonlyArray<FeedEntry>
 >;
-export type FeedEntryMaxGuidResolverByFeedSourceId = Agg.Resolver<FeedSourceId, string | undefined>;
 export type FeedEntriesResolverByFetchedSincePendingEmbedding = Agg.Resolver<
   { fetchedSince: Instant; limit: number },
   ReadonlyArray<FeedEntry>
 >;
 export type FeedEntriesResolverByFetchedSinceExcludingKinds = Agg.Resolver<
-  { fetchedSince: Instant; excludedKinds: ReadonlyArray<FeedSourceKind>; limit: number },
+  { fetchedSince: Instant; excludedKinds: ReadonlyArray<FilterableFeedSourceKind>; limit: number },
   ReadonlyArray<FeedEntry>
 >;
 

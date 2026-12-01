@@ -50,7 +50,6 @@ import { FetchRemoteContextUseCase } from '../../../../useCase/fetchRemoteContex
 import { FetchRemoteOutboxUseCase } from '../../../../useCase/fetchRemoteOutbox.ts';
 import { FetchReplyNotesRecursiveUseCase } from '../../../../useCase/fetchReplyNotesRecursive.ts';
 import { GetPostInteractionsUseCase } from '../../../../useCase/getPostInteractions.ts';
-import { GetXFeedEntriesUseCase } from '../../../../useCase/getXFeedEntries.ts';
 import { notifyMentions } from '../../../../useCase/helper/notifyMentions.ts';
 import { IsInstanceAdmin } from '../../../../useCase/isInstanceAdmin.ts';
 import { LikeBlueskyPostUseCase } from '../../../../useCase/likeBlueskyPost.ts';
@@ -59,7 +58,6 @@ import { MarkBlueskyNotificationsSeenUseCase } from '../../../../useCase/markBlu
 import { PostToBlueskyUseCase } from '../../../../useCase/postToBluesky.ts';
 import { PreviewDigestTopicsUseCase } from '../../../../useCase/previewDigestTopics.ts';
 import { QuoteBlueskyPostUseCase } from '../../../../useCase/quoteBlueskyPost.ts';
-import type { RefreshXPostsUseCase } from '../../../../useCase/refreshXPosts.ts';
 import { ReplyToBlueskyPostUseCase } from '../../../../useCase/replyToBlueskyPost.ts';
 import { RepostBlueskyPostUseCase } from '../../../../useCase/repostBlueskyPost.ts';
 import { ResolveRemoteAccountUseCase } from '../../../../useCase/resolveRemoteAccount.ts';
@@ -141,7 +139,6 @@ import { createD1DirectMessageActorsResolverByUris } from '../../../d1/fediverse
 import { createD1DirectMessageNotificationsReadMarker } from '../../../d1/fediverseConversation/directMessageNotificationsReadMarker.ts';
 import { createD1DirectMessagePostsResolver } from '../../../d1/fediverseConversation/directMessagePostsResolver.ts';
 import { createD1HatenaTrendsResolverByFetchedSince } from '../../../d1/feedEntry/hatenaTrendsResolverByFetchedSince.ts';
-import { createD1XFeedEntriesResolver } from '../../../d1/feedEntry/xFeedEntriesResolver.ts';
 import { createD1AllFeedSourcesResolver } from '../../../d1/feedSource/allFeedSourcesResolver.ts';
 import { createD1FeedSourceCreatedStore } from '../../../d1/feedSource/feedSourceCreatedStore.ts';
 import { createD1FeedSourceEnabledChangedStore } from '../../../d1/feedSource/feedSourceEnabledChangedStore.ts';
@@ -239,7 +236,6 @@ import { createWorkerIoriFediverseConversationsRouter } from '../../workerIoriFe
 import { createWorkerIoriPreferencesRouter } from '../../workerIoriPreferencesRouter.ts';
 import { createWorkerIoriSearchRouter } from '../../workerIoriSearchRouter.ts';
 import { createWorkerIoriSummaryRouter } from '../../workerIoriSummaryRouter.ts';
-import { createWorkerIoriXPostsRouter } from '../../workerIoriXPostsRouter.ts';
 import { createWorkerMastodonAccountsRouter } from '../../workerMastodonAccountsRouter.ts';
 import { createWorkerMastodonFallbackRouter } from '../../workerMastodonFallbackRouter.ts';
 import { createWorkerMastodonMarkersRouter } from '../../workerMastodonMarkersRouter.ts';
@@ -292,7 +288,6 @@ export const setupReadApi = (
     blueskyViewerDid?: () => RA<string, BlueskyClientError>;
     /** Bluesky のアカウントをつないでいるユーザーか。省略するとだれでもつないでいる扱い */
     blueskyLinked?: (userId: UserId) => boolean;
-    refreshXPosts?: RefreshXPostsUseCase;
     scheduleBlueskyCrosspost?: ScheduleBlueskyCrosspostUseCase;
     postVersionsResolver?: PostVersionsResolverByPostId;
   }> = {},
@@ -968,18 +963,6 @@ export const setupReadApi = (
             topicRelevanceJudge: options.topicRelevanceJudge,
             now: Instant.now,
           }),
-        }),
-      );
-      root.route(
-        '/api',
-        createWorkerIoriXPostsRouter({
-          authn,
-          getXFeedEntriesUseCase: GetXFeedEntriesUseCase.create({
-            xFeedEntriesResolver: createD1XFeedEntriesResolver(db),
-            now: Instant.now,
-          }),
-          refreshXPostsUseCase: options.refreshXPosts,
-          isInstanceAdmin: IsInstanceAdmin.create({ userResolver: createD1UserResolver(db) }),
         }),
       );
       root.route(

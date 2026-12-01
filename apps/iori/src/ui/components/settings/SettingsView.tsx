@@ -7,7 +7,6 @@ import { PostingSettingsSection } from './PostingSettingsSection.tsx';
 import { ProfileSettingsSection } from './ProfileSettingsSection.tsx';
 import { RelaysSettingsSection } from './RelaysSettingsSection.tsx';
 import { SecuritySettingsSection } from './SecuritySettingsSection.tsx';
-import { XFeedSourcesSettingsSection } from './XFeedSourcesSettingsSection.tsx';
 
 type Props = Readonly<{
   isAdmin: boolean;
@@ -29,7 +28,6 @@ export const SettingsView = ({ isAdmin, onProfileLoaded }: Props) => {
       <BlueskyProfileSettingsSection revision={blueskyProfileRevision} />
       {isAdmin && <RelaysSettingsSection />}
       <SecuritySettingsSection />
-      {isAdmin && <XFeedSourcesSettingsSection />}
     </div>
   );
 };

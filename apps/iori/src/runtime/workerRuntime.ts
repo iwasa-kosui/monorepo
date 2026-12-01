@@ -59,7 +59,6 @@ import { createD1DirectMessageActorsResolverByUris } from '../adaptor/d1/fediver
 import { createD1DirectMessageNotificationsReadMarker } from '../adaptor/d1/fediverseConversation/directMessageNotificationsReadMarker.ts';
 import { createD1DirectMessagePostsResolver } from '../adaptor/d1/fediverseConversation/directMessagePostsResolver.ts';
 import { createD1HatenaTrendsResolverByFetchedSince } from '../adaptor/d1/feedEntry/hatenaTrendsResolverByFetchedSince.ts';
-import { createD1XFeedEntriesResolver } from '../adaptor/d1/feedEntry/xFeedEntriesResolver.ts';
 import { createD1AllFeedSourcesResolver } from '../adaptor/d1/feedSource/allFeedSourcesResolver.ts';
 import { createD1FeedSourceCreatedStore } from '../adaptor/d1/feedSource/feedSourceCreatedStore.ts';
 import { createD1FeedSourceEnabledChangedStore } from '../adaptor/d1/feedSource/feedSourceEnabledChangedStore.ts';
@@ -200,7 +199,6 @@ import { Instant } from '../domain/instant/instant.ts';
 import type { Argon2idDerive } from '../domain/password/argon2idDerive.ts';
 import { renderMarkdownToUnsanitizedHtml } from '../domain/post/postContent.ts';
 import { createCloudflareFederationRuntime, type WaitUntil } from '../federation.cloudflare.ts';
-import { createRefreshXPostsUseCase } from '../scheduled/feedTasks.ts';
 import { AcceptFollowRequestUseCase } from '../useCase/acceptFollowRequest.ts';
 import { AcceptUnfollowUseCase } from '../useCase/acceptUnfollow.ts';
 import { AddDigestTopicUseCase } from '../useCase/addDigestTopic.ts';
@@ -236,7 +234,6 @@ import { GetArticleWithThreadUseCase } from '../useCase/getArticleWithThread.ts'
 import { GetMediaUploadUseCase } from '../useCase/getMediaUpload.ts';
 import { GetPostInteractionsUseCase } from '../useCase/getPostInteractions.ts';
 import { createGetTimelineUseCase } from '../useCase/getTimeline.ts';
-import { GetXFeedEntriesUseCase } from '../useCase/getXFeedEntries.ts';
 import { notifyMentions } from '../useCase/helper/notifyMentions.ts';
 import { IsInstanceAdmin } from '../useCase/isInstanceAdmin.ts';
 import { IssueAuthorizationCodeUseCase } from '../useCase/issueAuthorizationCode.ts';
@@ -708,11 +705,6 @@ export const createWorkerRuntimePorts = async (
         now: Instant.now,
       }),
       isInstanceAdmin,
-      getXFeedEntriesUseCase: GetXFeedEntriesUseCase.create({
-        xFeedEntriesResolver: createD1XFeedEntriesResolver(db),
-        now: Instant.now,
-      }),
-      refreshXPostsUseCase: createRefreshXPostsUseCase(env),
       digestTopicsResolverByUserId,
       addDigestTopicUseCase: AddDigestTopicUseCase.create({
         digestTopicsResolverByUserId,

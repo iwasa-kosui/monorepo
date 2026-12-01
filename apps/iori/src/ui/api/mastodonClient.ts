@@ -28,11 +28,9 @@ import type {
   IoriBlueskyThreadResponse,
   IoriBlueskyTimelineResponse,
 } from '../../adaptor/routes/workerIoriBlueskyRouter.ts';
-import type { IoriFeedSourceBody } from '../../adaptor/routes/workerIoriDigestRouter.ts';
 import type { IoriPreferencesResponse } from '../../adaptor/routes/workerIoriPreferencesRouter.ts';
 import type { IoriSearchStatusesResponse } from '../../adaptor/routes/workerIoriSearchRouter.ts';
 import type { IoriTimelineSummaryResponse } from '../../adaptor/routes/workerIoriSummaryRouter.ts';
-import type { IoriXPostsRefreshResponse, IoriXPostsResponse } from '../../adaptor/routes/workerIoriXPostsRouter.ts';
 import type { BlueskyReplyAudience } from '../../domain/blueskyCrosspost/blueskyInteraction.ts';
 import type { PostDestination } from '../../domain/post/postDestination.ts';
 
@@ -562,47 +560,6 @@ export const searchRemoteStatuses = async (url: string): Promise<readonly Status
 
 export const fetchIsInstanceAdmin = async (): Promise<boolean> =>
   (await request<IoriMeResponse>('/api/iori/v1/me')).body.isAdmin;
-
-export const fetchXPosts = async (limit?: number): Promise<IoriXPostsResponse> =>
-  (await request<IoriXPostsResponse>('/api/iori/v1/x-posts', { limit })).body;
-
-export type XPostsRefreshResult = IoriXPostsRefreshResponse;
-
-export const refreshXPosts = async (): Promise<XPostsRefreshResult> => {
-  const res = await fetch('/api/iori/v1/x-posts/refresh', {
-    method: 'POST',
-    headers: { Accept: 'application/json' },
-    credentials: 'same-origin',
-  });
-  if (!res.ok) throw await toApiError(res);
-  return await res.json() as XPostsRefreshResult;
-};
-
-export type FeedSource = IoriFeedSourceBody;
-
-export const fetchFeedSources = async (): Promise<readonly FeedSource[]> =>
-  (await request<Readonly<{ sources: readonly FeedSource[] }>>('/api/iori/v1/feed-sources')).body.sources;
-
-const sendFeedSourceJson = async (
-  method: 'POST' | 'PATCH',
-  path: string,
-  body: Readonly<Record<string, unknown>>,
-): Promise<FeedSource> => {
-  const res = await fetch(path, {
-    method,
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    credentials: 'same-origin',
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw await toApiError(res);
-  return (await res.json() as Readonly<{ source: FeedSource }>).source;
-};
-
-export const addXUserFeedSource = (username: string): Promise<FeedSource> =>
-  sendFeedSourceJson('POST', '/api/iori/v1/feed-sources', { kind: 'x_user', username });
-
-export const setFeedSourceEnabled = (feedSourceId: string, enabled: boolean): Promise<FeedSource> =>
-  sendFeedSourceJson('PATCH', `/api/iori/v1/feed-sources/${encodeURIComponent(feedSourceId)}`, { enabled });
 
 export type UserPreferencesBody = IoriPreferencesResponse['preferences'];
 
