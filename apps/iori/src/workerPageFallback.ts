@@ -1,11 +1,13 @@
 import type { InstanceSettings } from './domain/instanceSettings/instanceSettings.ts';
+import type { MessageKey } from './i18n/messages.ts';
+import { createTranslator } from './i18n/translator.ts';
 import { layoutStyle, tailwindConfigScript } from './layoutAssets.ts';
 import { speculationRulesScript } from './ui/api/speculationRules.ts';
 import { renderBottomNav, renderSidebar } from './workerPageNav.tsx';
 
 type WorkerPage = Readonly<{
   entry: string;
-  title?: string;
+  title?: MessageKey;
   private?: boolean;
 }>;
 
@@ -16,46 +18,46 @@ export type WorkerPageIdentity = Readonly<{
 
 const staticPages = new Map<string, WorkerPage>([
   ['/', { entry: 'home' }],
-  ['/about', { entry: 'about', title: 'About' }],
-  ['/articles', { entry: 'articles', title: 'Articles' }],
-  ['/bookmarks', { entry: 'bookmarks', title: 'Bookmarks', private: true }],
-  ['/federated', { entry: 'federatedTimeline', title: 'Federated timeline', private: true }],
-  ['/feeds', { entry: 'blueskyFeeds', title: 'フィード', private: true }],
-  ['/follow', { entry: 'follow', title: 'Follow' }],
-  ['/likes', { entry: 'likedPosts', title: 'Liked posts' }],
-  ['/messages', { entry: 'messages', title: 'メッセージ', private: true }],
-  ['/notifications', { entry: 'notifications', title: 'Notifications' }],
-  ['/search', { entry: 'search', title: '検索' }],
-  ['/settings', { entry: 'settings', title: '設定', private: true }],
-  ['/settings/passkeys', { entry: 'settingsPasskeys', title: 'パスキー', private: true }],
-  ['/sign-in', { entry: 'signIn', title: 'Sign in' }],
-  ['/sign-up', { entry: 'signUp', title: 'Sign up' }],
-  ['/x', { entry: 'xPosts', title: 'X', private: true }],
+  ['/about', { entry: 'about', title: 'pageTitle.about' }],
+  ['/articles', { entry: 'articles', title: 'pageTitle.articles' }],
+  ['/bookmarks', { entry: 'bookmarks', title: 'pageTitle.bookmarks', private: true }],
+  ['/federated', { entry: 'federatedTimeline', title: 'pageTitle.federatedTimeline', private: true }],
+  ['/feeds', { entry: 'blueskyFeeds', title: 'pageTitle.feeds', private: true }],
+  ['/follow', { entry: 'follow', title: 'pageTitle.follow' }],
+  ['/likes', { entry: 'likedPosts', title: 'pageTitle.likes' }],
+  ['/messages', { entry: 'messages', title: 'pageTitle.messages', private: true }],
+  ['/notifications', { entry: 'notifications', title: 'pageTitle.notifications' }],
+  ['/search', { entry: 'search', title: 'pageTitle.search' }],
+  ['/settings', { entry: 'settings', title: 'pageTitle.settings', private: true }],
+  ['/settings/passkeys', { entry: 'settingsPasskeys', title: 'pageTitle.settingsPasskeys', private: true }],
+  ['/sign-in', { entry: 'signIn', title: 'pageTitle.signIn' }],
+  ['/sign-up', { entry: 'signUp', title: 'pageTitle.signUp' }],
+  ['/x', { entry: 'xPosts', title: 'pageTitle.xPosts', private: true }],
 ]);
 
 const pageForPath = (pathname: string): WorkerPage | undefined => {
   const exact = staticPages.get(pathname);
   if (exact !== undefined) return exact;
   if (/^\/remote-users\/[^/]+\/?$/.test(pathname)) {
-    return { entry: 'remoteUser', title: 'Profile' };
+    return { entry: 'remoteUser', title: 'pageTitle.profile' };
   }
   if (/^\/messages\/fediverse\/[^/]+\/?$/.test(pathname) || /^\/messages\/(?!fediverse\/?$)[^/]+\/?$/.test(pathname)) {
-    return { entry: 'messages', title: 'メッセージ', private: true };
+    return { entry: 'messages', title: 'pageTitle.messages', private: true };
   }
   if (/^\/bluesky\/profile\/[^/]+\/?$/.test(pathname)) {
-    return { entry: 'blueskyProfile', title: 'Bluesky profile', private: true };
+    return { entry: 'blueskyProfile', title: 'pageTitle.blueskyProfile', private: true };
   }
   if (/^\/(?:users\/[^/]+\/)?posts\/[^/]+\/?$/.test(pathname)) {
-    return { entry: 'localPost', title: 'Post' };
+    return { entry: 'localPost', title: 'pageTitle.post' };
   }
   if (/^\/users\/[^/]+\/articles\/[^/]+\/?$/.test(pathname) || /^\/articles\/[^/]+\/?$/.test(pathname)) {
-    return { entry: 'articleDetail', title: 'Article' };
+    return { entry: 'articleDetail', title: 'pageTitle.article' };
   }
   if (/^\/users\/[^/]+\/?$/.test(pathname)) {
-    return { entry: 'localUser', title: 'Profile' };
+    return { entry: 'localUser', title: 'pageTitle.profile' };
   }
   if (/^\/bluesky\/profile\/did:[a-z]+:[^/]+\/post\/[^/]+\/?$/.test(pathname)) {
-    return { entry: 'blueskyPost', title: 'Bluesky', private: true };
+    return { entry: 'blueskyPost', title: 'pageTitle.blueskyPost', private: true };
   }
   return undefined;
 };
@@ -76,10 +78,11 @@ export const createWorkerPageFallback = async (
     return new Response(null, { status: 302, headers: { Location: '/sign-in', 'Cache-Control': 'no-store' } });
   }
   const settings = await loadSettings();
-  const title = page.title === undefined ? settings.siteName : `${page.title} | ${settings.siteName}`;
+  const t = createTranslator(settings.locale);
+  const title = page.title === undefined ? settings.siteName : `${t(page.title)} | ${settings.siteName}`;
   const description = settings.siteDescription === '' ? settings.siteName : settings.siteDescription;
   const [sidebar, bottomNav] = isLoggedIn
-    ? await Promise.all([renderSidebar(isLoggedIn), renderBottomNav(isLoggedIn)])
+    ? await Promise.all([renderSidebar(isLoggedIn, settings.locale), renderBottomNav(isLoggedIn, settings.locale)])
     : ['', ''];
   const html = `<!doctype html>
 <html lang="${settings.locale}">
@@ -118,7 +121,7 @@ export const createWorkerPageFallback = async (
     <main class="max-w-2xl mx-auto px-6 py-8 relative">
       <div id="root" class="h-full flex flex-col" data-is-logged-in="${String(isLoggedIn)}" data-user-id="${
     escapeHtml(identity?.userId ?? '')
-  }" data-site-name="${escapeHtml(settings.siteName)}"></div>
+  }" data-site-name="${escapeHtml(settings.siteName)}" data-locale="${settings.locale}"></div>
     </main>
     ${bottomNav}
   </body>

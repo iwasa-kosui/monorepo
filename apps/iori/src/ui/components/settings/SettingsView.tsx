@@ -1,5 +1,6 @@
 import { useState } from 'hono/jsx';
 
+import { readTranslator } from '../../api/instanceSettings.ts';
 import { BlueskyProfileSettingsSection } from './BlueskyProfileSettingsSection.tsx';
 import { BlueskySettingsSection } from './BlueskySettingsSection.tsx';
 import { InstanceSettingsSection } from './InstanceSettingsSection.tsx';
@@ -17,10 +18,11 @@ type Props = Readonly<{
 }>;
 
 export const SettingsView = ({ isAdmin, onProfileLoaded }: Props) => {
+  const t = readTranslator(document);
   const [blueskyProfileRevision, setBlueskyProfileRevision] = useState(0);
   return (
     <div>
-      <h1 class='text-2xl font-bold text-charcoal dark:text-white mb-6'>設定</h1>
+      <h1 class='text-2xl font-bold text-charcoal dark:text-white mb-6'>{t('settingsView.title')}</h1>
       <ProfileSettingsSection
         onLoaded={onProfileLoaded}
         onBlueskyProfileSaved={() => setBlueskyProfileRevision((revision) => revision + 1)}
