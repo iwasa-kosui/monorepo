@@ -100,7 +100,7 @@ const setup = () => {
             articleWithBodyEditedStore: createD1ArticleWithBodyEditedStore(db),
             renderMarkdown: renderMarkdownToUnsanitizedHtml,
           }),
-          publishedArticlesResolver: { resolve: async () => RA.ok({ articles: [], authorUsername: null }) },
+          publishedArticlesResolver: { resolve: async () => RA.ok({ articles: [] }) },
           createContext: () => createMockRequestContext(),
           authn,
         }),
