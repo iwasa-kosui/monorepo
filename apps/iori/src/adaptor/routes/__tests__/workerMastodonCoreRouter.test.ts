@@ -8,6 +8,7 @@ import { ActorId } from '../../../domain/actor/actorId.ts';
 import { tinyPng } from '../../../domain/image/__tests__/helper/tinyImage.ts';
 import { UPLOAD_IMAGE_MAX_BYTES } from '../../../domain/image/uploadImage.ts';
 import type { Instant } from '../../../domain/instant/instant.ts';
+import type { RegistrationMode } from '../../../domain/registration/registrationMode.ts';
 import type { User } from '../../../domain/user/user.ts';
 import { Username } from '../../../domain/user/username.ts';
 import { UpdateAvatarUseCase } from '../../../useCase/updateAvatar.ts';
@@ -21,8 +22,11 @@ import { createWorkerMastodonFallbackRouter } from '../workerMastodonFallbackRou
 import { createOAuthHarness, ORIGIN } from './helper/oauthHarness.ts';
 
 const setup = (
-  { failUserResolve = false, translationEnabled = false }: { failUserResolve?: boolean; translationEnabled?: boolean } =
-    {},
+  { failUserResolve = false, translationEnabled = false, registrationMode = 'invite' }: {
+    failUserResolve?: boolean;
+    translationEnabled?: boolean;
+    registrationMode?: RegistrationMode;
+  } = {},
 ) => {
   const h = createOAuthHarness();
   const authn = createMastodonAuthn({
@@ -138,6 +142,7 @@ const setup = (
           domainCount: 17,
         }),
     },
+    registrationModeResolver: { resolve: () => RA.ok(registrationMode) },
     instance: {
       domain: 'iori.test',
       title: 'iori.test',
@@ -518,6 +523,32 @@ describe('createWorkerMastodonCoreRouter', () => {
         usage: { users: { active_month: 2 } },
       });
     });
+
+    it.each([
+      { registrationMode: 'open' as const, open: true },
+      { registrationMode: 'invite' as const, open: false },
+      { registrationMode: 'admin_created' as const, open: false },
+    ])(
+      '登録方式が $registrationMode のとき、v1 の registrations を $open、v2 の registrations.enabled を $open にする',
+      async ({ registrationMode, open }) => {
+        const h = setup({ registrationMode });
+        h.addUser(crypto.randomUUID(), 'kosui');
+
+        const [v1, v2] = await Promise.all([h.request('/api/v1/instance'), h.request('/api/v2/instance')]);
+
+        expect(InstanceV1Schema.parse(await v1.json())).toMatchObject({
+          registrations: open,
+          approval_required: false,
+          invites_enabled: false,
+        });
+        expect(InstanceV2Schema.parse(await v2.json()).registrations).toEqual({
+          enabled: open,
+          approval_required: false,
+          message: null,
+          url: null,
+        });
+      },
+    );
 
     it('v1 に pleroma.metadata.post_formats を足し、version は Mastodon 互換のままにする', async () => {
       const response = await setup().request('/api/v1/instance');

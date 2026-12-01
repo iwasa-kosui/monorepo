@@ -8,7 +8,6 @@ import { createD1ActorResolverByUserId } from '../adaptor/d1/actor/actorResolver
 import { createD1ActorsResolverByFollowerId } from '../adaptor/d1/actor/actorsResolverByFollowerId.ts';
 import { createD1ActorsResolverByFollowingId } from '../adaptor/d1/actor/actorsResolverByFollowingId.ts';
 import { createD1HeaderUriUpdatedStore } from '../adaptor/d1/actor/headerUriUpdatedStore.ts';
-import { createD1LocalActorCreatedStore } from '../adaptor/d1/actor/localActorCreatedStore.ts';
 import { createD1LocalActorProfileUpdatedStore } from '../adaptor/d1/actor/localActorProfileUpdatedStore.ts';
 import { createD1LogoUriUpdatedStore } from '../adaptor/d1/actor/logoUriUpdatedStore.ts';
 import { createD1RemoteActorCreatedStore } from '../adaptor/d1/actor/remoteActorCreatedStore.ts';
@@ -152,6 +151,8 @@ import { createD1PushSubscriptionCreatedStore } from '../adaptor/d1/pushSubscrip
 import { createD1PushSubscriptionResolverByEndpoint } from '../adaptor/d1/pushSubscription/pushSubscriptionResolverByEndpoint.ts';
 import { createD1PushSubscriptionsResolverByUserId } from '../adaptor/d1/pushSubscription/pushSubscriptionsResolverByUserId.ts';
 import { createD1RecommendableArticlesResolverByFetchedSince } from '../adaptor/d1/recommendation/recommendableArticlesResolverByFetchedSince.ts';
+import { createD1RegistrationModeChangedStore } from '../adaptor/d1/registration/registrationModeChangedStore.ts';
+import { createD1RegistrationModeResolver } from '../adaptor/d1/registration/registrationModeResolver.ts';
 import { createD1AcceptedRelaysResolver } from '../adaptor/d1/relay/acceptedRelaysResolver.ts';
 import { createD1AllRelaysResolver } from '../adaptor/d1/relay/allRelaysResolver.ts';
 import { createD1RelayResolverByActorUri } from '../adaptor/d1/relay/relayResolverByActorUri.ts';
@@ -172,11 +173,10 @@ import { createD1TimelineItemResolverByRepostId } from '../adaptor/d1/timeline/t
 import { createD1TimelineItemsResolverByActorIds } from '../adaptor/d1/timeline/timelineItemsResolverByActorIds.ts';
 import { createD1TimelineSearchCandidatesResolver } from '../adaptor/d1/timelineSearch/timelineSearchCandidatesResolver.ts';
 import { createD1AdminExistsResolver } from '../adaptor/d1/user/adminUsersResolver.ts';
-import { createD1UserCreatedStore } from '../adaptor/d1/user/userCreatedStore.ts';
+import { createD1LocalAccountRegisteredStore } from '../adaptor/d1/user/localAccountRegisteredStore.ts';
 import { createD1UserResolver } from '../adaptor/d1/user/userResolver.ts';
 import { createD1UserResolverByUsername } from '../adaptor/d1/user/userResolverByUsername.ts';
 import { createD1UserPasswordResolver } from '../adaptor/d1/userPassword/userPasswordResolver.ts';
-import { createD1UserPasswordSetStore } from '../adaptor/d1/userPassword/userPasswordSetStore.ts';
 import { createD1UserPreferencesResolverByUserId } from '../adaptor/d1/userPreferences/userPreferencesResolverByUserId.ts';
 import { createD1UserPreferencesSavedStore } from '../adaptor/d1/userPreferences/userPreferencesSavedStore.ts';
 import { isBlockedUri } from '../adaptor/fedify/blockedInboxDomain.ts';
@@ -208,7 +208,9 @@ import { AddFeedSourceUseCase } from '../useCase/addFeedSource.ts';
 import { ChangeDigestTopicEnabledUseCase } from '../useCase/changeDigestTopicEnabled.ts';
 import { ChangeDigestTopicMaterialWindowUseCase } from '../useCase/changeDigestTopicMaterialWindow.ts';
 import { ChangeFeedSourceEnabledUseCase } from '../useCase/changeFeedSourceEnabled.ts';
+import { ChangeRegistrationModeUseCase } from '../useCase/changeRegistrationMode.ts';
 import { ClearNotificationsUseCase } from '../useCase/clearNotifications.ts';
+import { CreateAccountByAdminUseCase } from '../useCase/createAccountByAdmin.ts';
 import { CreateArticleUseCase } from '../useCase/createArticle.ts';
 import { CreateArticleWithBodyUseCase } from '../useCase/createArticleWithBody.ts';
 import { CreateBlockUseCase } from '../useCase/createBlock.ts';
@@ -235,6 +237,7 @@ import { GetArticlesUseCase } from '../useCase/getArticles.ts';
 import { GetArticleWithThreadUseCase } from '../useCase/getArticleWithThread.ts';
 import { GetMediaUploadUseCase } from '../useCase/getMediaUpload.ts';
 import { GetPostInteractionsUseCase } from '../useCase/getPostInteractions.ts';
+import { GetRegistrationModeUseCase } from '../useCase/getRegistrationMode.ts';
 import { createGetTimelineUseCase } from '../useCase/getTimeline.ts';
 import { GetXFeedEntriesUseCase } from '../useCase/getXFeedEntries.ts';
 import { notifyMentions } from '../useCase/helper/notifyMentions.ts';
@@ -343,6 +346,8 @@ export const createWorkerRuntimePorts = async (
   const articleResolver = createD1ArticleResolver(db);
   const articleBodyResolver = createD1ArticleBodyResolver(db);
   const isInstanceAdmin = IsInstanceAdmin.create({ userResolver });
+  const registrationModeResolver = createD1RegistrationModeResolver(db);
+  const localAccountRegisteredStore = createD1LocalAccountRegisteredStore(db);
   const articleBodyWrittenStore = createD1ArticleBodyWrittenStore(db);
   const likeResolver = createD1LikeResolver(db);
   const bookmarkResolver = createD1BookmarkResolver(db);
@@ -547,6 +552,7 @@ export const createWorkerRuntimePorts = async (
         Instant.now,
         waitUntil,
       ),
+      registrationModeResolver,
       actorsResolverByFollowerId: createD1ActorsResolverByFollowerId(db),
       mutedActorIdsResolverByUserId,
       timelineItemsResolverByActorIds: createD1TimelineItemsResolverByActorIds(db),
@@ -1006,13 +1012,29 @@ export const createWorkerRuntimePorts = async (
       allRelaysResolver: createD1AllRelaysResolver(db),
       isInstanceAdmin,
     },
+    admin: {
+      getRegistrationModeUseCase: GetRegistrationModeUseCase.create({
+        isInstanceAdmin,
+        registrationModeResolver,
+      }),
+      changeRegistrationModeUseCase: ChangeRegistrationModeUseCase.create({
+        isInstanceAdmin,
+        registrationModeChangedStore: createD1RegistrationModeChangedStore(db),
+      }),
+      createAccountByAdminUseCase: CreateAccountByAdminUseCase.create({
+        isInstanceAdmin,
+        userResolverByUsername: createD1UserResolverByUsername(db),
+        localAccountRegisteredStore,
+        argon2idDerive: lazyWorkerArgon2idDerive,
+      }),
+      isInstanceAdmin,
+    },
     core: {
       signUpUseCase: createSignUpUseCase({
         adminExistsResolver: createD1AdminExistsResolver(db),
+        registrationModeResolver,
         userResolverByUsername: createD1UserResolverByUsername(db),
-        userCreatedStore: createD1UserCreatedStore(db),
-        localActorCreatedStore: createD1LocalActorCreatedStore(db),
-        userPasswordSetStore: createD1UserPasswordSetStore(db),
+        localAccountRegisteredStore,
         argon2idDerive: lazyWorkerArgon2idDerive,
       }),
       sendReplyUseCase: SendReplyUseCase.create({

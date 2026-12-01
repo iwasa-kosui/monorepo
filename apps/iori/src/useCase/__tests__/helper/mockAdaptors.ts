@@ -105,6 +105,8 @@ import type {
 } from '../../../domain/post/post.ts';
 import type { PostId } from '../../../domain/post/postId.ts';
 import type { PushSubscriptionsResolverByUserId } from '../../../domain/pushSubscription/pushSubscription.ts';
+import { RegistrationMode } from '../../../domain/registration/registrationMode.ts';
+import type { RegistrationModeResolver } from '../../../domain/registration/registrationPolicy.ts';
 import type { AcceptedRelaysResolver, Relay } from '../../../domain/relay/relay.ts';
 import type {
   Repost,
@@ -126,6 +128,7 @@ import type {
   TimelineItemWithPost,
 } from '../../../domain/timeline/timelineItem.ts';
 import type { UserCreatedStore } from '../../../domain/user/createUser.ts';
+import type { LocalAccountRegisteredStore } from '../../../domain/user/registerLocalAccount.ts';
 import type { AdminExistsResolver, User, UserResolver, UserResolverByUsername } from '../../../domain/user/user.ts';
 import type { UserId } from '../../../domain/user/userId.ts';
 import type { Username } from '../../../domain/user/username.ts';
@@ -168,6 +171,16 @@ export const createMockAdminExistsResolver = (
   adminExists = false,
 ): AdminExistsResolver => ({
   resolve: vi.fn(() => RAImpl.ok(adminExists)),
+});
+
+export const createMockRegistrationModeResolver = (
+  mode: RegistrationMode = RegistrationMode.default,
+): RegistrationModeResolver => ({
+  resolve: vi.fn(() => RAImpl.ok(mode)),
+});
+
+export const createMockLocalAccountRegisteredStore = () => ({
+  store: vi.fn<LocalAccountRegisteredStore['store']>(() => RAImpl.ok(undefined)),
 });
 
 export const createMockUserCreatedStore = (): UserCreatedStore & InMemoryStore<unknown> => {
