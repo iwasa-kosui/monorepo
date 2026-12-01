@@ -1,4 +1,5 @@
 import type { InstanceStats } from '../../domain/instance/instanceStats.ts';
+import type { RegistrationMode } from '../../domain/registration/registrationMode.ts';
 import type { Account, InstanceV1, InstanceV2 } from './entities.ts';
 
 export type BuildInstanceProps = Readonly<{
@@ -9,6 +10,7 @@ export type BuildInstanceProps = Readonly<{
   ioriVersion: string;
   contactAccount: Account | null;
   stats: InstanceStats;
+  registrationMode: RegistrationMode;
   vapidPublicKey: string | null;
   translationEnabled?: boolean;
   contactEmail?: string;
@@ -64,7 +66,7 @@ export const buildInstanceV2 = (props: BuildInstanceProps): InstanceV2 => ({
     polls: { ...polls },
     translation: { enabled: props.translationEnabled ?? false },
   },
-  registrations: { enabled: false, approval_required: false, message: null, url: null },
+  registrations: { enabled: props.registrationMode === 'open', approval_required: false, message: null, url: null },
   api_versions: { mastodon: 2 },
   contact: { email: props.contactEmail ?? '', account: props.contactAccount },
   rules: [],
@@ -85,7 +87,7 @@ export const buildInstanceV1 = (props: BuildInstanceProps): InstanceV1 => ({
   },
   thumbnail: props.thumbnailUrl ?? null,
   languages: [...props.languages],
-  registrations: false,
+  registrations: props.registrationMode === 'open',
   approval_required: false,
   invites_enabled: false,
   configuration: {

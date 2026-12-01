@@ -123,6 +123,7 @@ export const ARCHIVE_PLAIN_EVENT_NAMES = [
   'post.remotePostUpdated',
   'post.remotePostPollUpdated',
   'pushSubscription.deleted',
+  'registrationPolicy.modeChanged',
   'relay.subscriptionAccepted',
   'relay.subscriptionRequested',
   'relay.unsubscribed',

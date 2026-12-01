@@ -608,6 +608,14 @@ export const instanceSettingsTable = sqliteTable('instance_settings', {
   check('instance_settings_singleton', sql`${table.id} = 1`),
 ]);
 
+export const registrationPolicyTable = sqliteTable('registration_policy', {
+  id: integer('id').primaryKey(),
+  mode: text('mode').notNull(),
+  updatedAt: timestamp().notNull(),
+}, (table) => [
+  check('registration_policy_single_row', sql`${table.id} = 1`),
+]);
+
 export const digestsTable = sqliteTable('digests', {
   digestId: text('digestId').primaryKey(),
   userId: text('userId').notNull().references(() => usersTable.userId),
@@ -1026,6 +1034,7 @@ export const schema = {
   digestSubscriptionsTable,
   userPreferencesTable,
   instanceSettingsTable,
+  registrationPolicyTable,
   digestsTable,
   digestTopicsTable,
   digestRequestUsagesTable,

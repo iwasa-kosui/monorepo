@@ -6,6 +6,7 @@ import type { AccountStatsResolverByActorId } from '../../domain/actor/accountSt
 import type { ActorResolverByUserId } from '../../domain/actor/actor.ts';
 import type { InstanceStatsResolver } from '../../domain/instance/instanceStats.ts';
 import { Scope } from '../../domain/oauth/scope.ts';
+import type { RegistrationModeResolver } from '../../domain/registration/registrationPolicy.ts';
 import type { AdminUsersResolver, User, UserResolver } from '../../domain/user/user.ts';
 import type { UserId } from '../../domain/user/userId.ts';
 import type { GetInstanceSettingsUseCase } from '../../useCase/getInstanceSettings.ts';
@@ -27,6 +28,7 @@ export type WorkerMastodonCoreRouterDeps = Readonly<{
   actorResolverByUserId: ActorResolverByUserId;
   accountStatsResolver: AccountStatsResolverByActorId;
   instanceStatsResolver: InstanceStatsResolver;
+  registrationModeResolver: RegistrationModeResolver;
   updateProfileUseCase: UpdateProfileUseCase;
   createContext: (request: Request) => RequestContext<unknown>;
   instance: Readonly<{
@@ -76,6 +78,7 @@ export const createWorkerMastodonCoreRouter = ({
   actorResolverByUserId,
   accountStatsResolver,
   instanceStatsResolver,
+  registrationModeResolver,
   updateProfileUseCase,
   createContext,
   instance,
@@ -135,6 +138,7 @@ export const createWorkerMastodonCoreRouter = ({
       ioriVersion: IORI_VERSION,
       contactAccount: await resolveContactAccount(requestUrl),
       stats: (await instanceStatsResolver.resolve()).val,
+      registrationMode: (await registrationModeResolver.resolve()).val,
       vapidPublicKey: instance.vapidPublicKey ?? null,
       translationEnabled: instance.translationEnabled ?? false,
     };

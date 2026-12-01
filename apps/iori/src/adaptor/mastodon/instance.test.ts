@@ -38,6 +38,7 @@ const props = {
   ioriVersion: '1.2.3',
   contactAccount,
   vapidPublicKey: 'BKey',
+  registrationMode: 'invite' as const,
   stats: {
     userCount: 3,
     activeUserCountMonth: 2,
@@ -66,6 +67,20 @@ describe('buildInstanceV2', () => {
     expect(InstanceV2Schema.safeParse(instance).success).toBe(true);
     expect(instance.configuration).not.toHaveProperty('vapid');
   });
+
+  it.each([
+    { registrationMode: 'open' as const, enabled: true },
+    { registrationMode: 'invite' as const, enabled: false },
+    { registrationMode: 'admin_created' as const, enabled: false },
+  ])(
+    '登録方式が $registrationMode のとき、registrations.enabled を $enabled にする',
+    ({ registrationMode, enabled }) => {
+      const instance = buildInstanceV2({ ...props, registrationMode });
+
+      expect(InstanceV2Schema.safeParse(instance).success).toBe(true);
+      expect(instance.registrations).toEqual({ enabled, approval_required: false, message: null, url: null });
+    },
+  );
 });
 
 describe('languages', () => {
@@ -92,4 +107,18 @@ describe('buildInstanceV1', () => {
 
     expect(instance.configuration).not.toHaveProperty('vapid');
   });
+
+  it.each([
+    { registrationMode: 'open' as const, registrations: true },
+    { registrationMode: 'invite' as const, registrations: false },
+    { registrationMode: 'admin_created' as const, registrations: false },
+  ])(
+    '登録方式が $registrationMode のとき、registrations を $registrations にし、招待と承認は常に false にする',
+    ({ registrationMode, registrations }) => {
+      const instance = buildInstanceV1({ ...props, registrationMode });
+
+      expect(InstanceV1Schema.safeParse(instance).success).toBe(true);
+      expect(instance).toMatchObject({ registrations, approval_required: false, invites_enabled: false });
+    },
+  );
 });

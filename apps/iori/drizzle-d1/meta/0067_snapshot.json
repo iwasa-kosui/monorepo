@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "afd720e8-05d0-4110-9870-56a7484ac41f",
+  "id": "4e46f6f9-fa87-4f7a-8d60-d64f08637068",
   "prevId": "fa653e20-70db-479a-ad04-8fc485c2c5ac",
   "tables": {
     "actors": {
@@ -3375,70 +3375,6 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "instance_settings": {
-      "name": "instance_settings",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "site_name": {
-          "name": "site_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "site_description": {
-          "name": "site_description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "about_text": {
-          "name": "about_text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "time_zone": {
-          "name": "time_zone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "locale": {
-          "name": "locale",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
-        "instance_settings_singleton": {
-          "name": "instance_settings_singleton",
-          "value": "\"instance_settings\".\"id\" = 1"
-        }
-      }
-    },
     "interest_sources": {
       "name": "interest_sources",
       "columns": {
@@ -5640,6 +5576,42 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
+    },
+    "registration_policy": {
+      "name": "registration_policy",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "mode": {
+          "name": "mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "updatedAt": {
+          "name": "updatedAt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "registration_policy_single_row": {
+          "name": "registration_policy_single_row",
+          "value": "\"registration_policy\".\"id\" = 1"
+        }
+      }
     },
     "relays": {
       "name": "relays",

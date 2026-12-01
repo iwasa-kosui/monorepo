@@ -474,8 +474,15 @@
     {
       "idx": 67,
       "version": "6",
-      "when": 1796112565493,
-      "tag": "0067_instance_settings",
+      "when": 1796112602260,
+      "tag": "0067_registration_policy",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "6",
+      "when": 1796113436001,
+      "tag": "0068_instance_settings",
       "breakpoints": true
     }
   ]
