@@ -55,6 +55,8 @@ import { Session } from './domain/session/session.ts';
 import { SessionId } from './domain/session/sessionId.ts';
 import { processCloudflareFedifyQueueBatch } from './federation.cloudflare.ts';
 import { installedPluginRegistry as pluginRegistry } from './plugin/installedPluginRegistry.ts';
+import { PluginInboxMessage } from './plugin/pluginInboxMessage.ts';
+import { type PluginInboxQueueMessage, processPluginInboxMessages } from './plugin/pluginInboxProcessor.ts';
 import { createConsolePluginLogger } from './plugin/pluginLogger.ts';
 import { withD1ReadRetry } from './runtime/d1ReadRetry.ts';
 import { createD1TimingCollector, instrumentEnvD1, logD1Timing } from './runtime/d1Timing.ts';
@@ -463,9 +465,14 @@ export default {
     }
     const blueskySyncMessages: BlueskySyncQueueMessage[] = [];
     const pluginScheduledMessages: PluginScheduledQueueMessage[] = [];
+    const pluginInboxMessages: PluginInboxQueueMessage[] = [];
     const messages = batch.messages.filter((message) => {
       if (PluginScheduledMessage.isType(message.body)) {
         pluginScheduledMessages.push(message);
+        return false;
+      }
+      if (PluginInboxMessage.isType(message.body)) {
+        pluginInboxMessages.push(message);
         return false;
       }
       if (BlueskySyncMessage.isType(message.body)) {
@@ -487,6 +494,7 @@ export default {
     });
     const blueskySync = processBlueskySyncMessages(withReadRetryEnv(env), blueskySyncMessages);
     const pluginScheduled = processPluginScheduledMessages(withReadRetryEnv(env), pluginScheduledMessages);
+    const pluginInbox = processPluginInboxMessages(withReadRetryEnv(env), pluginInboxMessages);
     try {
       if (messages.length > 0) {
         await processCloudflareFedifyQueueBatch(
@@ -496,7 +504,7 @@ export default {
         );
       }
     } finally {
-      await Promise.all([blueskySync, pluginScheduled]);
+      await Promise.all([blueskySync, pluginScheduled, pluginInbox]);
     }
   },
   scheduled: async (

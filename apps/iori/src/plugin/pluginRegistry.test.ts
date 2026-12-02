@@ -1,4 +1,9 @@
-import { definePlugin, type PluginRoute, type PluginScheduledTask } from '@iwasa-kosui/iori-plugin-api';
+import {
+  definePlugin,
+  type PluginInboxHandler,
+  type PluginRoute,
+  type PluginScheduledTask,
+} from '@iwasa-kosui/iori-plugin-api';
 import { describe, expect, it } from 'vitest';
 
 import { PluginRegistry } from './pluginRegistry.ts';
@@ -18,6 +23,13 @@ const task = (overrides: Partial<Exclude<PluginScheduledTask, { slot: 'daily' }>
   ...overrides,
 });
 
+const inboxHandler = (overrides: Partial<PluginInboxHandler> = {}): PluginInboxHandler => ({
+  name: 'observe',
+  types: ['Create'],
+  observe: () => undefined,
+  ...overrides,
+});
+
 const plugin = (
   overrides: Readonly<
     {
@@ -26,6 +38,7 @@ const plugin = (
       scope?: 'instance' | 'actor';
       routes?: PluginRoute[];
       scheduled?: PluginScheduledTask[];
+      inbox?: PluginInboxHandler[];
     }
   > = {},
 ) =>
@@ -33,7 +46,11 @@ const plugin = (
     id: overrides.id ?? 'sample',
     apiVersion: overrides.apiVersion ?? '^0.1.0',
     scope: overrides.scope ?? 'actor',
-    extensions: { routes: overrides.routes ?? [route()], scheduled: overrides.scheduled },
+    extensions: {
+      routes: overrides.routes ?? [route()],
+      scheduled: overrides.scheduled,
+      ...(overrides.inbox === undefined ? {} : { activityPub: { inbox: overrides.inbox } }),
+    },
   });
 
 const reasonsOf = (registry: PluginRegistry, pluginId: string): string =>
@@ -160,6 +177,27 @@ describe('PluginRegistry.build', () => {
 
     expect(PluginRegistry.scheduledTasksOf(registry, 'every3Hours').map((item) => [item.plugin.id, item.task.name]))
       .toEqual([['one', 'slow']]);
+  });
+
+  it('同じプラグインの中で inbox ハンドラの name が重複したプラグインを除外し、別のプラグインの同じ name は受け付ける', () => {
+    const registry = PluginRegistry.build([
+      plugin({ id: 'twice', inbox: [inboxHandler(), inboxHandler()] }),
+      plugin({ id: 'one', inbox: [inboxHandler()] }),
+      plugin({ id: 'two', inbox: [inboxHandler(), inboxHandler({ name: 'other' })] }),
+    ]);
+
+    expect([...registry.plugins.keys()]).toEqual(['one', 'two']);
+    expect(reasonsOf(registry, 'twice')).toContain('inbox handler "observe" is declared more than once');
+  });
+
+  it('inboxHandlersOf は、指定した型を受け取る inbox ハンドラだけをプラグインと組にして返す', () => {
+    const registry = PluginRegistry.build([
+      plugin({ id: 'one', inbox: [inboxHandler(), inboxHandler({ name: 'second' })] }),
+      plugin({ id: 'two' }),
+    ]);
+
+    expect(PluginRegistry.inboxHandlersOf(registry, 'Create').map((item) => [item.plugin.id, item.handler.name]))
+      .toEqual([['one', 'observe'], ['one', 'second']]);
   });
 
   it('actorScoped は scope が actor のプラグインだけを返す', () => {

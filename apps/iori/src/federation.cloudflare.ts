@@ -57,6 +57,7 @@ import { createD1UserResolverByUsername } from './adaptor/d1/user/userResolverBy
 import { createActorDispatcher } from './adaptor/fedify/actorDispatcherFactory.ts';
 import { createFollowersCounter, createFollowersDispatcher } from './adaptor/fedify/followersDispatcherFactory.ts';
 import { createCloudflareInboxListener } from './adaptor/fedify/inboxListener/cloudflareInboxListener.ts';
+import { withPluginInboxDelivery } from './adaptor/fedify/inboxListener/withPluginInboxDelivery.ts';
 import { FedifyKeyGenerator } from './adaptor/fedify/keyGenerator.ts';
 import { createKeyPairsDispatcher } from './adaptor/fedify/keyPairsDispatcherFactory.ts';
 import { createObjectDispatcher } from './adaptor/fedify/objectDispatcherFactory.ts';
@@ -70,6 +71,8 @@ import { IORI_VERSION } from './adaptor/mastodon/ioriVersion.ts';
 import { buildNodeInfo } from './adaptor/mastodon/nodeinfo.ts';
 import { Instant } from './domain/instant/instant.ts';
 import { createContextLoaderFactory } from './federationContext.ts';
+import { installedPluginRegistry } from './plugin/installedPluginRegistry.ts';
+import { createPluginInboxDeliveryPorts } from './runtime/pluginRuntime.ts';
 import type { IoriWorkerEnv } from './workerEnv.ts';
 
 export type CloudflareFederationDeps = Readonly<{
@@ -272,7 +275,16 @@ export const createCloudflareFederationRuntime = async (
     .on(Follow, inboxListener.onFollow)
     .on(Block, inboxListener.onBlock)
     .on(Undo, inboxListener.onUndo)
-    .on(Create, inboxListener.onCreate)
+    .on(
+      Create,
+      withPluginInboxDelivery(inboxListener.onCreate, {
+        registry: installedPluginRegistry,
+        origin: env.ORIGIN,
+        ...createPluginInboxDeliveryPorts(db),
+        queue: env.FEDIFY_QUEUE,
+        now: Date.now,
+      }),
+    )
     .on(Delete, inboxListener.onDelete)
     .on(Update, inboxListener.onUpdate)
     .on(Like, inboxListener.onLike)

@@ -1,35 +1,23 @@
 import type { PluginLogger, PluginScheduledContext, PluginScheduledSlot } from '@iwasa-kosui/iori-plugin-api';
 
-import type { ActorResolverById } from '../adaptor/d1/actor/actorResolverById.ts';
 import { createD1Db } from '../adaptor/d1/client.ts';
 import type { Agg } from '../domain/aggregate/index.ts';
 import type { InstanceTimeZone } from '../domain/instanceSettings/instanceSettings.ts';
 import { Instant } from '../domain/instant/instant.ts';
+import { type PluginEnabledActorsResolver, PluginId } from '../domain/pluginActorSetting/pluginActorSetting.ts';
 import {
-  PluginActorSetting,
-  type PluginActorSettingResolver,
-  type PluginActorSettingValuesResolver,
-  type PluginEnabledActorsResolver,
-  PluginId,
-  type PluginSettingsValues,
-} from '../domain/pluginActorSetting/pluginActorSetting.ts';
-import {
-  PLUGIN_FAILURE_SUSPEND_THRESHOLD,
-  type PluginFailureCounter,
   PluginInstallation,
-  type PluginInstallationHealth,
-  type PluginInstallationHealthResolver,
-  type PluginInstallationResolver,
-  type PluginInstallationSettingsValuesResolver,
   type PluginInstallationStatesResolver,
-  type PluginInstallationSuspendedStore,
 } from '../domain/pluginInstallation/pluginInstallation.ts';
-import type { UserResolver } from '../domain/user/user.ts';
 import { installedPluginRegistry } from '../plugin/installedPluginRegistry.ts';
+import {
+  type PluginInvocationPorts,
+  preparePluginInvocation,
+  runPluginInvocation,
+  summarizeError,
+} from '../plugin/pluginInvocation.ts';
 import { createConsolePluginLogger } from '../plugin/pluginLogger.ts';
 import { PluginRegistry, type RegisteredScheduledTask } from '../plugin/pluginRegistry.ts';
-import type { PluginSecretsFor } from '../plugin/pluginSealedValues.ts';
-import { PluginSettings } from '../plugin/pluginSettings.ts';
 import { createPluginScheduledEnqueuePorts, createPluginScheduledProcessPorts } from '../runtime/pluginRuntime.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
 import { PluginScheduledMessage } from './pluginScheduledMessage.ts';
@@ -52,18 +40,7 @@ export type PluginScheduledEnqueuePorts = Readonly<{
   instanceTimeZoneResolver: Agg.Resolver<void, InstanceTimeZone>;
 }>;
 
-export type PluginScheduledProcessPorts = Readonly<{
-  installationResolver: PluginInstallationResolver;
-  healthResolver: PluginInstallationHealthResolver;
-  actorSettingResolver: PluginActorSettingResolver;
-  installationSettingsValuesResolver: PluginInstallationSettingsValuesResolver;
-  actorSettingValuesResolver: PluginActorSettingValuesResolver;
-  actorResolverById: ActorResolverById;
-  userResolver: UserResolver;
-  failureCounter: PluginFailureCounter;
-  suspendedStore: PluginInstallationSuspendedStore;
-  secretsFor: PluginSecretsFor;
-}>;
+export type PluginScheduledProcessPorts = PluginInvocationPorts;
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -149,49 +126,6 @@ const defaultDeps: PluginScheduledDeps = {
   timeoutMs: PLUGIN_SCHEDULED_TIMEOUT_MS,
 };
 
-const summarizeError = (error: unknown): string => error instanceof Error ? error.message : String(error);
-
-const runWithTimeout = async (run: () => void | Promise<void>, timeoutMs: number): Promise<void> => {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`timed out after ${timeoutMs} ms`)), timeoutMs);
-  });
-  try {
-    await Promise.race([(async () => run())(), timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
-};
-
-const resolveActor = async (
-  ports: PluginScheduledProcessPorts,
-  pluginId: PluginId,
-  actorId: NonNullable<PluginScheduledMessage['actorId']>,
-): Promise<PluginScheduledContext['actor']> => {
-  const setting = (await ports.actorSettingResolver.resolve({ pluginId, actorId })).val;
-  if (!PluginActorSetting.isEnabled(setting)) return undefined;
-  const actor = (await ports.actorResolverById.resolve(actorId)).val;
-  if (actor === undefined || actor.type !== 'local') return undefined;
-  const user = (await ports.userResolver.resolve(actor.userId)).val;
-  return user === undefined ? undefined : { id: actor.id, username: user.username };
-};
-
-const recordFailure = async (
-  ports: PluginScheduledProcessPorts,
-  pluginId: PluginId,
-  error: unknown,
-  now: () => number,
-): Promise<void> => {
-  const failures = (await ports.failureCounter.recordFailure(pluginId, Instant.orThrow(now()))).val;
-  if (failures < PLUGIN_FAILURE_SUSPEND_THRESHOLD) return;
-  const suspended = PluginInstallation.suspend({ pluginId, lastError: summarizeError(error) }, Instant.orThrow(now()));
-  await ports.suspendedStore.store(suspended);
-  console.error('iori plugin suspended after consecutive failures.', {
-    pluginId,
-    suspendedUntil: suspended.eventPayload.suspendedUntil,
-  });
-};
-
 const processMessage = async (env: IoriWorkerEnv, body: unknown, deps: PluginScheduledDeps): Promise<void> => {
   const parsed = PluginScheduledMessage.parse(body);
   if (!parsed.ok) {
@@ -225,66 +159,26 @@ const processMessage = async (env: IoriWorkerEnv, body: unknown, deps: PluginSch
   }
 
   const ports = deps.createPorts(env);
-  const pluginId = PluginId.orThrow(plugin.id);
-  if (!PluginInstallation.isEnabled((await ports.installationResolver.resolve(pluginId)).val)) return;
-  const health: PluginInstallationHealth | undefined = (await ports.healthResolver.resolve(pluginId)).val;
-  if (PluginInstallation.isSuspended(health, Instant.orThrow(deps.now()))) return;
-  const instanceSettings = PluginSettings.parse(
+  const prepared = await preparePluginInvocation(ports, deps, {
     plugin,
-    'instance',
-    (await ports.installationSettingsValuesResolver.resolve(pluginId)).val,
-  );
-  if (!instanceSettings.ok) {
-    console.warn('iori plugin scheduled: settings do not satisfy the schema, task skipped.', {
-      pluginId: plugin.id,
-      taskName: task.name,
-      actorId: message.actorId,
-      kind: 'instance',
-    });
-    return;
-  }
-  const actor = message.actorId === undefined ? undefined : await resolveActor(ports, pluginId, message.actorId);
-  if (message.actorId !== undefined && actor === undefined) return;
-  let actorSettings: PluginSettingsValues | undefined;
-  if (actor !== undefined && message.actorId !== undefined) {
-    const parsed = PluginSettings.parse(
-      plugin,
-      'actor',
-      (await ports.actorSettingValuesResolver.resolve({ pluginId, actorId: message.actorId })).val,
-    );
-    if (!parsed.ok) {
-      console.warn('iori plugin scheduled: settings do not satisfy the schema, task skipped.', {
-        pluginId: plugin.id,
-        taskName: task.name,
-        actorId: message.actorId,
-        kind: 'actor',
-      });
-      return;
-    }
-    actorSettings = parsed.values;
-  }
+    actorId: message.actorId,
+    settingsWarning: 'iori plugin scheduled: settings do not satisfy the schema, task skipped.',
+    warningFields: { pluginId: plugin.id, taskName: task.name, actorId: message.actorId },
+  });
+  if (prepared === undefined) return;
 
   const ctx: PluginScheduledContext = {
     plugin: { id: plugin.id },
-    ...(actor === undefined ? {} : { actor }),
-    settings: { instance: instanceSettings.values, ...(actorSettings === undefined ? {} : { actor: actorSettings }) },
-    secrets: ports.secretsFor(plugin, message.actorId),
+    ...(prepared.actor === undefined ? {} : { actor: prepared.actor }),
+    settings: prepared.settings,
+    secrets: prepared.secrets,
     scheduledTime: message.scheduledTime,
-    log: deps.createLogger(plugin.id),
+    log: prepared.log,
   };
-  try {
-    await runWithTimeout(() => task.run(ctx), deps.timeoutMs);
-  } catch (error) {
-    console.error('iori plugin scheduled task failed.', {
-      pluginId: plugin.id,
-      taskName: task.name,
-      actorId: message.actorId,
-      error: summarizeError(error),
-    });
-    await recordFailure(ports, pluginId, error, deps.now);
-    return;
-  }
-  if ((health?.consecutiveFailures ?? 0) > 0) await ports.failureCounter.recordSuccess(pluginId);
+  await runPluginInvocation(ports, prepared, () => task.run(ctx), deps, {
+    message: 'iori plugin scheduled task failed.',
+    fields: { pluginId: plugin.id, taskName: task.name, actorId: message.actorId },
+  });
 };
 
 export const processPluginScheduledMessages = async (

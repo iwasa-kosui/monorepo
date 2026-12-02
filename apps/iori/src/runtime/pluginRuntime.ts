@@ -2,8 +2,11 @@ import { RA } from '@iwasa-kosui/result';
 
 import { checkAesGcmKey, createAesGcmCipherFactory } from '../adaptor/crypto/aesGcmCipher.ts';
 import { createD1ActorResolverById } from '../adaptor/d1/actor/actorResolverById.ts';
+import { createD1ActorResolverByUri } from '../adaptor/d1/actor/actorResolverByUri.ts';
 import { createD1ActorResolverByUserId } from '../adaptor/d1/actor/actorResolverByUserId.ts';
+import { createD1BlockResolver } from '../adaptor/d1/block/blockResolver.ts';
 import type { IoriD1Db } from '../adaptor/d1/client.ts';
+import { createD1LocalFollowerActorIdsResolverByActorUri } from '../adaptor/d1/follow/localFollowerActorIdsResolverByActorUri.ts';
 import { createD1InstanceSettingsResolver } from '../adaptor/d1/instanceSettings/instanceSettingsResolver.ts';
 import { createD1PluginActorSettingChangedStore } from '../adaptor/d1/pluginActorSetting/pluginActorSettingChangedStore.ts';
 import { createD1PluginActorSettingEncryptedValuesResolver } from '../adaptor/d1/pluginActorSetting/pluginActorSettingEncryptedValuesResolver.ts';
@@ -216,6 +219,15 @@ export const createPluginScheduledEnqueuePorts = (db: IoriD1Db, defaultTimeZone?
     },
   };
 };
+
+export const createPluginInboxDeliveryPorts = (db: IoriD1Db) => ({
+  statesResolver: createD1PluginInstallationStatesResolver(db),
+  enabledActorsResolver: createD1PluginEnabledActorsResolver(db),
+  actorResolverByUri: createD1ActorResolverByUri(db),
+  actorResolverById: createD1ActorResolverById(db),
+  localFollowerActorIdsResolver: createD1LocalFollowerActorIdsResolverByActorUri(db),
+  blockResolver: createD1BlockResolver(db),
+});
 
 export const createPluginScheduledProcessPorts = (db: IoriD1Db, env: IoriWorkerEnv) => ({
   secretsFor: createSecretsFor(db, env, createActorSecretCipherSource(env)),
