@@ -68,6 +68,7 @@
     "build": "node scripts/plugin-migrations.mjs && pnpm run build:client",
     "dev:worker": "pnpm run build:client && wrangler dev --config workers/iori/wrangler.local.jsonc",
     "types:worker": "wrangler types --config workers/iori/wrangler.local.jsonc",
+    "deploy:cloudflare": "node scripts/deploy.mjs",
     "deploy:worker": "pnpm run build:client && node scripts/deploy-worker.mjs",
     "deploy:worker:dry-run": "pnpm run build:client && node scripts/deploy-worker.mjs --dry-run",
     "d1:migrate:local": "wrangler d1 migrations apply iori-local --local --config workers/iori/wrangler.local.jsonc && node scripts/plugin-migrations.mjs --local",

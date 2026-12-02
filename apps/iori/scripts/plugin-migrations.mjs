@@ -4,7 +4,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { createLocalWorkerConfig } from './temporary-worker-config.mjs';
+import { createLocalWorkerConfig } from './worker-config-file.mjs';
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
