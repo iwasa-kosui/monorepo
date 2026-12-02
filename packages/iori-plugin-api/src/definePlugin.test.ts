@@ -255,6 +255,22 @@ describe('events の宣言', () => {
     });
   });
 
+  it('post.deleted だけを購読するハンドラが event.post を読むと、型エラーになる', () => {
+    definePlugin({
+      ...valid,
+      extensions: {
+        events: [{
+          name: 'on-delete',
+          events: ['post.deleted'],
+          handle: async (event) => {
+            // @ts-expect-error post.deleted には post が無い
+            void event.post;
+          },
+        }],
+      },
+    });
+  });
+
   it('複数のイベントを購読するハンドラの event は、name で絞り込める', () => {
     definePlugin({
       ...valid,
@@ -281,6 +297,17 @@ describe('defineEventHandler', () => {
         expectTypeOf(event.name).toEqualTypeOf<'post.created'>();
         expectTypeOf(event.post.content).toEqualTypeOf<string>();
         expectTypeOf(event).not.toHaveProperty('postId');
+      },
+    });
+  });
+
+  it('post.deleted だけを購読するハンドラが event.post を読むと、型エラーになる', () => {
+    defineEventHandler({
+      name: 'on-deleted',
+      events: ['post.deleted'],
+      handle: async (event) => {
+        // @ts-expect-error post.deleted には post が無い
+        void event.post;
       },
     });
   });

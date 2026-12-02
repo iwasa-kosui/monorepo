@@ -555,6 +555,22 @@ describe('プラグインの events を処理するコンシューマー', () =>
       expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(unknown.eventId);
     });
 
+    it(`ローカルのアクターのリモートの投稿への${label}は、届けずに確定位置を進める`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      const remote = s.seed.addRemoteActor('carol');
+      const remotePost = s.seed.addRemotePost(remote, NOW - 20 * MINUTE, { visibility: 'public' });
+      const reaction = s.addReactionEvent(name, { actorId: s.author.actorId, postId: remotePost.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [reaction.eventId])]);
+
+      expect(handle).not.toHaveBeenCalled();
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(reaction.eventId);
+    });
+
     it(`本人が見られない投稿への${label}は届けず、本人が見られる投稿への${label}は、同じメッセージの中でも届ける`, async () => {
       quiet();
       const s = setup();
