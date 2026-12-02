@@ -5,7 +5,6 @@ import type { LocalActor } from '../domain/actor/localActor.ts';
 import { AiAgentBot } from '../domain/aiAgentBot/aiAgentBot.ts';
 import type { DigestDmSender } from '../domain/digest/digest.ts';
 import { plainTextToHtml } from '../domain/post/plainTextToHtml.ts';
-import type { PostId } from '../domain/post/postId.ts';
 import type { User } from '../domain/user/user.ts';
 import type { UserId } from '../domain/user/userId.ts';
 import type { WorkerRuntimePorts } from './ports.ts';
@@ -64,14 +63,3 @@ export const createDigestDmSender = (
     return sent.ok ? Result.ok(sent.val.post.postId) : Result.err(sent.err.message);
   },
 });
-
-export const createDigestPostDeleter = (
-  runtime: WorkerRuntimePorts,
-  bot: Bot,
-  context: Readonly<{ ctx: RequestContext<unknown> }>,
-) =>
-async (postId: PostId): Promise<Result<void, string>> => {
-  const deleted = await runtime.core.deletePostUseCase.run({ userId: bot.user.id, postId, ctx: context.ctx });
-  if (deleted.ok || deleted.err.type === 'PostNotFoundError') return Result.ok(undefined);
-  return Result.err(deleted.err.message);
-};

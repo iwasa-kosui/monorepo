@@ -28,7 +28,6 @@ import {
   type FeedSourceAlreadyExistsError,
   type FeedSourceNotFoundError,
   type FeedSourceParseError,
-  RETIRED_FEED_SOURCE_KIND,
 } from '../../domain/feedSource/feedSource.ts';
 import { FeedSourceId } from '../../domain/feedSource/feedSourceId.ts';
 import { Instant } from '../../domain/instant/instant.ts';
@@ -322,8 +321,7 @@ export const createWorkerIoriDigestRouter = ({
     .get('/iori/v1/feed-sources', authn.requireUser(readStatuses), async (c) => {
       const sources = await allFeedSourcesResolver.resolve();
       if (!sources.ok) return c.json(internalServerError, 500);
-      const visible = sources.val.filter((source) => (source.kind as string) !== RETIRED_FEED_SOURCE_KIND);
-      return c.json({ sources: visible.map(toFeedSourceBody) });
+      return c.json({ sources: sources.val.map(toFeedSourceBody) });
     })
     .post('/iori/v1/feed-sources', requireSameOriginForCookie, authn.requireUser(writeAccounts), async (c) => {
       if (!(await isInstanceAdmin(userIdOf(c)))) return c.json(forbidden, 403);

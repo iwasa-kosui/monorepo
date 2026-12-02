@@ -12,7 +12,6 @@ export const reconstructDigestHeader = (row: typeof digestsTable.$inferSelect): 
     userId: UserId.orThrow(row.userId),
     digestDate: row.digestDate,
     postId: PostId.orThrow(row.postId),
-    xPostsPostId: row.xPostsPostId === null ? null : PostId.orThrow(row.xPostsPostId),
     createdAt: Instant.orThrow(row.createdAt.getTime()),
     trigger: DigestTrigger.zodType.parse(row.trigger),
     topicKey: row.topicKey,

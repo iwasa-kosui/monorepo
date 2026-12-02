@@ -1,7 +1,6 @@
 import type { RA } from '@iwasa-kosui/result';
 
 import type { Agg } from '../aggregate/index.ts';
-import { RETIRED_FEED_SOURCE_KIND } from '../feedSource/feedSource.ts';
 import { Instant } from '../instant/instant.ts';
 
 export const ARCHIVE_RETENTION_DAYS = 7;
@@ -28,19 +27,9 @@ export const ARCHIVE_REDACTED_EVENT_NAMES = [
   'passkeyCredential.deleted',
   'webAuthnChallenge.issued',
   'webAuthnChallenge.consumed',
-  // feedEntry のイベントは情報源の kind を持たず x_user の投稿を見分けられないので、RSS の分も伏せる
   'feedEntry.bookmarkCountUpdated',
   'feedEntry.collected',
   'feedEntry.embedded',
-] as const;
-
-// X の投稿は 7 日で消す約束なので、x_user の情報源のイベントだけ aggregateState の kind で伏せる
-export const ARCHIVE_REDACTED_FEED_SOURCE_KINDS = [RETIRED_FEED_SOURCE_KIND] as const;
-export const ARCHIVE_FEED_SOURCE_KIND_CHECKED_EVENT_NAMES = [
-  'feedSource.created',
-  'feedSource.enabledChanged',
-  'feedSource.fetchFailed',
-  'feedSource.fetched',
 ] as const;
 
 export const ARCHIVE_PLAIN_EVENT_NAMES = [
@@ -66,7 +55,6 @@ export const ARCHIVE_PLAIN_EVENT_NAMES = [
   'digest.expired',
   'digest.itemFeedbackGiven',
   'digest.pushSent',
-  'digest.xPostsRemoved',
   'digestDeepDive.started',
   'digestDeepDive.turnAdded',
   'digestSubscription.saved',
@@ -203,23 +191,9 @@ const unknownEventNames = (events: ReadonlyArray<ArchivedDomainEvent>): Readonly
     !isPlain(eventName) && !(ARCHIVE_REDACTED_EVENT_NAMES as readonly string[]).includes(eventName)
   );
 
-const isRedactedFeedSourceState = (aggregateState: string | null): boolean => {
-  try {
-    const kind: unknown = JSON.parse(aggregateState ?? 'null')?.kind;
-    return typeof kind !== 'string' || (ARCHIVE_REDACTED_FEED_SOURCE_KINDS as readonly string[]).includes(kind);
-  } catch {
-    return true;
-  }
-};
-
-const isRedacted = (event: ArchivedDomainEvent): boolean =>
-  !isPlain(event.eventName)
-  || ((ARCHIVE_FEED_SOURCE_KIND_CHECKED_EVENT_NAMES as readonly string[]).includes(event.eventName)
-    && isRedactedFeedSourceState(event.aggregateState));
-
 const redact =
   (hashAggregateId: AggregateIdHasher) => async (event: ArchivedDomainEvent): Promise<ArchivedDomainEvent> => {
-    const redacted: ArchivedDomainEvent = isRedacted(event)
+    const redacted: ArchivedDomainEvent = !isPlain(event.eventName)
       ? { ...event, aggregateState: null, eventPayload: null }
       : event;
     return (ARCHIVE_HASHED_AGGREGATE_ID_EVENT_NAMES as readonly string[]).includes(event.eventName)

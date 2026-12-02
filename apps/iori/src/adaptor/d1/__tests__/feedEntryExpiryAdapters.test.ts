@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { RETIRED_FEED_SOURCE_KIND } from '../../../domain/feedSource/feedSource.ts';
 import { FeedSourceId } from '../../../domain/feedSource/feedSourceId.ts';
 import { Instant } from '../../../domain/instant/instant.ts';
 import { createD1FeedEntriesResolverByFetchedBefore } from '../feedEntry/feedEntriesResolverByFetchedBefore.ts';
@@ -33,15 +32,9 @@ describe('createD1FeedEntriesResolverByFetchedBefore', () => {
 
   const seeded = () => {
     const t = setup();
-    for (const kind of ['rss', RETIRED_FEED_SOURCE_KIND, 'thoughtworks_radar']) t.addEntry(t.addFeedSource(kind), kind);
+    for (const kind of ['rss', 'thoughtworks_radar']) t.addEntry(t.addFeedSource(kind), kind);
     return t;
   };
-
-  it('kinds を渡すと、その kind の情報源の記事だけを返す', async () => {
-    const { db } = seeded();
-    expect(await guidsOf(db, { fetchedBefore: Instant.orThrow(20_000), limit: 10, kinds: [RETIRED_FEED_SOURCE_KIND] }))
-      .toEqual([RETIRED_FEED_SOURCE_KIND]);
-  });
 
   it('excludedKinds を渡すと、その kind の情報源の記事を除く', async () => {
     const { db } = seeded();
@@ -49,14 +42,13 @@ describe('createD1FeedEntriesResolverByFetchedBefore', () => {
       await guidsOf(db, {
         fetchedBefore: Instant.orThrow(20_000),
         limit: 10,
-        excludedKinds: ['thoughtworks_radar', RETIRED_FEED_SOURCE_KIND],
+        excludedKinds: ['thoughtworks_radar'],
       }),
     ).toEqual(['rss']);
   });
 
   it('fetchedBefore より新しい記事は返さない', async () => {
     const { db } = seeded();
-    expect(await guidsOf(db, { fetchedBefore: Instant.orThrow(10_000), limit: 10, kinds: [RETIRED_FEED_SOURCE_KIND] }))
-      .toEqual([]);
+    expect(await guidsOf(db, { fetchedBefore: Instant.orThrow(10_000), limit: 10 })).toEqual([]);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { FeedSource, RETIRED_FEED_SOURCE_KIND } from './feedSource.ts';
+import { FeedSource } from './feedSource.ts';
 
 describe('FeedSource.parseNew', () => {
   it('http の URL は受け付けない', () => {
@@ -40,11 +40,5 @@ describe('FeedSource.parseNew', () => {
     const parsed = FeedSource.parseNew({ kind: 'rss', url, title: 'ブログ' });
 
     expect(parsed).toMatchObject({ ok: true, val: { url: normalized } });
-  });
-});
-
-describe('FeedSource.parseNew の廃止した種類', () => {
-  it('廃止した種類の情報源は受け付けない', () => {
-    expect(FeedSource.parseNew({ kind: RETIRED_FEED_SOURCE_KIND, username: 'jack' }).ok).toBe(false);
   });
 });

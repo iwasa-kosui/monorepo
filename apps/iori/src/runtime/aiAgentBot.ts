@@ -58,7 +58,7 @@ import { type AiAgentBotReplier, RespondToAiAgentMentionsUseCase } from '../useC
 import { type LocalActorDeletionAnnouncer, RetireLocalAccountsUseCase } from '../useCase/retireLocalAccounts.ts';
 import { RunAiAgentFollowupsUseCase } from '../useCase/runAiAgentFollowups.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
-import { createDigestDmSender, createDigestPostDeleter } from './digestDm.ts';
+import { createDigestDmSender } from './digestDm.ts';
 import type { WorkerRuntimePorts } from './ports.ts';
 
 export const AI_AGENT_BOT_ENABLED_VALUE = 'enabled';
@@ -314,7 +314,6 @@ export const createAiAgentBotDigestSender = (
 ): SendDigestTo => {
   const { requestDigest } = createDigestSendingUseCases(env, {
     dmSender: createDigestDmSender(runtime, bot, context),
-    deletePost: createDigestPostDeleter(runtime, bot, context),
   });
   return async (userId) => {
     const requested = await requestDigest.run({ userId });

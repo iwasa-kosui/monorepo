@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { ActorId } from '../../../domain/actor/actorId.ts';
-import { RETIRED_FEED_SOURCE_KIND } from '../../../domain/feedSource/feedSource.ts';
 import { Instant } from '../../../domain/instant/instant.ts';
 import {
   createD1AiAgentBotFollowBackAttemptedStore,
@@ -74,14 +73,14 @@ describe('createD1PopularArticlesResolverByFetchedSince', () => {
       );
     addSource('rss', 'rss', 'Tech Blog');
     addSource('hot', 'hatena_hotentry', 'はてなブックマーク');
-    addSource('x', RETIRED_FEED_SOURCE_KIND, '@someone');
+    addSource('radar', 'thoughtworks_radar', 'Technology Radar');
     addSource('off', 'rss', 'Disabled', 0);
     addEntry('rss', 'https://example.com/a', 120, NOW);
     addEntry('hot', 'https://example.com/a', 150, NOW);
     addEntry('hot', 'https://example.com/b', 300, NOW);
     addEntry('rss', 'https://example.com/old', 999, NOW - 3 * DAY_MS);
     addEntry('rss', 'https://example.com/none', null, NOW);
-    addEntry('x', 'https://x.com/someone/status/1', 5000, NOW);
+    addEntry('radar', 'https://example.com/radar', 5000, NOW);
     addEntry('off', 'https://example.com/off', 5000, NOW);
 
     const articles = await createD1PopularArticlesResolverByFetchedSince(db).resolve({

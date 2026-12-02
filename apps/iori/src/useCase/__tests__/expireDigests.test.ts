@@ -38,7 +38,6 @@ const setup = (timeZone = 'Asia/Tokyo') => {
       userId,
       digestDate,
       postId: PostId.generate(),
-      xPostsPostId: null,
       createdAt: Instant.orThrow(1),
       trigger: 'scheduled',
       topicKey: 'summary',
