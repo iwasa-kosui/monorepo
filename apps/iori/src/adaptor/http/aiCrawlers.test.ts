@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isAiCrawlerUserAgent, isImagePath, renderRobotsTxt } from './aiCrawlers.ts';
+import { isAiCrawlerUserAgent, isImagePath, parseAiCrawlerBlockPolicy, renderRobotsTxt } from './aiCrawlers.ts';
 
 describe('isAiCrawlerUserAgent', () => {
   it.each([
@@ -54,6 +54,30 @@ describe('renderRobotsTxt', () => {
   it('allows everything for other user agents', () => {
     expect(robotsTxt).toContain('User-agent: *\nAllow: /\n');
     expect(robotsTxt.endsWith('\n')).toBe(true);
+  });
+});
+
+describe('parseAiCrawlerBlockPolicy', () => {
+  it.each([undefined, '', 'unknown', 'OFF', 'disabled'])('falls back to images for %j', (value) => {
+    expect(parseAiCrawlerBlockPolicy(value)).toBe('images');
+  });
+
+  it('accepts images and off', () => {
+    expect(parseAiCrawlerBlockPolicy('images')).toBe('images');
+    expect(parseAiCrawlerBlockPolicy('off')).toBe('off');
+  });
+});
+
+describe('renderRobotsTxt with the off policy', () => {
+  const robotsTxt = renderRobotsTxt('off');
+
+  it('does not mention AI crawlers or image paths', () => {
+    expect(robotsTxt).not.toContain('GPTBot');
+    expect(robotsTxt).not.toContain('Disallow');
+  });
+
+  it('allows everything for all user agents', () => {
+    expect(robotsTxt).toContain('User-agent: *\nAllow: /\n');
   });
 });
 

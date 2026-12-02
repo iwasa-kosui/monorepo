@@ -180,6 +180,7 @@ export const runHostedWorkflow = async (phase, env, parentSignal) => {
   if (phase === 'setup') {
     await execute('pnpm', ['install', '--frozen-lockfile'], env, signal, remainingMs);
     await execute('pnpm', ['--filter', 'result', 'run', 'build'], env, signal, remainingMs);
+    await execute('pnpm', ['--filter', '@iwasa-kosui/iori-plugin-api', 'run', 'build'], env, signal, remainingMs);
     await execute('pnpm', ['--filter', 'iori', 'run', 'build:client'], env, signal, remainingMs);
     return;
   }

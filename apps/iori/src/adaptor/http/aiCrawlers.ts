@@ -1,4 +1,5 @@
 import { createMiddleware } from 'hono/factory';
+import { z } from 'zod';
 
 export const AI_CRAWLER_ROBOTS_TOKENS: readonly string[] = [
   'GPTBot',
@@ -81,13 +82,22 @@ export const isImagePath = (path: string): boolean => {
   return IMAGE_EXTENSIONS.some((extension) => lowerPath.endsWith(`.${extension}`));
 };
 
-export const renderRobotsTxt = (): string =>
+const blockPolicySchema = z.enum(['images', 'off']).catch('images');
+
+export type AiCrawlerBlockPolicy = z.infer<typeof blockPolicySchema>;
+
+export const parseAiCrawlerBlockPolicy = (value: string | undefined): AiCrawlerBlockPolicy =>
+  blockPolicySchema.parse(value);
+
+export const renderRobotsTxt = (policy: AiCrawlerBlockPolicy = 'images'): string =>
   [
-    ...AI_CRAWLER_ROBOTS_TOKENS.map((token) => `User-agent: ${token}`),
-    ...IMAGE_PATH_PREFIXES.map((prefix) => `Disallow: ${prefix}`),
-    ...IMAGE_PATHS.map((path) => `Disallow: ${path}`),
-    ...IMAGE_EXTENSIONS.map((extension) => `Disallow: /*.${extension}$`),
-    '',
+    ...(policy === 'off' ? [] : [
+      ...AI_CRAWLER_ROBOTS_TOKENS.map((token) => `User-agent: ${token}`),
+      ...IMAGE_PATH_PREFIXES.map((prefix) => `Disallow: ${prefix}`),
+      ...IMAGE_PATHS.map((path) => `Disallow: ${path}`),
+      ...IMAGE_EXTENSIONS.map((extension) => `Disallow: /*.${extension}$`),
+      '',
+    ]),
     'User-agent: *',
     'Allow: /',
     '',
@@ -98,13 +108,15 @@ const TEXT_PLAIN = 'text/plain; charset=utf-8';
 const forbidden = (): Response => new Response('Forbidden', { status: 403, headers: { 'Content-Type': TEXT_PLAIN } });
 
 export const aiCrawlerGuard = createMiddleware(async (c, next) => {
+  const env = c.env as Readonly<{ IORI_BLOCK_AI_CRAWLERS?: string }> | undefined;
+  const policy = parseAiCrawlerBlockPolicy(env?.IORI_BLOCK_AI_CRAWLERS);
   if ((c.req.method === 'GET' || c.req.method === 'HEAD') && c.req.path === '/robots.txt') {
-    return c.body(renderRobotsTxt(), 200, {
+    return c.body(renderRobotsTxt(policy), 200, {
       'Content-Type': TEXT_PLAIN,
       'Cache-Control': 'public, max-age=3600',
     });
   }
-  if (!isAiCrawlerUserAgent(c.req.header('user-agent'))) {
+  if (policy === 'off' || !isAiCrawlerUserAgent(c.req.header('user-agent'))) {
     await next();
     return;
   }

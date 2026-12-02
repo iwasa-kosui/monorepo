@@ -995,6 +995,17 @@ export const aiAgentBotMemoriesTable = sqliteTable('ai_agent_bot_memories', {
   index('ai_agent_bot_memories_subject_actor_id_updated_at_idx').on(table.subjectActorId, table.updatedAt),
 ]);
 
+export const pluginActorSettingsTable = sqliteTable('plugin_actor_settings', {
+  pluginId: text('plugin_id').notNull(),
+  actorId: text('actor_id').notNull(),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull(),
+  settings: text('settings').notNull().default('{}'),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.pluginId, table.actorId] }),
+  index('plugin_actor_settings_actor_id_idx').on(table.actorId),
+]);
+
 export const schema = {
   usersTable,
   keysTable,
@@ -1082,4 +1093,5 @@ export const schema = {
   aiAgentBotFollowupsTable,
   aiAgentBotFollowBacksTable,
   aiAgentBotMemoriesTable,
+  pluginActorSettingsTable,
 } as const;

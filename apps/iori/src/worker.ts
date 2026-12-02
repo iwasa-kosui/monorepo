@@ -1,5 +1,6 @@
 import type { ExecutionContext, MessageBatch, ScheduledController } from '@cloudflare/workers-types';
 
+import ioriConfig from '../iori.config.ts';
 import { createD1ArticleResolver } from './adaptor/d1/article/articleResolver.ts';
 import { createD1SessionResolver } from './adaptor/d1/session/sessionResolver.ts';
 import { federationWithObjectNotFound } from './adaptor/fedify/activityPubObjectNotFound.ts';
@@ -26,6 +27,7 @@ import { createWorkerIoriBlueskyRouter } from './adaptor/routes/workerIoriBluesk
 import { createWorkerIoriDigestRouter } from './adaptor/routes/workerIoriDigestRouter.ts';
 import { createWorkerIoriFediverseConversationsRouter } from './adaptor/routes/workerIoriFediverseConversationsRouter.ts';
 import { createWorkerIoriInstanceSettingsRouter } from './adaptor/routes/workerIoriInstanceSettingsRouter.ts';
+import { createWorkerIoriPluginsRouter } from './adaptor/routes/workerIoriPluginsRouter.ts';
 import { createWorkerIoriPreferencesRouter } from './adaptor/routes/workerIoriPreferencesRouter.ts';
 import { createWorkerIoriSearchRouter } from './adaptor/routes/workerIoriSearchRouter.ts';
 import { createWorkerIoriSummaryRouter } from './adaptor/routes/workerIoriSummaryRouter.ts';
@@ -44,6 +46,7 @@ import { createWorkerMastodonViewerListsRouter } from './adaptor/routes/workerMa
 import { createWorkerOAuthRouter } from './adaptor/routes/workerOAuthRouter.ts';
 import { createWorkerRemoteFollowRedirectRouter } from './adaptor/routes/workerPageActionsRouter.ts';
 import { createWorkerPasskeyRouter } from './adaptor/routes/workerPasskeyRouter.ts';
+import { createWorkerPluginRoutesRouter } from './adaptor/routes/workerPluginRoutesRouter.ts';
 import { createWorkerTimelinePostingApiRouter } from './adaptor/routes/workerTimelinePostingApiRouter.ts';
 import { createIoriApp } from './appFactory.tsx';
 import { ArticleId } from './domain/article/articleId.ts';
@@ -51,8 +54,11 @@ import { Instant } from './domain/instant/instant.ts';
 import { Session } from './domain/session/session.ts';
 import { SessionId } from './domain/session/sessionId.ts';
 import { processCloudflareFedifyQueueBatch } from './federation.cloudflare.ts';
+import { createConsolePluginLogger } from './plugin/pluginLogger.ts';
+import { PluginRegistry } from './plugin/pluginRegistry.ts';
 import { withD1ReadRetry } from './runtime/d1ReadRetry.ts';
 import { createD1TimingCollector, instrumentEnvD1, logD1Timing } from './runtime/d1Timing.ts';
+import { createPluginRuntimePorts } from './runtime/pluginRuntime.ts';
 import { createWorkerRuntimePorts } from './runtime/workerRuntime.ts';
 import { dispatchScheduled, scheduledTasks } from './scheduled/scheduledTasks.ts';
 import { readOnlySmokeEnvironment } from './smokeCapabilities.ts';
@@ -106,6 +112,9 @@ const withReadRetryEnv = (env: IoriWorkerEnv): IoriWorkerEnv =>
   env.DB === undefined || env.DB === null ? env : { ...env, DB: withD1ReadRetry(env.DB) };
 
 const ogImageFailures: OgImageFailureLog = new Map();
+
+const pluginRegistry = PluginRegistry.build(ioriConfig.plugins);
+for (const rejection of pluginRegistry.rejections) console.error('iori plugin rejected.', rejection);
 
 type IoriWorkerHandler = Readonly<{
   fetch: (
@@ -351,6 +360,9 @@ export default {
             createContext,
           }),
         );
+        const plugins = createPluginRuntimePorts(runtime.db, pluginRegistry);
+        app.route('/api', createWorkerIoriPluginsRouter({ ...plugins, authn }));
+        app.route('/', createWorkerPluginRoutesRouter({ ...plugins, authn, createLogger: createConsolePluginLogger }));
         app.route('/api', createWorkerMastodonNotificationsRouter({ ...runtime.mastodon, authn }));
         app.route('/api', createWorkerMastodonMarkersRouter({ ...runtime.mastodon, authn }));
         app.route('/api', createWorkerMastodonMediaRouter({ ...runtime.mastodon, authn }));

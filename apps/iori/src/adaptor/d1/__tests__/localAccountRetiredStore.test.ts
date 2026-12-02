@@ -86,6 +86,22 @@ describe('createD1LocalAccountRetiredStore', () => {
       .toBe(1);
   });
 
+  it('アカウントのプラグイン設定の行を消し、ほかのアクターの行は残す', async () => {
+    const { fixture, owner, bot, store } = setup();
+    const insert = fixture.sqlite.prepare(
+      'INSERT INTO plugin_actor_settings(plugin_id, actor_id, enabled, updated_at) VALUES (?, ?, 1, 0)',
+    );
+    insert.run('one', bot.actorId);
+    insert.run('two', bot.actorId);
+    insert.run('one', owner.actorId);
+
+    await store.store(retire(bot));
+
+    expect(fixture.sqlite.prepare('SELECT actor_id FROM plugin_actor_settings').all()).toEqual([
+      { actor_id: owner.actorId },
+    ]);
+  });
+
   it('消せないデータが残っていれば、何も消さない（途中まで消えたアカウントを残さない）', async () => {
     const { fixture, bot, store } = setup();
     // bot は記事を持たないので、記事は消す対象にしていない

@@ -35,6 +35,10 @@ import type {
   IoriBlueskyThreadResponse,
   IoriBlueskyTimelineResponse,
 } from '../../adaptor/routes/workerIoriBlueskyRouter.ts';
+import type {
+  IoriPluginActorSettingResponse,
+  IoriPluginsResponse,
+} from '../../adaptor/routes/workerIoriPluginsRouter.ts';
 import type { IoriPreferencesResponse } from '../../adaptor/routes/workerIoriPreferencesRouter.ts';
 import type { IoriSearchStatusesResponse } from '../../adaptor/routes/workerIoriSearchRouter.ts';
 import type { IoriTimelineSummaryResponse } from '../../adaptor/routes/workerIoriSummaryRouter.ts';
@@ -639,6 +643,22 @@ export const savePreferences = async (preferences: UserPreferencesBody): Promise
   });
   if (!res.ok) throw await toApiError(res);
   return (await res.json() as IoriPreferencesResponse).preferences;
+};
+
+export type ActorPluginBody = IoriPluginsResponse['plugins'][number];
+
+export const fetchActorPlugins = async (): Promise<readonly ActorPluginBody[]> =>
+  (await request<IoriPluginsResponse>('/api/iori/v1/plugins')).body.plugins;
+
+export const setActorPluginEnabled = async (pluginId: string, enabled: boolean): Promise<ActorPluginBody> => {
+  const res = await fetch(`/api/iori/v1/plugins/${encodeURIComponent(pluginId)}/actor-setting`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({ enabled }),
+  });
+  if (!res.ok) throw await toApiError(res);
+  return await res.json() as IoriPluginActorSettingResponse;
 };
 
 export type SummarizeTimelineBody = Readonly<{ q?: string; since?: string; until?: string }>;
