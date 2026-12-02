@@ -20,6 +20,21 @@ describe('definePlugin', () => {
     expect(() => definePlugin(declared)).not.toThrow();
   });
 
+  it('hourly と、時を指定した daily を宣言した宣言を受け付ける', () => {
+    const declared = {
+      ...valid,
+      extensions: {
+        scheduled: [
+          { ...task, name: 'hourly-sync', slot: 'hourly' },
+          { ...task, name: 'morning', slot: 'daily', hour: 0 },
+          { ...task, name: 'evening', slot: 'daily', hour: 23, perActor: true },
+        ],
+      },
+    } as const;
+
+    expect(() => definePlugin(declared)).not.toThrow();
+  });
+
   it('routes を省いた宣言も受け付ける', () => {
     expect(() => definePlugin({ ...valid, extensions: {} })).not.toThrow();
   });
@@ -39,14 +54,13 @@ describe('definePlugin', () => {
     ['route の handle が関数ではない', { ...valid, extensions: { routes: [{ ...route, handle: 'x' }] } }],
     ['本体が知らない拡張点のキーを持つ', { ...valid, extensions: { routes: [route], unknownExtension: [] } }],
     ['scheduled の slot が未知の値', { ...valid, extensions: { scheduled: [{ ...task, slot: 'yearly' }] } }],
-    ['scheduled の slot が、まだ入れていない hourly', {
-      ...valid,
-      extensions: { scheduled: [{ ...task, slot: 'hourly' }] },
-    }],
-    ['scheduled の slot が、まだ入れていない daily', {
-      ...valid,
-      extensions: { scheduled: [{ ...task, slot: 'daily' }] },
-    }],
+    ['daily で hour が無い', { ...valid, extensions: { scheduled: [{ ...task, slot: 'daily' }] } }],
+    ['daily の hour が 24', { ...valid, extensions: { scheduled: [{ ...task, slot: 'daily', hour: 24 }] } }],
+    ['daily の hour が負', { ...valid, extensions: { scheduled: [{ ...task, slot: 'daily', hour: -1 }] } }],
+    ['daily の hour が整数ではない', { ...valid, extensions: { scheduled: [{ ...task, slot: 'daily', hour: 1.5 }] } }],
+    ['daily の hour が文字列', { ...valid, extensions: { scheduled: [{ ...task, slot: 'daily', hour: '3' }] } }],
+    ['hourly に hour を書く', { ...valid, extensions: { scheduled: [{ ...task, slot: 'hourly', hour: 3 }] } }],
+    ['everyMinute に hour を書く', { ...valid, extensions: { scheduled: [{ ...task, hour: 3 }] } }],
     ['scheduled の name が大文字を含む', { ...valid, extensions: { scheduled: [{ ...task, name: 'Sync' }] } }],
     ['scheduled の name にアンダースコアを含む', {
       ...valid,

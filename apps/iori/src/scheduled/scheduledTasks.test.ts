@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  enqueuePluginScheduledDailyTask,
+  enqueuePluginScheduledEvery3HoursTask,
+  enqueuePluginScheduledEveryMinuteTask,
+  enqueuePluginScheduledHourlyTask,
+} from './pluginScheduledTasks.ts';
 import { dispatchScheduled, type ScheduledTaskContext, scheduledTasks } from './scheduledTasks.ts';
 
 const context: ScheduledTaskContext = {
@@ -139,5 +145,27 @@ describe('scheduledTasks', () => {
       if (task.after === undefined) return;
       expect(tasks.slice(0, index).map((earlier) => earlier.name)).toContain(task.after);
     });
+  });
+
+  it.each([
+    ['* * * * *', [enqueuePluginScheduledEveryMinuteTask]],
+    ['0 0,3,6,9,12,15,18,21 * * *', [enqueuePluginScheduledEvery3HoursTask]],
+    ['0 * * * *', [enqueuePluginScheduledHourlyTask, enqueuePluginScheduledDailyTask]],
+  ])('%s delivers the plugin scheduled tasks of its slots', (cron, expected) => {
+    for (const task of expected) expect(scheduledTasks[cron]).toContain(task);
+  });
+
+  it('delivers each plugin scheduled slot from exactly one cron', () => {
+    const all = Object.values(scheduledTasks).flat();
+    for (
+      const task of [
+        enqueuePluginScheduledEveryMinuteTask,
+        enqueuePluginScheduledHourlyTask,
+        enqueuePluginScheduledEvery3HoursTask,
+        enqueuePluginScheduledDailyTask,
+      ]
+    ) {
+      expect(all.filter((candidate) => candidate === task)).toHaveLength(1);
+    }
   });
 });
