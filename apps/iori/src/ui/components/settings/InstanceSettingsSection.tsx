@@ -119,7 +119,7 @@ export const InstanceSettingsView = (
         </select>
       </div>
       <div>
-        <label for='settings-instance-bot-persona' class={labelClass}>bot の人格文</label>
+        <label for='settings-instance-bot-persona' class={labelClass}>{t('instanceSettings.botPersona')}</label>
         <textarea
           id='settings-instance-bot-persona'
           value={settings.botPersona}
@@ -129,10 +129,7 @@ export const InstanceSettingsView = (
           onInput={(e: Event) => onChange({ ...settings, botPersona: (e.target as HTMLTextAreaElement).value })}
           class={`${inputClass} resize-y`}
         />
-        <p class='text-xs text-charcoal-light dark:text-gray-400 mt-1'>
-          AI エージェントの bot の物の見方や文体を、bot
-          への指示として書きます。空のときは、既定の文面（です・ます体で、事実に基づいて簡潔に答える）を使います。
-        </p>
+        <p class='text-xs text-charcoal-light dark:text-gray-400 mt-1'>{t('instanceSettings.botPersonaHint')}</p>
       </div>
       {errorText !== undefined && (
         <p role='alert' class='text-sm text-terracotta dark:text-terracotta-light'>{errorText}</p>
