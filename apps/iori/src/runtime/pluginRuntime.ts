@@ -20,6 +20,7 @@ import {
   createD1PluginInstallationResolver,
   createD1PluginInstallationsResolver,
 } from '../adaptor/d1/pluginInstallation/pluginInstallationResolver.ts';
+import { createD1PluginInstallationStatesResolver } from '../adaptor/d1/pluginInstallation/pluginInstallationStatesResolver.ts';
 import { createD1UserResolver } from '../adaptor/d1/user/userResolver.ts';
 import { Instant } from '../domain/instant/instant.ts';
 import type { PluginRegistry } from '../plugin/pluginRegistry.ts';
@@ -75,8 +76,7 @@ export const createPluginRuntimePorts = (db: IoriD1Db, registry: PluginRegistry)
 };
 
 export const createPluginScheduledEnqueuePorts = (db: IoriD1Db) => ({
-  installationsResolver: createD1PluginInstallationsResolver(db),
-  healthsResolver: createD1PluginInstallationHealthsResolver(db),
+  statesResolver: createD1PluginInstallationStatesResolver(db),
   enabledActorsResolver: createD1PluginEnabledActorsResolver(db),
 });
 

@@ -11,7 +11,7 @@ import type {
 import type { IoriD1Db } from '../client.ts';
 import { pluginInstallationsTable } from '../schema.ts';
 
-const toHealth = (row: typeof pluginInstallationsTable.$inferSelect): PluginInstallationHealth => ({
+export const toHealth = (row: typeof pluginInstallationsTable.$inferSelect): PluginInstallationHealth => ({
   pluginId: PluginId.orThrow(row.pluginId),
   consecutiveFailures: row.consecutiveFailures,
   suspendedUntil: row.suspendedUntil === null ? undefined : Instant.orThrow(row.suspendedUntil.getTime()),

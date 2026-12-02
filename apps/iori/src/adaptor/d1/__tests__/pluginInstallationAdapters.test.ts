@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { Instant } from '../../../domain/instant/instant.ts';
 import { PluginId } from '../../../domain/pluginActorSetting/pluginActorSetting.ts';
-import { PluginInstallation } from '../../../domain/pluginInstallation/pluginInstallation.ts';
+import {
+  PLUGIN_FAILURE_SUSPEND_THRESHOLD,
+  PluginInstallation,
+} from '../../../domain/pluginInstallation/pluginInstallation.ts';
 import { createD1PluginInstallationChangedStore } from '../pluginInstallation/pluginInstallationChangedStore.ts';
 import {
   createD1PluginFailureCounter,
@@ -129,6 +132,11 @@ describe('プラグインの連続の失敗の数え方', () => {
     };
   };
   const one = PluginId.orThrow('one');
+  const failUntilThreshold = async (counter: ReturnType<typeof createD1PluginFailureCounter>) => {
+    for (let index = 0; index < PLUGIN_FAILURE_SUSPEND_THRESHOLD; index += 1) {
+      await counter.recordFailure(one, Instant.orThrow(1_000 + index));
+    }
+  };
 
   it('行が無いプラグインの最初の失敗は、有効な行を作って 1 と数える', async () => {
     const { fixture, counter, healthResolver } = setupCounter();
@@ -179,9 +187,9 @@ describe('プラグインの連続の失敗の数え方', () => {
     ]);
   });
 
-  it('停止は、停止の期限を書き、回数を 0 に戻して、有効状態と設定を保ち、イベントを残す', async () => {
+  it('停止は、停止の期限と更新日時を書き、回数を 0 に戻して、有効状態と設定を保ち、イベントを残す', async () => {
     const { fixture, counter, suspendedStore, healthsResolver } = setupCounter();
-    await counter.recordFailure(one, Instant.orThrow(1_000));
+    await failUntilThreshold(counter);
     fixture.sqlite.prepare('UPDATE plugin_installations SET settings = ?').run('{"region":"jp"}');
 
     await suspendedStore.store(
@@ -190,10 +198,16 @@ describe('プラグインの連続の失敗の数え方', () => {
 
     expect(
       fixture.sqlite.prepare(
-        'SELECT enabled, settings, consecutive_failures, suspended_until FROM plugin_installations',
+        'SELECT enabled, settings, updated_at, consecutive_failures, suspended_until FROM plugin_installations',
       ).all(),
     )
-      .toEqual([{ enabled: 1, settings: '{"region":"jp"}', consecutive_failures: 0, suspended_until: 3_610_000 }]);
+      .toEqual([{
+        enabled: 1,
+        settings: '{"region":"jp"}',
+        updated_at: 10_000,
+        consecutive_failures: 0,
+        suspended_until: 3_610_000,
+      }]);
     expect((await healthsResolver.resolve()).val).toEqual([
       { pluginId: 'one', consecutiveFailures: 0, suspendedUntil: 3_610_000 },
     ]);
@@ -209,9 +223,50 @@ describe('プラグインの連続の失敗の数え方', () => {
     ]);
   });
 
+  it('回数が閾値に達していない行は停止せず、イベントも残さない', async () => {
+    const { fixture, counter, suspendedStore } = setupCounter();
+    await counter.recordFailure(one, Instant.orThrow(1_000));
+
+    await suspendedStore.store(
+      PluginInstallation.suspend({ pluginId: one, lastError: 'boom' }, Instant.orThrow(10_000)),
+    );
+
+    expect(
+      fixture.sqlite.prepare('SELECT updated_at, consecutive_failures, suspended_until FROM plugin_installations')
+        .all(),
+    )
+      .toEqual([{ updated_at: 1_000, consecutive_failures: 1, suspended_until: null }]);
+    expect(fixture.sqlite.prepare('SELECT * FROM domain_events').all()).toEqual([]);
+  });
+
+  it('閾値をまたいだ 2 件の失敗がそれぞれ停止を記録しても、停止のイベントは 1 件で、先の停止の期限を保つ', async () => {
+    const { fixture, counter, suspendedStore } = setupCounter();
+    await failUntilThreshold(counter);
+    await counter.recordFailure(one, Instant.orThrow(5_000));
+
+    await suspendedStore.store(
+      PluginInstallation.suspend({ pluginId: one, lastError: 'first' }, Instant.orThrow(10_000)),
+    );
+    await suspendedStore.store(
+      PluginInstallation.suspend({ pluginId: one, lastError: 'second' }, Instant.orThrow(20_000)),
+    );
+
+    expect(
+      fixture.sqlite.prepare('SELECT eventPayload FROM domain_events WHERE eventName = ?').all(
+        'pluginInstallation.suspended',
+      ),
+    )
+      .toEqual([{ eventPayload: JSON.stringify({ suspendedUntil: 3_610_000, lastError: 'first' }) }]);
+    expect(
+      fixture.sqlite.prepare('SELECT updated_at, consecutive_failures, suspended_until FROM plugin_installations')
+        .all(),
+    )
+      .toEqual([{ updated_at: 10_000, consecutive_failures: 0, suspended_until: 3_610_000 }]);
+  });
+
   it('管理者が有効状態を変えても、連続の失敗の回数と停止の期限は消えない', async () => {
     const { fixture, store, counter, suspendedStore } = setupCounter();
-    await counter.recordFailure(one, Instant.orThrow(1_000));
+    await failUntilThreshold(counter);
     await suspendedStore.store(
       PluginInstallation.suspend({ pluginId: one, lastError: 'boom' }, Instant.orThrow(10_000)),
     );

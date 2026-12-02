@@ -15,9 +15,8 @@ import {
   PluginInstallation,
   type PluginInstallationHealth,
   type PluginInstallationHealthResolver,
-  type PluginInstallationHealthsResolver,
   type PluginInstallationResolver,
-  type PluginInstallationsResolver,
+  type PluginInstallationStatesResolver,
   type PluginInstallationSuspendedStore,
 } from '../domain/pluginInstallation/pluginInstallation.ts';
 import type { UserResolver } from '../domain/user/user.ts';
@@ -39,8 +38,7 @@ export const PLUGIN_SCHEDULED_STALE_AFTER_MS = {
 } as const satisfies Record<PluginScheduledSlot, number>;
 
 export type PluginScheduledEnqueuePorts = Readonly<{
-  installationsResolver: PluginInstallationsResolver;
-  healthsResolver: PluginInstallationHealthsResolver;
+  statesResolver: PluginInstallationStatesResolver;
   enabledActorsResolver: PluginEnabledActorsResolver;
 }>;
 
@@ -66,12 +64,9 @@ export const createEnqueuePluginScheduledTask = (
     const registered = PluginRegistry.scheduledTasksOf(registry, slot);
     if (registered.length === 0) return;
     const ports = createPorts(env);
-    const [installations, healths] = await Promise.all([
-      ports.installationsResolver.resolve(),
-      ports.healthsResolver.resolve(),
-    ]);
-    const installationById = new Map(installations.val.map((installation) => [installation.pluginId, installation]));
-    const healthById = new Map(healths.val.map((health) => [health.pluginId, health]));
+    const states = (await ports.statesResolver.resolve()).val;
+    const installationById = new Map(states.map(({ installation }) => [installation.pluginId, installation]));
+    const healthById = new Map(states.map(({ health }) => [health.pluginId, health]));
     const at = Instant.orThrow(now());
     const messages: PluginScheduledMessage[] = [];
     for (const { plugin, task } of registered) {

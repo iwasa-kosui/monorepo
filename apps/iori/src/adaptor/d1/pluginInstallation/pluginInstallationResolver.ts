@@ -11,7 +11,7 @@ import type {
 import type { IoriD1Db } from '../client.ts';
 import { pluginInstallationsTable } from '../schema.ts';
 
-const toInstallation = (row: typeof pluginInstallationsTable.$inferSelect): PluginInstallation => ({
+export const toInstallation = (row: typeof pluginInstallationsTable.$inferSelect): PluginInstallation => ({
   pluginId: PluginId.orThrow(row.pluginId),
   enabled: row.enabled,
   updatedAt: Instant.orThrow(row.updatedAt.getTime()),
