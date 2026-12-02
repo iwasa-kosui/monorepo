@@ -542,12 +542,12 @@ describe('createWorkerMastodonCoreRouter', () => {
     });
 
     it.each([
-      { registrationMode: 'open' as const, open: true },
-      { registrationMode: 'invite' as const, open: false },
-      { registrationMode: 'admin_created' as const, open: false },
+      { registrationMode: 'open' as const, open: true, invitesEnabled: false },
+      { registrationMode: 'invite' as const, open: false, invitesEnabled: true },
+      { registrationMode: 'admin_created' as const, open: false, invitesEnabled: false },
     ])(
-      '登録方式が $registrationMode のとき、v1 の registrations を $open、v2 の registrations.enabled を $open にする',
-      async ({ registrationMode, open }) => {
+      '登録方式が $registrationMode のとき、v1 の registrations を $open、invites_enabled を $invitesEnabled、v2 の registrations.enabled を $open にする',
+      async ({ registrationMode, open, invitesEnabled }) => {
         const h = setup({ registrationMode });
         h.addUser(crypto.randomUUID(), 'kosui');
 
@@ -556,7 +556,7 @@ describe('createWorkerMastodonCoreRouter', () => {
         expect(InstanceV1Schema.parse(await v1.json())).toMatchObject({
           registrations: open,
           approval_required: false,
-          invites_enabled: false,
+          invites_enabled: invitesEnabled,
         });
         expect(InstanceV2Schema.parse(await v2.json()).registrations).toEqual({
           enabled: open,

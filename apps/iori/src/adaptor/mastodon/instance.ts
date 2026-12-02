@@ -89,7 +89,7 @@ export const buildInstanceV1 = (props: BuildInstanceProps): InstanceV1 => ({
   languages: [...props.languages],
   registrations: props.registrationMode === 'open',
   approval_required: false,
-  invites_enabled: false,
+  invites_enabled: props.registrationMode === 'invite',
   configuration: {
     accounts: { max_featured_tags: 0 },
     statuses: { ...statuses },

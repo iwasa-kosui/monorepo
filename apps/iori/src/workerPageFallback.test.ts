@@ -81,6 +81,14 @@ describe('createWorkerPageFallback', () => {
     expect(await response?.text()).not.toContain('name="robots"');
   });
 
+  it('/sign-up の応答にだけ Referrer-Policy: no-referrer を付ける', async () => {
+    const signUp = await fallback(new Request('https://worker.test/sign-up?invite=token'));
+    const signIn = await fallback(new Request('https://worker.test/sign-in'));
+
+    expect(signUp?.headers.get('Referrer-Policy')).toBe('no-referrer');
+    expect(signIn?.headers.get('Referrer-Policy')).toBeNull();
+  });
+
   it('embeds prefetch-only speculation rules that never target /auth or prerender', async () => {
     const response = await fallback(new Request('https://worker.test/about'));
     const html = (await response?.text()) ?? '';
@@ -93,7 +101,7 @@ describe('createWorkerPageFallback', () => {
     expect(match?.[1]).not.toContain('/auth');
   });
 
-  it('title、description、html の lang、ホーム画面のアプリ名、殻のサイト名に、設定を使う', async () => {
+  it('title、description、html の lang、ホーム画面のアプリ名、殻のサイト名とタイムゾーンに、設定を使う', async () => {
     const html = await (await fallback(new Request('https://worker.test/about')))?.text() ?? '';
 
     expect(html).toContain('<html lang="ja">');
@@ -101,6 +109,7 @@ describe('createWorkerPageFallback', () => {
     expect(html).toContain('<meta name="description" content="A site for tests">');
     expect(html).toContain('<meta name="apple-mobile-web-app-title" content="My Site">');
     expect(html).toContain('data-site-name="My Site"');
+    expect(html).toContain('data-time-zone="UTC"');
   });
 
   it('ホームの title はサイト名だけにする', async () => {

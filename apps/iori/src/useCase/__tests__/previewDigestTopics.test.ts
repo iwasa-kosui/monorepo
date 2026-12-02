@@ -17,6 +17,7 @@ import {
   MAX_PREVIEW_DIGEST_ITEMS,
   PreviewDigestTopicsUseCase,
 } from '../previewDigestTopics.ts';
+import { getInstanceSettingsWithTimeZone } from './helper/instanceSettingsStub.ts';
 
 const NOW = Instant.orThrow(Date.UTC(2026, 10, 8, 20, 0));
 const USER_ID = UserId.orThrow('00000000-0000-4000-8000-000000000001');
@@ -71,6 +72,8 @@ const setup = (
     topicAssignmentPolicy?: TopicAssignmentPolicy;
     topicRelevanceJudge?: TopicRelevanceJudge;
     sleep?: (ms: number) => Promise<void>;
+    timeZone?: string;
+    now?: Instant;
   } = {},
 ) => {
   const resolveTopics = vi.fn(() => RA.ok(topics));
@@ -80,18 +83,19 @@ const setup = (
     digestTopicsResolverByUserId: { resolve: resolveTopics },
     recommendableArticlesResolverByFetchedSince: { resolve: resolveArticles },
     digestTopicItemsResolverByUserIdAndDigestDateFrom: { resolve: resolveItems },
+    getInstanceSettingsUseCase: getInstanceSettingsWithTimeZone(options.timeZone ?? 'Asia/Tokyo'),
     maxCandidates: options.maxCandidates,
     maxDigestItems: options.maxDigestItems,
     topicAssignmentPolicy: options.topicAssignmentPolicy,
     topicRelevanceJudge: options.topicRelevanceJudge,
     sleep: options.sleep,
-    now: () => NOW,
+    now: () => options.now ?? NOW,
   });
   return { useCase, resolveTopics, resolveArticles, resolveItems };
 };
 
 describe('PreviewDigestTopicsUseCase', () => {
-  it('候補記事は candidateHours 時間前から、ダイジェスト項目は JST の digestDays 日分だけ読む', async () => {
+  it('候補記事は candidateHours 時間前から、ダイジェスト項目は設定のタイムゾーンの digestDays 日分だけ読む', async () => {
     const { useCase, resolveTopics, resolveArticles, resolveItems } = setup();
 
     await useCase.run({ userId: USER_ID, candidateHours: 72, digestDays: 14, limit: 30 });
@@ -108,7 +112,7 @@ describe('PreviewDigestTopicsUseCase', () => {
     });
   });
 
-  it('digestDays が 1 なら、JST の今日だけを読む', async () => {
+  it('digestDays が 1 なら、設定のタイムゾーンの今日だけを読む', async () => {
     const { useCase, resolveItems } = setup();
 
     await useCase.run({ userId: USER_ID, candidateHours: 1, digestDays: 1, limit: 1 });
@@ -116,6 +120,48 @@ describe('PreviewDigestTopicsUseCase', () => {
     expect(resolveItems).toHaveBeenCalledWith({
       userId: USER_ID,
       digestDateFrom: '2026-11-09',
+      limit: MAX_PREVIEW_DIGEST_ITEMS + 1,
+    });
+  });
+
+  it('設定のタイムゾーンが UTC なら、UTC の日付から読む', async () => {
+    const { useCase, resolveItems } = setup([], { timeZone: 'UTC' });
+
+    await useCase.run({ userId: USER_ID, candidateHours: 1, digestDays: 1, limit: 1 });
+
+    expect(resolveItems).toHaveBeenCalledWith({
+      userId: USER_ID,
+      digestDateFrom: '2026-11-08',
+      limit: MAX_PREVIEW_DIGEST_ITEMS + 1,
+    });
+  });
+
+  it('America/New_York の夏時間が始まった翌日の 0 時台でも、digestDays 日分の暦日だけ遡る', async () => {
+    const { useCase, resolveItems } = setup([], {
+      timeZone: 'America/New_York',
+      now: Instant.orThrow(Date.UTC(2026, 2, 9, 4, 30)),
+    });
+
+    await useCase.run({ userId: USER_ID, candidateHours: 1, digestDays: 2, limit: 1 });
+
+    expect(resolveItems).toHaveBeenCalledWith({
+      userId: USER_ID,
+      digestDateFrom: '2026-03-08',
+      limit: MAX_PREVIEW_DIGEST_ITEMS + 1,
+    });
+  });
+
+  it('Asia/Tokyo では、月をまたぐ日数でも暦日で遡る', async () => {
+    const { useCase, resolveItems } = setup([], {
+      timeZone: 'Asia/Tokyo',
+      now: Instant.orThrow(Date.UTC(2026, 2, 8, 15, 30)),
+    });
+
+    await useCase.run({ userId: USER_ID, candidateHours: 1, digestDays: 14, limit: 1 });
+
+    expect(resolveItems).toHaveBeenCalledWith({
+      userId: USER_ID,
+      digestDateFrom: '2026-02-24',
       limit: MAX_PREVIEW_DIGEST_ITEMS + 1,
     });
   });

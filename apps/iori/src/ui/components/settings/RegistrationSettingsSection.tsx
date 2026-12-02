@@ -2,18 +2,30 @@ import { useEffect, useState } from 'hono/jsx';
 
 import {
   createAccountByAdmin,
+  fetchInvites,
   fetchRegistrationMode,
+  issueInvite,
+  type RegistrationInvite,
   type RegistrationMode,
+  revokeInvite,
   saveRegistrationMode,
 } from '../../api/mastodonClient.ts';
 import { type AccountCreationFailure, classifyAccountCreationFailure } from './accountCreationFailure.ts';
+import {
+  canRevokeInvite,
+  classifyInviteFailure,
+  formatInviteDate,
+  type InviteFailure,
+  inviteStatusLabel,
+  shouldNoteInviteUnavailable,
+} from './registrationInvites.ts';
 import { SettingsSection } from './SettingsSection.tsx';
 
 const registrationModes: readonly Readonly<{ value: RegistrationMode; label: string; description: string }>[] = [
   {
     value: 'invite',
     label: '招待制（既定）',
-    description: '管理者が発行した招待リンクを持つ人だけが登録できます。招待リンクの発行は今後追加します。',
+    description: '管理者が発行した招待リンクを持つ人だけが登録できます。招待リンクは下の「招待リンク」で発行します。',
   },
   {
     value: 'admin_created',
@@ -33,6 +45,13 @@ const accountCreationFailureMessages: Readonly<Record<AccountCreationFailure, st
   failed: '作成できませんでした',
 };
 
+const inviteFailureMessages: Readonly<Record<InviteFailure, string>> = {
+  used: '使用済みの招待リンクは取り消せません',
+  notFound: '招待リンクが見つかりません',
+  forbidden: '管理者だけが操作できます',
+  failed: '操作できませんでした',
+};
+
 const inputClass =
   'w-full px-4 py-2 rounded-clay bg-warm-gray dark:bg-gray-700 text-charcoal dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-terracotta/30 border border-warm-gray-dark dark:border-gray-600 shadow-clay-inset';
 const buttonClass =
@@ -49,6 +68,8 @@ type ModeProps = Readonly<{
   onChange: (mode: RegistrationMode) => void;
   onSave: () => void;
 }>;
+
+type ModeSectionProps = Readonly<{ onModeSettled: (mode: RegistrationMode) => void }>;
 
 export const RegistrationModeSettingsView = (
   { mode, loadFailed, isSaving, savedMessage, errorText, onChange, onSave }: ModeProps,
@@ -91,7 +112,7 @@ export const RegistrationModeSettingsView = (
   </SettingsSection>
 );
 
-export const RegistrationModeSettingsSection = () => {
+export const RegistrationModeSettingsSection = ({ onModeSettled }: ModeSectionProps) => {
   const [mode, setMode] = useState<RegistrationMode>('invite');
   const [loadFailed, setLoadFailed] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -99,7 +120,10 @@ export const RegistrationModeSettingsSection = () => {
   const [errorText, setErrorText] = useState<string | undefined>(undefined);
 
   useEffect(() => {
-    fetchRegistrationMode().then(setMode, () => setLoadFailed(true));
+    fetchRegistrationMode().then((loaded) => {
+      setMode(loaded);
+      onModeSettled(loaded);
+    }, () => setLoadFailed(true));
   }, []);
 
   const handleChange = (next: RegistrationMode) => {
@@ -114,7 +138,9 @@ export const RegistrationModeSettingsSection = () => {
     setSavedMessage(undefined);
     setErrorText(undefined);
     try {
-      setMode(await saveRegistrationMode(mode));
+      const saved = await saveRegistrationMode(mode);
+      setMode(saved);
+      onModeSettled(saved);
       setSavedMessage('保存しました');
     } catch {
       setErrorText('保存できませんでした');
@@ -232,9 +258,192 @@ export const CreateAccountSettingsSection = () => {
   );
 };
 
-export const RegistrationSettingsSection = () => (
-  <>
-    <RegistrationModeSettingsSection />
-    <CreateAccountSettingsSection />
-  </>
+type InvitesProps = Readonly<{
+  registrationMode: RegistrationMode | undefined;
+  invites: readonly RegistrationInvite[];
+  loadFailed: boolean;
+  isIssuing: boolean;
+  issuedUrl: string | undefined;
+  copyMessage: string | undefined;
+  errorText: string | undefined;
+  revokingId: string | undefined;
+  onIssue: () => void;
+  onCopy: () => void;
+  onRevoke: (id: string) => void;
+}>;
+
+export const InvitesSettingsView = (
+  {
+    registrationMode,
+    invites,
+    loadFailed,
+    isIssuing,
+    issuedUrl,
+    copyMessage,
+    errorText,
+    revokingId,
+    onIssue,
+    onCopy,
+    onRevoke,
+  }: InvitesProps,
+) => (
+  <SettingsSection id='invites' title='招待リンク'>
+    <div class='bg-cream dark:bg-gray-800 rounded-clay shadow-clay dark:shadow-clay-dark p-5 space-y-3'>
+      {shouldNoteInviteUnavailable(registrationMode) && (
+        <p class='text-sm text-charcoal-light dark:text-gray-400'>
+          招待リンクは、登録方式が招待制のときだけ使えます。
+        </p>
+      )}
+      {loadFailed && (
+        <p role='alert' class='text-sm text-terracotta dark:text-terracotta-light'>
+          招待リンクの一覧を読み込めませんでした
+        </p>
+      )}
+      <div class='flex justify-end'>
+        <button type='button' disabled={isIssuing} onClick={onIssue} class={buttonClass}>
+          {isIssuing ? '発行中...' : '招待リンクを発行'}
+        </button>
+      </div>
+      {issuedUrl !== undefined && (
+        <div class='space-y-2'>
+          <div class='flex gap-2'>
+            <input type='text' readOnly value={issuedUrl} aria-label='招待リンク' class={inputClass} />
+            <button type='button' onClick={onCopy} class={`${buttonClass} shrink-0 whitespace-nowrap`}>コピー</button>
+          </div>
+          <p class='text-xs text-charcoal-light dark:text-gray-400'>
+            このリンクは今だけ表示されます。7日間有効で、1回だけ使えます。
+          </p>
+          {copyMessage !== undefined && (
+            <p role='status' class='text-sage-dark dark:text-sage text-sm'>{copyMessage}</p>
+          )}
+        </div>
+      )}
+      {errorText !== undefined && (
+        <p role='alert' class='text-sm text-terracotta dark:text-terracotta-light'>{errorText}</p>
+      )}
+      {invites.length > 0 && (
+        <ul class='space-y-2'>
+          {invites.map((invite) => (
+            <li
+              key={invite.id}
+              class='flex items-center justify-between gap-3 bg-warm-gray dark:bg-gray-700 rounded-clay p-3'
+            >
+              <span class='space-y-0.5'>
+                <span class='block text-sm text-charcoal dark:text-white'>
+                  {inviteStatusLabel(invite.status, invite.usedByUsername)}
+                </span>
+                <span class='block text-xs text-charcoal-light dark:text-gray-400'>
+                  発行 {formatInviteDate(invite.createdAt)}
+                </span>
+                <span class='block text-xs text-charcoal-light dark:text-gray-400'>
+                  期限 {formatInviteDate(invite.expiresAt)}
+                </span>
+              </span>
+              {canRevokeInvite(invite.status) && (
+                <button
+                  type='button'
+                  disabled={revokingId === invite.id}
+                  onClick={() => onRevoke(invite.id)}
+                  class={buttonClass}
+                >
+                  取り消す
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  </SettingsSection>
 );
+
+type InvitesSectionProps = Readonly<{ registrationMode: RegistrationMode | undefined }>;
+
+export const InvitesSettingsSection = ({ registrationMode }: InvitesSectionProps) => {
+  const [invites, setInvites] = useState<readonly RegistrationInvite[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [isIssuing, setIsIssuing] = useState(false);
+  const [issuedUrl, setIssuedUrl] = useState<string | undefined>(undefined);
+  const [copyMessage, setCopyMessage] = useState<string | undefined>(undefined);
+  const [errorText, setErrorText] = useState<string | undefined>(undefined);
+  const [revokingId, setRevokingId] = useState<string | undefined>(undefined);
+
+  const reload = async () => {
+    try {
+      setInvites(await fetchInvites());
+      setLoadFailed(false);
+    } catch {
+      setLoadFailed(true);
+    }
+  };
+
+  useEffect(() => {
+    void reload();
+  }, []);
+
+  const handleIssue = async () => {
+    if (isIssuing) return;
+    setIsIssuing(true);
+    setCopyMessage(undefined);
+    setErrorText(undefined);
+    try {
+      setIssuedUrl((await issueInvite()).url);
+      await reload();
+    } catch (error) {
+      setErrorText(inviteFailureMessages[classifyInviteFailure(error)]);
+    } finally {
+      setIsIssuing(false);
+    }
+  };
+
+  const handleCopy = async () => {
+    if (issuedUrl === undefined) return;
+    try {
+      await navigator.clipboard.writeText(issuedUrl);
+      setCopyMessage('コピーしました');
+    } catch {
+      setCopyMessage('コピーできませんでした');
+    }
+  };
+
+  const handleRevoke = async (id: string) => {
+    if (revokingId !== undefined) return;
+    setRevokingId(id);
+    setErrorText(undefined);
+    try {
+      await revokeInvite(id);
+    } catch (error) {
+      setErrorText(inviteFailureMessages[classifyInviteFailure(error)]);
+    } finally {
+      setRevokingId(undefined);
+    }
+    await reload();
+  };
+
+  return (
+    <InvitesSettingsView
+      registrationMode={registrationMode}
+      invites={invites}
+      loadFailed={loadFailed}
+      isIssuing={isIssuing}
+      issuedUrl={issuedUrl}
+      copyMessage={copyMessage}
+      errorText={errorText}
+      revokingId={revokingId}
+      onIssue={handleIssue}
+      onCopy={handleCopy}
+      onRevoke={handleRevoke}
+    />
+  );
+};
+
+export const RegistrationSettingsSection = () => {
+  const [registrationMode, setRegistrationMode] = useState<RegistrationMode | undefined>(undefined);
+  return (
+    <>
+      <RegistrationModeSettingsSection onModeSettled={setRegistrationMode} />
+      <InvitesSettingsSection registrationMode={registrationMode} />
+      <CreateAccountSettingsSection />
+    </>
+  );
+};

@@ -6,7 +6,7 @@ import type { Instant } from '../instant/instant.ts';
 import type { HashedPassword } from '../password/password.ts';
 import { UserPassword, type UserPasswordSet } from '../password/userPassword.ts';
 import { createUser, type UserCreated } from './createUser.ts';
-import type { RegistrationClosedError } from './user.ts';
+import type { RegistrationClosedError, UsernameAlreadyTakenError } from './user.ts';
 import type { Username } from './username.ts';
 import type { UserRole } from './userRole.ts';
 
@@ -34,5 +34,5 @@ export const registerLocalAccount = (now: Instant) => (payload: Payload): LocalA
 };
 
 export type LocalAccountRegisteredStore = Readonly<{
-  store: (registered: LocalAccountRegistered) => RA<void, RegistrationClosedError>;
+  store: (registered: LocalAccountRegistered) => RA<void, RegistrationClosedError | UsernameAlreadyTakenError>;
 }>;

@@ -1,7 +1,11 @@
 import { RA } from '@iwasa-kosui/result';
 import { eq } from 'drizzle-orm';
 
-import { InstanceSettings, type InstanceSettingsResolver } from '../../../domain/instanceSettings/instanceSettings.ts';
+import {
+  InstanceSettings,
+  type InstanceSettingsResolver,
+  InstanceTimeZone,
+} from '../../../domain/instanceSettings/instanceSettings.ts';
 import type { IoriD1Db } from '../client.ts';
 import { instanceSettingsTable } from '../schema.ts';
 
@@ -15,7 +19,7 @@ export const createD1InstanceSettingsResolver = (db: IoriD1Db): InstanceSettings
         siteName: row.siteName,
         siteDescription: row.siteDescription,
         aboutText: row.aboutText,
-        timeZone: row.timeZone,
+        timeZone: InstanceTimeZone.resolveDefault(row.timeZone),
         locale: row.locale,
       }),
     );

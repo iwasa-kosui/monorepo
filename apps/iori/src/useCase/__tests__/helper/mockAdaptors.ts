@@ -105,6 +105,11 @@ import type {
 } from '../../../domain/post/post.ts';
 import type { PostId } from '../../../domain/post/postId.ts';
 import type { PushSubscriptionsResolverByUserId } from '../../../domain/pushSubscription/pushSubscription.ts';
+import type {
+  InvitedLocalAccountRegisteredStore,
+  RegistrationInvite,
+  RegistrationInviteResolverByTokenHash,
+} from '../../../domain/registration/registrationInvite.ts';
 import { RegistrationMode } from '../../../domain/registration/registrationMode.ts';
 import type { RegistrationModeResolver } from '../../../domain/registration/registrationPolicy.ts';
 import type { AcceptedRelaysResolver, Relay } from '../../../domain/relay/relay.ts';
@@ -177,6 +182,16 @@ export const createMockRegistrationModeResolver = (
   mode: RegistrationMode = RegistrationMode.default,
 ): RegistrationModeResolver => ({
   resolve: vi.fn(() => RAImpl.ok(mode)),
+});
+
+export const createMockRegistrationInviteResolverByTokenHash = (
+  invite?: RegistrationInvite,
+): RegistrationInviteResolverByTokenHash => ({
+  resolve: vi.fn(() => RAImpl.ok(invite)),
+});
+
+export const createMockInvitedLocalAccountRegisteredStore = () => ({
+  store: vi.fn<InvitedLocalAccountRegisteredStore['store']>(() => RAImpl.ok(undefined)),
 });
 
 export const createMockLocalAccountRegisteredStore = () => ({

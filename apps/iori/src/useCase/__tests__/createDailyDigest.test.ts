@@ -14,6 +14,7 @@ import { createD1DigestTopicEmbeddedStore } from '../../adaptor/d1/digestTopic/d
 import { createD1DigestTopicsResolverByUserId } from '../../adaptor/d1/digestTopic/digestTopicsResolverByUserId.ts';
 import { createD1HatenaTrendsResolverByFetchedSince } from '../../adaptor/d1/feedEntry/hatenaTrendsResolverByFetchedSince.ts';
 import { createD1RadarFeedEntriesResolverByFetchedSince } from '../../adaptor/d1/feedEntry/radarFeedEntriesResolverByFetchedSince.ts';
+import { createD1InstanceSettingsResolver } from '../../adaptor/d1/instanceSettings/instanceSettingsResolver.ts';
 import { createD1TimelineLinkTrendsResolverByUserId } from '../../adaptor/d1/linkPreview/timelineLinkTrendsResolverByUserId.ts';
 import { createD1InterestVectorsResolverByUserId } from '../../adaptor/d1/recommendation/interestVectorsResolverByUserId.ts';
 import { createD1RecommendableArticlesResolverByFetchedSince } from '../../adaptor/d1/recommendation/recommendableArticlesResolverByFetchedSince.ts';
@@ -41,6 +42,8 @@ import {
   stripThinkBlocks,
 } from '../createDailyDigest.ts';
 import { EmbedPendingDigestTopicsUseCase } from '../embedPendingDigestTopics.ts';
+import { GetInstanceSettingsUseCase } from '../getInstanceSettings.ts';
+import { getInstanceSettingsWithTimeZone } from './helper/instanceSettingsStub.ts';
 
 const NOW = Instant.orThrow(Date.UTC(2026, 10, 4, 21, 30));
 const HOUR = 60 * 60 * 1000;
@@ -93,6 +96,7 @@ const setup = (
     topicAssignmentPolicy?: TopicAssignmentPolicy;
     failSummary?: boolean;
     failReplyAt?: ReadonlyArray<number>;
+    getInstanceSettingsUseCase?: (db: IoriD1Db) => GetInstanceSettingsUseCase;
   } = {},
 ) => {
   const fixture = createSqliteD1Fixture();
@@ -152,6 +156,8 @@ const setup = (
         return digestCreatedStore.store(...events);
       },
     },
+    getInstanceSettingsUseCase: options.getInstanceSettingsUseCase?.(db)
+      ?? getInstanceSettingsWithTimeZone('Asia/Tokyo'),
     topicAssignmentPolicy: options.topicAssignmentPolicy,
     now: currentNow,
     sleep: options.sleep ?? (() => new Promise(() => undefined)),
@@ -652,6 +658,27 @@ describe('CreateDailyDigestUseCase: トピックへの振り分け', () => {
       { topicKey: 'summary', digestDate: '2026-11-05', trigger: 'scheduled' },
     ]);
     expect(t.itemsOf('summary')).toEqual([]);
+  });
+});
+
+describe('CreateDailyDigestUseCase: 保存された time_zone が実行環境で使えないとき', () => {
+  it('UTC の日付で digest を作る', async () => {
+    const t = setup({
+      getInstanceSettingsUseCase: (db) =>
+        GetInstanceSettingsUseCase.create({
+          instanceSettingsResolver: createD1InstanceSettingsResolver(db),
+          origin: 'https://iori.example',
+          defaultTimeZone: undefined,
+        }),
+    });
+    t.fixture.sqlite.prepare(
+      'INSERT INTO instance_settings(id, site_name, site_description, about_text, time_zone, locale, updated_at) VALUES (1, ?, ?, ?, ?, ?, ?)',
+    ).run('Site', '', '', 'Not/AZone', 'ja', 0);
+    t.addEntries(t.sources.rss, 'Gen', 3);
+
+    await t.run();
+
+    expect(t.all('SELECT DISTINCT digestDate FROM digests')).toEqual([{ digestDate: '2026-11-04' }]);
   });
 });
 

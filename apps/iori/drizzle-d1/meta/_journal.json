@@ -484,6 +484,13 @@
       "when": 1796113436001,
       "tag": "0068_instance_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "6",
+      "when": 1796114160196,
+      "tag": "0069_registration_invites",
+      "breakpoints": true
     }
   ]
 }

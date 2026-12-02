@@ -25,6 +25,18 @@ export type WorkerAuthFormRouterDeps = Readonly<{
 const signInErrorUrl = (error: 'invalid_credentials' | 'invalid_input', next: string): string =>
   `/sign-in?error=${error}${next === '/' ? '' : `&next=${encodeURIComponent(next)}`}`;
 
+const signUpErrorUrl = (
+  error: 'invalid_input' | 'registration_closed' | 'username_taken' | 'invite_invalid' | 'failed',
+  invite: string | undefined,
+): string => `/sign-up?error=${error}${invite ? `&invite=${encodeURIComponent(invite)}` : ''}`;
+
+const INVITE_MAX_LENGTH = 128;
+
+const rawInvite = (data: unknown): string | undefined => {
+  const value: unknown = typeof data === 'object' && data !== null ? Reflect.get(data, 'invite') : undefined;
+  return typeof value === 'string' && value.length <= INVITE_MAX_LENGTH ? value : undefined;
+};
+
 const rawNext = (data: unknown): string | null => {
   const value: unknown = typeof data === 'object' && data !== null ? Reflect.get(data, 'next') : undefined;
   return typeof value === 'string' ? value : null;
@@ -79,22 +91,33 @@ export const createWorkerAuthFormRouter = ({
       },
       sValidator(
         'form',
-        z.object({ username: Username.zodType, password: Password.zodType }),
+        z.object({
+          username: Username.zodType,
+          password: Password.zodType,
+          invite: z.string().max(INVITE_MAX_LENGTH).optional(),
+        }),
         (result, c) => {
           if (result.success) return undefined;
-          return c.redirect('/sign-up?error=invalid_input', 303);
+          return c.redirect(signUpErrorUrl('invalid_input', rawInvite(result.data)), 303);
         },
       ),
       async (c) => {
-        const { username, password } = c.req.valid('form');
-        const result = await signUpUseCase.run({ username, password, ctx: createContext(c.req.raw) });
+        const { username, password, invite } = c.req.valid('form');
+        const result = await signUpUseCase.run({
+          username,
+          password,
+          inviteToken: invite === '' ? undefined : invite,
+          ctx: createContext(c.req.raw),
+        });
         if (result.ok) return c.redirect('/sign-in?registered=1', 303);
         const code = result.err.type === 'RegistrationClosedError'
           ? 'registration_closed'
           : result.err.type === 'UsernameAlreadyTakenError'
           ? 'username_taken'
+          : result.err.type === 'InvalidInviteError'
+          ? 'invite_invalid'
           : 'failed';
-        return c.redirect(`/sign-up?error=${code}`, 303);
+        return c.redirect(signUpErrorUrl(code, invite), 303);
       },
     )
     .post(

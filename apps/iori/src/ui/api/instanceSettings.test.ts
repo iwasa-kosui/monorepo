@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { readSiteName, saveInstanceSettings } from './instanceSettings.ts';
+import { readSiteName, readTimeZone, saveInstanceSettings } from './instanceSettings.ts';
 
 const documentWith = (siteName: string | undefined) =>
   ({ getElementById: () => ({ dataset: { siteName } }) }) as unknown as Document;
@@ -13,6 +13,22 @@ describe('readSiteName', () => {
   it.each([undefined, ''])('サイト名が %j のとき、ホスト名を返す', (siteName) => {
     expect(readSiteName(documentWith(siteName), 'iori.example.com')).toBe('iori.example.com');
   });
+});
+
+describe('readTimeZone', () => {
+  const documentWithTimeZone = (timeZone: string | undefined) =>
+    ({ getElementById: () => ({ dataset: { timeZone } }) }) as unknown as Document;
+
+  it('サーバーが殻に埋めたタイムゾーンを返す', () => {
+    expect(readTimeZone(documentWithTimeZone('Asia/Tokyo'))).toBe('Asia/Tokyo');
+  });
+
+  it.each([undefined, '', 'Not/AZone'])(
+    'タイムゾーンが %j のとき、ブラウザに任せるため undefined を返す',
+    (timeZone) => {
+      expect(readTimeZone(documentWithTimeZone(timeZone))).toBeUndefined();
+    },
+  );
 });
 
 describe('saveInstanceSettings', () => {
