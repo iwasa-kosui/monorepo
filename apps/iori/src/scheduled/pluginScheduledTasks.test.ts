@@ -200,6 +200,43 @@ describe('プラグインの scheduled を配送するタスク', () => {
       expect(names(batches)).toEqual(['at-3']);
     });
 
+    it('現地の時が 23 時から 0 時にまたぐ配送で、hour が 0 の daily を送る', async () => {
+      const s = setup();
+      const registry = PluginRegistry.build([
+        pluginOf('alpha', [dailyTask('at-23', 23), dailyTask('at-0', 0), dailyTask('at-1', 1)]),
+      ]);
+
+      const batches = await run(registry, s, 'daily', {
+        defaultTimeZone: 'UTC',
+        scheduledTime: Date.UTC(2026, 11, 3, 0, 0, 0),
+      });
+
+      expect(names(batches)).toEqual(['at-0']);
+    });
+
+    it.each([
+      ['通常の日', 'UTC', Date.UTC(2026, 11, 2, 0, 0, 0), 24],
+      ['時が飛ぶ日', 'America/New_York', Date.UTC(2026, 2, 8, 5, 0, 0), 23],
+      ['時が重なる日', 'America/New_York', Date.UTC(2026, 10, 1, 4, 0, 0), 25],
+    ])(
+      '%s（%s）の現地の 1 日に当たる毎時の配送を流すと、hour が 1 の daily と 2 の daily を、それぞれ 1 回だけ送る',
+      async (_label, timeZone, startOfLocalDay, hoursInLocalDay) => {
+        const s = setup();
+        const registry = PluginRegistry.build([pluginOf('alpha', [dailyTask('at-1', 1), dailyTask('at-2', 2)])]);
+        const sent: string[] = [];
+
+        for (let index = 0; index < hoursInLocalDay; index++) {
+          const batches = await run(registry, s, 'daily', {
+            defaultTimeZone: timeZone,
+            scheduledTime: startOfLocalDay + index * HOUR,
+          });
+          sent.push(...names(batches));
+        }
+
+        expect(sent.sort()).toEqual(['at-1', 'at-2']);
+      },
+    );
+
     it('perActor の daily は、判定した時に有効にしたアクターごとに送る', async () => {
       const s = setup();
       const alice = s.seed.addLocalActor('alice');

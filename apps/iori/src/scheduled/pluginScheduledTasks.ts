@@ -57,14 +57,24 @@ export type PluginScheduledProcessPorts = Readonly<{
   suspendedStore: PluginInstallationSuspendedStore;
 }>;
 
+const HOUR_MS = 60 * 60 * 1000;
+
+const localHourOf = (epochMs: number, timeZone: InstanceTimeZone): number =>
+  Number(Instant.toLocalDateTime(Instant.orThrow(epochMs), timeZone).slice(11, 13));
+
 const onlyAtLocalHour = async (
   scheduled: readonly RegisteredScheduledTask[],
   ports: PluginScheduledEnqueuePorts,
   scheduledTime: number,
 ): Promise<readonly RegisteredScheduledTask[]> => {
   const timeZone = (await ports.instanceTimeZoneResolver.resolve()).val;
-  const hour = Number(Instant.toLocalDateTime(Instant.orThrow(scheduledTime), timeZone).slice(11, 13));
-  return scheduled.filter(({ task }) => task.slot === 'daily' && task.hour === hour);
+  const hour = localHourOf(scheduledTime, timeZone);
+  const previousHour = localHourOf(scheduledTime - HOUR_MS, timeZone);
+  const currentHour = hour < previousHour ? hour + 24 : hour;
+  return scheduled.filter(({ task }) =>
+    task.slot === 'daily'
+    && [task.hour, task.hour + 24].some((target) => previousHour < target && target <= currentHour)
+  );
 };
 
 export const createEnqueuePluginScheduledTask = (
