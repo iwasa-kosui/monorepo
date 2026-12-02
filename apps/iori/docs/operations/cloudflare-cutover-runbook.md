@@ -6,14 +6,14 @@
 
 ## 移行後の構成
 
-| 対象                          | 移行先                                   |
-| ----------------------------- | ---------------------------------------- |
-| HTTP、ActivityPub、Web Push   | Hono/Fedify を実行する Cloudflare Worker |
-| アプリケーションデータ        | D1 と SQLite/Drizzle schema              |
-| 投稿画像と OGP PNG            | R2                                       |
-| クライアント静的ファイル      | Workers Assets                           |
-| Fedify の再構築できる一時状態 | Workers KV                               |
-| 非同期配送と失敗配送          | Queues と dead-letter queue              |
+| 対象                          | 移行先                                                                                                       |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| HTTP、ActivityPub、Web Push   | Hono/Fedify を実行する Cloudflare Worker                                                                     |
+| アプリケーションデータ        | D1 と SQLite/Drizzle schema                                                                                  |
+| 投稿画像と OGP PNG            | R2                                                                                                           |
+| クライアント静的ファイル      | Workers Assets                                                                                               |
+| Fedify の再構築できる一時状態 | Workers KV                                                                                                   |
+| 非同期配送と失敗配送          | Queues と dead-letter queue。Fedify 用の Queue は、Bluesky 同期のメッセージ `iori-bluesky-sync` も運びます。 |
 
 公開リポジトリ、workflow summary、Issue、PR、terminal log に残す証跡は、論理リソース名、件数、timestamp、pass/fail に限定します。account ID、database ID、namespace ID、Workers URL、secret、Terraform state、rendered Wrangler config、export/SQL/manifest の内容、HTTP response body は公開しません。
 
