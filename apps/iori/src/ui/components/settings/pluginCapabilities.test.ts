@@ -16,4 +16,10 @@ describe('describePluginCapabilities', () => {
       'このプラグインが使う機能: 外部への HTTP リクエスト、iori のデータベースの読み書き',
     );
   });
+
+  it('core.read を、投稿とタイムラインの読み取りとして表示する', () => {
+    expect(describePluginCapabilities(['core.read'])).toBe(
+      'このプラグインが使う機能: iori の投稿とタイムラインの読み取り',
+    );
+  });
 });

@@ -348,6 +348,7 @@ describe('移行ファイルの宣言', () => {
 describe('capabilities の宣言', () => {
   it('fetch を宣言した宣言と、capabilities を宣言しない宣言を受け付ける', () => {
     expect(() => definePlugin({ ...valid, capabilities: ['fetch'] })).not.toThrow();
+    expect(() => definePlugin({ ...valid, capabilities: ['core.read'] })).not.toThrow();
     expect(() => definePlugin({ ...valid, capabilities: [] })).not.toThrow();
     expect(() => definePlugin(valid)).not.toThrow();
   });
