@@ -288,7 +288,7 @@ export type PluginEventHandler<
 > = Readonly<{
   name: string;
   events: readonly PluginEventName[];
-  handle: (event: PluginEvent, ctx: PluginEventContext<TSettings, TSecretName, TSchema>) => Promise<void>;
+  handle: (event: PluginEvent, ctx: PluginEventContext<TSettings, TSecretName, TSchema>) => void | Promise<void>;
 }>;
 
 export type PluginActivityPubExtensions<

@@ -33,6 +33,9 @@ export type PluginEventCursorStore = Readonly<{
   markSent: (
     input: Readonly<{ key: PluginEventCursorKey; generation: number; sent: PluginEventPosition; at: number }>,
   ) => Promise<number | undefined>;
+  skipTo: (
+    input: Readonly<{ key: PluginEventCursorKey; generation: number; position: PluginEventPosition; at: number }>,
+  ) => Promise<boolean>;
   rewind: (input: Readonly<{ key: PluginEventCursorKey; generation: number; at: number }>) => Promise<boolean>;
   advance: (
     input: Readonly<{ key: PluginEventCursorKey; generation: number; confirmed: PluginEventPosition; at: number }>,

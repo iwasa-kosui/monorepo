@@ -100,6 +100,44 @@ describe('プラグインの events を配送するタスク', () => {
     expect(messages).toMatchObject([{ eventIds: ['e1'] }]);
   });
 
+  it('読み取りが0件のとき、送信済みの位置と確定位置を、読み終えた境界まで進め、世代番号は増やさない', async () => {
+    const s = setup();
+    s.seed.putCursor('alpha', 'on-post', { sent: [0, ''], confirmed: [0, ''], generation: 3 });
+
+    const { messages } = await run(PluginRegistry.build([pluginOf('alpha')]), s);
+
+    expect(messages).toEqual([]);
+    expect(s.seed.cursor('alpha', 'on-post')).toMatchObject({
+      sent_occurred_at: NOW - MINUTE,
+      sent_event_id: '',
+      confirmed_occurred_at: NOW - MINUTE,
+      confirmed_event_id: '',
+      generation: 3,
+      in_flight_since: null,
+    });
+  });
+
+  it('0件で進めた位置と同じ occurredAt のイベントは、次の回に届ける', async () => {
+    const s = setup();
+    s.seed.putCursor('alpha', 'on-post', { sent: [0, ''], confirmed: [0, ''] });
+    const registry = PluginRegistry.build([pluginOf('alpha')]);
+
+    await run(registry, s);
+    s.seed.addEvent({ eventId: 'boundary', occurredAt: NOW - MINUTE });
+    const next = await run(registry, s, { now: NOW + SECOND });
+
+    expect(next.messages).toMatchObject([{ eventIds: ['boundary'] }]);
+  });
+
+  it('読み取りが0件でも、確定位置が読み終えた境界より先にあるときは、位置を戻さない', async () => {
+    const s = setup();
+    s.seed.putCursor('alpha', 'on-post', { sent: [NOW, ''], confirmed: [NOW, ''] });
+
+    await run(PluginRegistry.build([pluginOf('alpha')]), s);
+
+    expect(s.seed.cursor('alpha', 'on-post')).toMatchObject({ confirmed_occurred_at: NOW, sent_occurred_at: NOW });
+  });
+
   it('発生から 60 秒に満たないイベントを送らない', async () => {
     const s = setup();
     s.seed.putCursor('alpha', 'on-post', { sent: [0, ''], confirmed: [0, ''] });

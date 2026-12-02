@@ -372,6 +372,30 @@ describe('プラグインの events を処理するコンシューマー', () =>
     });
   });
 
+  it('メッセージ全体の残り時間が 5 秒を下回ったら、ハンドラを呼ばず、失敗に数えず、確定位置を進めずに処理中を解く', async () => {
+    quiet();
+    const s = setup();
+    s.startCursor('alpha');
+    const first = s.addPostEvent(s.author);
+    const second = s.addPostEvent(s.author);
+    let clock = NOW;
+    const handle = vi.fn<Handle>(async () => {
+      clock += 26_000;
+    });
+
+    await process(s, PluginRegistry.build([pluginOf('alpha', handle)]), [
+      messageOf('alpha', [first.eventId, second.eventId]),
+    ], { now: () => clock });
+
+    expect(calledWith(handle)).toEqual([first.eventId]);
+    expect(s.events.cursor('alpha', 'on-post')).toMatchObject({
+      confirmed_event_id: first.eventId,
+      sent_event_id: first.eventId,
+      in_flight_since: null,
+      consecutive_failures: 0,
+    });
+  });
+
   it('壊れたメッセージと、登録の無いハンドラ宛てのメッセージは、例外にせず ack する', async () => {
     quiet();
     const s = setup();

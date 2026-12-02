@@ -92,14 +92,25 @@ export const createEnqueuePluginEventsTask = (
           if (!await ports.cursorStore.rewind({ key, generation: cursor.generation, at })) continue;
           cursor = { ...cursor, generation: cursor.generation + 1, sent: cursor.confirmed, inFlightSince: undefined };
         }
+        const occurredBefore = at - PLUGIN_EVENT_DELIVERY_DELAY_MS;
         const events = await ports.source.readAfter({
           after: cursor.confirmed,
-          occurredBefore: at - PLUGIN_EVENT_DELIVERY_DELAY_MS,
+          occurredBefore,
           eventNames: handler.events,
           limit: PLUGIN_EVENT_BATCH_SIZE,
         });
         const last = events.at(-1);
-        if (last === undefined) continue;
+        if (last === undefined) {
+          if (occurredBefore > cursor.confirmed.occurredAt) {
+            await ports.cursorStore.skipTo({
+              key,
+              generation: cursor.generation,
+              position: { occurredAt: occurredBefore, eventId: '' },
+              at,
+            });
+          }
+          continue;
+        }
         const generation = await ports.cursorStore.markSent({
           key,
           generation: cursor.generation,

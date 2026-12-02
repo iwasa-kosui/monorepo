@@ -36,6 +36,8 @@ import type { PluginRegistry } from './pluginRegistry.ts';
 
 export const PLUGIN_EVENT_TIMEOUT_MS = 30 * 1000;
 
+const PLUGIN_EVENT_MIN_REMAINING_MS = 5 * 1000;
+
 export type PluginEventQueueMessage = Readonly<{ body: unknown; ack: () => void }>;
 
 export type PluginEventProcessPorts = Readonly<{
@@ -124,7 +126,7 @@ const deliver = async (
     }
 
     const remaining = deadline - deps.now();
-    if (remaining <= 0) return;
+    if (remaining < PLUGIN_EVENT_MIN_REMAINING_MS) return;
     const prepared = await preparePluginInvocation(ports, deps, {
       plugin,
       actorId: recipient.actorId,

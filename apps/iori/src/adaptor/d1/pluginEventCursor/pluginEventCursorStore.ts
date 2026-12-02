@@ -62,6 +62,19 @@ export const createD1PluginEventCursorStore = (db: IoriD1Db): PluginEventCursorS
       .returning({ generation: table.generation });
     return row?.generation;
   },
+  skipTo: async ({ key, generation, position, at }) => {
+    const rows = await db.update(table)
+      .set({
+        sentOccurredAt: new Date(position.occurredAt),
+        sentEventId: position.eventId,
+        confirmedOccurredAt: new Date(position.occurredAt),
+        confirmedEventId: position.eventId,
+        updatedAt: new Date(at),
+      })
+      .where(and(matches(key, generation), isNull(table.inFlightSince)))
+      .returning({ pluginId: table.pluginId });
+    return rows.length > 0;
+  },
   rewind: async ({ key, generation, at }) => {
     const rows = await db.update(table)
       .set({
