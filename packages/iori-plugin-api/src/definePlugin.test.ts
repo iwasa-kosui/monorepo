@@ -6,6 +6,7 @@ import {
   checkPluginDeclaration,
   chunkInsertRows,
   defineConfig,
+  defineEventHandler,
   definePlugin,
   PluginDbError,
   pluginDbErrorOf,
@@ -181,6 +182,14 @@ describe('events の宣言', () => {
     ).not.toThrow();
   });
 
+  it('like.localLikeCreated と repost.repostCreated を購読するハンドラを宣言した宣言を受け付ける', () => {
+    expect(() =>
+      definePlugin(
+        declaredWith([{ ...eventHandler, events: ['like.localLikeCreated', 'repost.repostCreated'] }]) as never,
+      )
+    ).not.toThrow();
+  });
+
   it.each([
     ['events が空', [{ ...eventHandler, events: [] }]],
     ['カタログに無いイベント名', [{ ...eventHandler, events: ['post.remotePostCreated'] }]],
@@ -260,6 +269,59 @@ describe('events の宣言', () => {
         }],
       },
     });
+  });
+});
+
+describe('defineEventHandler', () => {
+  it('post.created だけを購読するハンドラの event は、post.deleted を含まない', () => {
+    defineEventHandler({
+      name: 'on-created',
+      events: ['post.created'],
+      handle: async (event) => {
+        expectTypeOf(event.name).toEqualTypeOf<'post.created'>();
+        expectTypeOf(event.post.content).toEqualTypeOf<string>();
+        expectTypeOf(event).not.toHaveProperty('postId');
+      },
+    });
+  });
+
+  it('like.localLikeCreated と repost.repostCreated のハンドラの event は、投稿の本体だけを持つ', () => {
+    defineEventHandler({
+      name: 'on-like',
+      events: ['like.localLikeCreated', 'repost.repostCreated'],
+      handle: async (event) => {
+        expectTypeOf(event.name).toEqualTypeOf<'like.localLikeCreated' | 'repost.repostCreated'>();
+        expectTypeOf(event.post).toEqualTypeOf<PluginPost>();
+        expectTypeOf(event).not.toHaveProperty('actorId');
+        expectTypeOf(event).not.toHaveProperty('likeId');
+      },
+    });
+  });
+
+  it('events に書いた名前が違う複数のハンドラを、definePlugin に並べて渡せる', () => {
+    const created = defineEventHandler({ name: 'on-created', events: ['post.created'], handle: async () => undefined });
+    const deleted = defineEventHandler({ name: 'on-deleted', events: ['post.deleted'], handle: async () => undefined });
+    const liked = defineEventHandler({
+      name: 'on-liked',
+      events: ['like.localLikeCreated'],
+      handle: async () => undefined,
+    });
+
+    expect(() => definePlugin({ ...valid, extensions: { events: [created, deleted, liked] } })).not.toThrow();
+  });
+
+  it('definePlugin に直接並べた書き方も、そのまま通る', () => {
+    expect(() =>
+      definePlugin({
+        ...valid,
+        extensions: {
+          events: [
+            { name: 'on-created', events: ['post.created'], handle: async () => undefined },
+            { name: 'on-liked', events: ['like.localLikeCreated'], handle: async () => undefined },
+          ],
+        },
+      })
+    ).not.toThrow();
   });
 });
 

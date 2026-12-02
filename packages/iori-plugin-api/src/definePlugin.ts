@@ -264,7 +264,13 @@ export type PluginInboxHandler<
   ) => void | Promise<void>;
 }>;
 
-export const pluginEventNames = ['post.created', 'post.updated', 'post.deleted'] as const;
+export const pluginEventNames = [
+  'post.created',
+  'post.updated',
+  'post.deleted',
+  'like.localLikeCreated',
+  'repost.repostCreated',
+] as const;
 
 export type PluginEventName = typeof pluginEventNames[number];
 
@@ -283,7 +289,16 @@ export type PluginPostDeletedEvent =
     visibility: PluginPostVisibility | null;
   }>;
 
-export type PluginEvent = PluginPostCreatedEvent | PluginPostUpdatedEvent | PluginPostDeletedEvent;
+export type PluginLikeCreatedEvent = PluginEventBase & Readonly<{ name: 'like.localLikeCreated'; post: PluginPost }>;
+
+export type PluginRepostCreatedEvent = PluginEventBase & Readonly<{ name: 'repost.repostCreated'; post: PluginPost }>;
+
+export type PluginEvent =
+  | PluginPostCreatedEvent
+  | PluginPostUpdatedEvent
+  | PluginPostDeletedEvent
+  | PluginLikeCreatedEvent
+  | PluginRepostCreatedEvent;
 
 export type PluginEventContext<
   TSettings = PluginSettings,
@@ -299,11 +314,20 @@ export type PluginEventHandler<
 > = Readonly<{
   name: string;
   events: readonly TEventName[];
-  handle: (
+  handle(
     event: Extract<PluginEvent, { name: TEventName }>,
     ctx: PluginEventContext<TSettings, TSecretName, TSchema>,
-  ) => void | Promise<void>;
+  ): void | Promise<void>;
 }>;
+
+export const defineEventHandler = <
+  TSettings = PluginSettings,
+  TSecretName extends string = string,
+  TSchema extends Record<string, unknown> = PluginSchemaDeclaration,
+  const TEventName extends PluginEventName = PluginEventName,
+>(
+  handler: PluginEventHandler<TSettings, TSecretName, TSchema, TEventName>,
+): PluginEventHandler<TSettings, TSecretName, TSchema, TEventName> => handler;
 
 export type PluginActivityPubExtensions<
   TSettings = PluginSettings,
