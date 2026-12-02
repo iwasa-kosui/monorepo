@@ -161,7 +161,7 @@ export const InstanceSettingsSection = () => {
   useEffect(() => {
     fetchInstanceSettingsOrThrow().then(
       (loaded) => {
-        setSettings(loaded);
+        setSettings({ ...loaded, botPersona: loaded.botPersona ?? '' });
         setIsLoaded(true);
       },
       () => setLoadFailed(true),
