@@ -1,0 +1,228 @@
+import { definePlugin } from '@iwasa-kosui/iori-plugin-api';
+import { describe, expect, it } from 'vitest';
+
+import { PluginRegistry } from '../../../plugin/pluginRegistry.ts';
+import { setupReadApi } from './helper/mastodonReadHarness.ts';
+import { ORIGIN } from './helper/oauthHarness.ts';
+import { actorScopedPlugin, instanceScopedPlugin } from './helper/samplePlugins.ts';
+
+const listPath = '/api/iori/v1/admin/plugins';
+const installationPath = (pluginId: string) => `${listPath}/${pluginId}/installation`;
+const actorPluginsPath = '/api/iori/v1/plugins';
+const actorSettingPath = (pluginId: string) => `${actorPluginsPath}/${pluginId}/actor-setting`;
+
+const put = (headers: Record<string, string>, body: unknown) => ({
+  method: 'PUT',
+  headers: { 'Content-Type': 'application/json', ...headers },
+  body: JSON.stringify(body),
+});
+const cookie = (sessionId: string) => ({ Cookie: `sessionId=${sessionId}` });
+
+const setup = async () => {
+  const calls: string[] = [];
+  const counted = definePlugin({
+    id: 'counted',
+    apiVersion: '^0.1.0',
+    scope: 'instance',
+    extensions: {
+      routes: [
+        {
+          method: 'GET',
+          path: '/public',
+          auth: 'public',
+          handle: () => {
+            calls.push('public');
+            return new Response('ok');
+          },
+        },
+        {
+          method: 'POST',
+          path: '/write',
+          auth: 'admin',
+          handle: () => {
+            calls.push('write');
+            return new Response('ok');
+          },
+        },
+      ],
+    },
+  });
+  const invalid = { id: 'Bad Id', apiVersion: '^0.1.0', scope: 'instance', extensions: {} };
+  const t = setupReadApi({
+    pluginRegistry: PluginRegistry.build([actorScopedPlugin, instanceScopedPlugin, counted, invalid]),
+  });
+  const admin = await t.signIn('read write');
+  const member = await t.issueUserToken('read write');
+  t.seed.addLocalActor('member', member.userId);
+  const memberBearer = { Authorization: `Bearer ${member.token}` };
+  return { ...t, admin, member, memberBearer, calls };
+};
+
+describe('GET /api/iori/v1/admin/plugins', () => {
+  it('認証なしを 401、管理者ではないユーザーを 403 にする', async () => {
+    const t = await setup();
+
+    const anonymous = await t.request(listPath);
+    const notAdmin = await t.request(listPath, { headers: t.memberBearer });
+
+    expect(anonymous.status).toBe(401);
+    expect(notAdmin.status).toBe(403);
+  });
+
+  it('管理者には、登録表のすべてのプラグインを既定で有効として返し、除外したプラグインを理由つきで返す', async () => {
+    const t = await setup();
+
+    const response = await t.request(listPath, { headers: t.admin.bearer });
+    const body = await response.json() as { plugins: unknown; rejected: Array<{ id: string; reasons: string[] }> };
+
+    expect(response.status).toBe(200);
+    expect(body.plugins).toEqual([
+      { id: 'sample-actor', scope: 'actor', enabled: true },
+      { id: 'sample-instance', scope: 'instance', enabled: true },
+      { id: 'counted', scope: 'instance', enabled: true },
+    ]);
+    expect(body.rejected.map((rejection) => rejection.id)).toEqual(['Bad Id']);
+    expect(body.rejected[0]?.reasons.length).toBeGreaterThan(0);
+  });
+});
+
+describe('PUT /api/iori/v1/admin/plugins/:pluginId/installation', () => {
+  it('管理者が無効にすると、変更後の状態を返し、GET にも反映する', async () => {
+    const t = await setup();
+
+    const changed = await t.request(installationPath('sample-instance'), put(t.admin.bearer, { enabled: false }));
+    const listed = await t.request(listPath, { headers: t.admin.bearer });
+
+    expect(changed.status).toBe(200);
+    expect(await changed.json()).toEqual({ id: 'sample-instance', scope: 'instance', enabled: false });
+    expect(((await listed.json()) as { plugins: Array<{ id: string; enabled: boolean }> }).plugins.map((plugin) => [
+      plugin.id,
+      plugin.enabled,
+    ])).toEqual([['sample-actor', true], ['sample-instance', false], ['counted', true]]);
+  });
+
+  it('認証なしを 401、read だけの scope を 403、管理者ではないユーザーを 403 にする。どれも保存しない', async () => {
+    const t = await setup();
+    const readOnly = await t.bearerFor('read');
+
+    const anonymous = await t.request(installationPath('sample-actor'), put({}, { enabled: false }));
+    const outsideScope = await t.request(installationPath('sample-actor'), put(readOnly, { enabled: false }));
+    const notAdmin = await t.request(installationPath('sample-actor'), put(t.memberBearer, { enabled: false }));
+
+    expect(anonymous.status).toBe(401);
+    expect(outsideScope.status).toBe(403);
+    expect(notAdmin.status).toBe(403);
+    expect(t.sqlite.prepare('SELECT * FROM plugin_installations').all()).toEqual([]);
+  });
+
+  it.each(['missing', 'Bad Id'])('登録表に無い、または除外された %s を 404 にして、保存しない', async (id) => {
+    const t = await setup();
+
+    const response = await t.request(installationPath(id), put(t.admin.bearer, { enabled: false }));
+
+    expect(response.status).toBe(404);
+    expect(t.sqlite.prepare('SELECT * FROM plugin_installations').all()).toEqual([]);
+  });
+
+  it.each([{}, { enabled: 'false' }, { enabled: 0 }])('不正な本文 %j を 422 にして、保存しない', async (body) => {
+    const t = await setup();
+
+    const response = await t.request(installationPath('sample-actor'), put(t.admin.bearer, body));
+
+    expect(response.status).toBe(422);
+    expect(t.sqlite.prepare('SELECT * FROM plugin_installations').all()).toEqual([]);
+  });
+});
+
+describe('インスタンスで無効にしたプラグイン', () => {
+  it('/plugins/<id>/* の public・actor・admin のすべてのルートを 404 にして、handle を呼ばない', async () => {
+    const t = await setup();
+    await t.request(actorSettingPath('sample-actor'), put(t.admin.bearer, { enabled: true }));
+    await t.request(installationPath('sample-actor'), put(t.admin.bearer, { enabled: false }));
+    await t.request(installationPath('counted'), put(t.admin.bearer, { enabled: false }));
+    const session = cookie(t.admin.sessionId);
+
+    const responses = await Promise.all([
+      t.request('/plugins/sample-actor/public'),
+      t.request('/plugins/sample-actor/echo', { method: 'POST', headers: { Origin: ORIGIN, ...session }, body: 'x' }),
+      t.request('/plugins/sample-actor/admin', { headers: session }),
+      t.request('/plugins/sample-actor/echo', { method: 'POST', headers: { Origin: ORIGIN }, body: 'x' }),
+      t.request('/plugins/counted/public'),
+    ]);
+
+    expect(responses.map((response) => response.status)).toEqual([404, 404, 404, 404, 404]);
+    expect(t.calls).toEqual([]);
+    expect((await t.request('/plugins/sample-instance/info')).status).toBe(200);
+  });
+
+  it('不正な Bearer トークンと別オリジンからのセッション付き書き込みも、認証より前に 404 にして、handle を呼ばない', async () => {
+    const t = await setup();
+    await t.request(installationPath('counted'), put(t.admin.bearer, { enabled: false }));
+    const invalidBearer = { Authorization: 'Bearer invalid-token' };
+    const crossOrigin = { Origin: 'https://other.example', ...cookie(t.admin.sessionId) };
+
+    const responses = await Promise.all([
+      t.request('/plugins/counted/write', { method: 'POST', headers: invalidBearer, body: 'x' }),
+      t.request('/plugins/counted/write', { method: 'POST', headers: crossOrigin, body: 'x' }),
+    ]);
+
+    expect(responses.map((response) => response.status)).toEqual([404, 404]);
+    expect(t.calls).toEqual([]);
+  });
+
+  it('有効なときは、不正な Bearer トークンを 401、別オリジンからのセッション付き書き込みを 403 にして、handle を呼ばない', async () => {
+    const t = await setup();
+
+    const invalidBearer = await t.request('/plugins/counted/write', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer invalid-token' },
+      body: 'x',
+    });
+    const crossOrigin = await t.request('/plugins/counted/write', {
+      method: 'POST',
+      headers: { Origin: 'https://other.example', ...cookie(t.admin.sessionId) },
+      body: 'x',
+    });
+
+    expect(invalidBearer.status).toBe(401);
+    expect(crossOrigin.status).toBe(403);
+    expect(t.calls).toEqual([]);
+  });
+
+  it('アクター向けの一覧に出さず、アクターの設定の変更を 404 にして、保存済みの選択は消さない', async () => {
+    const t = await setup();
+    await t.request(actorSettingPath('sample-actor'), put(t.admin.bearer, { enabled: true }));
+
+    await t.request(installationPath('sample-actor'), put(t.admin.bearer, { enabled: false }));
+    const listed = await t.request(actorPluginsPath, { headers: t.admin.bearer });
+    const changed = await t.request(actorSettingPath('sample-actor'), put(t.admin.bearer, { enabled: false }));
+
+    expect(await listed.json()).toEqual({ plugins: [] });
+    expect(changed.status).toBe(404);
+    expect(t.sqlite.prepare('SELECT plugin_id, enabled FROM plugin_actor_settings').all()).toEqual([
+      { plugin_id: 'sample-actor', enabled: 1 },
+    ]);
+  });
+
+  it('再び有効にすると、ルートが動き、アクターの選択が戻る', async () => {
+    const t = await setup();
+    await t.request(actorSettingPath('sample-actor'), put(t.admin.bearer, { enabled: true }));
+    await t.request(installationPath('sample-actor'), put(t.admin.bearer, { enabled: false }));
+    await t.request(installationPath('counted'), put(t.admin.bearer, { enabled: false }));
+
+    await t.request(installationPath('sample-actor'), put(t.admin.bearer, { enabled: true }));
+    await t.request(installationPath('counted'), put(t.admin.bearer, { enabled: true }));
+
+    const listed = await t.request(actorPluginsPath, { headers: t.admin.bearer });
+    const echo = await t.request('/plugins/sample-actor/echo', {
+      method: 'POST',
+      headers: { Origin: ORIGIN, ...cookie(t.admin.sessionId) },
+      body: 'x',
+    });
+    const counted = await t.request('/plugins/counted/public');
+    expect(await listed.json()).toEqual({ plugins: [{ id: 'sample-actor', enabled: true }] });
+    expect(echo.status).toBe(200);
+    expect(counted.status).toBe(200);
+    expect(t.calls).toEqual(['public']);
+  });
+});

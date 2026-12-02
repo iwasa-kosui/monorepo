@@ -8,6 +8,10 @@ import {
   createD1PluginActorSettingResolver,
   createD1PluginActorSettingsResolverByActorId,
 } from '../../adaptor/d1/pluginActorSetting/pluginActorSettingResolver.ts';
+import {
+  createD1PluginInstallationResolver,
+  createD1PluginInstallationsResolver,
+} from '../../adaptor/d1/pluginInstallation/pluginInstallationResolver.ts';
 import { actorScopedPlugin, instanceScopedPlugin } from '../../adaptor/routes/__tests__/helper/samplePlugins.ts';
 import { Instant } from '../../domain/instant/instant.ts';
 import { UserId } from '../../domain/user/userId.ts';
@@ -33,11 +37,13 @@ const setup = () => {
     pluginRegistry,
     actorResolverByUserId,
     pluginActorSettingsResolverByActorId: createD1PluginActorSettingsResolverByActorId(db),
+    pluginInstallationsResolver: createD1PluginInstallationsResolver(db),
   });
   const change = ChangePluginActorSettingUseCase.create({
     pluginRegistry,
     actorResolverByUserId,
     pluginActorSettingResolver: createD1PluginActorSettingResolver(db),
+    pluginInstallationResolver: createD1PluginInstallationResolver(db),
     pluginActorSettingChangedStore: createD1PluginActorSettingChangedStore(db),
     now: () => Instant.orThrow(1_000),
   });
