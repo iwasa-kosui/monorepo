@@ -1,9 +1,11 @@
 import type {
   PluginLikeCreatedEvent,
+  PluginLikeDeletedEvent,
   PluginPostCreatedEvent,
   PluginPostDeletedEvent,
   PluginPostUpdatedEvent,
   PluginRepostCreatedEvent,
+  PluginRepostDeletedEvent,
 } from '@iwasa-kosui/iori-plugin-api';
 import z from 'zod/v4';
 
@@ -59,6 +61,16 @@ export const parsePostReactionPayload = (record: PluginEventRecord): PostReactio
   }
 };
 
+export const parsePostReactionUndoPayload = (record: PluginEventRecord): PostReactionPayload | undefined => {
+  if (record.eventPayload === null) return undefined;
+  try {
+    const parsed = postReactionPayloadSchema.safeParse(JSON.parse(record.eventPayload));
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
 const baseOf = (record: PluginEventRecord) => ({
   id: record.eventId,
   occurredAt: new Date(record.occurredAt).toISOString(),
@@ -95,4 +107,14 @@ export const toPluginPostReactionEvent = (
   ...baseOf(record),
   name,
   post: toPluginPost(origin, post),
+});
+
+export const toPluginPostReactionUndoEvent = (
+  name: 'like.localLikeDeleted' | 'repost.repostDeleted',
+  record: PluginEventRecord,
+  payload: PostReactionPayload,
+): PluginLikeDeletedEvent | PluginRepostDeletedEvent => ({
+  ...baseOf(record),
+  name,
+  postId: payload.postId,
 });

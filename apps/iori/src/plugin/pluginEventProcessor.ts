@@ -20,10 +20,12 @@ import type { PluginContextFactory } from './pluginContext.ts';
 import {
   parsePostDeletedPayload,
   parsePostReactionPayload,
+  parsePostReactionUndoPayload,
   type PostReactionPayload,
   toPluginPostDeletedEvent,
   toPluginPostEvent,
   toPluginPostReactionEvent,
+  toPluginPostReactionUndoEvent,
 } from './pluginEventCatalog.ts';
 import {
   PLUGIN_EVENT_MAX_FAILURES,
@@ -88,6 +90,9 @@ type Delivery = Readonly<{ recipient: Recipient; event: PluginEvent }>;
 const isPostReactionName = (name: string): name is 'like.localLikeCreated' | 'repost.repostCreated' =>
   name === 'like.localLikeCreated' || name === 'repost.repostCreated';
 
+const isPostReactionUndoName = (name: string): name is 'like.localLikeDeleted' | 'repost.repostDeleted' =>
+  name === 'like.localLikeDeleted' || name === 'repost.repostDeleted';
+
 const postIdOf = (record: PluginEventRecord): PostId | undefined => {
   const parsed = PostId.parse(record.aggregateId);
   return parsed.ok ? parsed.val : undefined;
@@ -111,7 +116,20 @@ const deliver = async (
   const postIds = records.flatMap((record) =>
     record.eventName === 'post.created' || record.eventName === 'post.updated' ? postIdOf(record) ?? [] : []
   );
-  const posts = (await eventPorts.postsResolver.resolve({ postIds, currentActorId: undefined })).val;
+  const undos = new Map<PluginEventRecord, PostReactionPayload>();
+  if (plugin.scope === 'actor') {
+    for (const record of records) {
+      if (!isPostReactionUndoName(record.eventName) || !handler.events.some((name) => name === record.eventName)) {
+        continue;
+      }
+      const payload = parsePostReactionUndoPayload(record);
+      if (payload !== undefined) undos.set(record, payload);
+    }
+  }
+  const posts = (await eventPorts.postsResolver.resolve({
+    postIds: [...postIds, ...[...undos.values()].map((payload) => payload.postId)],
+    currentActorId: undefined,
+  })).val;
 
   const reactions = new Map<PluginEventRecord, PostReactionPayload>();
   const reactionPostIdsByActor = new Map<ActorId, PostId[]>();
@@ -182,6 +200,14 @@ const deliver = async (
       return post === undefined || post.type !== 'local'
         ? undefined
         : { recipient, event: toPluginPostReactionEvent(env.ORIGIN, record.eventName, record, post) };
+    }
+    if (isPostReactionUndoName(record.eventName)) {
+      const payload = undos.get(record);
+      if (payload === undefined || !await isLocalActor(payload.actorId)) return undefined;
+      const recipient = await recipientOf({ actorId: payload.actorId, visibility: null });
+      return recipient === undefined || posts.get(payload.postId)?.type !== 'local'
+        ? undefined
+        : { recipient, event: toPluginPostReactionUndoEvent(record.eventName, record, payload) };
     }
     if (record.eventName !== 'post.created' && record.eventName !== 'post.updated') return undefined;
     const postId = postIdOf(record);

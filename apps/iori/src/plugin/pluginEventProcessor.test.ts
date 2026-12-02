@@ -115,6 +115,24 @@ const setup = () => {
     });
     return { eventId };
   };
+  const addUndoEvent = (
+    name: 'like.localLikeDeleted' | 'repost.repostDeleted',
+    payload: Readonly<Record<string, unknown>>,
+    options: Readonly<{ raw?: string }> = {},
+  ) => {
+    counter += 1;
+    const eventId = `u${counter}`;
+    const idKey = name === 'like.localLikeDeleted' ? 'likeId' : 'repostId';
+    const reactionId = `00000000-0000-4000-8000-${String(counter).padStart(12, '0')}`;
+    events.addEvent({
+      eventId,
+      aggregateId: JSON.stringify({ [idKey]: reactionId }),
+      eventName: name,
+      eventPayload: options.raw ?? JSON.stringify({ [idKey]: reactionId, ...payload }),
+      occurredAt: NOW - 10 * MINUTE + counter,
+    });
+    return { eventId };
+  };
   const startCursor = (pluginId: string, columns: { generation?: number; failures?: number } = {}) =>
     events.putCursor(pluginId, 'on-post', {
       sent: [NOW, 'zzz'],
@@ -139,6 +157,7 @@ const setup = () => {
     addPostEvent,
     addDeletedEvent,
     addReactionEvent,
+    addUndoEvent,
     startCursor,
     enableForActor,
     installation,
@@ -599,6 +618,112 @@ describe('プラグインの events を処理するコンシューマー', () =>
         [reactions[0]!, reactions[1]!, reactions[2]!, reactions[5]!].map((r) => r.eventId),
       );
       expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(reactions[5]!.eventId);
+    });
+  });
+
+  describe.each(
+    [
+      ['like.localLikeDeleted', 'いいねの取り消し'],
+      ['repost.repostDeleted', 'リポストの取り消し'],
+    ] as const,
+  )('%s', (name, label) => {
+    const subscribe = (handle: Handle, scope: 'actor' | 'instance' = 'actor') =>
+      PluginRegistry.build([pluginOf('alpha', handle, scope, [name])]);
+
+    it(`ローカルのアクターの${label}を、本人がそのプラグインを有効にしているときだけ、本人の ctx で、投稿の ID だけを渡して届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.enableForActor('alpha', s.other.actorId, false);
+      const target = s.addPostEvent(s.other);
+      const mine = s.addUndoEvent(name, { actorId: s.author.actorId, postId: target.postId });
+      const theirs = s.addUndoEvent(name, { actorId: s.other.actorId, postId: target.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [mine.eventId, theirs.eventId])]);
+
+      expect(calledWith(handle)).toEqual([mine.eventId]);
+      const [event, ctx] = handle.mock.calls[0]!;
+      expect(event).toEqual({
+        id: mine.eventId,
+        name,
+        occurredAt: expect.any(String),
+        postId: target.postId,
+      });
+      expect(ctx.actor).toEqual({ id: s.author.actorId, username: 'alice' });
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(theirs.eventId);
+    });
+
+    it(`本人が見られない投稿への${label}も、本文を渡さないので届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      const strangerPrivate = s.addPostEvent(s.other, { visibility: 'private' });
+      const undo = s.addUndoEvent(name, { actorId: s.author.actorId, postId: strangerPrivate.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [undo.eventId])]);
+
+      expect(calledWith(handle)).toEqual([undo.eventId]);
+    });
+
+    it(`scope が instance のプラグインには、${label}を届けずに確定位置を進める`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      const target = s.addPostEvent(s.other);
+      const undo = s.addUndoEvent(name, { actorId: s.author.actorId, postId: target.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle, 'instance'), [messageOf('alpha', [undo.eventId])]);
+
+      expect(handle).not.toHaveBeenCalled();
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(undo.eventId);
+    });
+
+    it(`リモートのアクターの${label}と、項目が無い古い行と、壊れた payload と、投稿が消えている${label}は、届けずに確定位置を進める`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      const remote = s.seed.addRemoteActor('carol');
+      s.enableForActor('alpha', remote.actorId);
+      s.enableForActor('alpha', s.author.actorId);
+      const target = s.addPostEvent(s.other);
+      const gone = s.addPostEvent(s.other, { deletedAt: NOW - 5 * MINUTE });
+      const fromRemote = s.addUndoEvent(name, { actorId: remote.actorId, postId: target.postId });
+      const oldRow = s.addUndoEvent(name, {});
+      const broken = s.addUndoEvent(name, {}, { raw: '{' });
+      const deleted = s.addUndoEvent(name, { actorId: s.author.actorId, postId: gone.postId });
+      const unknown = s.addUndoEvent(name, {
+        actorId: s.author.actorId,
+        postId: '00000000-0000-4000-8000-ffffffffffff',
+      });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [
+        messageOf('alpha', [fromRemote, oldRow, broken, deleted, unknown].map(({ eventId }) => eventId)),
+      ]);
+
+      expect(handle).not.toHaveBeenCalled();
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(unknown.eventId);
+    });
+
+    it(`ローカルのアクターのリモートの投稿への${label}は、届けずに確定位置を進める`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      const remote = s.seed.addRemoteActor('carol');
+      const remotePost = s.seed.addRemotePost(remote, NOW - 20 * MINUTE, { visibility: 'public' });
+      const undo = s.addUndoEvent(name, { actorId: s.author.actorId, postId: remotePost.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [undo.eventId])]);
+
+      expect(handle).not.toHaveBeenCalled();
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(undo.eventId);
     });
   });
 

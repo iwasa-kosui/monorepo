@@ -59,7 +59,7 @@ export type LocalLikeCreated = LikeEvent<LocalLike, 'like.localLikeCreated', Loc
 export type LocalLikeDeleted = LikeEvent<
   undefined,
   'like.localLikeDeleted',
-  { likeId: LikeId }
+  { likeId: LikeId; actorId: ActorId; postId: PostId }
 >;
 
 // RemoteLike events
@@ -86,7 +86,7 @@ const deleteLocalLike = (like: LocalLike, now: Instant): LocalLikeDeleted => {
     toAggregateId(like),
     undefined,
     'like.localLikeDeleted',
-    { likeId: like.likeId },
+    { likeId: like.likeId, actorId: like.actorId, postId: like.postId },
     now,
   );
 };
