@@ -5,7 +5,6 @@ import { createSqliteD1Fixture } from '../../adaptor/d1/__tests__/sqliteFixture.
 import { createD1DigestTopicCreatedStore } from '../../adaptor/d1/digestTopic/digestTopicCreatedStore.ts';
 import { createD1DigestTopicEmbeddedStore } from '../../adaptor/d1/digestTopic/digestTopicEmbeddedStore.ts';
 import { createD1DigestTopicsResolverByUserId } from '../../adaptor/d1/digestTopic/digestTopicsResolverByUserId.ts';
-import { defaultDigestTopics } from '../../domain/digestTopic/defaultDigestTopics.ts';
 import { Instant } from '../../domain/instant/instant.ts';
 import { UserId } from '../../domain/user/userId.ts';
 import type { TextEmbedder } from '../../ports/textEmbedder.ts';
@@ -69,7 +68,7 @@ describe('AddDigestTopic', () => {
     ]);
   });
 
-  it('既定の topicKey と衝突せず、追加のたびに別の topicKey になる', async () => {
+  it('追加のたびに別の topicKey になる', async () => {
     const { add } = setup();
 
     const first = await add.run({ userId: USER_ID, name: 'A', description: 'a' });
@@ -77,7 +76,6 @@ describe('AddDigestTopic', () => {
 
     const keys = [first, second].map((result) => result.ok ? result.val.topicKey : '');
     expect(new Set(keys).size).toBe(2);
-    expect(keys.every((key) => !defaultDigestTopics.some((topic) => topic.topicKey === key))).toBe(true);
   });
 
   it('sortOrder は本人の既存の最大値 + 1 にして、他のユーザーの値は見ない', async () => {

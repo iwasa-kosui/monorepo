@@ -7,8 +7,6 @@ import { createD1FeedEntryBookmarkCountUpdatedStore } from '../adaptor/d1/feedEn
 import { createD1FeedEntryCollectedStore } from '../adaptor/d1/feedEntry/feedEntryCollectedStore.ts';
 import { createD1FeedEntryEmbeddedStore } from '../adaptor/d1/feedEntry/feedEntryEmbeddedStore.ts';
 import { createD1FeedEntryExpiredStore } from '../adaptor/d1/feedEntry/feedEntryExpiredStore.ts';
-import { createD1AllFeedSourcesResolver } from '../adaptor/d1/feedSource/allFeedSourcesResolver.ts';
-import { createD1FeedSourceCreatedStore } from '../adaptor/d1/feedSource/feedSourceCreatedStore.ts';
 import { createD1FeedSourceFetchedStore } from '../adaptor/d1/feedSource/feedSourceFetchedStore.ts';
 import { createD1FeedSourceFetchFailedStore } from '../adaptor/d1/feedSource/feedSourceFetchFailedStore.ts';
 import { createD1FeedSourcesResolverByEnabled } from '../adaptor/d1/feedSource/feedSourcesResolverByEnabled.ts';
@@ -19,7 +17,6 @@ import { Instant } from '../domain/instant/instant.ts';
 import { CollectFeedEntriesUseCase } from '../useCase/collectFeedEntries.ts';
 import { DetectRadarVolumeUseCase } from '../useCase/detectRadarVolume.ts';
 import { EmbedFeedEntriesUseCase } from '../useCase/embedFeedEntries.ts';
-import { EnsureDefaultFeedSourcesUseCase } from '../useCase/ensureDefaultFeedSources.ts';
 import { RefreshHatenaBookmarkCountsUseCase } from '../useCase/refreshHatenaBookmarkCounts.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
 import type { ScheduledTask } from './scheduledTasks.ts';
@@ -30,11 +27,6 @@ export const createFeedUseCases = (env: IoriWorkerEnv) => {
   const workersAi = env.AI as unknown as WorkersAiRunner | undefined;
   const textEmbedder = workersAi === undefined ? undefined : createWorkersAiEmbedder(workersAi);
   return {
-    ensureDefaultFeedSources: EnsureDefaultFeedSourcesUseCase.create({
-      allFeedSourcesResolver: createD1AllFeedSourcesResolver(db),
-      feedSourceCreatedStore: createD1FeedSourceCreatedStore(db),
-      now,
-    }),
     collectFeedEntries: CollectFeedEntriesUseCase.create({
       feedSourcesResolverByEnabled: createD1FeedSourcesResolverByEnabled(db),
       feedEntriesResolverByFeedSourceIdAndGuids: createD1FeedEntriesResolverByFeedSourceIdAndGuids(db),
@@ -92,7 +84,6 @@ export const collectFeedsTask: ScheduledTask = {
   run: async ({ env }) => {
     const useCases = createFeedUseCases(env);
     try {
-      await useCases.ensureDefaultFeedSources.run();
       const summary = await useCases.collectFeedEntries.run();
       console.info('iori feeds collected.', summary.val);
     } finally {
@@ -107,7 +98,6 @@ export const detectRadarVolumeTask: ScheduledTask = {
   name: 'detectRadarVolume',
   run: async ({ env }) => {
     const useCases = createFeedUseCases(env);
-    await useCases.ensureDefaultFeedSources.run();
     const summary = await useCases.detectRadarVolume.run();
     console.info('iori radar volume detected.', summary.val);
   },

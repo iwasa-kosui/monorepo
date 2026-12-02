@@ -11,7 +11,6 @@ import { UserId } from '../../domain/user/userId.ts';
 import type { EmbedRequest, TextEmbedder } from '../../ports/textEmbedder.ts';
 import { AddDigestTopicUseCase } from '../addDigestTopic.ts';
 import { EditDigestTopicUseCase } from '../editDigestTopic.ts';
-import { EnsureDefaultDigestTopicsUseCase } from '../ensureDefaultDigestTopics.ts';
 
 const NOW = Instant.orThrow(Date.UTC(2026, 10, 5, 12));
 const USER_ID = UserId.orThrow('00000000-0000-4000-8000-000000000001');
@@ -50,14 +49,7 @@ const setup = (embedder: TextEmbedder) => {
     textEmbedder: embedder,
     now: () => NOW,
   });
-  const ensure = EnsureDefaultDigestTopicsUseCase.create({
-    digestTopicsResolverByUserId,
-    digestTopicCreatedStore: createD1DigestTopicCreatedStore(db),
-    digestTopicEmbeddedStore,
-    textEmbedder: embedder,
-    now: () => NOW,
-  });
-  return { add, edit, ensure, digestTopicsResolverByUserId };
+  return { add, edit, digestTopicsResolverByUserId };
 };
 
 describe('テーマの examples と excludes の埋め込み', () => {
