@@ -10,6 +10,7 @@ const settingsOf = (siteName: string) =>
     aboutText: '',
     timeZone: 'UTC',
     locale: 'ja',
+    botPersona: '',
   });
 
 describe('buildWebAppManifest', () => {

@@ -20,6 +20,8 @@ import {
   AI_AGENT_BOT_MAX_STEPS,
   AI_AGENT_BOT_MODEL,
   AI_AGENT_BOT_REASONING_EFFORT,
+  type AiAgentBotInstanceDeps,
+  loadAiAgentBotInstance,
   musingSystemPrompt,
   musingUserPrompt,
 } from './aiAgent/aiAgentBotPrompts.ts';
@@ -49,6 +51,7 @@ export type PostAiAgentMusingUseCase = UseCase<Input, PostAiAgentMusingResult, P
 
 type Deps =
   & AgentMemoryDeps
+  & AiAgentBotInstanceDeps
   & Readonly<{
     chatModel: AgentChatModel;
     now: () => Instant;
@@ -63,12 +66,13 @@ const create = (deps: Deps): PostAiAgentMusingUseCase => {
   const agent = runAgentLoop(deps.chatModel);
   return {
     run: async ({ capabilities, poster }) => {
-      const [timeline, ownPosts, popularArticles, memory] = await Promise.all([
+      const [timeline, ownPosts, popularArticles, memory, instance] = await Promise.all([
         capabilities.readRecentTimeline(MAX_RECENT_TIMELINE),
         capabilities.readOwnRecentPosts(MAX_OWN_RECENT_POSTS),
         capabilities.readPopularArticles(MATERIAL_COUNT),
         // 自分から投稿するときは話す相手がいないので、自分についての記憶だけを読む
         loadAgentMemory(deps, {}),
+        loadAiAgentBotInstance(deps),
       ]);
       const theme = AiAgentBot.decideMusingTheme({
         now: deps.now(),
@@ -103,7 +107,7 @@ const create = (deps: Deps): PostAiAgentMusingUseCase => {
       });
       const result = await agent({
         model: AI_AGENT_BOT_MODEL,
-        system: musingSystemPrompt(theme),
+        system: musingSystemPrompt(instance, theme),
         input: musingUserPrompt({
           theme,
           timeline: formatPosts(othersPosts),

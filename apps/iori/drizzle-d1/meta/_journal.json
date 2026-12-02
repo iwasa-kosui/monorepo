@@ -523,8 +523,15 @@
     {
       "idx": 74,
       "version": "6",
-      "when": 1796228946551,
-      "tag": "0074_plugin_event_cursors",
+      "when": 1796233145275,
+      "tag": "0074_instance_settings_bot_persona",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "6",
+      "when": 1796236194063,
+      "tag": "0075_plugin_event_cursors",
       "breakpoints": true
     }
   ]

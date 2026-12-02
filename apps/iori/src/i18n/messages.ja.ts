@@ -82,6 +82,9 @@ export const jaMessages = {
   'instanceSettings.timeZone': 'タイムゾーン',
   'instanceSettings.locale': '言語',
   'instanceSettings.localeJa': '日本語',
+  'instanceSettings.botPersona': 'bot の人格文',
+  'instanceSettings.botPersonaHint':
+    'AI エージェントの bot の物の見方や文体を、bot への指示として書きます。空のときは、既定の文面（です・ます体で、事実に基づいて簡潔に答える）を使います。',
   'instanceSettings.invalidInput':
     '入力内容が正しくありません。サイト名は 1〜100 文字、タイムゾーンは IANA の名前で入力してください',
   'instanceSettings.adminOnly': 'この設定を変更できるのは管理者だけです',
