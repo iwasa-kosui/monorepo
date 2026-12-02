@@ -106,6 +106,9 @@ describe('ctx.fetch の宛先の制限', () => {
     'https://IORI.example./',
     'https://sub.iori.example/',
     'https://deep.sub.iori.example/',
+    'https://iori.example-account.workers.dev/',
+    'https://WORKERS.DEV/',
+    'https://a.workers.dev./',
     'https://user:pass@example.com/',
     'https://user@example.com/',
   ])('%s を、外へ出さずに blocked_url にする', async (url) => {
@@ -124,7 +127,13 @@ describe('ctx.fetch の宛先の制限', () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
-  it.each(['https://example.com/', 'https://notiori.example/', 'https://iori.example.org/'])(
+  it.each([
+    'https://example.com/',
+    'https://notiori.example/',
+    'https://iori.example.org/',
+    'https://notworkers.dev/',
+    'https://workers.dev.example.com/',
+  ])(
     '内部ではない %s は、通す',
     async (url) => {
       const fetchImpl = stub();
@@ -144,6 +153,7 @@ describe('ctx.fetch の宛先の制限', () => {
     'http://example.com/',
     'https://iori.example/api',
     'https://sub.iori.example/',
+    'https://iori.example-account.workers.dev/',
     'https://user:pass@example.com/',
   ])('外部の https からのリダイレクトが %s を指すとき、次のホップを取得せずに blocked_url にする', async (location) => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValueOnce(redirect(location)).mockImplementation(
@@ -305,6 +315,21 @@ describe('ctx.fetch の応答', () => {
     await vi.advanceTimersByTimeAsync(PLUGIN_FETCH_LIMITS.timeoutMs);
 
     await pending;
+  });
+
+  it('Location の無い 3xx を、エラーにせずそのまま返す', async () => {
+    const fetchImpl = stub(() => new Response('moved', { status: 302 }));
+
+    const response = await contextOf(fetchImpl).fetch('https://example.com/a');
+
+    expect(response.status).toBe(302);
+    expect(await response.text()).toBe('moved');
+  });
+
+  it('200 から 599 の外の status を、Response を作らずに network にする', async () => {
+    const fetchImpl = stub(() => ({ status: 999, statusText: '', headers: new Headers(), body: null }) as Response);
+
+    await rejectsWith(contextOf(fetchImpl).fetch('https://example.com/a'), 'network');
   });
 
   it('接続に失敗したら network にする', async () => {

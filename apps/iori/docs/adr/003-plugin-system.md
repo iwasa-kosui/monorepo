@@ -173,7 +173,11 @@ export default definePlugin({
   - IP リテラル（URL の正規化の後の数値の表記を含む）
   - `localhost`、`.localhost`、`.local`、`.internal`（末尾のドットの付いた形を含む）
   - iori 自身のオリジンのホストと、そのサブドメイン
-- DNS 名が内部のアドレスに解決される場合、コアは検査しない。Workers の fetch がプライベートのアドレスに届かないという、ランタイムの性質に頼る。
+  - `workers.dev` とそのサブドメイン
+- `workers.dev` を拒否する理由。iori は wrangler の設定で `workers_dev` を有効にしており、`<worker>.<account>.workers.dev` でも届く。コアはそのホスト名を知らない。Cloudflare が同じアカウントの `workers.dev` への fetch を拒否することは、公式ドキュメントで確認できなかった。このため、コアは `workers.dev` 全体を拒否する。第三者の `workers.dev` を使いたいプラグインが出たら、許可するホストを設定で渡す方法を、後続の PR で検討する。
+- コアは、DNS 名の解決先を検査しない。本番の Workers の fetch がプライベートのアドレス（RFC 1918 など）に届かないことは、公式ドキュメントでは確認できていない。公式ドキュメントに書かれているのは、IP アドレスを直接指定した fetch ができないことだけである（根拠 https://developers.cloudflare.com/workers/platform/known-issues/ ）。`wrangler dev` などのローカル環境は、プライベートのアドレスに届く。
+- 同じゾーンへの fetch。iori は `global_fetch_strictly_public` を有効にしていない。このため、Worker が自分のゾーンのホスト名に fetch すると、リクエストは Worker を通らずにゾーンのオリジンに届き、Cloudflare のセキュリティ設定も通らない（根拠 https://developers.cloudflare.com/workers/configuration/compatibility-flags/ の「Global fetch() strictly public」）。コアは iori 自身のオリジンを拒否するので、プラグインはこの経路を使えない。このフラグを有効にする変更は、自分自身へのループの可能性があるので、この拒否の規則を見直してから行う。
+- リダイレクトと応答。別のオリジンへのリダイレクトでは、コアが `Authorization`、`Cookie`、`Proxy-Authorization` を外して送る。応答の `status` が 200〜599 の外のとき、`ctx.fetch` は `PluginFetchError`（`reason` は `network`）を投げる。`Location` の無い 3xx の応答は、`ctx.fetch` が `Response` としてそのまま返す。
 - `User-Agent`。コアは `iori/1.0 (+<origin>) plugin/<id>` を付ける。プラグインは、この値を上書きできない。
 
 #### アクセスできるデータの範囲
@@ -723,7 +727,7 @@ B17 を複数の PR に分ける。
 - 承認と表示。運用者が `iori.config.ts` にプラグインを列挙することを、宣言した `capabilities` への同意とみなす。承認のための列や画面は作らない。管理者向けとアクター向けのプラグインの一覧に、`capabilities` を表示する。`'fetch'` は「外部への HTTP リクエスト」と表示する。
 - `ctx.fetch(url, init?)`。標準の `Response` を返す。`'fetch'` を宣言していないプラグインが呼ぶと、`PluginFetchError`（`reason` は `capability_missing`）を投げる。
 - 上限。1回の取得は 10 秒、本文は 2MB、リダイレクトは 3回、回数は Queue のメッセージ1通、またはルートのリクエスト1回につき 50 回である。
-- 内部の宛先の拒否。最初の URL とリダイレクトの各ホップを検査し、`https` 以外、ユーザー情報付きの URL、IP リテラル、`localhost`、`.localhost`、`.local`、`.internal`、iori 自身のオリジンのホストとそのサブドメインを拒否する。DNS 名が内部のアドレスに解決される場合は検査しない。
+- 内部の宛先の拒否。最初の URL とリダイレクトの各ホップを検査し、`https` 以外、ユーザー情報付きの URL、IP リテラル、`localhost`、`.localhost`、`.local`、`.internal`、iori 自身のオリジンのホストとそのサブドメイン、`workers.dev` とそのサブドメインを拒否する。コアは DNS 名の解決先を検査しない。本番の Workers の fetch がプライベートのアドレスに届かないことは、公式ドキュメントでは確認できていない。`global_fetch_strictly_public` は有効にしないので、iori 自身のオリジンの拒否が、同じゾーンへの fetch がセキュリティ設定を通らずにオリジンへ届く経路を塞ぐ。別のオリジンへのリダイレクトでは、`Authorization`、`Cookie`、`Proxy-Authorization` を外す。応答の `status` が 200〜599 の外なら `PluginFetchError`（`reason` は `network`）を投げる。`Location` の無い 3xx は `Response` としてそのまま返す。
 - `User-Agent` に `iori/1.0 (+<origin>) plugin/<id>` を付ける。プラグインは上書きできない。
 - `routes`、`scheduled`、`activityPub.inbox` の `ctx` を、コアの1つの関数で組み立てる。`ctx.fetch` の回数のカウンタは、`ctx` ごとに独立する。
 - `PLUGIN_API_VERSION` とパッケージの版を `0.1.7` に上げる。`capabilities` と `ctx.fetch` を足す、互換を保つ変更のためである。

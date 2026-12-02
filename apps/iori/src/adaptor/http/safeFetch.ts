@@ -92,6 +92,13 @@ const parseTarget = (value: string, rejectUrl?: (url: URL) => string | undefined
 
 const isRedirect = (status: number): boolean => status >= 300 && status < 400 && status !== 304;
 
+const CROSS_ORIGIN_STRIPPED_HEADERS: ReadonlySet<string> = new Set(['authorization', 'cookie', 'proxy-authorization']);
+
+const withoutCredentials = (headers: Readonly<Record<string, string>>): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(headers).filter(([name]) => !CROSS_ORIGIN_STRIPPED_HEADERS.has(name.toLowerCase())),
+  );
+
 const followsRedirects = (method: SafeFetchMethod | undefined): boolean =>
   method === undefined || method === 'GET' || method === 'HEAD';
 
@@ -135,6 +142,7 @@ export const createSafeFetcher = (deps: Deps): SafeFetcher => {
     url: string,
     options: SafeFetchOptions,
     onResponse: (response: Response, target: URL) => RA<T, SafeFetchError>,
+    returnRedirectWithoutLocation: boolean,
   ): RA<T, SafeFetchError> => {
     const controller = new AbortController();
     let timedOut = false;
@@ -145,6 +153,7 @@ export const createSafeFetcher = (deps: Deps): SafeFetcher => {
     const method = options.method ?? 'GET';
     try {
       let current = url;
+      let headers: Record<string, string> = { 'User-Agent': userAgent, ...options.headers };
       for (let redirects = 0;; redirects += 1) {
         const target = parseTarget(current, options.rejectUrl);
         if (!(target instanceof URL)) return RA.err(target);
@@ -152,23 +161,27 @@ export const createSafeFetcher = (deps: Deps): SafeFetcher => {
           method,
           redirect: 'manual',
           signal: controller.signal,
-          headers: { 'User-Agent': userAgent, ...options.headers },
+          headers,
           ...(options.body === undefined ? {} : { body: options.body }),
         });
         if (isRedirect(response.status) && followsRedirects(options.method)) {
-          await response.body?.cancel();
           const location = response.headers.get('Location');
+          if (location === null && returnRedirectWithoutLocation) return await onResponse(response, target);
+          await response.body?.cancel();
           if (location === null) {
             return RA.err(safeFetchError('http_status', 'Redirect without Location.', response.status));
           }
           if (redirects >= options.maxRedirects) {
             return RA.err(safeFetchError('too_many_redirects', `More than ${options.maxRedirects} redirects.`));
           }
+          let next: URL;
           try {
-            current = new URL(location, target).href;
+            next = new URL(location, target);
           } catch {
             return RA.err(safeFetchError('invalid_url', `Invalid redirect location: ${location}`));
           }
+          if (next.origin !== target.origin) headers = withoutCredentials(headers);
+          current = next.href;
           continue;
         }
         return await onResponse(response, target);
@@ -210,7 +223,7 @@ export const createSafeFetcher = (deps: Deps): SafeFetcher => {
       }
       const bytes = await readBytes(response, options.maxBytes);
       return bytes instanceof Uint8Array ? RA.ok({ ...meta, bytes }) : RA.err(bytes);
-    });
+    }, false);
 
   const fetchResponse = (
     url: string,
@@ -227,7 +240,7 @@ export const createSafeFetcher = (deps: Deps): SafeFetcher => {
           finalUrl: target.href,
         })
         : RA.err(bytes);
-    });
+    }, true);
 
   const fetchText = async (
     url: string,

@@ -49,8 +49,9 @@ const originHostOf = (origin: string): string | undefined => {
 
 export const pluginFetchBlockedReason = (url: URL, originHost: string | undefined): string | undefined => {
   if (url.username !== '' || url.password !== '') return 'credentials in the URL are not allowed';
-  if (originHost === undefined) return undefined;
   const host = normalizedHost(url.hostname);
+  if (host === 'workers.dev' || host.endsWith('.workers.dev')) return 'workers.dev is not allowed';
+  if (originHost === undefined) return undefined;
   if (host === originHost || host.endsWith(`.${originHost}`)) return 'the instance itself is not allowed';
   return undefined;
 };
@@ -91,6 +92,9 @@ const createPluginFetch = (deps: PluginContextDeps, plugin: IoriPlugin): PluginF
     });
     if (!fetched.ok) throw new PluginFetchError(fetchErrorReasonOf(fetched.err.reason), fetched.err.message);
     const { status, statusText, headers, bytes } = fetched.val;
+    if (status < 200 || status > 599) {
+      throw new PluginFetchError('network', `The response has an unsupported status ${status}.`);
+    }
     return new Response(NULL_BODY_STATUSES.has(status) ? null : bytes, { status, statusText, headers });
   };
 };
