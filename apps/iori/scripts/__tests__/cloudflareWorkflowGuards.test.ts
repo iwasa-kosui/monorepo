@@ -55,7 +55,7 @@ it('runs a failing guarded command exactly once', async () => {
 });
 it('constructs the CI admission as a validated synthetic sealed identity', async () => {
   const { execFileSync } = await import('node:child_process');
-  const { parseAdmission } = await import('../../src/workerAdmission.ts');
+  const { parseAdmission } = await import('../workerAdmission.ts');
   const fixedFixture = (await guardedChecksScript()).split('\n').filter(line =>
     /^\s*(iori_fixture_marker=|export IORI_ADMISSION_IDENTITY=)/.test(line)
   ).join('\n');

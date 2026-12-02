@@ -29,6 +29,7 @@ const emptySettings: InstanceSettingsBody = {
   aboutText: '',
   timeZone: 'UTC',
   locale: 'ja',
+  botPersona: '',
 };
 
 const inputClass =
@@ -117,6 +118,19 @@ export const InstanceSettingsView = (
           <option value='ja'>{t('instanceSettings.localeJa')}</option>
         </select>
       </div>
+      <div>
+        <label for='settings-instance-bot-persona' class={labelClass}>{t('instanceSettings.botPersona')}</label>
+        <textarea
+          id='settings-instance-bot-persona'
+          value={settings.botPersona}
+          rows={8}
+          maxLength={10000}
+          disabled={!isLoaded}
+          onInput={(e: Event) => onChange({ ...settings, botPersona: (e.target as HTMLTextAreaElement).value })}
+          class={`${inputClass} resize-y`}
+        />
+        <p class='text-xs text-charcoal-light dark:text-gray-400 mt-1'>{t('instanceSettings.botPersonaHint')}</p>
+      </div>
       {errorText !== undefined && (
         <p role='alert' class='text-sm text-terracotta dark:text-terracotta-light'>{errorText}</p>
       )}
@@ -147,7 +161,7 @@ export const InstanceSettingsSection = () => {
   useEffect(() => {
     fetchInstanceSettingsOrThrow().then(
       (loaded) => {
-        setSettings(loaded);
+        setSettings({ ...loaded, botPersona: loaded.botPersona ?? '' });
         setIsLoaded(true);
       },
       () => setLoadFailed(true),

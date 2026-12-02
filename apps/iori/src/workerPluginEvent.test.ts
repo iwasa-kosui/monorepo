@@ -2,7 +2,6 @@ import type { ExecutionContext } from '@cloudflare/workers-types';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PluginEventMessage } from './plugin/pluginEventMessage.ts';
-import { admissionFixture } from './testing/admissionFixture.ts';
 import worker from './worker.ts';
 import type { IoriWorkerEnv } from './workerEnv.ts';
 
@@ -13,7 +12,7 @@ afterEach(() => {
 describe('Queue の振り分け', () => {
   it('iori-plugin-event のメッセージを、Fedify に渡さずプラグインの events の処理に渡し、ack する', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const env = { ...admissionFixture(), DB: {}, FEDIFY_KV: {}, FEDIFY_QUEUE: {} } as unknown as IoriWorkerEnv;
+    const env = { DB: {}, FEDIFY_KV: {}, FEDIFY_QUEUE: {} } as unknown as IoriWorkerEnv;
     const ack = vi.fn();
     const retry = vi.fn();
 

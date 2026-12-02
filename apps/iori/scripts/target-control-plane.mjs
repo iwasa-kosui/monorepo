@@ -1,6 +1,6 @@
-import { parseAdmission } from '../src/workerAdmission.ts';
 import { createTargetIdentity } from './fresh-target.mjs';
 import { controlPlaneApi } from './target-preparation-diagnostics.mjs';
+import { parseAdmission } from './workerAdmission.ts';
 
 const fail = (reason, details) => {
   throw Object.assign(new Error('Target readback failed.'), {

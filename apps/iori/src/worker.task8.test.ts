@@ -1,8 +1,6 @@
 import type { ExecutionContext } from '@cloudflare/workers-types';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { admissionFixture } from './testing/admissionFixture.ts';
-
 const ogImage = vi.hoisted(() => ({
   resolveArticle: vi.fn(),
   render: vi.fn(),
@@ -96,7 +94,7 @@ describe('Task 8 Worker OGP route', () => {
       httpMetadata: { contentType: 'image/png', cacheControl: 'public, max-age=60' },
     }));
     ogImage.resolveArticle.mockResolvedValue({ ok: true, val: { title: '非公開記事', status: 'unpublished' } });
-    const env = { ...admissionFixture(), UPLOADS: { get } } as never;
+    const env = { ORIGIN: 'https://worker.test', UPLOADS: { get } } as never;
 
     const response = await worker.fetch(
       new Request(`https://worker.test/api/og/articles/${articleId}`),
@@ -110,7 +108,7 @@ describe('Task 8 Worker OGP route', () => {
 
   it('rejects invalid article IDs before reading UPLOADS', async () => {
     const get = vi.fn();
-    const env = { ...admissionFixture(), UPLOADS: { get } } as never;
+    const env = { ORIGIN: 'https://worker.test', UPLOADS: { get } } as never;
 
     const response = await worker.fetch(
       new Request('https://worker.test/api/og/articles/not-an-article-id'),
@@ -128,7 +126,7 @@ describe('Task 8 Worker OGP route', () => {
     ogImage.resolveArticle.mockResolvedValue({ ok: true, val: { title: '公開記事', status: 'published' } });
     ogImage.fetchFont.mockResolvedValue(new ArrayBuffer(4));
     ogImage.render.mockResolvedValue(png);
-    const env = { ...admissionFixture(), UPLOADS: { get, put } } as never;
+    const env = { ORIGIN: 'https://worker.test', UPLOADS: { get, put } } as never;
 
     const response = await worker.fetch(
       new Request(`https://worker.test/api/og/articles/${articleId}`),
@@ -150,7 +148,7 @@ describe('Task 8 Worker OGP route', () => {
     const put = vi.fn();
     ogImage.resolveArticle.mockResolvedValue({ ok: true, val: { title: '公開記事', status: 'published' } });
     ogImage.fetchFont.mockRejectedValue(new Error('font failed'));
-    const env = { ...admissionFixture(), UPLOADS: { get, put } } as never;
+    const env = { ORIGIN: 'https://worker.test', UPLOADS: { get, put } } as never;
     const request = () => new Request(`https://worker.test/api/og/articles/${failingId}`);
 
     const response = await worker.fetch(request(), env, {} as ExecutionContext);

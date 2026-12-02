@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "f37988eb-ee1a-47f8-b8d4-bfa02a99e535",
+  "id": "ea4e9028-8fdf-4f1d-bf57-59f0a9c8cb9a",
   "prevId": "55199af8-6b33-47a4-86e0-8f3020cf6909",
   "tables": {
     "actors": {
@@ -3420,6 +3420,14 @@
           "notNull": true,
           "autoincrement": false
         },
+        "bot_persona": {
+          "name": "bot_persona",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "integer",
@@ -5325,96 +5333,6 @@
             "actor_id"
           ],
           "name": "plugin_actor_settings_plugin_id_actor_id_pk"
-        }
-      },
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "plugin_event_cursors": {
-      "name": "plugin_event_cursors",
-      "columns": {
-        "plugin_id": {
-          "name": "plugin_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "handler_name": {
-          "name": "handler_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "sent_occurred_at": {
-          "name": "sent_occurred_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "sent_event_id": {
-          "name": "sent_event_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "confirmed_occurred_at": {
-          "name": "confirmed_occurred_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "confirmed_event_id": {
-          "name": "confirmed_event_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "generation": {
-          "name": "generation",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
-        "in_flight_since": {
-          "name": "in_flight_since",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "consecutive_failures": {
-          "name": "consecutive_failures",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "plugin_event_cursors_plugin_id_handler_name_pk": {
-          "columns": [
-            "plugin_id",
-            "handler_name"
-          ],
-          "name": "plugin_event_cursors_plugin_id_handler_name_pk"
         }
       },
       "uniqueConstraints": {},

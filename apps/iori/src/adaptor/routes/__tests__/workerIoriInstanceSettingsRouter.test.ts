@@ -10,7 +10,10 @@ const valid = {
   aboutText: '本文',
   timeZone: 'Asia/Tokyo',
   locale: 'ja',
+  botPersona: '物の見方について:\n- うのみにしない。',
 };
+
+const { botPersona: _botPersona, ...publicValid } = valid;
 
 const put = (headers: Record<string, string>, body: unknown) => ({
   method: 'PUT',
@@ -43,7 +46,23 @@ describe('iori のインスタンス設定 API', () => {
 
     expect(saved.status).toBe(200);
     expect(await saved.json()).toEqual(valid);
-    expect(await read.json()).toEqual(valid);
+    expect(await read.json()).toEqual(publicValid);
+  });
+
+  it('GET は bot の人格文を管理者にだけ返し、認証なしや管理者ではないユーザーには返さない', async () => {
+    const t = setupReadApi();
+    const me = await t.signIn('write');
+    const member = await t.issueUserToken('read');
+    t.seed.addLocalActor('member', member.userId);
+    await t.request(path, put(me.bearer, valid));
+
+    const asAdmin = await t.request(path, { headers: me.bearer });
+    const asMember = await t.request(path, { headers: { Authorization: `Bearer ${member.token}` } });
+    const asAnonymous = await t.request(path);
+
+    expect(await asAdmin.json()).toEqual(valid);
+    expect(await asMember.json()).toEqual(publicValid);
+    expect(await asAnonymous.json()).toEqual(publicValid);
   });
 
   it('PUT は管理者ではないユーザーを 403 にして、設定を変えない', async () => {
@@ -80,6 +99,8 @@ describe('iori のインスタンス設定 API', () => {
     { ...valid, siteName: 'a'.repeat(101) },
     { ...valid, timeZone: 'Tokyo/Nowhere' },
     { ...valid, locale: 'en' },
+    { ...valid, botPersona: 'a'.repeat(10001) },
+    publicValid,
     { siteName: 'My Site' },
   ])('PUT は不正な本文 %j を 400 にして、保存しない', async (body) => {
     const t = setupReadApi();

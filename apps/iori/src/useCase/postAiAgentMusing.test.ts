@@ -5,8 +5,10 @@ import { AiAgentBot, MUSING_INTERVAL_MS } from '../domain/aiAgentBot/aiAgentBot.
 import { Instant } from '../domain/instant/instant.ts';
 import { PostId } from '../domain/post/postId.ts';
 import type { AgentChatModel, AgentChatRequest, AgentChatResponse } from '../ports/agentChatModel.ts';
+import { getInstanceSettingsWith } from './__tests__/helper/instanceSettingsStub.ts';
 import { createInMemoryMemories } from './aiAgent/__tests__/inMemoryMemories.ts';
 import type { AiAgentBotCapabilities } from './aiAgent/agentTools.ts';
+import { DEFAULT_BOT_PERSONA } from './aiAgent/aiAgentBotPrompts.ts';
 import { PostAiAgentMusingUseCase } from './postAiAgentMusing.ts';
 
 const NOW = Instant.orThrow(1_800_000_000_000);
@@ -44,12 +46,14 @@ const createPost = (text: string): AgentChatResponse => ({
 
 const run = async (
   chatModel: AgentChatModel,
-  options: Readonly<{ now?: Instant; capabilities?: Partial<AiAgentBotCapabilities> }> = {},
+  options: Readonly<{ now?: Instant; capabilities?: Partial<AiAgentBotCapabilities>; botPersona?: string }> = {},
 ) => {
   const posted: string[] = [];
   const postId = PostId.generate();
   const result = await PostAiAgentMusingUseCase.create({
     ...createInMemoryMemories(() => options.now ?? NOW).deps,
+    getInstanceSettingsUseCase: getInstanceSettingsWith({ botPersona: options.botPersona ?? '' }),
+    origin: 'https://iori.test',
     chatModel,
     now: () => options.now ?? NOW,
   }).run({
@@ -99,5 +103,32 @@ describe('PostAiAgentMusingUseCase', () => {
     const userPrompt = requests[0]?.messages.find((message) => message.role === 'user')?.content ?? '';
     expect(userPrompt).toContain('https://example.com/a');
     expect(userPrompt).toContain('321');
+  });
+
+  const systemPromptOf = (requests: readonly AgentChatRequest[]): string =>
+    requests[0]?.messages.find((message) => message.role === 'system')?.content ?? '';
+
+  it('インスタンス設定の人格文と ORIGIN のホスト名を、system prompt に入れる', async () => {
+    const requests: AgentChatRequest[] = [];
+    await run(scriptedModel([createPost('今日の発見')], requests), { botPersona: '文体について:\n- 辛口に書く。' });
+
+    const system = systemPromptOf(requests);
+    expect(system).toContain('文体について:\n- 辛口に書く。');
+    expect(system).not.toContain(DEFAULT_BOT_PERSONA);
+    expect(system).toContain('iori.test');
+    expect(system).not.toContain('blog.kosui.me');
+    expect(system).toContain('守ること:');
+    expect(system).toContain('記憶について:');
+  });
+
+  it('人格文が設定されていなければ、中立の文面を system prompt に入れる', async () => {
+    const requests: AgentChatRequest[] = [];
+    await run(scriptedModel([createPost('今日の発見')], requests));
+
+    const system = systemPromptOf(requests);
+    expect(system).toContain(DEFAULT_BOT_PERSONA);
+    expect(system).not.toContain('blog.kosui.me');
+    expect(system).toContain('守ること:');
+    expect(system).toContain('記憶について:');
   });
 });

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-import { parseAdmission } from '../src/workerAdmission.ts';
 import { createTargetIdentity } from './fresh-target.mjs';
+import { parseAdmission } from './workerAdmission.ts';
 
 const TARGET_BYTES = 64 * 1024;
 export const migrationRunIdPattern = /^[A-Za-z0-9_-]{1,80}$/;
