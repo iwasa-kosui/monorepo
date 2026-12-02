@@ -106,7 +106,11 @@ const createSecretsFor = (
   });
 
 export const createPluginContextFactoryOf = (env: IoriWorkerEnv): PluginContextFactory =>
-  createPluginContextFactory({ fetcher: createSafeFetcher({ origin: env.ORIGIN }), origin: env.ORIGIN });
+  createPluginContextFactory({
+    fetcher: createSafeFetcher({ origin: env.ORIGIN }),
+    origin: env.ORIGIN,
+    db: env.DB,
+  });
 
 export const createPluginRuntimePorts = (db: IoriD1Db, registry: PluginRegistry, env: IoriWorkerEnv) => {
   const userResolver = createD1UserResolver(db);

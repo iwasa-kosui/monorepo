@@ -1,3 +1,4 @@
+import type { D1Database } from '@cloudflare/workers-types';
 import {
   definePlugin,
   type PluginScheduledContext,
@@ -35,7 +36,11 @@ const HOUR = 60 * 60 * 1000;
 const ORIGIN = 'https://iori.example';
 
 const contextWith = (fetchImpl: typeof fetch) => () =>
-  createPluginContextFactory({ fetcher: createSafeFetcher({ origin: ORIGIN, fetch: fetchImpl }), origin: ORIGIN });
+  createPluginContextFactory({
+    fetcher: createSafeFetcher({ origin: ORIGIN, fetch: fetchImpl }),
+    origin: ORIGIN,
+    db: {} as unknown as D1Database,
+  });
 
 type NonDailyTask = Exclude<PluginScheduledTask, { slot: 'daily' }>;
 

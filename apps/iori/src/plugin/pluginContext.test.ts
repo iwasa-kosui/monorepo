@@ -1,8 +1,11 @@
-import { definePlugin, type PluginFetch, PluginFetchError } from '@iwasa-kosui/iori-plugin-api';
+import type { D1Database } from '@cloudflare/workers-types';
+import { definePlugin, PluginDbError, type PluginFetch, PluginFetchError } from '@iwasa-kosui/iori-plugin-api';
+import { integer, sqliteTable } from 'drizzle-orm/sqlite-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { createSqliteD1Fixture } from '../adaptor/d1/__tests__/sqliteFixture.ts';
 import { createSafeFetcher } from '../adaptor/http/safeFetch.ts';
-import { createPluginContextFactory, PLUGIN_FETCH_LIMITS } from './pluginContext.ts';
+import { createPluginContextFactory, PLUGIN_DB_LIMITS, PLUGIN_FETCH_LIMITS } from './pluginContext.ts';
 
 const ORIGIN = 'https://iori.example';
 
@@ -10,7 +13,11 @@ const plugin = (capabilities: readonly 'fetch'[] = ['fetch']) =>
   definePlugin({ id: 'alpha', apiVersion: '^0.1.0', scope: 'instance', capabilities, extensions: {} });
 
 const contextOf = (fetchImpl: typeof fetch, declared: readonly 'fetch'[] = ['fetch']) =>
-  createPluginContextFactory({ fetcher: createSafeFetcher({ origin: ORIGIN, fetch: fetchImpl }), origin: ORIGIN })({
+  createPluginContextFactory({
+    fetcher: createSafeFetcher({ origin: ORIGIN, fetch: fetchImpl }),
+    origin: ORIGIN,
+    db: {} as unknown as D1Database,
+  })({
     plugin: plugin(declared),
     settings: { instance: {} },
     secrets: { get: async () => undefined },
@@ -28,7 +35,11 @@ const rejectsWith = async (call: ReturnType<PluginFetch>, reason: string) => {
   expect((error as PluginFetchError).reason).toBe(reason);
 };
 
-afterEach(() => vi.useRealTimers());
+const fixtures: Array<ReturnType<typeof createSqliteD1Fixture>> = [];
+afterEach(() => {
+  vi.useRealTimers();
+  for (const fixture of fixtures.splice(0)) fixture.sqlite.close();
+});
 
 describe('ctx.fetch の capability と呼び出しの上限', () => {
   it('fetch を宣言しないプラグインの呼び出しは、外へ出さずに capability_missing にする', async () => {
@@ -336,5 +347,111 @@ describe('ctx.fetch の応答', () => {
     const fetchImpl = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('connection refused'));
 
     await rejectsWith(contextOf(fetchImpl).fetch('https://example.com/a'), 'network');
+  });
+});
+
+const notes = sqliteTable('plugin_alpha__notes', { id: integer('id').primaryKey() });
+
+const dbPlugin = (capabilities: readonly 'db'[] = ['db']) =>
+  capabilities.length === 0
+    ? definePlugin({ id: 'alpha', apiVersion: '^0.1.0', scope: 'instance', extensions: {} })
+    : definePlugin({
+      id: 'alpha',
+      apiVersion: '^0.1.0',
+      scope: 'instance',
+      capabilities,
+      schema: { notes },
+      extensions: {},
+    });
+
+const dbFixture = () => {
+  const fixture = createSqliteD1Fixture();
+  fixtures.push(fixture);
+  fixture.sqlite.exec('CREATE TABLE plugin_alpha__notes (id INTEGER PRIMARY KEY)');
+  const storedNotes = () =>
+    Number((fixture.sqlite.prepare('SELECT count(*) AS n FROM plugin_alpha__notes').get() as { n: number | bigint }).n);
+  const contextOf = (declared: readonly 'db'[] = ['db']) =>
+    createPluginContextFactory({
+      fetcher: createSafeFetcher({ origin: ORIGIN, fetch: stub() }),
+      origin: ORIGIN,
+      db: fixture.binding,
+    })({
+      plugin: dbPlugin(declared),
+      settings: { instance: {} },
+      secrets: { get: async () => undefined },
+      log: { info: () => undefined, warn: () => undefined, error: () => undefined },
+    });
+  return { contextOf, storedNotes };
+};
+
+const dbRejectsWith = async (call: Promise<unknown>, reason: string) => {
+  const caught = await call.then(() => undefined, (error: unknown) => error);
+  const error = caught instanceof PluginDbError ? caught : (caught as { cause?: unknown } | undefined)?.cause;
+  expect(error).toBeInstanceOf(PluginDbError);
+  expect((error as PluginDbError).reason).toBe(reason);
+};
+
+describe('ctx.db の capability と文の上限', () => {
+  it('db を宣言しないプラグインは、どのプロパティを読んでも capability_missing になる', () => {
+    const { contextOf } = dbFixture();
+    const ctx = contextOf([]);
+
+    for (const read of [() => ctx.db.select, () => ctx.db.batch, () => ctx.db.query]) {
+      const error = (() => {
+        try {
+          read();
+        } catch (caught) {
+          return caught;
+        }
+      })();
+      expect(error).toBeInstanceOf(PluginDbError);
+      expect((error as PluginDbError).reason).toBe('capability_missing');
+    }
+  });
+
+  it('200 文目までを実行し、201 文目を実行せずに limit_exceeded にする', async () => {
+    const { contextOf, storedNotes } = dbFixture();
+    const ctx = contextOf();
+
+    for (let id = 0; id < PLUGIN_DB_LIMITS.maxStatements; id++) await ctx.db.insert(notes).values({ id });
+    await dbRejectsWith(
+      Promise.resolve(ctx.db.insert(notes).values({ id: PLUGIN_DB_LIMITS.maxStatements })),
+      'limit_exceeded',
+    );
+
+    expect(storedNotes()).toBe(PLUGIN_DB_LIMITS.maxStatements);
+  });
+
+  it('batch は文の数で数え、上限を超える batch を 1 文も実行せずに limit_exceeded にする', async () => {
+    const { contextOf, storedNotes } = dbFixture();
+    const ctx = contextOf();
+    const insertRange = (from: number, count: number) => {
+      const inserts = Array.from({ length: count }, (_, offset) => ctx.db.insert(notes).values({ id: from + offset }));
+      return inserts as unknown as [(typeof inserts)[number], ...(typeof inserts)[number][]];
+    };
+
+    await ctx.db.batch(insertRange(0, 150));
+    await dbRejectsWith(ctx.db.batch(insertRange(150, 51)), 'limit_exceeded');
+    expect(storedNotes()).toBe(150);
+
+    await ctx.db.batch(insertRange(150, 50));
+    expect(storedNotes()).toBe(200);
+  });
+
+  it('ctx ごとに数え、別の ctx の文に影響されない', async () => {
+    const { contextOf } = dbFixture();
+    const first = contextOf();
+    const second = contextOf();
+
+    for (let id = 0; id < PLUGIN_DB_LIMITS.maxStatements; id++) await first.db.insert(notes).values({ id });
+
+    await expect(second.db.insert(notes).values({ id: 1000 })).resolves.toBeDefined();
+  });
+
+  it('exec を、数えずに unsupported_operation にする', async () => {
+    const { contextOf } = dbFixture();
+    const client = (contextOf().db as unknown as { $client: D1Database }).$client;
+
+    await dbRejectsWith(client.exec('DELETE FROM plugin_alpha__notes'), 'unsupported_operation');
   });
 });

@@ -1151,7 +1151,13 @@ export const setupReadApi = (
           ...plugins,
           ...(options.pluginFetcher === undefined
             ? {}
-            : { createContext: createPluginContextFactory({ fetcher: options.pluginFetcher, origin: ORIGIN }) }),
+            : {
+              createContext: createPluginContextFactory({
+                fetcher: options.pluginFetcher,
+                origin: ORIGIN,
+                db: fixture.binding,
+              }),
+            }),
           authn,
           createLogger: options.pluginLogger ?? (() => ({ info: () => {}, warn: () => {}, error: () => {} })),
         }),

@@ -1,3 +1,5 @@
+import type { BatchItem, BatchResponse } from 'drizzle-orm/batch';
+import type { BaseSQLiteDatabase, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import z from 'zod/v4';
 
 import { checkPluginSettingsSchema } from './settingsSchema.js';
@@ -53,7 +55,7 @@ export const pluginInstanceSecretEnvName = (pluginId: string, name: string): str
 
 export const pluginTablePrefix = (id: string): string => `plugin_${id.replaceAll('-', '_')}__`;
 
-const pluginCapabilities = ['fetch'] as const;
+const pluginCapabilities = ['fetch', 'db'] as const;
 
 export type PluginCapability = typeof pluginCapabilities[number];
 
@@ -85,78 +87,148 @@ export class PluginFetchError extends Error {
   }
 }
 
-type PluginContextBase<TSettings, TSecretName extends string> = Readonly<{
+export type PluginSchemaDeclaration = Readonly<Record<string, SQLiteTable>>;
+
+export type PluginDb<TSchema extends Record<string, unknown> = PluginSchemaDeclaration> =
+  & BaseSQLiteDatabase<'async', unknown, TSchema>
+  & Readonly<{
+    batch: <U extends BatchItem<'sqlite'>, T extends Readonly<[U, ...U[]]>>(batch: T) => Promise<BatchResponse<T>>;
+  }>;
+
+export type PluginDbErrorReason = 'capability_missing' | 'limit_exceeded' | 'unsupported_operation';
+
+export class PluginDbError extends Error {
+  override readonly name = 'PluginDbError';
+  readonly reason: PluginDbErrorReason;
+
+  constructor(reason: PluginDbErrorReason, message: string) {
+    super(message);
+    this.reason = reason;
+  }
+}
+
+const drizzleTableNameSymbol = Symbol.for('drizzle:Name');
+const drizzleTableColumnsSymbol = Symbol.for('drizzle:Columns');
+
+const D1_MAX_BOUND_PARAMETERS = 100;
+
+export const chunkInsertRows = <TTable extends SQLiteTable>(
+  table: TTable,
+  rows: readonly TTable['$inferInsert'][],
+): TTable['$inferInsert'][][] => {
+  const columns: unknown = Reflect.get(table, drizzleTableColumnsSymbol);
+  const columnCount = typeof columns === 'object' && columns !== null ? Object.keys(columns).length : 1;
+  const chunkSize = Math.max(1, Math.floor(D1_MAX_BOUND_PARAMETERS / Math.max(1, columnCount)));
+  const chunks: TTable['$inferInsert'][][] = [];
+  for (let index = 0; index < rows.length; index += chunkSize) chunks.push(rows.slice(index, index + chunkSize));
+  return chunks;
+};
+
+type PluginContextBase<TSettings, TSecretName extends string, TSchema extends Record<string, unknown>> = Readonly<{
   plugin: Readonly<{ id: string }>;
   actor?: Readonly<{ id: string; username: string }>;
   settings: TSettings;
   secrets: PluginSecrets<TSecretName>;
   log: PluginLogger;
   fetch: PluginFetch;
+  db: PluginDb<TSchema>;
 }>;
 
-export type PluginRouteContext<TSettings = PluginSettings, TSecretName extends string = string> = PluginContextBase<
-  TSettings,
-  TSecretName
->;
+export type PluginRouteContext<
+  TSettings = PluginSettings,
+  TSecretName extends string = string,
+  TSchema extends Record<string, unknown> = PluginSchemaDeclaration,
+> = PluginContextBase<TSettings, TSecretName, TSchema>;
 
-export type PluginRoute<TSettings = PluginSettings, TSecretName extends string = string> = Readonly<{
+export type PluginRoute<
+  TSettings = PluginSettings,
+  TSecretName extends string = string,
+  TSchema extends Record<string, unknown> = PluginSchemaDeclaration,
+> = Readonly<{
   method: PluginRouteMethod;
   path: string;
   auth: PluginRouteAuth;
-  handle: (request: Request, ctx: PluginRouteContext<TSettings, TSecretName>) => Response | Promise<Response>;
+  handle: (request: Request, ctx: PluginRouteContext<TSettings, TSecretName, TSchema>) => Response | Promise<Response>;
 }>;
 
 const scheduledSlotsWithoutHour = ['everyMinute', 'hourly', 'every3Hours'] as const;
 
 export type PluginScheduledSlot = typeof scheduledSlotsWithoutHour[number] | 'daily';
 
-export type PluginScheduledContext<TSettings = PluginSettings, TSecretName extends string = string> =
-  & PluginContextBase<TSettings, TSecretName>
+export type PluginScheduledContext<
+  TSettings = PluginSettings,
+  TSecretName extends string = string,
+  TSchema extends Record<string, unknown> = PluginSchemaDeclaration,
+> =
+  & PluginContextBase<TSettings, TSecretName, TSchema>
   & Readonly<{ scheduledTime: number }>;
 
-type PluginScheduledTaskBase<TSettings, TSecretName extends string> = Readonly<{
-  name: string;
-  perActor?: boolean;
-  run: (ctx: PluginScheduledContext<TSettings, TSecretName>) => void | Promise<void>;
-}>;
+type PluginScheduledTaskBase<TSettings, TSecretName extends string, TSchema extends Record<string, unknown>> = Readonly<
+  {
+    name: string;
+    perActor?: boolean;
+    run: (ctx: PluginScheduledContext<TSettings, TSecretName, TSchema>) => void | Promise<void>;
+  }
+>;
 
-export type PluginScheduledTask<TSettings = PluginSettings, TSecretName extends string = string> =
+export type PluginScheduledTask<
+  TSettings = PluginSettings,
+  TSecretName extends string = string,
+  TSchema extends Record<string, unknown> = PluginSchemaDeclaration,
+> =
   | (
-    & PluginScheduledTaskBase<TSettings, TSecretName>
+    & PluginScheduledTaskBase<TSettings, TSecretName, TSchema>
     & Readonly<{ slot: typeof scheduledSlotsWithoutHour[number]; hour?: never }>
   )
-  | (PluginScheduledTaskBase<TSettings, TSecretName> & Readonly<{ slot: 'daily'; hour: number }>);
+  | (PluginScheduledTaskBase<TSettings, TSecretName, TSchema> & Readonly<{ slot: 'daily'; hour: number }>);
 
 export type PluginInboxActivityType = 'Create';
 
 export type PluginInboxActivity = Readonly<Record<string, unknown>>;
 
-export type PluginInboxContext<TSettings = PluginSettings, TSecretName extends string = string> =
-  & PluginContextBase<TSettings, TSecretName>
+export type PluginInboxContext<
+  TSettings = PluginSettings,
+  TSecretName extends string = string,
+  TSchema extends Record<string, unknown> = PluginSchemaDeclaration,
+> =
+  & PluginContextBase<TSettings, TSecretName, TSchema>
   & Readonly<{ activityType: PluginInboxActivityType; receivedAt: Date }>;
 
-export type PluginInboxHandler<TSettings = PluginSettings, TSecretName extends string = string> = Readonly<{
+export type PluginInboxHandler<
+  TSettings = PluginSettings,
+  TSecretName extends string = string,
+  TSchema extends Record<string, unknown> = PluginSchemaDeclaration,
+> = Readonly<{
   name: string;
   types: readonly PluginInboxActivityType[];
   observe: (
     activity: PluginInboxActivity,
-    ctx: PluginInboxContext<TSettings, TSecretName>,
+    ctx: PluginInboxContext<TSettings, TSecretName, TSchema>,
   ) => void | Promise<void>;
 }>;
 
-export type PluginActivityPubExtensions<TSettings = PluginSettings, TSecretName extends string = string> = Readonly<{
-  inbox?: readonly PluginInboxHandler<TSettings, TSecretName>[];
+export type PluginActivityPubExtensions<
+  TSettings = PluginSettings,
+  TSecretName extends string = string,
+  TSchema extends Record<string, unknown> = PluginSchemaDeclaration,
+> = Readonly<{
+  inbox?: readonly PluginInboxHandler<TSettings, TSecretName, TSchema>[];
 }>;
 
-export type PluginExtensions<TSettings = PluginSettings, TSecretName extends string = string> = Readonly<{
-  routes?: readonly PluginRoute<TSettings, TSecretName>[];
-  scheduled?: readonly PluginScheduledTask<TSettings, TSecretName>[];
-  activityPub?: PluginActivityPubExtensions<TSettings, TSecretName>;
+export type PluginExtensions<
+  TSettings = PluginSettings,
+  TSecretName extends string = string,
+  TSchema extends Record<string, unknown> = PluginSchemaDeclaration,
+> = Readonly<{
+  routes?: readonly PluginRoute<TSettings, TSecretName, TSchema>[];
+  scheduled?: readonly PluginScheduledTask<TSettings, TSecretName, TSchema>[];
+  activityPub?: PluginActivityPubExtensions<TSettings, TSecretName, TSchema>;
 }>;
 
 type PluginDefinitionOf<
   TDeclaration extends PluginSettingsDeclaration,
   TSecrets extends PluginSecretsDeclaration,
+  TSchema extends PluginSchemaDeclaration,
   TSettings,
   TSecretName extends string,
 > = Readonly<{
@@ -165,14 +237,16 @@ type PluginDefinitionOf<
   scope: PluginScope;
   settings?: TDeclaration;
   secrets?: TSecrets;
+  schema?: TSchema;
   capabilities?: readonly PluginCapability[];
   migrations?: string;
-  extensions: PluginExtensions<TSettings, TSecretName>;
+  extensions: PluginExtensions<TSettings, TSecretName, TSchema>;
 }>;
 
 export type PluginDefinition = PluginDefinitionOf<
   PluginSettingsDeclaration,
   PluginSecretsDeclaration,
+  PluginSchemaDeclaration,
   PluginSettings,
   string
 >;
@@ -240,6 +314,7 @@ const pluginSchema = z.strictObject({
     'capabilities must not contain the same capability more than once',
   ).optional(),
   migrations: z.string().min(1, 'migrations must not be empty').optional(),
+  schema: z.record(z.string(), z.unknown()).optional(),
   extensions: z.strictObject({
     routes: z.array(routeSchema).optional(),
     scheduled: z.array(scheduledTaskSchema).optional(),
@@ -261,6 +336,28 @@ const pluginSchema = z.strictObject({
       path: ['secrets', 'actor'],
       message: 'actor secrets can be declared only by a plugin whose scope is "actor"',
     });
+  }
+  if (plugin.schema !== undefined && plugin.capabilities?.includes('db') !== true) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['capabilities'],
+      message: 'a plugin that declares schema must declare the "db" capability',
+    });
+  }
+  const tablePrefix = pluginTablePrefix(plugin.id);
+  for (const [key, table] of Object.entries(plugin.schema ?? {})) {
+    const tableName: unknown = typeof table === 'object' && table !== null
+      ? Reflect.get(table, drizzleTableNameSymbol)
+      : undefined;
+    if (typeof tableName !== 'string') {
+      ctx.addIssue({ code: 'custom', path: ['schema', key], message: 'schema entries must be drizzle tables' });
+    } else if (!tableName.startsWith(tablePrefix)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['schema', key],
+        message: `table name "${tableName}" must start with "${tablePrefix}"`,
+      });
+    }
   }
   const seen = new Set<string>();
   for (const kind of ['instance', 'actor'] as const) {
@@ -295,10 +392,12 @@ export const checkPluginDeclaration = (input: unknown): PluginDeclarationCheck =
 export const definePlugin = <
   TDeclaration extends PluginSettingsDeclaration = PluginSettingsDeclaration,
   const TSecrets extends PluginSecretsDeclaration = Readonly<Record<never, never>>,
+  const TSchema extends PluginSchemaDeclaration = Readonly<Record<never, never>>,
 >(
   definition: PluginDefinitionOf<
     TDeclaration,
     TSecrets,
+    TSchema,
     PluginSettingsOf<TDeclaration>,
     PluginSecretNamesOf<TSecrets>
   >,

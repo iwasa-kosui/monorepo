@@ -1,3 +1,4 @@
+import type { D1Database } from '@cloudflare/workers-types';
 import { definePlugin, type PluginInboxContext, type PluginInboxHandler } from '@iwasa-kosui/iori-plugin-api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import z from 'zod/v4';
@@ -29,7 +30,11 @@ const activity = { type: 'Create', id: 'https://remote.example/activities/1', ob
 const ORIGIN = 'https://iori.example';
 
 const contextWith = (fetchImpl: typeof fetch) => () =>
-  createPluginContextFactory({ fetcher: createSafeFetcher({ origin: ORIGIN, fetch: fetchImpl }), origin: ORIGIN });
+  createPluginContextFactory({
+    fetcher: createSafeFetcher({ origin: ORIGIN, fetch: fetchImpl }),
+    origin: ORIGIN,
+    db: {} as unknown as D1Database,
+  });
 
 const handlerOf = (observe: PluginInboxHandler['observe']): PluginInboxHandler => ({
   name: 'observe-posts',
