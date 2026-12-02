@@ -6,6 +6,7 @@ import {
   normalizeSummaryMarkdown,
   splitSummaryCitations,
   summaryErrorMessage,
+  summaryPeriodLabel,
 } from './summary.ts';
 
 const s1 = { id: 's1' } as Status;
@@ -149,6 +150,7 @@ describe('buildSummaryRequest', () => {
   const until = '2026-01-02T09:00';
   const sinceIso = '2026-01-01T00:00:00.000Z';
   const untilIso = '2026-01-02T00:00:00.000Z';
+  const timeZone = 'Asia/Tokyo';
   const originalTz = process.env.TZ;
 
   afterEach(() => {
@@ -157,18 +159,21 @@ describe('buildSummaryRequest', () => {
   });
 
   it('builds a search summary with q only', () => {
-    expect(buildSummaryRequest({ query: ' 猫 ', since: '', until: '' })).toEqual({ ok: true, body: { q: '猫' } });
+    expect(buildSummaryRequest({ query: ' 猫 ', since: '', until: '', timeZone })).toEqual({
+      ok: true,
+      body: { q: '猫' },
+    });
   });
 
   it('builds a search summary with q and the period', () => {
-    expect(buildSummaryRequest({ query: '猫', since, until })).toEqual({
+    expect(buildSummaryRequest({ query: '猫', since, until, timeZone })).toEqual({
       ok: true,
       body: { q: '猫', since: sinceIso, until: untilIso },
     });
   });
 
   it('builds a period summary without q', () => {
-    expect(buildSummaryRequest({ query: '  ', since, until })).toEqual({
+    expect(buildSummaryRequest({ query: '  ', since, until, timeZone })).toEqual({
       ok: true,
       body: { since: sinceIso, until: untilIso },
     });
@@ -176,7 +181,7 @@ describe('buildSummaryRequest', () => {
 
   it('asks for both ends of the period when q is empty and one end is missing', () => {
     for (const input of [{ since, until: '' }, { since: '', until }, { since: '', until: '' }]) {
-      const result = buildSummaryRequest({ query: '', ...input });
+      const result = buildSummaryRequest({ query: '', ...input, timeZone });
       expect(result.ok).toBe(false);
       expect(!result.ok && result.message).toContain('両方');
     }
@@ -185,22 +190,60 @@ describe('buildSummaryRequest', () => {
   it('reads the period as Japan time whatever the time zone of the browser', () => {
     for (const tz of ['America/Los_Angeles', 'UTC', 'Asia/Tokyo']) {
       process.env.TZ = tz;
-      expect(buildSummaryRequest({ query: '猫', since, until })).toEqual({
+      expect(buildSummaryRequest({ query: '猫', since, until, timeZone })).toEqual({
         ok: true,
         body: { q: '猫', since: sinceIso, until: untilIso },
       });
     }
   });
 
+  it('reads the period in the given time zone', () => {
+    expect(buildSummaryRequest({ query: '猫', since, until, timeZone: 'UTC' })).toEqual({
+      ok: true,
+      body: { q: '猫', since: '2026-01-01T09:00:00.000Z', until: '2026-01-02T09:00:00.000Z' },
+    });
+    expect(buildSummaryRequest({ query: '猫', since, until, timeZone: 'America/New_York' })).toEqual({
+      ok: true,
+      body: { q: '猫', since: '2026-01-01T14:00:00.000Z', until: '2026-01-02T14:00:00.000Z' },
+    });
+  });
+
+  it('reads the period in the time zone of the browser when no time zone is given', () => {
+    for (
+      const [tz, expected] of [['UTC', '2026-01-01T09:00:00.000Z'], ['Asia/Tokyo', '2026-01-01T00:00:00.000Z'], [
+        'America/Los_Angeles',
+        '2026-01-01T17:00:00.000Z',
+      ]] as const
+    ) {
+      process.env.TZ = tz;
+      expect(buildSummaryRequest({ query: '猫', since, until: '', timeZone: undefined })).toEqual({
+        ok: true,
+        body: { q: '猫', since: expected },
+      });
+    }
+  });
+
   it('reads a value with seconds as Japan time', () => {
-    expect(buildSummaryRequest({ query: '猫', since: '2026-01-01T09:00:30', until: '' })).toEqual({
+    expect(buildSummaryRequest({ query: '猫', since: '2026-01-01T09:00:30', until: '', timeZone })).toEqual({
       ok: true,
       body: { q: '猫', since: '2026-01-01T00:00:30.000Z' },
     });
   });
 
   it('rejects a date that cannot be read', () => {
-    expect(buildSummaryRequest({ query: '猫', since: 'not a date', until: '' }).ok).toBe(false);
+    expect(buildSummaryRequest({ query: '猫', since: 'not a date', until: '', timeZone }).ok).toBe(false);
+  });
+});
+
+describe('summaryPeriodLabel', () => {
+  it('puts the time zone name in parentheses', () => {
+    expect(summaryPeriodLabel('開始', 'Asia/Tokyo')).toBe('開始（Asia/Tokyo）');
+    expect(summaryPeriodLabel('終了', 'UTC')).toBe('終了（UTC）');
+  });
+
+  it('omits the parentheses when there is no time zone', () => {
+    expect(summaryPeriodLabel('開始', undefined)).toBe('開始');
+    expect(summaryPeriodLabel('終了', undefined)).toBe('終了');
   });
 });
 
@@ -215,24 +258,41 @@ describe('summaryErrorMessage', () => {
   });
 
   it('shows the date and time the quota comes back on a 429 in Japan time', () => {
-    expect(summaryErrorMessage(429, 3600, now)).toBe(`${limit}1/1 11:30 から使えます。`);
-    expect(summaryErrorMessage(429, 9 * 3600 + 30 * 60, now)).toBe(`${limit}1/1 20:00 から使えます。`);
-    expect(summaryErrorMessage(429, 14 * 3600, now)).toBe(`${limit}1/2 00:30 から使えます。`);
+    expect(summaryErrorMessage(429, 3600, now, 'Asia/Tokyo')).toBe(`${limit}1/1 11:30 から使えます。`);
+    expect(summaryErrorMessage(429, 9 * 3600 + 30 * 60, now, 'Asia/Tokyo')).toBe(`${limit}1/1 20:00 から使えます。`);
+    expect(summaryErrorMessage(429, 14 * 3600, now, 'Asia/Tokyo')).toBe(`${limit}1/2 00:30 から使えます。`);
   });
 
   it('shows Japan time whatever the time zone of the browser', () => {
     for (const tz of ['America/Los_Angeles', 'UTC', 'Asia/Tokyo']) {
       process.env.TZ = tz;
-      expect(summaryErrorMessage(429, 3600, now)).toBe(`${limit}1/1 11:30 から使えます。`);
+      expect(summaryErrorMessage(429, 3600, now, 'Asia/Tokyo')).toBe(`${limit}1/1 11:30 から使えます。`);
+    }
+  });
+
+  it('shows the time in the given time zone on a 429', () => {
+    expect(summaryErrorMessage(429, 3600, now, 'UTC')).toBe(`${limit}1/1 02:30 から使えます。`);
+    expect(summaryErrorMessage(429, 3600, now, 'America/New_York')).toBe(`${limit}12/31 21:30 から使えます。`);
+  });
+
+  it('shows the time in the time zone of the browser on a 429 when no time zone is given', () => {
+    for (const tz of ['America/Los_Angeles', 'UTC', 'Asia/Tokyo']) {
+      process.env.TZ = tz;
+      expect(summaryErrorMessage(429, 3600, now, undefined)).toBe(
+        `${limit}${
+          new Intl.DateTimeFormat('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
+            .format(new Date(now.getTime() + 3600_000))
+        } から使えます。`,
+      );
     }
   });
 
   it('omits the time on a 429 without Retry-After', () => {
-    expect(summaryErrorMessage(429, undefined, now)).toBe(limit);
+    expect(summaryErrorMessage(429, undefined, now, 'Asia/Tokyo')).toBe(limit);
   });
 
   it('omits the time on a 429 when the time is out of the range of a date', () => {
-    expect(summaryErrorMessage(429, 1e20, now)).toBe(limit);
-    expect(summaryErrorMessage(429, Number.POSITIVE_INFINITY, now)).toBe(limit);
+    expect(summaryErrorMessage(429, 1e20, now, 'Asia/Tokyo')).toBe(limit);
+    expect(summaryErrorMessage(429, Number.POSITIVE_INFINITY, now, 'Asia/Tokyo')).toBe(limit);
   });
 });

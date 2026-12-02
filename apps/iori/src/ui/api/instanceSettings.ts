@@ -60,3 +60,17 @@ export const readLocale = (doc: Document): InstanceLocale => {
 };
 
 export const readTranslator = (doc: Document): Translator => createTranslator(readLocale(doc));
+
+const isValidTimeZone = (value: string): boolean => {
+  try {
+    new Intl.DateTimeFormat(undefined, { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+export const readTimeZone = (doc: Document): string | undefined => {
+  const timeZone = doc.getElementById('root')?.dataset.timeZone;
+  return timeZone === undefined || timeZone === '' || !isValidTimeZone(timeZone) ? undefined : timeZone;
+};

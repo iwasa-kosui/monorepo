@@ -1,4 +1,5 @@
 import type { Status } from '../../adaptor/mastodon/entities.ts';
+import { Instant } from '../../domain/instant/instant.ts';
 
 export type SummaryCitation = Readonly<{ n: number; status: Status }>;
 
@@ -65,6 +66,7 @@ export type SummaryRequestInput = Readonly<{
   query: string;
   since: string;
   until: string;
+  timeZone: string | undefined;
 }>;
 
 export type SummaryRequestBody = Readonly<{ q?: string; since?: string; until?: string }>;
@@ -73,15 +75,18 @@ export type SummaryRequestResult =
   | Readonly<{ ok: true; body: SummaryRequestBody }>
   | Readonly<{ ok: false; message: string }>;
 
-const toIso = (value: string): string | undefined => {
-  const time = new Date(`${value}+09:00`).getTime();
-  return Number.isNaN(time) ? undefined : new Date(time).toISOString();
+const toIso = (value: string, timeZone: string | undefined): string | undefined => {
+  const time = timeZone === undefined ? new Date(value).getTime() : Instant.fromLocalDateTime(value, timeZone);
+  return time === undefined || Number.isNaN(time) ? undefined : new Date(time).toISOString();
 };
 
-export const buildSummaryRequest = ({ query, since, until }: SummaryRequestInput): SummaryRequestResult => {
+export const summaryPeriodLabel = (name: '開始' | '終了', timeZone: string | undefined): string =>
+  timeZone === undefined ? name : `${name}（${timeZone}）`;
+
+export const buildSummaryRequest = ({ query, since, until, timeZone }: SummaryRequestInput): SummaryRequestResult => {
   const q = query.trim();
-  const sinceIso = since === '' ? undefined : toIso(since);
-  const untilIso = until === '' ? undefined : toIso(until);
+  const sinceIso = since === '' ? undefined : toIso(since, timeZone);
+  const untilIso = until === '' ? undefined : toIso(until, timeZone);
   if ((since !== '' && sinceIso === undefined) || (until !== '' && untilIso === undefined)) {
     return { ok: false, message: '期間の日時を確かめてください。' };
   }
@@ -111,18 +116,20 @@ export const summaryResultLabel = (target: string): string =>
 
 export const SUMMARY_DAILY_LIMIT = 20;
 
-const jstDateTime = new Intl.DateTimeFormat('ja-JP', {
-  timeZone: 'Asia/Tokyo',
-  month: 'numeric',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-});
+const dateTimeIn = (timeZone: string | undefined) =>
+  new Intl.DateTimeFormat('ja-JP', {
+    timeZone,
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
 
 export const summaryErrorMessage = (
   status: number | undefined,
   retryAfterSeconds: number | undefined,
   now: Date,
+  timeZone: string | undefined,
 ): string => {
   switch (status) {
     case 422:
@@ -132,7 +139,7 @@ export const summaryErrorMessage = (
       if (retryAfterSeconds === undefined) return limit;
       const availableAt = new Date(now.getTime() + retryAfterSeconds * 1000);
       return Number.isFinite(availableAt.getTime())
-        ? `${limit}${jstDateTime.format(availableAt)} から使えます。`
+        ? `${limit}${dateTimeIn(timeZone).format(availableAt)} から使えます。`
         : limit;
     }
     case 502:

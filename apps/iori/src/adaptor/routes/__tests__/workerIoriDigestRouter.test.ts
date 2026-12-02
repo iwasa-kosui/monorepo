@@ -249,7 +249,7 @@ describe('iori のダイジェスト API', () => {
     const HOUR_MS = 60 * 60 * 1000;
     const vec = (...head: number[]) =>
       float32ToBytes(Float32Array.from({ length: EMBEDDING_DIMENSIONS }, (_, i) => head[i] ?? 0));
-    const today = () => Instant.toJstDate(Instant.now());
+    const today = () => Instant.toLocalDate(Instant.now(), 'Asia/Tokyo');
     const addTopic = (
       t: ReturnType<typeof setupReadApi>,
       userId: string,
@@ -375,7 +375,7 @@ describe('iori のダイジェスト API', () => {
       addEntry(t, 2, vec(2, 1, 0), Date.now() - HOUR_MS / 2);
       addEntry(t, 3, vec(1, 0, 0), Date.now() - 10 * HOUR_MS);
       seedDigest(t, me, today(), { topicKey: 'genai' });
-      seedDigest(t, me, Instant.toJstDate(Instant.addDuration(Instant.now(), -3 * 24 * HOUR_MS)), {
+      seedDigest(t, me, Instant.toLocalDate(Instant.addDuration(Instant.now(), -3 * 24 * HOUR_MS), 'Asia/Tokyo'), {
         topicKey: 'genai',
       });
       type Body = {

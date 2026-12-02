@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'hono/jsx';
 import { render } from 'hono/jsx/dom';
 
 import type { Status } from '../../adaptor/mastodon/entities.ts';
+import { readTimeZone } from '../api/instanceSettings.ts';
 import {
   isMastodonApiError,
   isUnauthorizedError,
@@ -12,7 +13,13 @@ import {
   type TimelineSummary,
 } from '../api/mastodonClient.ts';
 import { updateStatusesByPostId } from '../api/status.ts';
-import { buildSummaryRequest, summaryErrorMessage, summaryResultLabel, summaryTargetLabel } from '../api/summary.ts';
+import {
+  buildSummaryRequest,
+  summaryErrorMessage,
+  summaryPeriodLabel,
+  summaryResultLabel,
+  summaryTargetLabel,
+} from '../api/summary.ts';
 import { BlueskyActorSearchResults, BlueskyPostSearchResults } from '../components/BlueskySearchResults.tsx';
 import { FediverseReplyModal } from '../components/FediverseReplyModal.tsx';
 import { PostView } from '../components/PostView.tsx';
@@ -41,6 +48,7 @@ const redirectToSignIn = () => {
 };
 
 const SearchPage = () => {
+  const timeZone = readTimeZone(document);
   const [source, setSource] = useState<SearchSource>(() => parseSearchSource(window.location.search));
   const [submitted, setSubmitted] = useState({ q: '', seq: 0 });
   const [query, setQuery] = useState('');
@@ -178,7 +186,7 @@ const SearchPage = () => {
 
   const handleSummarize = async () => {
     if (isSummarizingRef.current) return;
-    const request = buildSummaryRequest({ query: searchedQuery, since, until });
+    const request = buildSummaryRequest({ query: searchedQuery, since, until, timeZone });
     if (!request.ok) {
       setSummary(null);
       setSummaryError(request.message);
@@ -198,8 +206,8 @@ const SearchPage = () => {
       setSummary(null);
       setSummaryError(
         isMastodonApiError(error)
-          ? summaryErrorMessage(error.status, error.retryAfterSeconds, new Date())
-          : summaryErrorMessage(undefined, undefined, new Date()),
+          ? summaryErrorMessage(error.status, error.retryAfterSeconds, new Date(), timeZone)
+          : summaryErrorMessage(undefined, undefined, new Date(), timeZone),
       );
     } finally {
       isSummarizingRef.current = false;
@@ -255,7 +263,7 @@ const SearchPage = () => {
             <h2 class='font-bold text-charcoal dark:text-white'>要約</h2>
             <div class='grid grid-cols-1 sm:grid-cols-2 gap-3'>
               <label class='text-sm text-charcoal-light dark:text-gray-400'>
-                開始（日本時間）
+                {summaryPeriodLabel('開始', timeZone)}
                 <input
                   type='datetime-local'
                   class={inputClass}
@@ -264,7 +272,7 @@ const SearchPage = () => {
                 />
               </label>
               <label class='text-sm text-charcoal-light dark:text-gray-400'>
-                終了（日本時間）
+                {summaryPeriodLabel('終了', timeZone)}
                 <input
                   type='datetime-local'
                   class={inputClass}

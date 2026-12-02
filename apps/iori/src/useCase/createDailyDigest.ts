@@ -46,6 +46,7 @@ import type { UserId } from '../domain/user/userId.ts';
 import type { TextGenerator } from '../ports/textGenerator.ts';
 import { runWithConcurrency } from './collectFeedEntries.ts';
 import type { EnsureDefaultDigestTopicsUseCase } from './ensureDefaultDigestTopics.ts';
+import type { GetInstanceSettingsUseCase } from './getInstanceSettings.ts';
 import { fetchArticleBodyText } from './helper/fetchArticleBodyText.ts';
 import type { UseCase } from './useCase.ts';
 
@@ -151,6 +152,7 @@ type Deps = Readonly<{
   textGenerator: TextGenerator | undefined;
   digestDmSender: DigestDmSender;
   digestCreatedStore: DigestCreatedStore;
+  getInstanceSettingsUseCase: GetInstanceSettingsUseCase;
   topicAssignmentPolicy?: TopicAssignmentPolicy;
   now: () => Instant;
   sleep: (ms: number) => Promise<void>;
@@ -265,6 +267,7 @@ const create = ({
   textGenerator,
   digestDmSender,
   digestCreatedStore,
+  getInstanceSettingsUseCase,
   topicAssignmentPolicy = TopicAssignmentPolicy.default,
   now,
   sleep,
@@ -308,7 +311,8 @@ const create = ({
     const startedAt = now();
     const deadline = trigger === 'requested' ? startedAt + REQUESTED_DEADLINE_MS : undefined;
     const remainingMs = (): number => (deadline === undefined ? Infinity : Math.max(0, deadline - now()));
-    const digestDate = Instant.toJstDate(startedAt);
+    const { timeZone } = (await getInstanceSettingsUseCase.run()).val;
+    const digestDate = Instant.toLocalDate(startedAt, timeZone);
     const skipped = (skippedReason?: string): Ok => ({
       status: 'skipped',
       trigger,

@@ -19,6 +19,7 @@ const setup = () => {
 };
 
 const day = '2026-11-04';
+const timeZone = 'Asia/Tokyo';
 const t0 = Instant.orThrow(Date.UTC(2026, 10, 4, 3, 0, 0));
 const after = (ms: number) => Instant.orThrow(t0 + ms);
 
@@ -27,9 +28,9 @@ describe('createD1DigestRequestUsageRecorder', () => {
     const { db, sqlite, seed } = setup();
     const userId = UserId.orThrow(seed.addLocalActor('kosui').userId);
     const recorder = createD1DigestRequestUsageRecorder(db);
-    await recorder.reserve({ userId, day, now: t0 });
+    await recorder.reserve({ userId, day, now: t0, timeZone });
 
-    const result = await recorder.reserve({ userId, day, now: after(30_500) });
+    const result = await recorder.reserve({ userId, day, now: after(30_500), timeZone });
 
     expect(result).toEqual({ ok: true, val: { allowed: false, reason: 'too_soon', retryAfterSeconds: 90 } });
     expect(sqlite.prepare('SELECT count, lastRequestedAt FROM digest_request_usages').all()).toEqual([
@@ -41,9 +42,9 @@ describe('createD1DigestRequestUsageRecorder', () => {
     const { db, sqlite, seed } = setup();
     const userId = UserId.orThrow(seed.addLocalActor('kosui').userId);
     const recorder = createD1DigestRequestUsageRecorder(db);
-    await recorder.reserve({ userId, day, now: t0 });
+    await recorder.reserve({ userId, day, now: t0, timeZone });
 
-    const result = await recorder.reserve({ userId, day, now: after(120_000) });
+    const result = await recorder.reserve({ userId, day, now: after(120_000), timeZone });
 
     expect(result).toEqual({ ok: true, val: { allowed: true } });
     expect(sqlite.prepare('SELECT count, lastRequestedAt FROM digest_request_usages').all()).toEqual([
@@ -55,12 +56,12 @@ describe('createD1DigestRequestUsageRecorder', () => {
     const { db, sqlite, seed } = setup();
     const userId = UserId.orThrow(seed.addLocalActor('kosui').userId);
     const recorder = createD1DigestRequestUsageRecorder(db);
-    await recorder.reserve({ userId, day, now: t0 });
-    await recorder.reserve({ userId, day, now: after(120_000) });
-    await recorder.reserve({ userId, day, now: after(240_000) });
+    await recorder.reserve({ userId, day, now: t0, timeZone });
+    await recorder.reserve({ userId, day, now: after(120_000), timeZone });
+    await recorder.reserve({ userId, day, now: after(240_000), timeZone });
     const now = after(3_600_000);
 
-    const result = await recorder.reserve({ userId, day, now });
+    const result = await recorder.reserve({ userId, day, now, timeZone });
 
     expect(result).toEqual({
       ok: true,
@@ -77,11 +78,11 @@ describe('createD1DigestRequestUsageRecorder', () => {
     const { db, seed } = setup();
     const userId = UserId.orThrow(seed.addLocalActor('kosui').userId);
     const recorder = createD1DigestRequestUsageRecorder(db);
-    await recorder.reserve({ userId, day, now: t0 });
-    await recorder.reserve({ userId, day, now: after(120_000) });
-    await recorder.reserve({ userId, day, now: after(240_000) });
+    await recorder.reserve({ userId, day, now: t0, timeZone });
+    await recorder.reserve({ userId, day, now: after(120_000), timeZone });
+    await recorder.reserve({ userId, day, now: after(240_000), timeZone });
 
-    const result = await recorder.reserve({ userId, day, now: after(240_001) });
+    const result = await recorder.reserve({ userId, day, now: after(240_001), timeZone });
 
     expect(result.ok && result.val).toMatchObject({ allowed: false, reason: 'daily_limit' });
   });

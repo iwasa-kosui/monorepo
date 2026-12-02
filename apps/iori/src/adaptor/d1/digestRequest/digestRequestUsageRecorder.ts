@@ -1,7 +1,7 @@
 import { RA } from '@iwasa-kosui/result';
 import { and, eq, lt, lte, sql } from 'drizzle-orm';
 
-import { secondsUntilNextJstDay } from '../../../domain/aiSummary/usageLimit.ts';
+import { secondsUntilNextDay } from '../../../domain/aiSummary/usageLimit.ts';
 import {
   DIGEST_REQUEST_DAILY_LIMIT,
   DIGEST_REQUEST_MIN_INTERVAL_MS,
@@ -11,7 +11,7 @@ import type { IoriD1Db } from '../client.ts';
 import { digestRequestUsagesTable } from '../schema.ts';
 
 export const createD1DigestRequestUsageRecorder = (db: IoriD1Db): DigestRequestUsageRecorder => ({
-  reserve: async ({ userId, day, now }) => {
+  reserve: async ({ userId, day, now, timeZone }) => {
     const [reserved] = await db.insert(digestRequestUsagesTable)
       .values({ userId, day, count: 1, lastRequestedAt: new Date(now) })
       .onConflictDoUpdate({
@@ -34,7 +34,7 @@ export const createD1DigestRequestUsageRecorder = (db: IoriD1Db): DigestRequestU
       .from(digestRequestUsagesTable)
       .where(and(eq(digestRequestUsagesTable.userId, userId), eq(digestRequestUsagesTable.day, day)));
     if (row !== undefined && row.count >= DIGEST_REQUEST_DAILY_LIMIT) {
-      return RA.ok({ allowed: false, reason: 'daily_limit', retryAfterSeconds: secondsUntilNextJstDay(now) });
+      return RA.ok({ allowed: false, reason: 'daily_limit', retryAfterSeconds: secondsUntilNextDay(now, timeZone) });
     }
     const retryAfterMs = row === undefined
       ? DIGEST_REQUEST_MIN_INTERVAL_MS

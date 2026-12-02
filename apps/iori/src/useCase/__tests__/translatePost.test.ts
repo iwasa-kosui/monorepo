@@ -15,6 +15,7 @@ import { Username } from '../../domain/user/username.ts';
 import type { GenerateRequest, SummarizeRequest, TextGenerator } from '../../ports/textGenerator.ts';
 import { createStubTextGenerator } from '../../testing/aiStubs.ts';
 import { TranslatePostUseCase, TRANSLATION_MODEL, TRANSLATION_PROVIDER } from '../translatePost.ts';
+import { getInstanceSettingsWithTimeZone } from './helper/instanceSettingsStub.ts';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -84,8 +85,13 @@ const memoryStore = () => {
 const englishReply = () => '[[lang:en]]\nこんにちは、世界';
 
 const setup = (
-  options: { textGenerator?: TextGenerator | null; initialCount?: number; timeoutMs?: number; reply?: () => string } =
-    {},
+  options: {
+    textGenerator?: TextGenerator | null;
+    initialCount?: number;
+    timeoutMs?: number;
+    reply?: () => string;
+    timeZone?: string;
+  } = {},
 ) => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
@@ -106,6 +112,7 @@ const setup = (
     postsWithAuthorResolverByPostIds: { resolve: postsResolve },
     postTranslationStore: translations.store,
     aiTranslationUsageRecorder: usage.recorder,
+    getInstanceSettingsUseCase: getInstanceSettingsWithTimeZone(options.timeZone ?? 'Asia/Tokyo'),
     textGenerator,
     translationTimeoutMs: options.timeoutMs,
     htmlToPlainText,
@@ -370,6 +377,22 @@ describe('TranslatePostUseCase', () => {
     await expectOk(t.translate(post.postId));
 
     expect(t.usage.recorder.reserve).toHaveBeenCalledWith({ userId: t.viewer.userId, day: '2026-11-04', limit: 50 });
+  });
+
+  it('設定のタイムゾーンの日付で回数を数え、上限の切り替えもそのタイムゾーンの 0 時にする', async () => {
+    const t = setup({ timeZone: 'America/New_York' });
+    const post = t.add(makePost('<p>Hello</p>'));
+
+    await expectOk(t.translate(post.postId));
+
+    expect(t.usage.recorder.reserve).toHaveBeenCalledWith({ userId: t.viewer.userId, day: '2026-11-03', limit: 50 });
+
+    const limited = setup({ initialCount: 50, timeZone: 'UTC' });
+    const limitedPost = limited.add(makePost('<p>Hello</p>'));
+
+    const error = await expectErr(limited.translate(limitedPost.postId));
+
+    expect(error).toMatchObject({ type: 'TranslationLimitExceededError', retryAfterSeconds: 21 * 60 * 60 });
   });
 
   it('AI が失敗すると AiError にし、回数は戻さず、保存しない', async () => {

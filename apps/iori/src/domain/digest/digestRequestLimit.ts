@@ -11,5 +11,7 @@ export type DigestRequestReservation =
   | Readonly<{ allowed: false; reason: 'daily_limit' | 'too_soon'; retryAfterSeconds: number }>;
 
 export type DigestRequestUsageRecorder = Readonly<{
-  reserve: (input: Readonly<{ userId: UserId; day: string; now: Instant }>) => RA<DigestRequestReservation, never>;
+  reserve: (
+    input: Readonly<{ userId: UserId; day: string; now: Instant; timeZone: string }>,
+  ) => RA<DigestRequestReservation, never>;
 }>;

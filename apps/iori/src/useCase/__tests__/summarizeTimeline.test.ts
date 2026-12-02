@@ -17,6 +17,7 @@ import type { GenerateRequest, SummarizeRequest, TextGenerator } from '../../por
 import { createStubTextGenerator } from '../../testing/aiStubs.ts';
 import type { SearchTimelineUseCase } from '../searchTimeline.ts';
 import { SummarizeTimelineUseCase, SUMMARY_MODEL } from '../summarizeTimeline.ts';
+import { getInstanceSettingsWithTimeZone } from './helper/instanceSettingsStub.ts';
 import {
   createMockActorResolverByUserId,
   createMockActorsResolverByFollowerId,
@@ -89,7 +90,9 @@ const memoryUsage = (initial = 0) => {
   return { recorder, counts };
 };
 
-const setup = (options: { textGenerator?: TextGenerator | null; initialCount?: number; timeoutMs?: number } = {}) => {
+const setup = (
+  options: { textGenerator?: TextGenerator | null; initialCount?: number; timeoutMs?: number; timeZone?: string } = {},
+) => {
   const userId = crypto.randomUUID() as UserId;
   const me = localActor(userId);
   const followed = localActor(crypto.randomUUID() as UserId);
@@ -136,6 +139,7 @@ const setup = (options: { textGenerator?: TextGenerator | null; initialCount?: n
     homePostsResolverByPeriod: { resolve: periodResolve },
     postsWithAuthorResolverByPostIds: { resolve: postsResolve },
     aiSummaryUsageRecorder: usage.recorder,
+    getInstanceSettingsUseCase: getInstanceSettingsWithTimeZone(options.timeZone ?? 'Asia/Tokyo'),
     textGenerator,
     summaryTimeoutMs: options.timeoutMs,
     htmlToPlainText,
@@ -246,8 +250,8 @@ describe('SummarizeTimelineUseCase', () => {
       model: '@cf/deepseek-ai/deepseek-v4.1-flash-1017',
       maxOutputTokens: 2600,
       documents: [
-        '[1] @alice 2026-11-04 00:00（JST）\n京都の寺',
-        '[2] @bob 2026-11-04 01:30（JST）\n旅行の計画',
+        '[1] @alice 2026-11-04 00:00（Asia/Tokyo）\n京都の寺',
+        '[2] @bob 2026-11-04 01:30（Asia/Tokyo）\n旅行の計画',
       ],
     });
     expect(result).toMatchObject({
@@ -387,6 +391,27 @@ describe('SummarizeTimelineUseCase', () => {
 
     expect(error).toMatchObject({ type: 'SummaryLimitExceededError', retryAfterSeconds: 12 * 60 * 60 });
     expect(t.calls).toEqual([]);
+  });
+
+  it('1日の上限の切り替えと、プロンプトの時刻に、設定のタイムゾーンを使う', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.UTC(2026, 10, 4, 3, 0, 0));
+    const limited = setup({ initialCount: 20, timeZone: 'UTC' });
+    limited.setSearchResult(limited.store(makePost('a')));
+
+    const error = await expectErr(limited.summarize({ q: 'x' }));
+
+    expect(error).toMatchObject({ type: 'SummaryLimitExceededError', retryAfterSeconds: 21 * 60 * 60 });
+
+    const t = setup({ timeZone: 'America/New_York' });
+    t.setSearchResult(
+      t.store(makePost('<p>京都の寺</p>', { username: 'alice', createdAt: Date.UTC(2026, 10, 4, 0, 0) })),
+    );
+
+    await expectOk(t.summarize({ q: '京都' }));
+
+    expect(t.calls[0]).toMatchObject({ documents: ['[1] @alice 2026-11-03 19:00（America/New_York）\n京都の寺'] });
+    expect([...t.usage.counts.keys()].map((key) => key.split(':')[1])).toEqual(['2026-11-03']);
   });
 
   it('上限超過の秒数は、回数の日付を求めた時刻から計算する', async () => {

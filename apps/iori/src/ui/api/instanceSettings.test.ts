@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { readLocale, readSiteName, readTranslator, saveInstanceSettings } from './instanceSettings.ts';
+import { readLocale, readSiteName, readTimeZone, readTranslator, saveInstanceSettings } from './instanceSettings.ts';
 
 const documentWith = (siteName: string | undefined) =>
   ({ getElementById: () => ({ dataset: { siteName } }) }) as unknown as Document;
@@ -36,6 +36,22 @@ describe('readTranslator', () => {
   it('殻の言語の辞書で、キーの文言を返す', () => {
     expect(readTranslator(documentWithLocale('ja'))('settingsView.title')).toBe('設定');
   });
+});
+
+describe('readTimeZone', () => {
+  const documentWithTimeZone = (timeZone: string | undefined) =>
+    ({ getElementById: () => ({ dataset: { timeZone } }) }) as unknown as Document;
+
+  it('サーバーが殻に埋めたタイムゾーンを返す', () => {
+    expect(readTimeZone(documentWithTimeZone('Asia/Tokyo'))).toBe('Asia/Tokyo');
+  });
+
+  it.each([undefined, '', 'Not/AZone'])(
+    'タイムゾーンが %j のとき、ブラウザに任せるため undefined を返す',
+    (timeZone) => {
+      expect(readTimeZone(documentWithTimeZone(timeZone))).toBeUndefined();
+    },
+  );
 });
 
 describe('saveInstanceSettings', () => {
