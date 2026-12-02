@@ -1,4 +1,6 @@
 -- X 連携のデータを削除する（B04）
+DROP TABLE IF EXISTS `__x_post_ids`;--> statement-breakpoint
+DROP TABLE IF EXISTS `__x_notification_ids`;--> statement-breakpoint
 CREATE TABLE `__x_post_ids` (`postId` text PRIMARY KEY NOT NULL);--> statement-breakpoint
 CREATE TABLE `__x_notification_ids` (`notificationId` text PRIMARY KEY NOT NULL);--> statement-breakpoint
 INSERT OR IGNORE INTO `__x_post_ids` SELECT `xPostsPostId` FROM `digests` WHERE `xPostsPostId` IS NOT NULL;--> statement-breakpoint
