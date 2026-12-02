@@ -20,7 +20,7 @@ vi.mock('../adaptor/http/safeFetch.ts', async (importOriginal) => ({
 
 const FEED_URL = 'https://zenn.dev/feed';
 const COLLECT_TIME = Date.UTC(2026, 10, 4, 21, 0);
-const DIGEST_TIME = Date.UTC(2026, 10, 4, 21, 30);
+const DIGEST_TIME = Date.UTC(2026, 10, 4, 21, 0);
 const FEED_SOURCE_ID = '00000000-0000-4000-8000-0000000000f1';
 
 const rss = (title: string) =>
@@ -168,7 +168,7 @@ describe('collectFeedsTask', () => {
     expect(t.embeddedTitles()).toEqual([]);
   });
 
-  it('21:00 に取得した記事が、同じ cron の実行の中で埋め込まれ、21:30 の毎朝の生成のトピックの記事のおすすめに入る', async () => {
+  it('21:00 に取得した記事が、同じ cron の実行の中で埋め込まれ、同じ 21:00 の毎朝の生成のトピックの記事のおすすめに入る', async () => {
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
     const t = setup({ feedBody: rssItems(['fresh1', 'fresh2', 'fresh3']) });
     const seed = createMastodonSeed(t.fixture);

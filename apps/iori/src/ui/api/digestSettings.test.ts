@@ -30,20 +30,20 @@ describe('deliveryMinute', () => {
   const summer = new Date(Date.UTC(2026, 6, 15, 12, 10));
 
   it.each([
-    ['Asia/Tokyo', 30],
-    ['UTC', 30],
-    ['America/New_York', 30],
-    ['Asia/Kolkata', 0],
-    ['Asia/Kathmandu', 15],
-    ['America/St_Johns', 0],
-    ['Australia/Adelaide', 0],
-  ])('毎時 UTC の30分に動く cron は、%s では毎時 %i 分にあたる', (timeZone, expected) => {
+    ['Asia/Tokyo', 0],
+    ['UTC', 0],
+    ['America/New_York', 0],
+    ['Asia/Kolkata', 30],
+    ['Asia/Kathmandu', 45],
+    ['America/St_Johns', 30],
+    ['Australia/Adelaide', 30],
+  ])('毎時 UTC の0分に動く cron は、%s では毎時 %i 分にあたる', (timeZone, expected) => {
     expect(deliveryMinute(timeZone, winter)).toBe(expected);
     expect(deliveryMinute(timeZone, summer)).toBe(expected);
   });
 
   it('現在の時刻の分に関わらず、UTC の30分で数える', () => {
-    expect(deliveryMinute('Asia/Kathmandu', new Date(Date.UTC(2026, 0, 15, 12, 55)))).toBe(15);
+    expect(deliveryMinute('Asia/Kathmandu', new Date(Date.UTC(2026, 0, 15, 12, 55)))).toBe(45);
   });
 });
 

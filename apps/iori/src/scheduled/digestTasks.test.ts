@@ -14,7 +14,7 @@ import {
 import type { ScheduledTaskContext } from './scheduledTasks.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
-const SCHEDULED_TIME = new Date(Date.UTC(2026, 10, 4, 21, 30));
+const SCHEDULED_TIME = new Date(Date.UTC(2026, 10, 4, 21, 0));
 
 const addSubscription = (
   fixture: ReturnType<typeof createSqliteD1Fixture>,

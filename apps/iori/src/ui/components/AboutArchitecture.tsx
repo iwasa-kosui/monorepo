@@ -109,7 +109,7 @@ const content = {
       spaceSub: 'bge-m3 で変換して D1 に保存する。近さは Worker が計算する',
       ownDot: '自分の投稿',
       nearDot: '近い記事',
-      result: '毎朝 6:30 のダイジェスト',
+      result: '毎朝 6:00 のダイジェスト',
       resultSub: '最大4トピック、各5件を要約して通知する',
       notes: [
         '埋め込みは D1 の BLOB の列に保存し、類似度は Worker の中で計算します。専用のベクトルデータベースは使っていません。',
@@ -206,7 +206,7 @@ const content = {
       spaceSub: 'embedded with bge-m3, stored in D1, scored in the Worker',
       ownDot: 'my posts',
       nearDot: 'close articles',
-      result: 'Daily digest at 6:30 JST',
+      result: 'Daily digest at 6:00 JST',
       resultSub: 'up to 4 topics × 5 articles, summarized and pushed',
       notes: [
         'Embeddings are stored in BLOB columns of D1, and similarity is computed inside the Worker. There is no dedicated vector database.',

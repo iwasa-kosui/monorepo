@@ -66,10 +66,9 @@ export const scheduledTasks: ScheduledTaskTable = {
     followBackAiAgentFollowersTask,
     enqueuePluginScheduledEveryMinuteTask,
   ],
-  '0 * * * *': [enqueuePluginScheduledHourlyTask, enqueuePluginScheduledDailyTask],
+  '0 * * * *': [enqueuePluginScheduledHourlyTask, enqueuePluginScheduledDailyTask, createDailyDigestTask],
   '0 21 * * *': [syncKosuiInterestSourcesTask, expireDigestsTask, removeExpiredDigestXPostsTask],
   '15 20 * * 1': [detectRadarVolumeTask],
-  '30 * * * *': [createDailyDigestTask],
   '0 19 * * *': [archiveDomainEventsTask],
 };
 

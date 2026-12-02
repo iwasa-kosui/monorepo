@@ -28,7 +28,7 @@ const topicsPath = '/api/iori/v1/digest-topics';
 
 export const DELIVERY_HOURS: readonly number[] = Array.from({ length: 24 }, (_, hour) => hour);
 
-const CRON_MINUTE_IN_UTC = 30;
+const CRON_MINUTE_IN_UTC = 0;
 
 export const deliveryMinute = (timeZone: string, at: Date = new Date()): number => {
   const cronTick = new Date(at);

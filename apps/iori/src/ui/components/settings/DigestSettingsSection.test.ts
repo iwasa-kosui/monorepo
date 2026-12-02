@@ -80,8 +80,8 @@ describe('DigestSettingsView', () => {
   });
 
   it.each([
-    [30, '6:30'],
-    [15, '6:15'],
+    [0, '6:00'],
+    [45, '6:45'],
   ])('配信時刻の選択肢を、タイムゾーンで実際に配信される分（%i 分）で書く', (localDeliveryMinute, expected) => {
     const select = nodeById(DigestSettingsView({ ...baseProps, localDeliveryMinute }), 'settings-digest-hour');
     const options = collectNodes(select.children).filter((node) => node.tag === 'option');

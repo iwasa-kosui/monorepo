@@ -46,7 +46,7 @@ import { EmbedPendingDigestTopicsUseCase } from '../embedPendingDigestTopics.ts'
 import { GetInstanceSettingsUseCase } from '../getInstanceSettings.ts';
 import { getInstanceSettingsWithTimeZone } from './helper/instanceSettingsStub.ts';
 
-const NOW = Instant.orThrow(Date.UTC(2026, 10, 4, 21, 30));
+const NOW = Instant.orThrow(Date.UTC(2026, 10, 4, 21, 0));
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
@@ -1546,8 +1546,8 @@ describe('CreateDailyDigestUseCase: 作る条件', () => {
       createdAt: 1,
       updatedAt: 1,
     });
-    const firstTick = Date.UTC(2026, 2, 7, 15, 30);
-    const secondTick = Date.UTC(2026, 2, 8, 14, 30);
+    const firstTick = Date.UTC(2026, 2, 7, 15, 0);
+    const secondTick = Date.UTC(2026, 2, 8, 14, 0);
     const t = setup();
     t.addEntries(t.sources.rss, 'One', 3, () => ({ fetchedAt: firstTick - HOUR }));
 
