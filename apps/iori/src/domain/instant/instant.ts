@@ -146,6 +146,14 @@ const startOfNextLocalDay = (instant: Instant, timeZone: string): Instant => {
   return after as Instant;
 };
 
+const toHourInTimeZone = (instant: Instant, timeZone: string): number => {
+  const hour = new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', hourCycle: 'h23' })
+    .formatToParts(new Date(instant))
+    .find((part) => part.type === 'hour');
+  if (hour === undefined) throw new Error(`could not resolve the hour in ${timeZone}`);
+  return Number(hour.value);
+};
+
 export const Instant = {
   ...schema,
   now,
@@ -157,4 +165,5 @@ export const Instant = {
   toLocalDateTime,
   fromLocalDateTime,
   startOfNextLocalDay,
+  toHourInTimeZone,
 } as const;

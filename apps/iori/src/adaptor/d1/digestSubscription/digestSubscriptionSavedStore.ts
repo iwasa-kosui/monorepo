@@ -22,6 +22,8 @@ export const createD1DigestSubscriptionSavedStore = (db: IoriD1Db): DigestSubscr
             target: digestSubscriptionsTable.userId,
             set: {
               enabled: sql`excluded.enabled`,
+              deliveryHour: sql`excluded.deliveryHour`,
+              timeZone: sql`excluded.timeZone`,
               updatedAt: sql`excluded.updatedAt`,
             },
           }),

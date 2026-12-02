@@ -533,6 +533,20 @@
       "when": 1796236194063,
       "tag": "0075_plugin_event_cursors",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "6",
+      "when": 1796254048688,
+      "tag": "0076_digest_subscription_schedule",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "6",
+      "when": 1796254052695,
+      "tag": "0077_digest_subscription_opt_in",
+      "breakpoints": true
     }
   ]
 }

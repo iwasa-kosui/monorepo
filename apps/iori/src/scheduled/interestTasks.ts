@@ -1,5 +1,6 @@
 import { createD1ActorResolverByUserId } from '../adaptor/d1/actor/actorResolverByUserId.ts';
 import { createD1Db } from '../adaptor/d1/client.ts';
+import { createD1DigestSubscriptionsResolverByEnabled } from '../adaptor/d1/digestSubscription/digestSubscriptionsResolverByEnabled.ts';
 import { createD1InterestSourceContentChangedStore } from '../adaptor/d1/interestSource/interestSourceContentChangedStore.ts';
 import { createD1InterestSourceCreatedStore } from '../adaptor/d1/interestSource/interestSourceCreatedStore.ts';
 import { createD1InterestSourceDeletedStore } from '../adaptor/d1/interestSource/interestSourceDeletedStore.ts';
@@ -19,6 +20,7 @@ import { EmbedOwnInterestSourcesUseCase } from '../useCase/embedOwnInterestSourc
 import { SyncKosuiInterestSourcesUseCase } from '../useCase/syncKosuiInterestSources.ts';
 import { SyncOwnInterestSourcesUseCase } from '../useCase/syncOwnInterestSources.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
+import { runIsolatedPerUser } from './runIsolatedPerUser.ts';
 import type { ScheduledTask } from './scheduledTasks.ts';
 
 export const createInterestUseCases = (env: IoriWorkerEnv) => {
@@ -36,6 +38,7 @@ export const createInterestUseCases = (env: IoriWorkerEnv) => {
     createD1InterestSourcesResolverByUserIdAndKindsPendingEmbedding(db);
   return {
     adminUsersResolver: createD1AdminUsersResolver(db),
+    digestSubscriptionsResolverByEnabled: createD1DigestSubscriptionsResolverByEnabled(db),
     syncKosuiInterestSources: SyncKosuiInterestSourcesUseCase.create({
       interestSourcesResolverByUserIdAndKindIncludingDeleted,
       interestSourcesResolverByUserIdAndKindsPendingEmbedding,
@@ -89,15 +92,14 @@ export const syncOwnInterestSourcesTask: ScheduledTask = {
   name: 'syncOwnInterestSources',
   run: async ({ env }) => {
     const useCases = createInterestUseCases(env);
-    const admins = await useCases.adminUsersResolver.resolve();
-    if (admins.val.length === 0) {
-      console.warn('iori interest sources: the instance admin was not found.');
-      return;
-    }
-    for (const admin of admins.val) {
-      const result = await useCases.syncOwnInterestSources.run({ userId: admin.id });
-      if (!result.ok) throw new Error(result.err.message);
-      console.info('iori interest sources synced.', { source: 'iori', ...result.val });
+    const subscriptions = await useCases.digestSubscriptionsResolverByEnabled.resolve();
+    for (const subscription of subscriptions.val) {
+      const result = await runIsolatedPerUser(
+        'iori interest sources sync',
+        subscription.userId,
+        () => useCases.syncOwnInterestSources.run({ userId: subscription.userId }),
+      );
+      if (result !== undefined) console.info('iori interest sources synced.', { source: 'iori', ...result });
     }
   },
 };
@@ -106,15 +108,14 @@ export const embedOwnInterestSourcesTask: ScheduledTask = {
   name: 'embedOwnInterestSources',
   run: async ({ env }) => {
     const useCases = createInterestUseCases(env);
-    const admins = await useCases.adminUsersResolver.resolve();
-    if (admins.val.length === 0) {
-      console.warn('iori interest sources: the instance admin was not found.');
-      return;
-    }
-    for (const admin of admins.val) {
-      const result = await useCases.embedOwnInterestSources.run({ userId: admin.id });
-      if (!result.ok) throw new Error(result.err.message);
-      console.info('iori interest sources embedded.', { source: 'iori', ...result.val });
+    const subscriptions = await useCases.digestSubscriptionsResolverByEnabled.resolve();
+    for (const subscription of subscriptions.val) {
+      const result = await runIsolatedPerUser(
+        'iori interest sources embed',
+        subscription.userId,
+        () => useCases.embedOwnInterestSources.run({ userId: subscription.userId }),
+      );
+      if (result !== undefined) console.info('iori interest sources embedded.', { source: 'iori', ...result });
     }
   },
 };
