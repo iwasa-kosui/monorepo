@@ -79,7 +79,7 @@ const at = async (stage, operation) => {
     throw error;
   }
 };
-export const openD1Query = async ({ env, signal, fetchRequest, prefix }) => {
+export const openD1Query = async ({ env, signal, fetchRequest, prefix, classifyHttpError = false }) => {
   const resolveStage = `${prefix}-resolve`;
   const context = { accountId: env.CLOUDFLARE_ACCOUNT_ID, token: env.CLOUDFLARE_API_TOKEN, signal, fetchRequest };
   const name = `iori-production-${env.IORI_GENERATION}`;
@@ -97,7 +97,13 @@ export const openD1Query = async ({ env, signal, fetchRequest, prefix }) => {
   }
   const query = (stage, sql) =>
     at(stage, async () => {
-      const body = await request({ ...context, method: 'POST', path: `${path}/query`, body: { sql } });
+      const body = await request({
+        ...context,
+        method: 'POST',
+        path: `${path}/query`,
+        body: { sql },
+        classifyHttpError,
+      });
       if (
         !Array.isArray(body.result) || body.result.length === 0 || body.result.some((item) => item?.success === false)
       ) {

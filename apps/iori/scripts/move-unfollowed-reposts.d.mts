@@ -6,6 +6,7 @@ export function openD1Query(options: {
   signal?: AbortSignal;
   fetchRequest?: typeof fetch;
   prefix: string;
+  classifyHttpError?: boolean;
 }): Promise<{ query: (stage: string, sql: string) => Promise<Array<{ results?: Array<Record<string, unknown>> }>> }>;
 export function targetCondition(beforeMs: number): string;
 export function relaySql(): string;
