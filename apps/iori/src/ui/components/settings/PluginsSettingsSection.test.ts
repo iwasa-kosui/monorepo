@@ -4,8 +4,22 @@ import { PluginsSettingsView } from './PluginsSettingsSection.tsx';
 
 const baseProps: Parameters<typeof PluginsSettingsView>[0] = {
   plugins: [
-    { id: 'alpha', enabled: true, hasActorSettings: false, actorSettingsValid: true },
-    { id: 'beta', enabled: false, hasActorSettings: true, actorSettingsValid: false },
+    {
+      id: 'alpha',
+      enabled: true,
+      hasActorSettings: false,
+      actorSettingsValid: true,
+      hasActorSecrets: false,
+      hasInstanceSecrets: false,
+    },
+    {
+      id: 'beta',
+      enabled: false,
+      hasActorSettings: true,
+      actorSettingsValid: false,
+      hasActorSecrets: false,
+      hasInstanceSecrets: false,
+    },
   ],
   loadFailed: false,
   togglingIds: [],
@@ -55,6 +69,8 @@ describe('PluginsSettingsView', () => {
       enabled: false,
       hasActorSettings: true,
       actorSettingsValid: false,
+      hasActorSecrets: false,
+      hasInstanceSecrets: false,
     });
   });
 
@@ -72,5 +88,18 @@ describe('PluginsSettingsView', () => {
     expect(buttons).toHaveLength(1);
     (buttons[0]!.onClick as () => void)();
     expect(onToggleSettings).toHaveBeenCalledWith(expect.objectContaining({ id: 'beta' }));
+  });
+
+  it('設定の項目がなくても、秘密値を持つプラグインには設定ボタンを置く', () => {
+    const plugins = [{
+      id: 'alpha',
+      enabled: true,
+      hasActorSettings: false,
+      actorSettingsValid: true,
+      hasActorSecrets: true,
+      hasInstanceSecrets: false,
+    }];
+
+    expect(collectButtons(PluginsSettingsView({ ...baseProps, plugins }))).toHaveLength(1);
   });
 });

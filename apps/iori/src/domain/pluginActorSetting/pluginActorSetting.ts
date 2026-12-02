@@ -1,3 +1,5 @@
+import { PLUGIN_SECRET_NAME_PATTERN } from '@iwasa-kosui/iori-plugin-api';
+import type { RA } from '@iwasa-kosui/result';
 import z from 'zod/v4';
 
 import { Schema } from '../../helper/schema.ts';
@@ -19,6 +21,39 @@ const settingsValuesSchema = Schema.create<
 >(settingsValuesZodType);
 export type PluginSettingsValues = z.output<typeof settingsValuesZodType>;
 export const PluginSettingsValues = { ...settingsValuesSchema } as const;
+
+const PluginSecretNameSym = Symbol('PluginSecretName');
+const secretNameZodType = z.string().regex(PLUGIN_SECRET_NAME_PATTERN).brand(PluginSecretNameSym)
+  .describe('PluginSecretName');
+const secretNameSchema = Schema.create<z.output<typeof secretNameZodType>, string>(secretNameZodType);
+export type PluginSecretName = z.output<typeof secretNameZodType>;
+export const PluginSecretName = { ...secretNameSchema } as const;
+
+export const PLUGIN_SECRET_VALUE_MAX_LENGTH = 4096;
+const secretValueZodType = z.string().min(1).max(PLUGIN_SECRET_VALUE_MAX_LENGTH).describe('PluginSecretValue');
+const secretValueSchema = Schema.create<z.output<typeof secretValueZodType>, string>(secretValueZodType);
+export type PluginSecretValue = z.output<typeof secretValueZodType>;
+export const PluginSecretValue = { ...secretValueSchema } as const;
+
+export const PLUGIN_ACTOR_SECRET_KEY_VERSION = 1;
+
+export const pluginActorSecretAad = (
+  key: Readonly<{ pluginId: string; actorId: string; name: string }>,
+): string => `plugin_actor_settings:${key.pluginId}:${key.actorId}:${key.name}:v1`;
+
+const encryptedValueZodType = z.object({
+  ciphertext: z.string().min(1),
+  iv: z.string().min(1),
+  keyVersion: z.number().int().positive(),
+}).describe('PluginActorSettingEncryptedValue');
+const encryptedValueSchema = Schema.create<
+  z.output<typeof encryptedValueZodType>,
+  z.input<typeof encryptedValueZodType>
+>(encryptedValueZodType);
+export type PluginActorSettingEncryptedValue = z.output<typeof encryptedValueZodType>;
+export const PluginActorSettingEncryptedValue = { ...encryptedValueSchema } as const;
+
+export type PluginActorSettingEncryptedValues = Readonly<Record<string, PluginActorSettingEncryptedValue>>;
 
 export type PluginSettingsIssue = Readonly<{ path: readonly (string | number)[]; message: string }>;
 
@@ -71,6 +106,15 @@ export type PluginActorSettingSettingsChanged = PluginActorSettingEvent<
   Readonly<{ pluginId: PluginId; actorId: ActorId; settings: PluginSettingsValues; updatedAt: Instant }>
 >;
 
+export type PluginActorSettingSecretSet = PluginActorSettingEvent<
+  'pluginActorSetting.secretSet',
+  Readonly<{ pluginId: PluginId; actorId: ActorId; name: PluginSecretName; updatedAt: Instant }>
+>;
+export type PluginActorSettingSecretDeleted = PluginActorSettingEvent<
+  'pluginActorSetting.secretDeleted',
+  Readonly<{ pluginId: PluginId; actorId: ActorId; name: PluginSecretName; updatedAt: Instant }>
+>;
+
 const toAggregateId = (setting: Pick<PluginActorSetting, 'pluginId' | 'actorId'>): PluginActorSettingAggregateId => ({
   pluginId: setting.pluginId,
   actorId: setting.actorId,
@@ -106,6 +150,32 @@ const changeSettings = (
   );
 };
 
+type SecretChangeInput = Readonly<{ pluginId: PluginId; actorId: ActorId; enabled: boolean; name: string }>;
+
+const setSecret = (input: SecretChangeInput, now: Instant): PluginActorSettingSecretSet => {
+  const { name, ...rest } = input;
+  const setting = schema.orThrow({ ...rest, updatedAt: now });
+  return PluginActorSettingEvent.create(
+    toAggregateId(setting),
+    setting,
+    'pluginActorSetting.secretSet',
+    { pluginId: setting.pluginId, actorId: setting.actorId, name: PluginSecretName.orThrow(name), updatedAt: now },
+    now,
+  );
+};
+
+const deleteSecret = (input: SecretChangeInput, now: Instant): PluginActorSettingSecretDeleted => {
+  const { name, ...rest } = input;
+  const setting = schema.orThrow({ ...rest, updatedAt: now });
+  return PluginActorSettingEvent.create(
+    toAggregateId(setting),
+    setting,
+    'pluginActorSetting.secretDeleted',
+    { pluginId: setting.pluginId, actorId: setting.actorId, name: PluginSecretName.orThrow(name), updatedAt: now },
+    now,
+  );
+};
+
 const isEnabled = (setting: PluginActorSetting | undefined): boolean => setting?.enabled ?? false;
 
 export type PluginNotFoundError = Readonly<{
@@ -122,8 +192,28 @@ export const PluginNotFoundError = {
   }),
 } as const;
 
+export type PluginSecretsUnavailableError = Readonly<{
+  type: 'PluginSecretsUnavailableError';
+  message: string;
+}>;
+
+export const PluginSecretsUnavailableError = {
+  create: (): PluginSecretsUnavailableError => ({
+    type: 'PluginSecretsUnavailableError',
+    message: 'The encryption key for plugin secrets is not configured or not valid.',
+  }),
+} as const;
+
 export type PluginActorSettingChangedStore = Agg.Store<PluginActorSettingChanged>;
 export type PluginActorSettingSettingsChangedStore = Agg.Store<PluginActorSettingSettingsChanged>;
+export type PluginActorSettingSecretSetStore = Readonly<{
+  store: (event: PluginActorSettingSecretSet, encrypted: PluginActorSettingEncryptedValue) => RA<void, never>;
+}>;
+export type PluginActorSettingSecretDeletedStore = Agg.Store<PluginActorSettingSecretDeleted>;
+export type PluginActorSettingEncryptedValuesResolver = Agg.Resolver<
+  Readonly<{ pluginId: PluginId; actorId: ActorId }>,
+  PluginActorSettingEncryptedValues
+>;
 export type PluginActorSettingValues = Readonly<{ pluginId: PluginId; settings: PluginSettingsValues }>;
 export type PluginActorSettingValuesResolver = Agg.Resolver<
   Readonly<{ pluginId: PluginId; actorId: ActorId }>,
@@ -141,6 +231,8 @@ export const PluginActorSetting = {
   ...schema,
   change,
   changeSettings,
+  setSecret,
+  deleteSecret,
   isEnabled,
   toAggregateId,
 } as const;

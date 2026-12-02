@@ -119,6 +119,8 @@ describe('ListPluginInstallations と ChangePluginInstallation', () => {
         suspendedUntil: null,
         hasInstanceSettings: false,
         instanceSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
       },
       {
         id: 'sample-instance',
@@ -128,6 +130,8 @@ describe('ListPluginInstallations と ChangePluginInstallation', () => {
         suspendedUntil: null,
         hasInstanceSettings: false,
         instanceSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
       },
     ]);
   });
@@ -150,6 +154,8 @@ describe('ListPluginInstallations と ChangePluginInstallation', () => {
         suspendedUntil: new Date(2_000_000).toISOString(),
         hasInstanceSettings: false,
         instanceSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
       },
       {
         id: 'sample-instance',
@@ -159,6 +165,8 @@ describe('ListPluginInstallations と ChangePluginInstallation', () => {
         suspendedUntil: null,
         hasInstanceSettings: false,
         instanceSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
       },
     ]);
   });
@@ -225,6 +233,8 @@ describe('インスタンスで無効にしたプラグインとアクターの�
       enabled: true,
       hasActorSettings: false,
       actorSettingsValid: true,
+      hasInstanceSecrets: false,
+      hasActorSecrets: false,
     }]);
   });
 });

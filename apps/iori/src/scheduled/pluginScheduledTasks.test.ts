@@ -7,8 +7,10 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import z from 'zod/v4';
 
+import { createAesGcmCipherFactory } from '../adaptor/crypto/aesGcmCipher.ts';
 import { createMastodonSeed } from '../adaptor/d1/__tests__/mastodonSeed.ts';
 import { createSqliteD1Fixture } from '../adaptor/d1/__tests__/sqliteFixture.ts';
+import { pluginActorSecretAad } from '../domain/pluginActorSetting/pluginActorSetting.ts';
 import { PluginRegistry } from '../plugin/pluginRegistry.ts';
 import { createPluginScheduledEnqueuePorts, createPluginScheduledProcessPorts } from '../runtime/pluginRuntime.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
@@ -334,7 +336,7 @@ describe('プラグインの scheduled を処理する consumer', () => {
       bodies.map((body, index) => ({ body, ack: acks[index]! })),
       {
         registry,
-        createPorts: () => createPluginScheduledProcessPorts(s.fixture.db),
+        createPorts: () => createPluginScheduledProcessPorts(s.fixture.db, {} as IoriWorkerEnv),
         createLogger: () => logs,
         now: () => NOW,
         timeoutMs: 30_000,
@@ -659,6 +661,62 @@ describe('プラグインの scheduled を処理する consumer', () => {
     expect(acks[0]).toHaveBeenCalledOnce();
   });
 
+  describe('秘密値', () => {
+    const KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
+    const secretsPluginOf = (run: (ctx: PluginScheduledContext) => void | Promise<void>) =>
+      definePlugin({
+        id: 'alpha',
+        apiVersion: '^0.1.0',
+        scope: 'actor',
+        secrets: { instance: ['API_KEY'], actor: ['USER_TOKEN'] },
+        extensions: {
+          scheduled: [
+            { name: 'global', slot: 'everyMinute', run },
+            { name: 'each', slot: 'everyMinute', perActor: true, run },
+          ],
+        },
+      });
+    const readAll = async (ctx: PluginScheduledContext) => ({
+      instance: await ctx.secrets.get('API_KEY' as never),
+      actor: await ctx.secrets.get('USER_TOKEN' as never),
+    });
+
+    it('インスタンスの秘密値は全タスクで読め、アクターの秘密値は perActor のタスクでそのアクターの値だけ復号して読める', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      const bob = s.seed.addLocalActor('bob');
+      const factory = createAesGcmCipherFactory({ key: KEY, aadOf: (aad) => aad })!;
+      for (const [actor, value] of [[alice, 'alice-token'], [bob, 'bob-token']] as const) {
+        const sealed = await factory(
+          pluginActorSecretAad({ pluginId: 'alpha', actorId: actor.actorId, name: 'USER_TOKEN' }),
+        ).encrypt(value);
+        s.fixture.sqlite.prepare(
+          'INSERT INTO plugin_actor_settings(plugin_id, actor_id, enabled, secrets, updated_at) VALUES (?, ?, 1, ?, 0)',
+        ).run('alpha', actor.actorId, JSON.stringify({ USER_TOKEN: { ...sealed, keyVersion: 1 } }));
+      }
+      const seen: Array<Awaited<ReturnType<typeof readAll>>> = [];
+      const registry = PluginRegistry.build([
+        secretsPluginOf(async (ctx) => {
+          seen.push(await readAll(ctx));
+        }),
+      ]);
+      const env = { BLUESKY_CREDENTIAL_KEY: KEY, PLUGIN_ALPHA__API_KEY: 'instance-key' } as unknown as IoriWorkerEnv;
+
+      await process(s, registry, [
+        messageOf('alpha', 'global'),
+        messageOf('alpha', 'each', { actorId: alice.actorId }),
+        messageOf('alpha', 'each', { actorId: bob.actorId }),
+      ], { createPorts: () => createPluginScheduledProcessPorts(s.fixture.db, env) });
+
+      expect(seen).toEqual([
+        { instance: 'instance-key', actor: undefined },
+        { instance: 'instance-key', actor: 'alice-token' },
+        { instance: 'instance-key', actor: 'bob-token' },
+      ]);
+    });
+  });
+
   it('形が壊れたメッセージも、DB が失敗しても、必ず ack し、ほかのメッセージの処理を続ける', async () => {
     quiet();
     const s = setup();
@@ -674,7 +732,7 @@ describe('プラグインの scheduled を処理する consumer', () => {
       createPorts: () => {
         calls += 1;
         if (calls === 1) throw new Error('d1 is down');
-        return createPluginScheduledProcessPorts(s.fixture.db);
+        return createPluginScheduledProcessPorts(s.fixture.db, {} as IoriWorkerEnv);
       },
     });
 

@@ -28,6 +28,7 @@ import type { UserResolver } from '../domain/user/user.ts';
 import { installedPluginRegistry } from '../plugin/installedPluginRegistry.ts';
 import { createConsolePluginLogger } from '../plugin/pluginLogger.ts';
 import { PluginRegistry, type RegisteredScheduledTask } from '../plugin/pluginRegistry.ts';
+import type { PluginSecretsFor } from '../plugin/pluginSealedValues.ts';
 import { PluginSettings } from '../plugin/pluginSettings.ts';
 import { createPluginScheduledEnqueuePorts, createPluginScheduledProcessPorts } from '../runtime/pluginRuntime.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
@@ -61,6 +62,7 @@ export type PluginScheduledProcessPorts = Readonly<{
   userResolver: UserResolver;
   failureCounter: PluginFailureCounter;
   suspendedStore: PluginInstallationSuspendedStore;
+  secretsFor: PluginSecretsFor;
 }>;
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -141,7 +143,7 @@ export type PluginScheduledDeps = Readonly<{
 
 const defaultDeps: PluginScheduledDeps = {
   registry: installedPluginRegistry,
-  createPorts: (env) => createPluginScheduledProcessPorts(createD1Db(env.DB)),
+  createPorts: (env) => createPluginScheduledProcessPorts(createD1Db(env.DB), env),
   createLogger: createConsolePluginLogger,
   now: Date.now,
   timeoutMs: PLUGIN_SCHEDULED_TIMEOUT_MS,
@@ -266,6 +268,7 @@ const processMessage = async (env: IoriWorkerEnv, body: unknown, deps: PluginSch
     plugin: { id: plugin.id },
     ...(actor === undefined ? {} : { actor }),
     settings: { instance: instanceSettings.values, ...(actorSettings === undefined ? {} : { actor: actorSettings }) },
+    secrets: ports.secretsFor(plugin, message.actorId),
     scheduledTime: message.scheduledTime,
     log: deps.createLogger(plugin.id),
   };

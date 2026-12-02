@@ -7,6 +7,10 @@ import type { PluginSettingsView } from '../../plugin/pluginSettings.ts';
 import type { ChangePluginInstallationUseCase } from '../../useCase/changePluginInstallation.ts';
 import type { ChangePluginInstallationSettingsUseCase } from '../../useCase/changePluginInstallationSettings.ts';
 import type { GetPluginInstallationSettingsUseCase } from '../../useCase/getPluginInstallationSettings.ts';
+import type {
+  GetPluginInstanceSecretsUseCase,
+  PluginInstanceSecretsView,
+} from '../../useCase/getPluginInstanceSealedValues.ts';
 import type { IsInstanceAdmin } from '../../useCase/isInstanceAdmin.ts';
 import type {
   InstancePluginListItem,
@@ -24,6 +28,7 @@ export type WorkerIoriPluginInstallationsRouterDeps = Readonly<{
   changePluginInstallationUseCase: ChangePluginInstallationUseCase;
   getPluginInstallationSettingsUseCase: GetPluginInstallationSettingsUseCase;
   changePluginInstallationSettingsUseCase: ChangePluginInstallationSettingsUseCase;
+  getPluginInstanceSecretsUseCase: GetPluginInstanceSecretsUseCase;
 }>;
 
 export type IoriAdminPluginsResponse = Readonly<{
@@ -33,6 +38,7 @@ export type IoriAdminPluginsResponse = Readonly<{
 export type IoriAdminPluginInstallationResponse = InstancePluginState;
 export type IoriAdminPluginSettingsResponse = PluginSettingsView;
 export type IoriAdminPluginSettingsInvalidResponse = Readonly<{ issues: readonly PluginSettingsIssue[] }>;
+export type IoriAdminPluginSecretsResponse = PluginInstanceSecretsView;
 
 const read = Scope.orThrow('read');
 const write = Scope.orThrow('write');
@@ -50,6 +56,7 @@ export const createWorkerIoriPluginInstallationsRouter = ({
   changePluginInstallationUseCase,
   getPluginInstallationSettingsUseCase,
   changePluginInstallationSettingsUseCase,
+  getPluginInstanceSecretsUseCase,
 }: WorkerIoriPluginInstallationsRouterDeps): Hono<MastodonAuthEnv> =>
   new Hono<MastodonAuthEnv>()
     .onError(handleInternalError)
@@ -112,4 +119,11 @@ export const createWorkerIoriPluginInstallationsRouter = ({
         default:
           return c.json(forbidden, 403);
       }
+    })
+    .get('/iori/v1/admin/plugins/:pluginId/secrets', authn.requireUser(read), async (c) => {
+      const actorUserId = getMastodonPrincipal(c)?.userId ?? undefined;
+      if (actorUserId === undefined) return c.json(invalidToken, 401);
+      const fetched = await getPluginInstanceSecretsUseCase.run({ actorUserId, pluginId: c.req.param('pluginId') });
+      if (fetched.ok) return c.json(fetched.val satisfies IoriAdminPluginSecretsResponse);
+      return fetched.err.type === 'PluginNotRegisteredError' ? c.json(pluginNotFound, 404) : c.json(forbidden, 403);
     });

@@ -37,11 +37,13 @@ import type {
 } from '../../adaptor/routes/workerIoriBlueskyRouter.ts';
 import type {
   IoriAdminPluginInstallationResponse,
+  IoriAdminPluginSecretsResponse,
   IoriAdminPluginSettingsInvalidResponse,
   IoriAdminPluginSettingsResponse,
   IoriAdminPluginsResponse,
 } from '../../adaptor/routes/workerIoriPluginInstallationsRouter.ts';
 import type {
+  IoriPluginActorSecretsResponse,
   IoriPluginActorSettingResponse,
   IoriPluginActorSettingsResponse,
   IoriPluginsResponse,
@@ -742,6 +744,71 @@ export const saveActorPluginSettings = (
   pluginId: string,
   values: Readonly<Record<string, unknown>>,
 ): Promise<SavePluginSettingsOutcome> => savePluginSettings(actorSettingsPath(pluginId), values);
+
+export type ActorPluginSecretBody = IoriPluginActorSecretsResponse['secrets'][number];
+export type InstancePluginSecretBody = IoriAdminPluginSecretsResponse['secrets'][number];
+
+export type PluginSecretsProblem = 'unavailable' | 'invalid';
+
+export type ActorPluginSecretsOutcome =
+  | Readonly<{ ok: true; secrets: readonly ActorPluginSecretBody[] }>
+  | Readonly<{ ok: false; problem: PluginSecretsProblem }>;
+
+const VALUE_VALIDATION_ERROR = 'Validation failed: value';
+
+const toActorSecretsOutcome = async (res: Response): Promise<ActorPluginSecretsOutcome> => {
+  if (res.status === 503) return { ok: false, problem: 'unavailable' };
+  if (res.status === 422) {
+    const body: unknown = await res.clone().json().catch(() => undefined);
+    if (typeof body === 'object' && body !== null && 'error' in body && body.error === VALUE_VALIDATION_ERROR) {
+      return { ok: false, problem: 'invalid' };
+    }
+  }
+  if (!res.ok) throw await toApiError(res);
+  return { ok: true, secrets: (await res.json() as IoriPluginActorSecretsResponse).secrets };
+};
+
+const actorSecretsPath = (pluginId: string): string =>
+  `/api/iori/v1/plugins/${encodeURIComponent(pluginId)}/actor-secrets`;
+
+const actorSecretPath = (pluginId: string, name: string): string =>
+  `${actorSecretsPath(pluginId)}/${encodeURIComponent(name)}`;
+
+export const fetchActorPluginSecrets = async (pluginId: string): Promise<ActorPluginSecretsOutcome> =>
+  toActorSecretsOutcome(
+    await fetch(actorSecretsPath(pluginId), { headers: { Accept: 'application/json' }, credentials: 'same-origin' }),
+  );
+
+export const saveActorPluginSecret = async (
+  pluginId: string,
+  name: string,
+  value: string,
+): Promise<ActorPluginSecretsOutcome> =>
+  toActorSecretsOutcome(
+    await fetch(actorSecretPath(pluginId, name), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ value }),
+    }),
+  );
+
+export const deleteActorPluginSecret = async (
+  pluginId: string,
+  name: string,
+): Promise<ActorPluginSecretsOutcome> =>
+  toActorSecretsOutcome(
+    await fetch(actorSecretPath(pluginId, name), {
+      method: 'DELETE',
+      headers: { Accept: 'application/json' },
+      credentials: 'same-origin',
+    }),
+  );
+
+export const fetchInstancePluginSecrets = async (pluginId: string): Promise<readonly InstancePluginSecretBody[]> =>
+  (await request<IoriAdminPluginSecretsResponse>(
+    `/api/iori/v1/admin/plugins/${encodeURIComponent(pluginId)}/secrets`,
+  )).body.secrets;
 
 export type SummarizeTimelineBody = Readonly<{ q?: string; since?: string; until?: string }>;
 

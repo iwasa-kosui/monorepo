@@ -12,6 +12,8 @@ const baseProps: Parameters<typeof PluginInstallationsSettingsView>[0] = {
       suspendedUntil: null,
       hasInstanceSettings: false,
       instanceSettingsValid: true,
+      hasInstanceSecrets: false,
+      hasActorSecrets: false,
     },
     {
       id: 'beta',
@@ -21,6 +23,8 @@ const baseProps: Parameters<typeof PluginInstallationsSettingsView>[0] = {
       suspendedUntil: null,
       hasInstanceSettings: true,
       instanceSettingsValid: false,
+      hasInstanceSecrets: false,
+      hasActorSecrets: false,
     },
   ],
   rejected: [{ id: 'gamma', reasons: ['apiVersion "^9.0.0" does not accept the plugin API version of this iori'] }],
@@ -81,6 +85,8 @@ describe('PluginInstallationsSettingsView', () => {
       suspendedUntil: null,
       hasInstanceSettings: true,
       instanceSettingsValid: false,
+      hasInstanceSecrets: false,
+      hasActorSecrets: false,
     });
   });
 
@@ -104,5 +110,21 @@ describe('PluginInstallationsSettingsView', () => {
     const text = textOf(PluginInstallationsSettingsView(baseProps));
 
     expect(text.match(/止まっています/g)).toHaveLength(1);
+  });
+
+  it('設定の項目がなくても、秘密値を持つプラグインには設定ボタンを置く', () => {
+    const plugins = [{
+      id: 'alpha',
+      scope: 'instance' as const,
+      enabled: true,
+      consecutiveFailures: 0,
+      suspendedUntil: null,
+      hasInstanceSettings: false,
+      instanceSettingsValid: true,
+      hasInstanceSecrets: true,
+      hasActorSecrets: false,
+    }];
+
+    expect(collect(PluginInstallationsSettingsView({ ...baseProps, plugins }), 'button')).toHaveLength(1);
   });
 });

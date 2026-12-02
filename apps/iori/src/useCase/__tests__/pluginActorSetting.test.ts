@@ -70,7 +70,14 @@ describe('ChangePluginActorSetting と ListActorPlugins', () => {
 
     expect(listed).toEqual({
       ok: true,
-      val: [{ id: 'sample-actor', enabled: false, hasActorSettings: false, actorSettingsValid: true }],
+      val: [{
+        id: 'sample-actor',
+        enabled: false,
+        hasActorSettings: false,
+        actorSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
+      }],
     });
   });
 
@@ -85,12 +92,16 @@ describe('ChangePluginActorSetting と ListActorPlugins', () => {
       enabled: true,
       hasActorSettings: false,
       actorSettingsValid: true,
+      hasInstanceSecrets: false,
+      hasActorSecrets: false,
     }]);
     expect((await list.run({ userId: bob.userId })).val).toEqual([{
       id: 'sample-actor',
       enabled: false,
       hasActorSettings: false,
       actorSettingsValid: true,
+      hasInstanceSecrets: false,
+      hasActorSecrets: false,
     }]);
   });
 
@@ -105,6 +116,8 @@ describe('ChangePluginActorSetting と ListActorPlugins', () => {
       enabled: false,
       hasActorSettings: false,
       actorSettingsValid: true,
+      hasInstanceSecrets: false,
+      hasActorSecrets: false,
     }]);
   });
 

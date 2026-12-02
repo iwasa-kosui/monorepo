@@ -1007,6 +1007,7 @@ export const pluginActorSettingsTable = sqliteTable('plugin_actor_settings', {
   actorId: text('actor_id').notNull(),
   enabled: integer('enabled', { mode: 'boolean' }).notNull(),
   settings: text('settings').notNull().default('{}'),
+  secrets: text('secrets').notNull().default('{}'),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 }, (table) => [
   primaryKey({ columns: [table.pluginId, table.actorId] }),

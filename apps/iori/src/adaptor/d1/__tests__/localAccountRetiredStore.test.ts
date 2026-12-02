@@ -102,6 +102,17 @@ describe('createD1LocalAccountRetiredStore', () => {
     ]);
   });
 
+  it('アカウントのプラグインの秘密値も、行と一緒に消える', async () => {
+    const { fixture, bot, store } = setup();
+    fixture.sqlite.prepare(
+      'INSERT INTO plugin_actor_settings(plugin_id, actor_id, enabled, secrets, updated_at) VALUES (?, ?, 1, ?, 0)',
+    ).run('one', bot.actorId, '{"API_KEY":{"ciphertext":"x","iv":"y","keyVersion":1}}');
+
+    await store.store(retire(bot));
+
+    expect(fixture.sqlite.prepare('SELECT secrets FROM plugin_actor_settings').all()).toEqual([]);
+  });
+
   it('消せないデータが残っていれば、何も消さない（途中まで消えたアカウントを残さない）', async () => {
     const { fixture, bot, store } = setup();
     // bot は記事を持たないので、記事は消す対象にしていない

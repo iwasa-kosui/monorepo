@@ -2,6 +2,7 @@ import { useEffect, useState } from 'hono/jsx';
 
 import {
   fetchInstancePlugins,
+  fetchInstancePluginSecrets,
   fetchInstancePluginSettings,
   type InstancePluginBody,
   isUnauthorizedError,
@@ -9,6 +10,7 @@ import {
   saveInstancePluginSettings,
   setInstancePluginEnabled,
 } from '../../api/mastodonClient.ts';
+import { PluginInstanceSecretsPanel } from './PluginCredentials.tsx';
 import { PluginSettingsEditor } from './PluginSettingsForm.tsx';
 import { SettingsSection } from './SettingsSection.tsx';
 
@@ -79,7 +81,7 @@ export const PluginInstallationsSettingsView = (
                   設定が検証に通らないため、このプラグインは止まっています
                 </span>
               )}
-              {plugin.hasInstanceSettings && (
+              {(plugin.hasInstanceSettings || plugin.hasInstanceSecrets) && (
                 <button
                   type='button'
                   aria-expanded={openSettingsIds.includes(plugin.id)}
@@ -97,6 +99,11 @@ export const PluginInstallationsSettingsView = (
                     save={(values) => saveInstancePluginSettings(plugin.id, values)}
                     onSaved={onSettingsSaved}
                   />
+                </div>
+              )}
+              {plugin.hasInstanceSecrets && openSettingsIds.includes(plugin.id) && (
+                <div class='pt-3'>
+                  <PluginInstanceSecretsPanel load={() => fetchInstancePluginSecrets(plugin.id)} />
                 </div>
               )}
             </li>

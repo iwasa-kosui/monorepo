@@ -29,6 +29,8 @@ export const ARCHIVE_REDACTED_EVENT_NAMES = [
   'webAuthnChallenge.issued',
   'webAuthnChallenge.consumed',
   'pluginActorSetting.settingsChanged',
+  'pluginActorSetting.secretSet',
+  'pluginActorSetting.secretDeleted',
   'pluginInstallation.settingsChanged',
   // feedEntry のイベントは情報源の kind を持たず x_user の投稿を見分けられないので、RSS の分も伏せる
   'feedEntry.bookmarkCountUpdated',

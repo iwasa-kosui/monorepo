@@ -85,6 +85,8 @@ describe('GET /api/iori/v1/admin/plugins', () => {
         suspendedUntil: null,
         hasInstanceSettings: false,
         instanceSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
       },
       {
         id: 'sample-instance',
@@ -94,6 +96,8 @@ describe('GET /api/iori/v1/admin/plugins', () => {
         suspendedUntil: null,
         hasInstanceSettings: false,
         instanceSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
       },
       {
         id: 'counted',
@@ -103,6 +107,8 @@ describe('GET /api/iori/v1/admin/plugins', () => {
         suspendedUntil: null,
         hasInstanceSettings: false,
         instanceSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
       },
     ]);
     expect(body.rejected.map((rejection) => rejection.id)).toEqual(['Bad Id']);
@@ -127,6 +133,8 @@ describe('GET /api/iori/v1/admin/plugins', () => {
       suspendedUntil: new Date(suspendedUntil).toISOString(),
       hasInstanceSettings: false,
       instanceSettingsValid: true,
+      hasInstanceSecrets: false,
+      hasActorSecrets: false,
     });
   });
 });
@@ -266,7 +274,14 @@ describe('インスタンスで無効にしたプラグイン', () => {
     });
     const counted = await t.request('/plugins/counted/public');
     expect(await listed.json()).toEqual({
-      plugins: [{ id: 'sample-actor', enabled: true, hasActorSettings: false, actorSettingsValid: true }],
+      plugins: [{
+        id: 'sample-actor',
+        enabled: true,
+        hasActorSettings: false,
+        actorSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
+      }],
     });
     expect(echo.status).toBe(200);
     expect(counted.status).toBe(200);

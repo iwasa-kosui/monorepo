@@ -12,6 +12,7 @@ import {
 import { UserNotFoundError } from '../domain/user/user.ts';
 import type { UserId } from '../domain/user/userId.ts';
 import { PluginRegistry } from '../plugin/pluginRegistry.ts';
+import { PluginSealedValues } from '../plugin/pluginSealedValues.ts';
 import { PluginSettings } from '../plugin/pluginSettings.ts';
 import type { UseCase } from './useCase.ts';
 
@@ -24,6 +25,8 @@ export type ActorPluginListItem =
   & Readonly<{
     hasActorSettings: boolean;
     actorSettingsValid: boolean;
+    hasInstanceSecrets: boolean;
+    hasActorSecrets: boolean;
   }>;
 
 export type ListActorPluginsUseCase = UseCase<Input, readonly ActorPluginListItem[], UserNotFoundError>;
@@ -64,6 +67,8 @@ const create = ({
           enabled: enabledIds.has(plugin.id),
           hasActorSettings: PluginSettings.isDeclared(plugin, 'actor'),
           actorSettingsValid: PluginSettings.parse(plugin, 'actor', settingsById.get(plugin.id) ?? {}).ok,
+          hasInstanceSecrets: PluginSealedValues.hasDeclared(plugin, 'instance'),
+          hasActorSecrets: PluginSealedValues.hasDeclared(plugin, 'actor'),
         })),
     );
   };

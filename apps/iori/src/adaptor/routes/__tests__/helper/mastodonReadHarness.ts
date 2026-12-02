@@ -94,6 +94,7 @@ import { UnlikeBlueskyPostUseCase } from '../../../../useCase/unlikeBlueskyPost.
 import { UpdateInstanceSettingsUseCase } from '../../../../useCase/updateInstanceSettings.ts';
 import { UpdatePostUseCase } from '../../../../useCase/updatePost.ts';
 import { VotePollUseCase } from '../../../../useCase/votePoll.ts';
+import type { IoriWorkerEnv } from '../../../../workerEnv.ts';
 import { createMastodonSeed } from '../../../d1/__tests__/mastodonSeed.ts';
 import { createSqliteD1Fixture } from '../../../d1/__tests__/sqliteFixture.ts';
 import { createD1AccountProfilesResolverByActorIds } from '../../../d1/actor/accountProfilesResolverByActorIds.ts';
@@ -320,6 +321,7 @@ export const setupReadApi = (
     postVersionsResolver?: PostVersionsResolverByPostId;
     pluginRegistry?: PluginRegistry;
     pluginLogger?: (pluginId: string) => PluginLogger;
+    pluginEnv?: Readonly<Record<string, unknown>>;
   }> = {},
 ) => {
   const harness = createOAuthHarness();
@@ -1133,7 +1135,11 @@ export const setupReadApi = (
           createContext,
         }),
       );
-      const plugins = createPluginRuntimePorts(db, options.pluginRegistry ?? PluginRegistry.empty);
+      const plugins = createPluginRuntimePorts(
+        db,
+        options.pluginRegistry ?? PluginRegistry.empty,
+        { ...options.pluginEnv } as IoriWorkerEnv,
+      );
       root.route('/api', createWorkerIoriPluginsRouter({ ...plugins, authn }));
       root.route('/api', createWorkerIoriPluginInstallationsRouter({ ...plugins, authn }));
       root.route(

@@ -29,7 +29,14 @@ describe('iori のプラグイン API', () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      plugins: [{ id: 'sample-actor', enabled: false, hasActorSettings: false, actorSettingsValid: true }],
+      plugins: [{
+        id: 'sample-actor',
+        enabled: false,
+        hasActorSettings: false,
+        actorSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
+      }],
     });
   });
 
@@ -55,10 +62,24 @@ describe('iori のプラグイン API', () => {
     expect(saved.status).toBe(200);
     expect(await saved.json()).toEqual({ id: 'sample-actor', enabled: true });
     expect(await mine.json()).toEqual({
-      plugins: [{ id: 'sample-actor', enabled: true, hasActorSettings: false, actorSettingsValid: true }],
+      plugins: [{
+        id: 'sample-actor',
+        enabled: true,
+        hasActorSettings: false,
+        actorSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
+      }],
     });
     expect(await theirs.json()).toEqual({
-      plugins: [{ id: 'sample-actor', enabled: false, hasActorSettings: false, actorSettingsValid: true }],
+      plugins: [{
+        id: 'sample-actor',
+        enabled: false,
+        hasActorSettings: false,
+        actorSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
+      }],
     });
   });
 

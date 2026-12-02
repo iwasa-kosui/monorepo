@@ -1,6 +1,6 @@
 {
   "name": "@iwasa-kosui/iori-plugin-api",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": true,
   "type": "module",
   "exports": {

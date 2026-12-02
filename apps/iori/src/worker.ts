@@ -361,7 +361,7 @@ export default {
             createContext,
           }),
         );
-        const plugins = createPluginRuntimePorts(runtime.db, pluginRegistry);
+        const plugins = createPluginRuntimePorts(runtime.db, pluginRegistry, env);
         app.route('/api', createWorkerIoriPluginsRouter({ ...plugins, authn }));
         app.route('/api', createWorkerIoriPluginInstallationsRouter({ ...plugins, authn }));
         app.route('/', createWorkerPluginRoutesRouter({ ...plugins, authn, createLogger: createConsolePluginLogger }));
