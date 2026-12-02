@@ -1,7 +1,9 @@
 import type {
+  PluginLikeCreatedEvent,
   PluginPostCreatedEvent,
   PluginPostDeletedEvent,
   PluginPostUpdatedEvent,
+  PluginRepostCreatedEvent,
 } from '@iwasa-kosui/iori-plugin-api';
 import z from 'zod/v4';
 
@@ -25,6 +27,32 @@ export const parsePostDeletedPayload = (record: PluginEventRecord): PostDeletedP
   if (record.eventPayload === null) return undefined;
   try {
     const parsed = postDeletedPayloadSchema.safeParse(JSON.parse(record.eventPayload));
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const postReactionPayloadSchema = z.object({
+  actorId: ActorId.zodType,
+  postId: PostId.zodType,
+});
+
+export type PostReactionPayload = z.infer<typeof postReactionPayloadSchema>;
+
+const likeCreatedPayloadSchema = postReactionPayloadSchema.extend({ type: z.string() });
+
+export const parsePostReactionPayload = (record: PluginEventRecord): PostReactionPayload | undefined => {
+  if (record.eventPayload === null) return undefined;
+  try {
+    const json: unknown = JSON.parse(record.eventPayload);
+    if (record.eventName === 'like.localLikeCreated') {
+      const parsed = likeCreatedPayloadSchema.safeParse(json);
+      return parsed.success && parsed.data.type === 'local'
+        ? { actorId: parsed.data.actorId, postId: parsed.data.postId }
+        : undefined;
+    }
+    const parsed = postReactionPayloadSchema.safeParse(json);
     return parsed.success ? parsed.data : undefined;
   } catch {
     return undefined;
@@ -56,4 +84,15 @@ export const toPluginPostDeletedEvent = (
   postId: payload.postId,
   actorId: payload.actorId,
   visibility: payload.visibility,
+});
+
+export const toPluginPostReactionEvent = (
+  origin: string,
+  name: 'like.localLikeCreated' | 'repost.repostCreated',
+  record: PluginEventRecord,
+  post: PostWithAuthor,
+): PluginLikeCreatedEvent | PluginRepostCreatedEvent => ({
+  ...baseOf(record),
+  name,
+  post: toPluginPost(origin, post),
 });

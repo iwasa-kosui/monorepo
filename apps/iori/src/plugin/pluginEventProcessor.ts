@@ -10,14 +10,21 @@ import type { ActorId } from '../domain/actor/actorId.ts';
 import { Instant } from '../domain/instant/instant.ts';
 import { PluginActorSetting, PluginId } from '../domain/pluginActorSetting/pluginActorSetting.ts';
 import { PluginInstallation } from '../domain/pluginInstallation/pluginInstallation.ts';
-import type { PostsWithAuthorResolverByPostIds } from '../domain/post/post.ts';
+import type { PostsWithAuthorResolverByPostIds, PostWithAuthor } from '../domain/post/post.ts';
 import { PostId } from '../domain/post/postId.ts';
 import { Visibility } from '../domain/post/visibility.ts';
 import { createPluginContextFactoryOf, createPluginScheduledProcessPorts } from '../runtime/pluginRuntime.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
 import { installedPluginRegistry } from './installedPluginRegistry.ts';
 import type { PluginContextFactory } from './pluginContext.ts';
-import { parsePostDeletedPayload, toPluginPostDeletedEvent, toPluginPostEvent } from './pluginEventCatalog.ts';
+import {
+  parsePostDeletedPayload,
+  parsePostReactionPayload,
+  type PostReactionPayload,
+  toPluginPostDeletedEvent,
+  toPluginPostEvent,
+  toPluginPostReactionEvent,
+} from './pluginEventCatalog.ts';
 import {
   PLUGIN_EVENT_MAX_FAILURES,
   type PluginEventCursorKey,
@@ -78,6 +85,9 @@ type Recipient = Readonly<{ actorId: ActorId | undefined }>;
 
 type Delivery = Readonly<{ recipient: Recipient; event: PluginEvent }>;
 
+const isPostReactionName = (name: string): name is 'like.localLikeCreated' | 'repost.repostCreated' =>
+  name === 'like.localLikeCreated' || name === 'repost.repostCreated';
+
 const postIdOf = (record: PluginEventRecord): PostId | undefined => {
   const parsed = PostId.parse(record.aggregateId);
   return parsed.ok ? parsed.val : undefined;
@@ -98,8 +108,47 @@ const deliver = async (
   const ports = deps.createPorts(env);
 
   const records = await eventPorts.source.readByIds(message.eventIds);
-  const postIds = records.flatMap((record) => record.eventName === 'post.deleted' ? [] : postIdOf(record) ?? []);
+  const postIds = records.flatMap((record) =>
+    record.eventName === 'post.created' || record.eventName === 'post.updated' ? postIdOf(record) ?? [] : []
+  );
   const posts = (await eventPorts.postsResolver.resolve({ postIds, currentActorId: undefined })).val;
+
+  const reactions = new Map<PluginEventRecord, PostReactionPayload>();
+  const reactionPostIdsByActor = new Map<ActorId, PostId[]>();
+  if (plugin.scope === 'actor') {
+    for (const record of records) {
+      if (!isPostReactionName(record.eventName) || !handler.events.some((name) => name === record.eventName)) continue;
+      const payload = parsePostReactionPayload(record);
+      if (payload === undefined) continue;
+      reactions.set(record, payload);
+      reactionPostIdsByActor.set(payload.actorId, [
+        ...reactionPostIdsByActor.get(payload.actorId) ?? [],
+        payload.postId,
+      ]);
+    }
+  }
+  const isLocalByActor = new Map<ActorId, boolean>();
+  const visiblePostsByActor = new Map<ActorId, Promise<ReadonlyMap<PostId, PostWithAuthor>>>();
+  const isLocalActor = async (actorId: ActorId): Promise<boolean> => {
+    let isLocal = isLocalByActor.get(actorId);
+    if (isLocal === undefined) {
+      isLocal = (await ports.actorResolverById.resolve(actorId)).val?.type === 'local';
+      isLocalByActor.set(actorId, isLocal);
+    }
+    return isLocal;
+  };
+  const visiblePostsOf = (actorId: ActorId): Promise<ReadonlyMap<PostId, PostWithAuthor>> => {
+    let visible = visiblePostsByActor.get(actorId);
+    if (visible === undefined) {
+      visible = eventPorts.postsResolver.resolve({
+        postIds: reactionPostIdsByActor.get(actorId) ?? [],
+        currentActorId: actorId,
+        onlyVisibleToViewer: true,
+      }).then((resolved) => resolved.val);
+      visiblePostsByActor.set(actorId, visible);
+    }
+    return visible;
+  };
 
   const enabledByActor = new Map<ActorId, boolean>();
   const recipientOf = async (
@@ -123,6 +172,16 @@ const deliver = async (
       if (payload === undefined || payload.type !== 'local') return undefined;
       const recipient = await recipientOf(payload);
       return recipient === undefined ? undefined : { recipient, event: toPluginPostDeletedEvent(record, payload) };
+    }
+    if (isPostReactionName(record.eventName)) {
+      const payload = reactions.get(record);
+      if (payload === undefined || !await isLocalActor(payload.actorId)) return undefined;
+      const recipient = await recipientOf({ actorId: payload.actorId, visibility: null });
+      if (recipient === undefined) return undefined;
+      const post = (await visiblePostsOf(payload.actorId)).get(payload.postId);
+      return post === undefined || post.type !== 'local'
+        ? undefined
+        : { recipient, event: toPluginPostReactionEvent(env.ORIGIN, record.eventName, record, post) };
     }
     if (record.eventName !== 'post.created' && record.eventName !== 'post.updated') return undefined;
     const postId = postIdOf(record);
