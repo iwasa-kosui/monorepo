@@ -4,6 +4,7 @@ import { checkPluginSettingsSchema } from './settingsSchema.js';
 import { API_VERSION_RANGE_PATTERN } from './version.js';
 
 export const PLUGIN_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const PLUGIN_SECRET_NAME_PATTERN = /^[A-Z0-9]+(?:_[A-Z0-9]+)*$/;
 
 export type PluginScope = 'instance' | 'actor';
 export type PluginRouteMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -34,56 +35,88 @@ export type PluginSettingsOf<TDeclaration extends PluginSettingsDeclaration> = P
   TDeclaration extends { actor: infer TActor extends z.ZodType } ? z.output<TActor> : EmptySettingsValues
 >;
 
-export type PluginRouteContext<TSettings = PluginSettings> = Readonly<{
+export type PluginSecretsDeclaration = Readonly<{
+  instance?: readonly string[];
+  actor?: readonly string[];
+}>;
+
+export type PluginSecrets<TName extends string = string> = Readonly<{
+  get(name: TName): Promise<string | undefined>;
+}>;
+
+export type PluginSecretNamesOf<TDeclaration extends PluginSecretsDeclaration> =
+  | (TDeclaration extends { instance: readonly (infer TName extends string)[] } ? TName : never)
+  | (TDeclaration extends { actor: readonly (infer TName extends string)[] } ? TName : never);
+
+export const pluginInstanceSecretEnvName = (pluginId: string, name: string): string =>
+  `PLUGIN_${pluginId.toUpperCase().replaceAll('-', '_')}__${name}`;
+
+export type PluginRouteContext<TSettings = PluginSettings, TSecretName extends string = string> = Readonly<{
   plugin: Readonly<{ id: string }>;
   actor?: Readonly<{ id: string; username: string }>;
   settings: TSettings;
+  secrets: PluginSecrets<TSecretName>;
   log: PluginLogger;
 }>;
 
-export type PluginRoute<TSettings = PluginSettings> = Readonly<{
+export type PluginRoute<TSettings = PluginSettings, TSecretName extends string = string> = Readonly<{
   method: PluginRouteMethod;
   path: string;
   auth: PluginRouteAuth;
-  handle: (request: Request, ctx: PluginRouteContext<TSettings>) => Response | Promise<Response>;
+  handle: (request: Request, ctx: PluginRouteContext<TSettings, TSecretName>) => Response | Promise<Response>;
 }>;
 
 const scheduledSlotsWithoutHour = ['everyMinute', 'hourly', 'every3Hours'] as const;
 
 export type PluginScheduledSlot = typeof scheduledSlotsWithoutHour[number] | 'daily';
 
-export type PluginScheduledContext<TSettings = PluginSettings> = Readonly<{
+export type PluginScheduledContext<TSettings = PluginSettings, TSecretName extends string = string> = Readonly<{
   plugin: Readonly<{ id: string }>;
   actor?: Readonly<{ id: string; username: string }>;
   settings: TSettings;
+  secrets: PluginSecrets<TSecretName>;
   scheduledTime: number;
   log: PluginLogger;
 }>;
 
-type PluginScheduledTaskBase<TSettings> = Readonly<{
+type PluginScheduledTaskBase<TSettings, TSecretName extends string> = Readonly<{
   name: string;
   perActor?: boolean;
-  run: (ctx: PluginScheduledContext<TSettings>) => void | Promise<void>;
+  run: (ctx: PluginScheduledContext<TSettings, TSecretName>) => void | Promise<void>;
 }>;
 
-export type PluginScheduledTask<TSettings = PluginSettings> =
-  | (PluginScheduledTaskBase<TSettings> & Readonly<{ slot: typeof scheduledSlotsWithoutHour[number]; hour?: never }>)
-  | (PluginScheduledTaskBase<TSettings> & Readonly<{ slot: 'daily'; hour: number }>);
+export type PluginScheduledTask<TSettings = PluginSettings, TSecretName extends string = string> =
+  | (
+    & PluginScheduledTaskBase<TSettings, TSecretName>
+    & Readonly<{ slot: typeof scheduledSlotsWithoutHour[number]; hour?: never }>
+  )
+  | (PluginScheduledTaskBase<TSettings, TSecretName> & Readonly<{ slot: 'daily'; hour: number }>);
 
-export type PluginExtensions<TSettings = PluginSettings> = Readonly<{
-  routes?: readonly PluginRoute<TSettings>[];
-  scheduled?: readonly PluginScheduledTask<TSettings>[];
+export type PluginExtensions<TSettings = PluginSettings, TSecretName extends string = string> = Readonly<{
+  routes?: readonly PluginRoute<TSettings, TSecretName>[];
+  scheduled?: readonly PluginScheduledTask<TSettings, TSecretName>[];
 }>;
 
-type PluginDefinitionOf<TDeclaration extends PluginSettingsDeclaration, TSettings> = Readonly<{
+type PluginDefinitionOf<
+  TDeclaration extends PluginSettingsDeclaration,
+  TSecrets extends PluginSecretsDeclaration,
+  TSettings,
+  TSecretName extends string,
+> = Readonly<{
   id: string;
   apiVersion: string;
   scope: PluginScope;
   settings?: TDeclaration;
-  extensions: PluginExtensions<TSettings>;
+  secrets?: TSecrets;
+  extensions: PluginExtensions<TSettings, TSecretName>;
 }>;
 
-export type PluginDefinition = PluginDefinitionOf<PluginSettingsDeclaration, PluginSettings>;
+export type PluginDefinition = PluginDefinitionOf<
+  PluginSettingsDeclaration,
+  PluginSecretsDeclaration,
+  PluginSettings,
+  string
+>;
 
 export type IoriPlugin = PluginDefinition;
 
@@ -117,6 +150,11 @@ const settingsObjectSchema = z.unknown().superRefine((value, ctx) => {
   for (const message of checked.issues) ctx.addIssue({ code: 'custom', message });
 });
 
+const secretNameSchema = z.string().regex(
+  PLUGIN_SECRET_NAME_PATTERN,
+  'secret name must be uppercase letters and digits, joined by single underscores',
+);
+
 const pluginSchema = z.strictObject({
   id: z.string().regex(PLUGIN_ID_PATTERN, 'id must be lowercase letters, digits and single hyphens between them'),
   apiVersion: z.string().regex(API_VERSION_RANGE_PATTERN, 'apiVersion must be a caret range such as ^0.1.0'),
@@ -124,6 +162,10 @@ const pluginSchema = z.strictObject({
   settings: z.strictObject({
     instance: settingsObjectSchema.optional(),
     actor: settingsObjectSchema.optional(),
+  }).optional(),
+  secrets: z.strictObject({
+    instance: z.array(secretNameSchema).optional(),
+    actor: z.array(secretNameSchema).optional(),
   }).optional(),
   extensions: z.strictObject({
     routes: z.array(routeSchema).optional(),
@@ -136,6 +178,26 @@ const pluginSchema = z.strictObject({
       path: ['settings', 'actor'],
       message: 'actor settings can be declared only by a plugin whose scope is "actor"',
     });
+  }
+  if (plugin.scope !== 'actor' && plugin.secrets?.actor !== undefined) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['secrets', 'actor'],
+      message: 'actor secrets can be declared only by a plugin whose scope is "actor"',
+    });
+  }
+  const seen = new Set<string>();
+  for (const kind of ['instance', 'actor'] as const) {
+    for (const [index, name] of (plugin.secrets?.[kind] ?? []).entries()) {
+      if (seen.has(name)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['secrets', kind, index],
+          message: `secret name "${name}" is declared more than once`,
+        });
+      }
+      seen.add(name);
+    }
   }
 });
 
@@ -154,8 +216,16 @@ export const checkPluginDeclaration = (input: unknown): PluginDeclarationCheck =
   };
 };
 
-export const definePlugin = <TDeclaration extends PluginSettingsDeclaration = PluginSettingsDeclaration>(
-  definition: PluginDefinitionOf<TDeclaration, PluginSettingsOf<TDeclaration>>,
+export const definePlugin = <
+  TDeclaration extends PluginSettingsDeclaration = PluginSettingsDeclaration,
+  const TSecrets extends PluginSecretsDeclaration = Readonly<Record<never, never>>,
+>(
+  definition: PluginDefinitionOf<
+    TDeclaration,
+    TSecrets,
+    PluginSettingsOf<TDeclaration>,
+    PluginSecretNamesOf<TSecrets>
+  >,
 ): IoriPlugin => {
   const checked = checkPluginDeclaration(definition);
   if (!checked.ok) {

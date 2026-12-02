@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { blueskyCredentialAad } from '../../domain/blueskyCredential/blueskyCredential.ts';
-import { createAesGcmCipher, createAesGcmCipherFactory, decodeAesGcmKey } from './aesGcmCipher.ts';
+import { checkAesGcmKey, createAesGcmCipher, createAesGcmCipherFactory, decodeAesGcmKey } from './aesGcmCipher.ts';
 
 const keyOf = (fill: number, length = 32): string => btoa(String.fromCharCode(...new Uint8Array(length).fill(fill)));
 const KEY = keyOf(7);
@@ -16,6 +16,30 @@ describe('decodeAesGcmKey', () => {
     expect(decodeAesGcmKey('%%%not base64%%%')).toBeUndefined();
     expect(decodeAesGcmKey(keyOf(7, 31))).toBeUndefined();
     expect(decodeAesGcmKey(keyOf(7, 33))).toBeUndefined();
+  });
+});
+
+describe('checkAesGcmKey', () => {
+  it('正しい鍵はそのまま返し、警告を出さない', () => {
+    const onInvalid = vi.fn();
+
+    expect(checkAesGcmKey(KEY, onInvalid)).toBe(KEY);
+    expect(onInvalid).not.toHaveBeenCalled();
+  });
+
+  it('未設定と空白だけの鍵は、警告を出さずに undefined を返す', () => {
+    const onInvalid = vi.fn();
+
+    expect(checkAesGcmKey(undefined, onInvalid)).toBeUndefined();
+    expect(checkAesGcmKey('  ', onInvalid)).toBeUndefined();
+    expect(onInvalid).not.toHaveBeenCalled();
+  });
+
+  it('設定してあるのに不正な鍵は、警告を出して undefined を返す', () => {
+    const onInvalid = vi.fn();
+
+    expect(checkAesGcmKey(keyOf(7, 31), onInvalid)).toBeUndefined();
+    expect(onInvalid).toHaveBeenCalledOnce();
   });
 });
 

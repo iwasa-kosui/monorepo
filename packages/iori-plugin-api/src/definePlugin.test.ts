@@ -1,7 +1,7 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import z from 'zod/v4';
 
-import { checkPluginDeclaration, defineConfig, definePlugin } from './definePlugin.js';
+import { checkPluginDeclaration, defineConfig, definePlugin, pluginInstanceSecretEnvName } from './definePlugin.js';
 import { checkPluginSettingsSchema } from './settingsSchema.js';
 
 const route = { method: 'GET', path: '/ping', auth: 'public', handle: () => new Response('pong') } as const;
@@ -152,6 +152,83 @@ describe('設定の宣言', () => {
           ...task,
           run: (ctx) => {
             expectTypeOf(ctx.settings.instance.limit).toEqualTypeOf<number>();
+          },
+        }],
+      },
+    });
+  });
+});
+
+describe('秘密値の宣言', () => {
+  it('インスタンスの秘密値とアクターの秘密値を宣言した宣言を受け付ける', () => {
+    const declared = { ...valid, secrets: { instance: ['API_KEY'], actor: ['USER_TOKEN2', 'A'] } } as const;
+
+    expect(() => definePlugin(declared)).not.toThrow();
+  });
+
+  it('scope が instance のプラグインも、インスタンスの秘密値だけなら宣言できる', () => {
+    expect(() => definePlugin({ ...valid, scope: 'instance', secrets: { instance: ['API_KEY'] } })).not.toThrow();
+  });
+
+  it.each([
+    ['小文字を含む名前', { instance: ['apiKey'] }],
+    ['空の名前', { instance: [''] }],
+    ['先頭のアンダースコア', { instance: ['_KEY'] }],
+    ['末尾のアンダースコア', { actor: ['KEY_'] }],
+    ['連続するアンダースコア', { actor: ['A__B'] }],
+    ['ハイフンを含む名前', { instance: ['API-KEY'] }],
+    ['同じ配列内の重複', { instance: ['KEY', 'KEY'] }],
+    ['instance と actor の間の重複', { instance: ['KEY'], actor: ['KEY'] }],
+    ['未知のキー', { instance: ['KEY'], user: ['OTHER'] }],
+  ])('不正な秘密値の宣言を例外にする: %s', (_name, secrets) => {
+    expect(() => definePlugin({ ...valid, secrets } as never)).toThrow('Invalid plugin declaration');
+  });
+
+  it('scope が instance のプラグインがアクターの秘密値を宣言すると、理由を返す', () => {
+    const checked = checkPluginDeclaration({ ...valid, scope: 'instance', secrets: { actor: ['KEY'] } });
+
+    expect(!checked.ok && checked.issues.join('\n')).toContain('secrets.actor');
+  });
+
+  it('Workers の secret の名前は、プラグインの id を大文字にしてハイフンを置き換える', () => {
+    expect(pluginInstanceSecretEnvName('feed-reader', 'API_KEY')).toBe('PLUGIN_FEED_READER__API_KEY');
+    expect(pluginInstanceSecretEnvName('sample', 'TOKEN')).toBe('PLUGIN_SAMPLE__TOKEN');
+  });
+
+  it('ctx.secrets.get の引数は、宣言した名前の合併になる', () => {
+    definePlugin({
+      ...valid,
+      secrets: { instance: ['API_KEY'], actor: ['USER_TOKEN'] },
+      extensions: {
+        routes: [{
+          ...route,
+          handle: async (_request, ctx) => {
+            expectTypeOf(ctx.secrets.get).parameter(0).toEqualTypeOf<'API_KEY' | 'USER_TOKEN'>();
+            expectTypeOf(ctx.secrets.get('API_KEY')).toEqualTypeOf<Promise<string | undefined>>();
+            await ctx.secrets.get('USER_TOKEN');
+            return new Response('ok');
+          },
+        }],
+        scheduled: [{
+          ...task,
+          run: async (ctx) => {
+            expectTypeOf(ctx.secrets.get).parameter(0).toEqualTypeOf<'API_KEY' | 'USER_TOKEN'>();
+            await ctx.secrets.get('API_KEY');
+          },
+        }],
+      },
+    });
+  });
+
+  it('秘密値を宣言しないプラグインの ctx.secrets.get は、名前を受け付けない', () => {
+    definePlugin({
+      ...valid,
+      extensions: {
+        routes: [{
+          ...route,
+          handle: (_request, ctx) => {
+            expectTypeOf(ctx.secrets.get).parameter(0).toEqualTypeOf<never>();
+            return new Response('ok');
           },
         }],
       },

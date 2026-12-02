@@ -11,6 +11,7 @@ import {
 import { NotInstanceAdminError } from '../domain/user/user.ts';
 import type { UserId } from '../domain/user/userId.ts';
 import type { PluginRegistry, PluginRejection } from '../plugin/pluginRegistry.ts';
+import { PluginSealedValues } from '../plugin/pluginSealedValues.ts';
 import { PluginSettings } from '../plugin/pluginSettings.ts';
 import type { IsInstanceAdmin } from './isInstanceAdmin.ts';
 import type { UseCase } from './useCase.ts';
@@ -26,6 +27,8 @@ export type InstancePluginListItem =
     suspendedUntil: string | null;
     hasInstanceSettings: boolean;
     instanceSettingsValid: boolean;
+    hasInstanceSecrets: boolean;
+    hasActorSecrets: boolean;
   }>;
 
 export type PluginInstallationList = Readonly<{
@@ -79,6 +82,8 @@ const create = ({
               : null,
             hasInstanceSettings: PluginSettings.isDeclared(plugin, 'instance'),
             instanceSettingsValid: PluginSettings.parse(plugin, 'instance', settingsById.get(plugin.id) ?? {}).ok,
+            hasInstanceSecrets: PluginSealedValues.hasDeclared(plugin, 'instance'),
+            hasActorSecrets: PluginSealedValues.hasDeclared(plugin, 'actor'),
           };
         }),
         rejections: pluginRegistry.rejections,

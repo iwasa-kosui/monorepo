@@ -108,6 +108,41 @@ export const requiredSettingsPlugin = definePlugin({
   extensions: { routes: settingsRoutes },
 });
 
+const readsAllSecrets = async (
+  _request: Request,
+  ctx: { secrets: { get: (name: never) => Promise<string | undefined> } },
+) => {
+  const get = ctx.secrets.get as (name: string) => Promise<string | undefined>;
+  return Response.json({
+    instance: (await get('API_KEY')) ?? null,
+    unsetInstance: (await get('SPARE_KEY')) ?? null,
+    actor: (await get('USER_TOKEN')) ?? null,
+    undeclared: (await get('NOT_DECLARED')) ?? null,
+  });
+};
+
+export const secretsPlugin = definePlugin({
+  id: 'sample-secrets',
+  apiVersion: '^0.1.0',
+  scope: 'actor',
+  secrets: { instance: ['API_KEY', 'SPARE_KEY'], actor: ['USER_TOKEN', 'SECOND_TOKEN'] },
+  extensions: {
+    routes: [
+      { method: 'GET', path: '/read', auth: 'public', handle: readsAllSecrets },
+      { method: 'GET', path: '/mine', auth: 'actor', handle: readsAllSecrets },
+      { method: 'GET', path: '/admin-read', auth: 'admin', handle: readsAllSecrets },
+    ],
+  },
+});
+
+export const instanceSecretsPlugin = definePlugin({
+  id: 'sample-instance-secrets',
+  apiVersion: '^0.1.0',
+  scope: 'instance',
+  secrets: { instance: ['ONLY_KEY'] },
+  extensions: { routes: [] },
+});
+
 export const samplePluginRegistry = (): PluginRegistry => {
   const registry = PluginRegistry.build([actorScopedPlugin, instanceScopedPlugin]);
   if (registry.rejections.length > 0) throw new Error(JSON.stringify(registry.rejections));

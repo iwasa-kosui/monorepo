@@ -2,12 +2,16 @@ import { useEffect, useState } from 'hono/jsx';
 
 import {
   type ActorPluginBody,
+  deleteActorPluginSecret,
   fetchActorPlugins,
+  fetchActorPluginSecrets,
   fetchActorPluginSettings,
   isUnauthorizedError,
+  saveActorPluginSecret,
   saveActorPluginSettings,
   setActorPluginEnabled,
 } from '../../api/mastodonClient.ts';
+import { PluginActorSecretsEditor } from './PluginCredentials.tsx';
 import { PluginSettingsEditor } from './PluginSettingsForm.tsx';
 import { SettingsSection } from './SettingsSection.tsx';
 
@@ -56,7 +60,7 @@ export const PluginsSettingsView = (
                   設定が検証に通らないため、このアカウントではプラグインが止まっています
                 </span>
               )}
-              {plugin.hasActorSettings && (
+              {(plugin.hasActorSettings || plugin.hasActorSecrets) && (
                 <button
                   type='button'
                   aria-expanded={openSettingsIds.includes(plugin.id)}
@@ -73,6 +77,16 @@ export const PluginsSettingsView = (
                     load={() => fetchActorPluginSettings(plugin.id)}
                     save={(values) => saveActorPluginSettings(plugin.id, values)}
                     onSaved={onSettingsSaved}
+                  />
+                </div>
+              )}
+              {plugin.hasActorSecrets && openSettingsIds.includes(plugin.id) && (
+                <div class='pt-3'>
+                  <PluginActorSecretsEditor
+                    idPrefix={`plugin-actor-secret-${plugin.id}`}
+                    load={() => fetchActorPluginSecrets(plugin.id)}
+                    save={(name, value) => saveActorPluginSecret(plugin.id, name, value)}
+                    remove={(name) => deleteActorPluginSecret(plugin.id, name)}
                   />
                 </div>
               )}

@@ -16,6 +16,7 @@ import {
 } from '../../domain/pluginInstallation/pluginInstallation.ts';
 import type { UserResolver } from '../../domain/user/user.ts';
 import type { PluginRegistry } from '../../plugin/pluginRegistry.ts';
+import type { PluginSecretsFor } from '../../plugin/pluginSealedValues.ts';
 import { PluginSettings } from '../../plugin/pluginSettings.ts';
 import type { IsInstanceAdmin } from '../../useCase/isInstanceAdmin.ts';
 import { describeErrorForLog, handleInternalError, internalServerError } from './helper/mastodonErrors.ts';
@@ -31,6 +32,7 @@ export type WorkerPluginRoutesRouterDeps = Readonly<{
   pluginActorSettingValuesResolver: PluginActorSettingValuesResolver;
   pluginInstallationSettingsValuesResolver: PluginInstallationSettingsValuesResolver;
   isInstanceAdmin: IsInstanceAdmin;
+  secretsFor: PluginSecretsFor;
   createLogger: (pluginId: string) => PluginLogger;
 }>;
 
@@ -48,6 +50,7 @@ export const createWorkerPluginRoutesRouter = ({
   pluginActorSettingValuesResolver,
   pluginInstallationSettingsValuesResolver,
   isInstanceAdmin,
+  secretsFor,
   createLogger,
 }: WorkerPluginRoutesRouterDeps): Hono<MastodonAuthEnv> => {
   const instanceSettingsOfRequest = new WeakMap<Request, PluginSettingsValues>();
@@ -71,6 +74,7 @@ export const createWorkerPluginRoutesRouter = ({
     const baseContext = {
       plugin: { id: plugin.id },
       settings: { instance: instanceSettings },
+      secrets: secretsFor(plugin, undefined),
       log,
     } satisfies PluginRouteContext;
     let context: PluginRouteContext = baseContext;
@@ -106,6 +110,7 @@ export const createWorkerPluginRoutesRouter = ({
           settings: plugin.scope === 'actor'
             ? { instance: instanceSettings, actor: actorSettings }
             : { instance: instanceSettings },
+          secrets: secretsFor(plugin, plugin.scope === 'actor' ? actor.id : undefined),
         };
       }
     }

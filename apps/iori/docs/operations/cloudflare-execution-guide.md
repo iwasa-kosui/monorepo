@@ -97,6 +97,8 @@ operation が使う参照名は、次のとおりです。
 - `move-unfollowed-reposts-dry-run`、`move-unfollowed-reposts`、`delete-unfollowed-posts-dry-run`、`delete-unfollowed-posts`、`prune-federated-posts-dry-run`、`ensure-event-archive-bucket`、`x-data-stats`: `CLOUDFLARE_ACCOUNT_ID`、`IORI_CLOUDFLARE_DEPLOY_API_TOKEN`
 - `delete-blocked-domain-posts-dry-run`、`delete-blocked-domain-posts`: `CLOUDFLARE_ACCOUNT_ID`、`IORI_CLOUDFLARE_DEPLOY_API_TOKEN`
 
+プラグインのインスタンスの秘密値は、運用者が `PLUGIN_<ID>__<NAME>` の名前で Worker の secret に入れます。`<ID>` はプラグインの `id` を英大文字にし、ハイフンをアンダースコアに置き換えた値です。`<NAME>` はプラグインが宣言した秘密値の名前です。`put-worker-secrets` と `put-bluesky-secrets` は、この secret を入れません。この文書には、この secret を入れる operation がありません。
+
 既存の `IORI_VAPID_*` と汎用 `CLOUDFLARE_API_TOKEN` は、新しい名前への自動マッピングではありません。VAPID については、下の「[VAPID 値の確認](#vapid-値の確認)」にユーザーの回答と自動の検査を書いています。GitHub API から secret 値を取り出すこともできません。既存の安全な保管元から適合する値を用意します。
 
 ### VAPID 値の確認
@@ -274,7 +276,7 @@ IORI_DIAG stage=deploy-worker-resolve program=none exit=none signal=none reason=
 
 `put-worker-secrets` は、稼働中の Worker の secret の `VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`、`SMOKE_QUEUE_TOKEN` と、任意の `BLUESKY_IDENTIFIER`、`BLUESKY_APP_PASSWORD` だけを更新する operation です。この operation は、Worker のコードも D1 も Terraform の状態も変えません。作業者は、これらの値を GitHub の secret で入れ替えた後に、この operation で Worker に反映します。
 
-必須の secret は `VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`、`SMOKE_QUEUE_TOKEN` の3つです。いずれかが未設定の場合、job は失敗します。`BLUESKY_IDENTIFIER` と `BLUESKY_APP_PASSWORD` は任意の secret です。job は、値が空でないものだけを put します。未設定でも job は失敗しません。Worker は、この2つを直接使いません。毎分の定期実行が、管理者の登録がまだ無いときだけ、この2つを管理者の Bluesky の登録情報として D1 に一度取り込み、既存の登録を上書きしません。運用者は、取り込みを本番で確認した後に、この2つの secret を削除する予定です。`BLUESKY_CREDENTIAL_KEY` は、登録情報を暗号化する鍵として引き続き必要です。投稿は `IORI_BLUESKY_CROSSPOST` が `enabled` のときだけ動き、取り込みは `IORI_BLUESKY_TIMELINE` が `enabled` のときだけ動きます。どちらも template の値は `enabled` です。production と staging は同じ template を使います。2つの機能は互いに独立しています。Bluesky の secret だけを入れるときは `put-bluesky-secrets` を使います。この operation は production だけを受け付けます。staging に入れると、staging の Worker が同じ Bluesky アカウントに送信するからです。`put-worker-secrets` は staging でも実行でき、リポジトリ単位の Bluesky の secret も staging の Worker に入れます。staging の Worker が同じ Bluesky アカウントに送信するので、作業者は staging で `put-worker-secrets` を実行しないでください。配備の直後から取り込みが終わるまでの最長1分間と、取り込みに失敗した場合の30分以上の間、Worker は管理者の投稿を Bluesky にクロスポストせず、後から再送もしません。作業者は、配備の後に Worker のログで `bluesky_credential_imported_from_env` を確認してから、管理者の投稿を再開します。
+必須の secret は `VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`、`SMOKE_QUEUE_TOKEN` の3つです。いずれかが未設定の場合、job は失敗します。`BLUESKY_IDENTIFIER` と `BLUESKY_APP_PASSWORD` は任意の secret です。job は、値が空でないものだけを put します。未設定でも job は失敗しません。Worker は、この2つを直接使いません。毎分の定期実行が、管理者の登録がまだ無いときだけ、この2つを管理者の Bluesky の登録情報として D1 に一度取り込み、既存の登録を上書きしません。運用者は、取り込みを本番で確認した後に、この2つの secret を削除する予定です。`BLUESKY_CREDENTIAL_KEY` は、Bluesky の登録情報とプラグインのアクターの秘密値を暗号化する鍵として引き続き必要です。投稿は `IORI_BLUESKY_CROSSPOST` が `enabled` のときだけ動き、取り込みは `IORI_BLUESKY_TIMELINE` が `enabled` のときだけ動きます。どちらも template の値は `enabled` です。production と staging は同じ template を使います。2つの機能は互いに独立しています。Bluesky の secret だけを入れるときは `put-bluesky-secrets` を使います。この operation は production だけを受け付けます。staging に入れると、staging の Worker が同じ Bluesky アカウントに送信するからです。`put-worker-secrets` は staging でも実行でき、リポジトリ単位の Bluesky の secret も staging の Worker に入れます。staging の Worker が同じ Bluesky アカウントに送信するので、作業者は staging で `put-worker-secrets` を実行しないでください。配備の直後から取り込みが終わるまでの最長1分間と、取り込みに失敗した場合の30分以上の間、Worker は管理者の投稿を Bluesky にクロスポストせず、後から再送もしません。作業者は、配備の後に Worker のログで `bluesky_credential_imported_from_env` を確認してから、管理者の投稿を再開します。
 
 job が受け取る secret は、次の8つです。`STAGING_ACCESS_TOKEN` と Terraform の鍵は受け取りません。
 
@@ -330,6 +332,8 @@ job が受け取る secret は、次の8つです。`STAGING_ACCESS_TOKEN` と T
 この operation は production だけを受け付けます。`environment` が `production` 以外の場合、job は最初の step で失敗します。
 
 作業者は、`deploy-iori-worker.yml` を `operation=put-bluesky-secrets`、`environment=production`、`main_sha=<最新の main の SHA>` と、`deploy-worker` と同じ `generation`、`migration_run_id`、`migration_main_sha` で dispatch します。`IORI_ADMISSION_IDENTITY` が dispatch の入力と一致しない場合、job は Worker に何も入れる前に止まります。`BLUESKY_IDENTIFIER` と `BLUESKY_APP_PASSWORD` のどちらかが空の場合、job は `reason=credentials-missing` で失敗します。`BLUESKY_CREDENTIAL_KEY` が空か未設定の場合、job は失敗せず、この secret だけを送りません。Worker にすでにある `BLUESKY_CREDENTIAL_KEY` の値は、そのまま残ります。
+
+`BLUESKY_CREDENTIAL_KEY` は、Bluesky の資格情報に加えて、プラグインのアクターの秘密値も暗号化します。この鍵が未設定または不正な場合、プラグインのアクターの秘密値も使えません。アクターの秘密値の API は 503 を返し、プラグインはアクターの秘密値を読めません。作業者が鍵を作り直して入れ替えると、Worker は、D1 に保存済みの Bluesky の資格情報とプラグインのアクターの秘密値を復号できなくなります。
 
 `put-bluesky-secrets` は、`wrangler secret bulk` を使いません。job は、Cloudflare の `PATCH .../workers/scripts/{worker}/secrets-bulk` API を直接呼びます。job は、`BLUESKY_IDENTIFIER` と `BLUESKY_APP_PASSWORD` の2つと、値が空でない場合の `BLUESKY_CREDENTIAL_KEY` だけを1回のリクエストで送ります。Cloudflare の API リファレンスは、リクエストに含めない secret は変わらないと明記しています。このため、`VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`、`SMOKE_QUEUE_TOKEN` は、この operation で変わりません。Cloudflare の文書で確かめられた内容は、1回のリクエストで1つの version を作ることです。
 
@@ -528,7 +532,7 @@ Worker の環境変数 `IORI_BLOCK_AI_CRAWLERS` は、AI クローラーを拒�
 
 `IORI_BLUESKY_CROSSPOST` は iori の投稿を Bluesky に送る機能を、`IORI_BLUESKY_TIMELINE` は Bluesky の home タイムラインを取り込む機能を切り替えます。どちらも Worker の環境変数で、template の値は `enabled` です。production と staging は同じ template を使います。値は `workers/iori/wrangler.template.jsonc` の `vars` にあります。2つの機能は独立しているので、作業者は片方だけを有効にできます。
 
-作業者は、機能を動かす前に、`BLUESKY_CREDENTIAL_KEY` を Worker に入れます。`BLUESKY_CREDENTIAL_KEY` が空または不正な場合、環境変数を `enabled` にしても、Bluesky の機能は全員分動きません。`BLUESKY_CREDENTIAL_KEY` がある場合、各ユーザーの機能は、そのユーザーが設定画面で Bluesky のアカウントを連携しているときだけ動きます。
+作業者は、機能を動かす前に、`BLUESKY_CREDENTIAL_KEY` を Worker に入れます。`BLUESKY_CREDENTIAL_KEY` が空または不正な場合、環境変数を `enabled` にしても、Bluesky の機能は全員分動きません。`BLUESKY_CREDENTIAL_KEY` がある場合、各ユーザーの機能は、そのユーザーが設定画面で Bluesky のアカウントを連携しているときだけ動きます。この鍵は、プラグインのアクターの秘密値の暗号化にも使います。空または不正な場合は、プラグインのアクターの秘密値も使えません。
 
 値を変えるには、作業者が template の対象の値を変える PR を作り、merge して配備します。ダッシュボードで変えた値は、次の配備が template の値で上書きします。
 
