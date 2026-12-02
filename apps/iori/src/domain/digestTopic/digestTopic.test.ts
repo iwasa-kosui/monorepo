@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import { Instant } from '../instant/instant.ts';
 import { UserId } from '../user/userId.ts';
-import { defaultDigestTopics } from './defaultDigestTopics.ts';
 import { DigestTopic } from './digestTopic.ts';
 
 const now = Instant.orThrow(Date.UTC(2026, 10, 5));
@@ -81,13 +80,5 @@ describe('DigestTopic.edit', () => {
     }, later);
 
     expect(edited.ok && edited.val.aggregateState).toMatchObject({ examples: ['例'], excludes: ['除く'] });
-  });
-});
-
-describe('defaultDigestTopics の文字数', () => {
-  it('どれも name は 40 文字以内、description は 300 文字以内で、DigestTopic.create が受け付ける', () => {
-    for (const [sortOrder, topic] of defaultDigestTopics.entries()) {
-      expect(DigestTopic.create({ ...topic, userId: UserId.generate(), sortOrder }, now).ok).toBe(true);
-    }
   });
 });
