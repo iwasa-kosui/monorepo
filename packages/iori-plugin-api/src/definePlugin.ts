@@ -264,16 +264,26 @@ export type PluginInboxHandler<
   ) => void | Promise<void>;
 }>;
 
-const pluginEventNames = ['post.created'] as const;
+export const pluginEventNames = ['post.created', 'post.updated', 'post.deleted'] as const;
 
 export type PluginEventName = typeof pluginEventNames[number];
 
-export type PluginEvent = Readonly<{
-  id: string;
-  name: 'post.created';
-  occurredAt: string;
-  post: PluginPost;
-}>;
+type PluginEventBase = Readonly<{ id: string; occurredAt: string }>;
+
+export type PluginPostCreatedEvent = PluginEventBase & Readonly<{ name: 'post.created'; post: PluginPost }>;
+
+export type PluginPostUpdatedEvent = PluginEventBase & Readonly<{ name: 'post.updated'; post: PluginPost }>;
+
+export type PluginPostDeletedEvent =
+  & PluginEventBase
+  & Readonly<{
+    name: 'post.deleted';
+    postId: string;
+    actorId: string;
+    visibility: PluginPostVisibility | null;
+  }>;
+
+export type PluginEvent = PluginPostCreatedEvent | PluginPostUpdatedEvent | PluginPostDeletedEvent;
 
 export type PluginEventContext<
   TSettings = PluginSettings,
@@ -285,10 +295,14 @@ export type PluginEventHandler<
   TSettings = PluginSettings,
   TSecretName extends string = string,
   TSchema extends Record<string, unknown> = PluginSchemaDeclaration,
+  TEventName extends PluginEventName = PluginEventName,
 > = Readonly<{
   name: string;
-  events: readonly PluginEventName[];
-  handle: (event: PluginEvent, ctx: PluginEventContext<TSettings, TSecretName, TSchema>) => void | Promise<void>;
+  events: readonly TEventName[];
+  handle: (
+    event: Extract<PluginEvent, { name: TEventName }>,
+    ctx: PluginEventContext<TSettings, TSecretName, TSchema>,
+  ) => void | Promise<void>;
 }>;
 
 export type PluginActivityPubExtensions<
@@ -303,11 +317,12 @@ export type PluginExtensions<
   TSettings = PluginSettings,
   TSecretName extends string = string,
   TSchema extends Record<string, unknown> = PluginSchemaDeclaration,
+  TEventName extends PluginEventName = PluginEventName,
 > = Readonly<{
   routes?: readonly PluginRoute<TSettings, TSecretName, TSchema>[];
   scheduled?: readonly PluginScheduledTask<TSettings, TSecretName, TSchema>[];
   activityPub?: PluginActivityPubExtensions<TSettings, TSecretName, TSchema>;
-  events?: readonly PluginEventHandler<TSettings, TSecretName, TSchema>[];
+  events?: readonly PluginEventHandler<TSettings, TSecretName, TSchema, TEventName>[];
 }>;
 
 type PluginDefinitionOf<
@@ -316,6 +331,7 @@ type PluginDefinitionOf<
   TSchema extends PluginSchemaDeclaration,
   TSettings,
   TSecretName extends string,
+  TEventName extends PluginEventName = PluginEventName,
 > = Readonly<{
   id: string;
   apiVersion: string;
@@ -325,7 +341,7 @@ type PluginDefinitionOf<
   schema?: TSchema;
   capabilities?: readonly PluginCapability[];
   migrations?: string;
-  extensions: PluginExtensions<TSettings, TSecretName, TSchema>;
+  extensions: PluginExtensions<TSettings, TSecretName, TSchema, TEventName>;
 }>;
 
 export type PluginDefinition = PluginDefinitionOf<
@@ -506,13 +522,15 @@ export const definePlugin = <
   TDeclaration extends PluginSettingsDeclaration = PluginSettingsDeclaration,
   const TSecrets extends PluginSecretsDeclaration = Readonly<Record<never, never>>,
   const TSchema extends PluginSchemaDeclaration = Readonly<Record<never, never>>,
+  const TEventName extends PluginEventName = PluginEventName,
 >(
   definition: PluginDefinitionOf<
     TDeclaration,
     TSecrets,
     TSchema,
     PluginSettingsOf<TDeclaration>,
-    PluginSecretNamesOf<TSecrets>
+    PluginSecretNamesOf<TSecrets>,
+    TEventName
   >,
 ): IoriPlugin => {
   const checked = checkPluginDeclaration(definition);

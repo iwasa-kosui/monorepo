@@ -68,7 +68,11 @@ describe('remote_post_recipients の保存', () => {
     await createD1PostCreatedStore(t.db).store(event);
 
     await createD1PostDeletedStore(t.db).store(
-      Post.deletePost(Instant.now())(event.aggregateState.postId),
+      Post.deletePost(Instant.now())(event.aggregateState.postId, {
+        type: 'remote',
+        actorId: event.aggregateState.actorId,
+        visibility: event.aggregateState.visibility,
+      }),
     );
 
     expect(t.sqlite.prepare('SELECT count(*) AS n FROM remote_post_recipients').get()).toEqual({ n: 0 });

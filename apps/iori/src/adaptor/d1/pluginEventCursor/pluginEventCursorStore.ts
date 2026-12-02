@@ -123,13 +123,23 @@ const eventColumns = {
   eventId: domainEventsTable.eventId,
   aggregateId: domainEventsTable.aggregateId,
   eventName: domainEventsTable.eventName,
+  eventPayload: domainEventsTable.eventPayload,
   occurredAt: domainEventsTable.occurredAt,
 };
 
-const toRecord = (row: { eventId: string; aggregateId: string; eventName: string; occurredAt: Date }) => ({
+const toRecord = (
+  row: {
+    eventId: string;
+    aggregateId: string;
+    eventName: string;
+    eventPayload: string | null;
+    occurredAt: Date;
+  },
+) => ({
   eventId: row.eventId,
   aggregateId: row.aggregateId,
   eventName: row.eventName,
+  eventPayload: row.eventPayload,
   occurredAt: row.occurredAt.getTime(),
 });
 
@@ -143,7 +153,8 @@ export const createD1PluginEventSource = (db: IoriD1Db): PluginEventSource => ({
   },
   readAfter: async ({ after, occurredBefore, eventNames, limit }) => {
     if (eventNames.length === 0) return [];
-    const rows = await db.select(eventColumns).from(domainEventsTable)
+    const rows = await db.select({ occurredAt: domainEventsTable.occurredAt, eventId: domainEventsTable.eventId })
+      .from(domainEventsTable)
       .where(and(
         sql`(${domainEventsTable.occurredAt}, ${domainEventsTable.eventId}) > (${after.occurredAt}, ${after.eventId})`,
         lt(domainEventsTable.occurredAt, new Date(occurredBefore)),
@@ -151,7 +162,7 @@ export const createD1PluginEventSource = (db: IoriD1Db): PluginEventSource => ({
       ))
       .orderBy(asc(domainEventsTable.occurredAt), asc(domainEventsTable.eventId))
       .limit(limit);
-    return rows.map(toRecord);
+    return rows.map((row) => ({ occurredAt: row.occurredAt.getTime(), eventId: row.eventId }));
   },
   readByIds: async (eventIds) => {
     if (eventIds.length === 0) return [];

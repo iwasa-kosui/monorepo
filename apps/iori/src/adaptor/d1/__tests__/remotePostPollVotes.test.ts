@@ -222,7 +222,13 @@ describe('投票の記録を持つ投稿の削除', () => {
     const { postId } = created.aggregateState;
     await createD1RemotePostPollVotedStore(t.db).store(vote(postId, t.me.actorId, [1], poll()));
 
-    await createD1PostDeletedStore(t.db).store(Post.deletePost(Instant.now())(postId));
+    await createD1PostDeletedStore(t.db).store(
+      Post.deletePost(Instant.now())(postId, {
+        type: 'remote',
+        actorId: created.aggregateState.actorId,
+        visibility: created.aggregateState.visibility,
+      }),
+    );
 
     expect(voteRows(t, postId)).toEqual([]);
     expect(t.sqlite.prepare('SELECT count(*) AS n FROM posts').get()).toEqual({ n: 0 });

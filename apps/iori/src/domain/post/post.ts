@@ -121,7 +121,16 @@ export type RemotePostPollUpdated = PostEvent<
   'post.remotePostPollUpdated',
   { postId: PostId; poll: RemotePostPoll }
 >;
-export type PostDeleted = PostEvent<undefined, 'post.deleted', { postId: PostId; deletedAt: Instant }>;
+export type PostDeletedDetails = Readonly<{
+  type: Post['type'];
+  actorId: ActorId;
+  visibility: Visibility | null;
+}>;
+export type PostDeleted = PostEvent<
+  undefined,
+  'post.deleted',
+  { postId: PostId; deletedAt: Instant } & PostDeletedDetails
+>;
 
 const createPost = (now: Instant) =>
 (
@@ -304,12 +313,12 @@ const updateRemotePost = (now: Instant) => (post: RemotePost, edit: RemotePostEd
 const updateRemotePostPoll = (now: Instant) => (post: RemotePost, poll: RemotePostPoll): RemotePostPollUpdated =>
   PostEvent.create(post.postId, post, 'post.remotePostPollUpdated', { postId: post.postId, poll }, now);
 
-const deletePost = (now: Instant) => (postId: PostId): PostDeleted => {
+const deletePost = (now: Instant) => (postId: PostId, details: PostDeletedDetails): PostDeleted => {
   return PostEvent.create(
     postId,
     undefined,
     'post.deleted',
-    { postId, deletedAt: now },
+    { postId, deletedAt: now, ...details },
     now,
   );
 };

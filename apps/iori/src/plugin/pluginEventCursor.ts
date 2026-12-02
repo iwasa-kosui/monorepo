@@ -22,6 +22,7 @@ export type PluginEventRecord = Readonly<{
   eventId: string;
   aggregateId: string;
   eventName: string;
+  eventPayload: string | null;
   occurredAt: number;
 }>;
 
@@ -55,6 +56,6 @@ export type PluginEventSource = Readonly<{
       eventNames: readonly string[];
       limit: number;
     }>,
-  ) => Promise<readonly PluginEventRecord[]>;
+  ) => Promise<readonly PluginEventPosition[]>;
   readByIds: (eventIds: readonly string[]) => Promise<readonly PluginEventRecord[]>;
 }>;

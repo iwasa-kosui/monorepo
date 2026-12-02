@@ -600,6 +600,10 @@ erDiagram
 | `post.remotePostUpdated` | リモート投稿の編集受信 | `RemotePost`   |
 | `post.deleted`           | 投稿削除               | `undefined`    |
 
+`post.deleted` の payload は、`postId` と `deletedAt` に加えて、削除した投稿の種別 `type`（`local` か `remote`）、投稿者の `actorId`、`visibility` を持ちます。コアは、削除をプラグインに届けるために、足した3項目を使います。
+
+`apps/iori/scripts/delete-blocked-domain-posts.mjs` が SQL で書く `post.deleted` と、この変更より前に書かれた `post.deleted` は、足した3項目を持ちません。
+
 ### 4.2 Article関連イベント
 
 | イベント名            | トリガー     | aggregateState |

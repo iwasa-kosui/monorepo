@@ -12,6 +12,7 @@ import {
   PluginFetchError,
   type PluginInboxContext,
   pluginInstanceSecretEnvName,
+  type PluginPost,
   type PluginRouteContext,
   type PluginScheduledContext,
   pluginTablePrefix,
@@ -172,9 +173,17 @@ describe('events の宣言', () => {
       .toThrow();
   });
 
+  it('post.updated と post.deleted を購読するハンドラを宣言した宣言を受け付ける', () => {
+    expect(() =>
+      definePlugin(
+        declaredWith([{ ...eventHandler, events: ['post.created', 'post.updated', 'post.deleted'] }]) as never,
+      )
+    ).not.toThrow();
+  });
+
   it.each([
     ['events が空', [{ ...eventHandler, events: [] }]],
-    ['カタログに無いイベント名', [{ ...eventHandler, events: ['post.deleted'] }]],
+    ['カタログに無いイベント名', [{ ...eventHandler, events: ['post.remotePostCreated'] }]],
     ['カタログに無いイベント名が混じる', [{ ...eventHandler, events: ['post.created', 'follow.followAccepted'] }]],
     ['同じイベント名が重複する', [{ ...eventHandler, events: ['post.created', 'post.created'] }]],
     ['events が無い', [{ name: 'on-post', handle: async () => undefined }]],
@@ -212,6 +221,41 @@ describe('events の宣言', () => {
             expectTypeOf(ctx.settings.actor?.limit).toEqualTypeOf<number | undefined>();
             expectTypeOf(ctx.secrets.get).parameter(0).toEqualTypeOf<'API_KEY'>();
             await ctx.secrets.get('API_KEY');
+          },
+        }],
+      },
+    });
+  });
+
+  it('post.deleted だけを購読するハンドラの event は、投稿の本体を持たず、投稿の ID と投稿者と公開範囲を持つ', () => {
+    definePlugin({
+      ...valid,
+      extensions: {
+        events: [{
+          name: 'on-delete',
+          events: ['post.deleted'],
+          handle: async (event) => {
+            expectTypeOf(event.name).toEqualTypeOf<'post.deleted'>();
+            expectTypeOf(event.postId).toEqualTypeOf<string>();
+            expectTypeOf(event.actorId).toEqualTypeOf<string>();
+            expectTypeOf(event.visibility).toEqualTypeOf<PluginPost['visibility']>();
+            expectTypeOf(event).not.toHaveProperty('post');
+          },
+        }],
+      },
+    });
+  });
+
+  it('複数のイベントを購読するハンドラの event は、name で絞り込める', () => {
+    definePlugin({
+      ...valid,
+      extensions: {
+        events: [{
+          name: 'on-post',
+          events: ['post.created', 'post.updated', 'post.deleted'],
+          handle: async (event) => {
+            if (event.name === 'post.deleted') expectTypeOf(event.postId).toEqualTypeOf<string>();
+            else expectTypeOf(event.post.content).toEqualTypeOf<string>();
           },
         }],
       },
