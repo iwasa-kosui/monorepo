@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createMastodonSeed } from '../adaptor/d1/__tests__/mastodonSeed.ts';
 import { createSqliteD1Fixture } from '../adaptor/d1/__tests__/sqliteFixture.ts';
-import { defaultFeedSources } from '../domain/feedSource/defaultFeedSources.ts';
 import { RETIRED_FEED_SOURCE_KIND } from '../domain/feedSource/feedSource.ts';
 import { EMBEDDING_DIMENSIONS } from '../domain/interestSource/embedding.ts';
 import { float32ToBytes } from '../domain/interestSource/embeddingBytes.ts';
@@ -40,17 +39,8 @@ const setup = (options: { ai?: 'working' | 'failing' | 'none'; feedBody?: string
   const order: string[] = [];
   const fixture = createSqliteD1Fixture();
   const { sqlite, binding } = fixture;
-  defaultFeedSources.forEach((source, index) => {
-    sqlite.prepare('INSERT INTO feed_sources(feedSourceId,kind,url,title,enabled,createdAt) VALUES (?,?,?,?,?,?)')
-      .run(
-        `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
-        source.kind,
-        source.url,
-        source.title,
-        source.url === FEED_URL ? 1 : 0,
-        1_000,
-      );
-  });
+  sqlite.prepare('INSERT INTO feed_sources(feedSourceId,kind,url,title,enabled,createdAt) VALUES (?,?,?,?,?,?)')
+    .run('00000000-0000-4000-8000-000000000f00', 'rss', FEED_URL, 'Zenn トレンド', 1, 1_000);
   mocks.fetchText.mockImplementation(async (url: string) => {
     order.push(`fetch:${url}`);
     if (url !== FEED_URL) return RA.err({ type: 'SafeFetchError', reason: 'network', message: 'no network in tests' });
@@ -202,6 +192,9 @@ describe('collectFeedsTask', () => {
       1,
       1,
     );
+    t.fixture.sqlite.prepare(
+      'INSERT INTO digest_topics(userId,topicKey,name,description,sortOrder,enabled,createdAt,updatedAt) VALUES (?,?,?,?,?,?,?,?)',
+    ).run(me.userId, 'genai', '生成 AI とエージェント', 'LLM、AI エージェント', 0, 1, 1, 1);
 
     await collectFeedsTask.run(t.context(COLLECT_TIME));
     vi.setSystemTime(DIGEST_TIME);
@@ -221,6 +214,6 @@ describe('collectFeedsTask', () => {
     expect(items[0]!.score).toBeCloseTo(1, 3);
     expect(
       t.fixture.sqlite.prepare('SELECT count(*) AS n FROM digest_topics WHERE embedding IS NOT NULL').get(),
-    ).toEqual({ n: 7 });
+    ).toEqual({ n: 1 });
   });
 });

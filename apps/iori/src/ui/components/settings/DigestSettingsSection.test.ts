@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
+import { createTranslator } from '../../../i18n/translator.ts';
 import { DigestSettingsView } from './DigestSettingsSection.tsx';
 
 const baseProps: Parameters<typeof DigestSettingsView>[0] = {
+  t: createTranslator('ja'),
+  localDeliveryMinute: 30,
   subscription: { enabled: true, deliveryHour: 6, timeZone: null },
   isLoaded: true,
   loadFailed: false,
@@ -76,12 +79,15 @@ describe('DigestSettingsView', () => {
     expect(textOf(options[0])).toBe('インスタンスの設定に従う（Asia/Tokyo）');
   });
 
-  it('配信時刻の選択肢を、時と30分で書く', () => {
-    const select = nodeById(DigestSettingsView(baseProps), 'settings-digest-hour');
+  it.each([
+    [30, '6:30'],
+    [15, '6:15'],
+  ])('配信時刻の選択肢を、タイムゾーンで実際に配信される分（%i 分）で書く', (localDeliveryMinute, expected) => {
+    const select = nodeById(DigestSettingsView({ ...baseProps, localDeliveryMinute }), 'settings-digest-hour');
     const options = collectNodes(select.children).filter((node) => node.tag === 'option');
 
     expect(options).toHaveLength(24);
-    expect(textOf(options[6])).toBe('6:30');
+    expect(textOf(options[6])).toBe(expected);
     expect(options[6]?.props.selected).toBe(true);
   });
 });

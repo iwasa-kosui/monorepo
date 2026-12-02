@@ -108,7 +108,7 @@ describe('createDailyDigestTaskFrom', () => {
   });
 
   it('現在の時が配信の時刻と一致する有効な購読の人にだけ、購読のタイムゾーンで送る', async () => {
-    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
     const t = setupSubscribers();
     addSubscription(t.fixture, t.users.first.userId, { deliveryHour: 6, timeZone: 'Asia/Tokyo' });
     addSubscription(t.fixture, t.users.second.userId, { deliveryHour: 7, timeZone: 'Asia/Tokyo' });
@@ -121,6 +121,8 @@ describe('createDailyDigestTaskFrom', () => {
       { userId: t.users.first.userId, trigger: 'scheduled' },
       { userId: t.users.fourth.userId, trigger: 'scheduled' },
     ]);
+    expect(info).toHaveBeenCalledWith('iori digest: delivery started.', { due: 2 });
+    expect(info).toHaveBeenCalledWith('iori digest: delivery finished.', { due: 2, processed: 2, created: 2 });
   });
 
   it('タイムゾーンを持たない購読は、インスタンスのタイムゾーンで判定する', async () => {
@@ -134,8 +136,8 @@ describe('createDailyDigestTaskFrom', () => {
     expect(t.run.mock.calls.map(([input]) => input.userId)).toEqual([t.users.first.userId]);
   });
 
-  it('1人目が例外を投げても、Err を返しても、警告を出して次の人に送る', async () => {
-    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  it('1人目が例外を投げても、Err を返しても、警告を出して次の人に送り、対象の人数と処理した人数をログに出す', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const t = setupSubscribers();
     for (const user of [t.users.first, t.users.second, t.users.third]) {
@@ -154,6 +156,8 @@ describe('createDailyDigestTaskFrom', () => {
       t.users.third.userId,
     ]);
     expect(warn).toHaveBeenCalledTimes(2);
+    expect(info).toHaveBeenCalledWith('iori digest: delivery started.', { due: 3 });
+    expect(info).toHaveBeenCalledWith('iori digest: delivery finished.', { due: 3, processed: 3, created: 1 });
   });
 });
 

@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   addDigestTopic,
   changeDigestTopicEnabled,
+  deliveryMinute,
   fetchDigestSubscriptionOrThrow,
   formatDeliveryHour,
   saveDigestSubscription,
@@ -15,11 +16,34 @@ afterEach(() => {
 
 describe('formatDeliveryHour', () => {
   it.each([
-    [0, '0:30'],
-    [6, '6:30'],
-    [23, '23:30'],
-  ])('配信時刻 %i 時を、毎時30分の配信に合わせて %s と書く', (hour, expected) => {
-    expect(formatDeliveryHour(hour)).toBe(expected);
+    [0, 30, '0:30'],
+    [6, 0, '6:00'],
+    [6, 15, '6:15'],
+    [23, 45, '23:45'],
+  ])('配信時刻 %i 時 %i 分を %s と書く', (hour, minute, expected) => {
+    expect(formatDeliveryHour(hour, minute)).toBe(expected);
+  });
+});
+
+describe('deliveryMinute', () => {
+  const winter = new Date(Date.UTC(2026, 0, 15, 12, 10));
+  const summer = new Date(Date.UTC(2026, 6, 15, 12, 10));
+
+  it.each([
+    ['Asia/Tokyo', 30],
+    ['UTC', 30],
+    ['America/New_York', 30],
+    ['Asia/Kolkata', 0],
+    ['Asia/Kathmandu', 15],
+    ['America/St_Johns', 0],
+    ['Australia/Adelaide', 0],
+  ])('毎時 UTC の30分に動く cron は、%s では毎時 %i 分にあたる', (timeZone, expected) => {
+    expect(deliveryMinute(timeZone, winter)).toBe(expected);
+    expect(deliveryMinute(timeZone, summer)).toBe(expected);
+  });
+
+  it('現在の時刻の分に関わらず、UTC の30分で数える', () => {
+    expect(deliveryMinute('Asia/Kathmandu', new Date(Date.UTC(2026, 0, 15, 12, 55)))).toBe(15);
   });
 });
 

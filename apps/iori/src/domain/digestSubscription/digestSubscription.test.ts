@@ -83,4 +83,39 @@ describe('DigestSubscription.isDeliveryDue', () => {
 
     expect(DigestSubscription.isDeliveryDue(disabled, at(21, 30), 'UTC')).toBe(false);
   });
+
+  describe('America/New_York の夏時間の切り替え', () => {
+    const newYork = (deliveryHour: number) => subscription({ timeZone: 'America/New_York', deliveryHour });
+    const cronTicks = (fromUtc: number, hours: number) =>
+      Array.from({ length: hours }, (_, index) => Instant.orThrow(fromUtc + index * 60 * 60 * 1000));
+    const dueTicks = (deliveryHour: number, fromUtc: number, hours: number) =>
+      cronTicks(fromUtc, hours)
+        .filter((tick) => DigestSubscription.isDeliveryDue(newYork(deliveryHour), tick, 'UTC'))
+        .map((tick) => new Date(tick).toISOString());
+
+    it('春の切り替え（2026-03-08）の前日は UTC 11:30、当日は UTC 10:30 に 6 時にあたる', () => {
+      expect(dueTicks(6, Date.UTC(2026, 2, 7, 0, 30), 24)).toEqual(['2026-03-07T11:30:00.000Z']);
+      expect(dueTicks(6, Date.UTC(2026, 2, 8, 0, 30), 24)).toEqual(['2026-03-08T10:30:00.000Z']);
+    });
+
+    it('秋の切り替え（2026-11-01）の前日は UTC 10:30、当日は UTC 11:30 に 6 時にあたる', () => {
+      expect(dueTicks(6, Date.UTC(2026, 9, 31, 0, 30), 24)).toEqual(['2026-10-31T10:30:00.000Z']);
+      expect(dueTicks(6, Date.UTC(2026, 10, 1, 0, 30), 24)).toEqual(['2026-11-01T11:30:00.000Z']);
+    });
+
+    it('春の切り替えで飛ぶ 2 時を配信の時刻にすると、その日は UTC のどの時刻でも false になる', () => {
+      const localDayStart = Date.UTC(2026, 2, 8, 5, 30);
+
+      expect(dueTicks(2, localDayStart, 24)).toEqual([]);
+      expect(dueTicks(2, Date.UTC(2026, 2, 7, 5, 30), 24)).toEqual(['2026-03-07T07:30:00.000Z']);
+      expect(dueTicks(2, Date.UTC(2026, 2, 9, 4, 30), 24)).toEqual(['2026-03-09T06:30:00.000Z']);
+    });
+
+    it('秋の切り替えで 2 回ある 1 時を配信の時刻にすると、その日は UTC 05:30 と 06:30 の 2 回 true になる', () => {
+      expect(dueTicks(1, Date.UTC(2026, 10, 1, 4, 30), 24)).toEqual([
+        '2026-11-01T05:30:00.000Z',
+        '2026-11-01T06:30:00.000Z',
+      ]);
+    });
+  });
 });

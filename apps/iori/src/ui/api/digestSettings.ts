@@ -1,3 +1,6 @@
+import { InstanceLocale } from '../../domain/instanceSettings/instanceSettings.ts';
+import { createTranslator, type Translator } from '../../i18n/translator.ts';
+
 export type DigestSubscriptionBody = Readonly<{
   enabled: boolean;
   deliveryHour: number;
@@ -25,7 +28,20 @@ const topicsPath = '/api/iori/v1/digest-topics';
 
 export const DELIVERY_HOURS: readonly number[] = Array.from({ length: 24 }, (_, hour) => hour);
 
-export const formatDeliveryHour = (hour: number): string => `${hour}:30`;
+const CRON_MINUTE_IN_UTC = 30;
+
+export const deliveryMinute = (timeZone: string, at: Date = new Date()): number => {
+  const cronTick = new Date(at);
+  cronTick.setUTCMinutes(CRON_MINUTE_IN_UTC, 0, 0);
+  const minute = new Intl.DateTimeFormat('en-US', { timeZone, minute: 'numeric' })
+    .formatToParts(cronTick)
+    .find((part) => part.type === 'minute');
+  if (minute === undefined) throw new Error(`could not resolve the minute in ${timeZone}`);
+  return Number(minute.value);
+};
+
+export const formatDeliveryHour = (hour: number, minute: number): string =>
+  `${hour}:${String(minute).padStart(2, '0')}`;
 
 export const timeZoneOptions = (supported: readonly string[], current: string | null): readonly string[] => {
   if (current === null || supported.includes(current)) return supported;
@@ -48,14 +64,13 @@ export const fetchDigestTopicsOrThrow = async (): Promise<readonly DigestTopicBo
   return data.topics;
 };
 
-const networkFailureMessage = '通信に失敗しました。もう一度お試しください';
-
 const send = async <T>(
   path: string,
   method: 'PUT' | 'POST' | 'PATCH',
   body: unknown,
   failureMessage: (status: number) => string,
   pick: (json: unknown) => T,
+  t: Translator,
 ): Promise<DigestOutcome<T>> => {
   try {
     const response = await fetch(path, {
@@ -66,44 +81,54 @@ const send = async <T>(
     if (!response.ok) return { ok: false, message: failureMessage(response.status) };
     return { ok: true, value: pick(await response.json()) };
   } catch {
-    return { ok: false, message: networkFailureMessage };
+    return { ok: false, message: t('digestSettings.networkFailed') };
   }
 };
 
-const forbiddenMessage = 'この操作を行う権限がありません。ページを読み込み直してください';
-
-const subscriptionFailureMessage = (status: number): string => {
-  if (status === 400) {
-    return '入力内容が正しくありません。配信時刻は 0〜23 時、タイムゾーンは IANA の名前で指定してください';
-  }
-  if (status === 401 || status === 403) return forbiddenMessage;
-  return 'ダイジェストの設定を保存できませんでした';
+const subscriptionFailureMessage = (status: number, t: Translator): string => {
+  if (status === 400) return t('digestSettings.invalidSubscription');
+  if (status === 401 || status === 403) return t('digestSettings.forbidden');
+  return t('digestSettings.saveFailed');
 };
 
-const addTopicFailureMessage = (status: number): string => {
-  if (status === 400) return 'トピックの名前と説明を入力してください';
-  if (status === 401 || status === 403) return forbiddenMessage;
-  return 'トピックを追加できませんでした';
+const addTopicFailureMessage = (status: number, t: Translator): string => {
+  if (status === 400) return t('digestSettings.invalidTopic');
+  if (status === 401 || status === 403) return t('digestSettings.forbidden');
+  return t('digestSettings.addTopicFailed');
 };
 
-const changeTopicFailureMessage = (status: number): string => {
-  if (status === 404) return 'トピックが見つかりません。ページを読み込み直してください';
-  if (status === 401 || status === 403) return forbiddenMessage;
-  return 'トピックを変更できませんでした';
+const changeTopicFailureMessage = (status: number, t: Translator): string => {
+  if (status === 404) return t('digestSettings.topicNotFound');
+  if (status === 401 || status === 403) return t('digestSettings.forbidden');
+  return t('digestSettings.changeTopicFailed');
 };
 
 const pickTopic = (json: unknown): DigestTopicBody => (json as { topic: DigestTopicBody }).topic;
 
+const defaultTranslator = (): Translator => createTranslator(InstanceLocale.fallback);
+
 export const saveDigestSubscription = (
   subscription: DigestSubscriptionBody,
+  t: Translator = defaultTranslator(),
 ): Promise<DigestOutcome<DigestSubscriptionBody>> =>
-  send(subscriptionPath, 'PUT', subscription, subscriptionFailureMessage, pickSubscription);
+  send(subscriptionPath, 'PUT', subscription, (status) => subscriptionFailureMessage(status, t), pickSubscription, t);
 
-export const addDigestTopic = (topic: NewDigestTopic): Promise<DigestOutcome<DigestTopicBody>> =>
-  send(topicsPath, 'POST', topic, addTopicFailureMessage, pickTopic);
+export const addDigestTopic = (
+  topic: NewDigestTopic,
+  t: Translator = defaultTranslator(),
+): Promise<DigestOutcome<DigestTopicBody>> =>
+  send(topicsPath, 'POST', topic, (status) => addTopicFailureMessage(status, t), pickTopic, t);
 
 export const changeDigestTopicEnabled = (
   topicKey: string,
   enabled: boolean,
+  t: Translator = defaultTranslator(),
 ): Promise<DigestOutcome<DigestTopicBody>> =>
-  send(`${topicsPath}/${encodeURIComponent(topicKey)}`, 'PATCH', { enabled }, changeTopicFailureMessage, pickTopic);
+  send(
+    `${topicsPath}/${encodeURIComponent(topicKey)}`,
+    'PATCH',
+    { enabled },
+    (status) => changeTopicFailureMessage(status, t),
+    pickTopic,
+    t,
+  );

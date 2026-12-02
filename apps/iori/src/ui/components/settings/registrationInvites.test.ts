@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { createTranslator } from '../../../i18n/translator.ts';
 import { toApiError } from '../../api/mastodonClient.ts';
 import {
   canRevokeInvite,
@@ -8,6 +9,8 @@ import {
   inviteStatusLabel,
   shouldNoteInviteUnavailable,
 } from './registrationInvites.ts';
+
+const t = createTranslator('ja');
 
 const failureOf = async (status: number, body: unknown) =>
   classifyInviteFailure(await toApiError(Response.json(body, { status })));
@@ -37,18 +40,18 @@ describe('classifyInviteFailure', () => {
 
 describe('inviteStatusLabel', () => {
   it('使用済みには、使った人のユーザー名を添える', () => {
-    expect(inviteStatusLabel('used', 'alice')).toBe('使用済み（@alice）');
+    expect(inviteStatusLabel(t, 'used', 'alice')).toBe('使用済み（@alice）');
   });
 
   it('使った人が分からない使用済みは、ユーザー名なしで表示する', () => {
-    expect(inviteStatusLabel('used', null)).toBe('使用済み');
+    expect(inviteStatusLabel(t, 'used', null)).toBe('使用済み');
   });
 
   it('有効、期限切れ、取り消し済みを日本語にする', () => {
     expect([
-      inviteStatusLabel('active', null),
-      inviteStatusLabel('expired', null),
-      inviteStatusLabel('revoked', null),
+      inviteStatusLabel(t, 'active', null),
+      inviteStatusLabel(t, 'expired', null),
+      inviteStatusLabel(t, 'revoked', null),
     ]).toEqual(['有効', '期限切れ', '取り消し済み']);
   });
 });

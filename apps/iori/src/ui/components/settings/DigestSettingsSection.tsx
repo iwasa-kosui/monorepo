@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'hono/jsx';
 
+import type { Translator } from '../../../i18n/translator.ts';
 import {
   addDigestTopic,
   changeDigestTopicEnabled,
   DELIVERY_HOURS,
+  deliveryMinute,
   type DigestSubscriptionBody,
   type DigestTopicBody,
   fetchDigestSubscriptionOrThrow,
@@ -13,10 +15,12 @@ import {
   saveDigestSubscription,
   timeZoneOptions,
 } from '../../api/digestSettings.ts';
-import { fetchInstanceSettingsOrThrow, supportedTimeZones } from '../../api/instanceSettings.ts';
+import { fetchInstanceSettingsOrThrow, readTranslator, supportedTimeZones } from '../../api/instanceSettings.ts';
 import { SettingsSection } from './SettingsSection.tsx';
 
 type Props = Readonly<{
+  t: Translator;
+  localDeliveryMinute: number;
   subscription: DigestSubscriptionBody;
   isLoaded: boolean;
   loadFailed: boolean;
@@ -49,13 +53,15 @@ const cardClass = 'bg-cream dark:bg-gray-800 rounded-clay shadow-clay dark:shado
 const buttonClass =
   'px-5 py-2 bg-terracotta hover:bg-terracotta-dark disabled:opacity-50 text-white text-sm font-medium rounded-clay transition-all shadow-clay-btn hover:shadow-clay-btn-hover active:translate-y-0.5 active:scale-[0.98]';
 
-const instanceTimeZoneLabel = (instanceTimeZone: string | undefined): string =>
+const instanceTimeZoneLabel = (t: Translator, instanceTimeZone: string | undefined): string =>
   instanceTimeZone === undefined
-    ? 'インスタンスの設定に従う'
-    : `インスタンスの設定に従う（${instanceTimeZone}）`;
+    ? t('digestSettings.followInstanceTimeZone')
+    : t('digestSettings.followInstanceTimeZoneWith', { timeZone: instanceTimeZone });
 
 export const DigestSettingsView = (
   {
+    t,
+    localDeliveryMinute,
     subscription,
     isLoaded,
     loadFailed,
@@ -82,14 +88,14 @@ export const DigestSettingsView = (
   const topicFormDisabled = !topicsLoaded || isAddingTopic;
   const canAddTopic = newTopic.name.trim() !== '' && newTopic.description.trim() !== '';
   return (
-    <SettingsSection id='digest' title='ダイジェスト'>
+    <SettingsSection id='digest' title={t('digestSettings.title')}>
       <div class={cardClass}>
         <p class='text-sm text-charcoal-light dark:text-gray-400'>
-          毎日のダイジェストを受け取るかどうかと、配信する時刻を設定します。
+          {t('digestSettings.description')}
         </p>
         {loadFailed && (
           <p role='alert' class='text-sm text-terracotta dark:text-terracotta-light'>
-            設定を読み込めませんでした
+            {t('common.settingsLoadFailed')}
           </p>
         )}
         <label class='flex items-center gap-2 text-sm text-charcoal dark:text-gray-200'>
@@ -101,10 +107,10 @@ export const DigestSettingsView = (
             onChange={(e: Event) =>
               onChange({ ...subscription, enabled: (e.currentTarget as HTMLInputElement).checked })}
           />
-          毎日のダイジェストを受け取る
+          {t('digestSettings.enabled')}
         </label>
         <div>
-          <label for='settings-digest-hour' class={labelClass}>配信時刻</label>
+          <label for='settings-digest-hour' class={labelClass}>{t('digestSettings.deliveryHour')}</label>
           <select
             id='settings-digest-hour'
             disabled={formDisabled}
@@ -114,16 +120,16 @@ export const DigestSettingsView = (
           >
             {DELIVERY_HOURS.map((hour) => (
               <option key={hour} value={String(hour)} selected={hour === subscription.deliveryHour}>
-                {formatDeliveryHour(hour)}
+                {formatDeliveryHour(hour, localDeliveryMinute)}
               </option>
             ))}
           </select>
           <p class='text-xs text-charcoal-light dark:text-gray-400 mt-1'>
-            選んだ時刻に、自分のタイムゾーンで配信します。
+            {t('digestSettings.deliveryHourHint')}
           </p>
         </div>
         <div>
-          <label for='settings-digest-time-zone' class={labelClass}>タイムゾーン</label>
+          <label for='settings-digest-time-zone' class={labelClass}>{t('digestSettings.timeZone')}</label>
           <select
             id='settings-digest-time-zone'
             disabled={formDisabled}
@@ -134,7 +140,7 @@ export const DigestSettingsView = (
             class={inputClass}
           >
             <option value='' selected={subscription.timeZone === null}>
-              {instanceTimeZoneLabel(instanceTimeZone)}
+              {instanceTimeZoneLabel(t, instanceTimeZone)}
             </option>
             {timeZoneOptions(timeZones, subscription.timeZone).map((timeZone) => (
               <option key={timeZone} value={timeZone} selected={timeZone === subscription.timeZone}>
@@ -150,22 +156,22 @@ export const DigestSettingsView = (
         </p>}
         <div class='flex justify-end'>
           <button id='settings-digest-save' type='button' disabled={formDisabled} onClick={onSave} class={buttonClass}>
-            {isSaving ? '保存中...' : '保存'}
+            {isSaving ? t('common.saving') : t('common.save')}
           </button>
         </div>
       </div>
       <div class={cardClass}>
-        <h3 class='text-sm font-semibold text-charcoal dark:text-white'>トピック</h3>
+        <h3 class='text-sm font-semibold text-charcoal dark:text-white'>{t('digestSettings.topicsTitle')}</h3>
         <p class='text-sm text-charcoal-light dark:text-gray-400'>
-          ダイジェストにまとめる話題を選びます。無効にしたトピックは、ダイジェストに含まれません。
+          {t('digestSettings.topicsDescription')}
         </p>
         {topicsLoadFailed && (
           <p role='alert' class='text-sm text-terracotta dark:text-terracotta-light'>
-            トピックを読み込めませんでした
+            {t('digestSettings.topicsLoadFailed')}
           </p>
         )}
         {topicsLoaded && topics.length === 0 && (
-          <p class='text-sm text-charcoal-light dark:text-gray-400'>トピックはまだありません。</p>
+          <p class='text-sm text-charcoal-light dark:text-gray-400'>{t('digestSettings.topicsEmpty')}</p>
         )}
         <ul class='space-y-3'>
           {topics.map((topic) => (
@@ -188,7 +194,7 @@ export const DigestSettingsView = (
         )}
         <div class='space-y-3 pt-2'>
           <div>
-            <label for='settings-digest-topic-name' class={labelClass}>トピックの名前</label>
+            <label for='settings-digest-topic-name' class={labelClass}>{t('digestSettings.topicName')}</label>
             <input
               id='settings-digest-topic-name'
               type='text'
@@ -199,7 +205,9 @@ export const DigestSettingsView = (
             />
           </div>
           <div>
-            <label for='settings-digest-topic-description' class={labelClass}>トピックの説明</label>
+            <label for='settings-digest-topic-description' class={labelClass}>
+              {t('digestSettings.topicDescription')}
+            </label>
             <textarea
               id='settings-digest-topic-description'
               value={newTopic.description}
@@ -210,7 +218,7 @@ export const DigestSettingsView = (
               class={`${inputClass} resize-y`}
             />
             <p class='text-xs text-charcoal-light dark:text-gray-400 mt-1'>
-              どのような記事をこのトピックにまとめるかを書きます。
+              {t('digestSettings.topicDescriptionHint')}
             </p>
           </div>
           <div class='flex justify-end'>
@@ -221,7 +229,7 @@ export const DigestSettingsView = (
               onClick={onAddTopic}
               class={buttonClass}
             >
-              {isAddingTopic ? '追加中...' : 'トピックを追加'}
+              {isAddingTopic ? t('digestSettings.addingTopic') : t('digestSettings.addTopic')}
             </button>
           </div>
         </div>
@@ -231,6 +239,7 @@ export const DigestSettingsView = (
 };
 
 export const DigestSettingsSection = () => {
+  const t = readTranslator(document);
   const [subscription, setSubscription] = useState<DigestSubscriptionBody>(emptySubscription);
   const [isLoaded, setIsLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -278,11 +287,11 @@ export const DigestSettingsSection = () => {
     setIsSaving(true);
     setSavedMessage(undefined);
     setErrorText(undefined);
-    const outcome = await saveDigestSubscription(subscription);
+    const outcome = await saveDigestSubscription(subscription, t);
     setIsSaving(false);
     if (outcome.ok) {
       setSubscription(outcome.value);
-      setSavedMessage('保存しました');
+      setSavedMessage(t('common.saved'));
     } else {
       setErrorText(outcome.message);
     }
@@ -292,7 +301,7 @@ export const DigestSettingsSection = () => {
     if (busyTopicKey !== undefined) return;
     setBusyTopicKey(topicKey);
     setTopicErrorText(undefined);
-    const outcome = await changeDigestTopicEnabled(topicKey, enabled);
+    const outcome = await changeDigestTopicEnabled(topicKey, enabled, t);
     setBusyTopicKey(undefined);
     if (outcome.ok) {
       setTopics((current) => current.map((topic) => topic.topicKey === topicKey ? outcome.value : topic));
@@ -311,7 +320,10 @@ export const DigestSettingsSection = () => {
     if (isAddingTopic || !topicsLoaded) return;
     setIsAddingTopic(true);
     setTopicErrorText(undefined);
-    const outcome = await addDigestTopic({ name: newTopic.name.trim(), description: newTopic.description.trim() });
+    const outcome = await addDigestTopic(
+      { name: newTopic.name.trim(), description: newTopic.description.trim() },
+      t,
+    );
     setIsAddingTopic(false);
     if (outcome.ok) {
       setTopics((current) => [...current, outcome.value]);
@@ -321,8 +333,11 @@ export const DigestSettingsSection = () => {
     }
   };
 
+  const effectiveTimeZone = subscription.timeZone ?? instanceTimeZone ?? 'UTC';
   return (
     <DigestSettingsView
+      t={t}
+      localDeliveryMinute={deliveryMinute(effectiveTimeZone)}
       subscription={subscription}
       isLoaded={isLoaded}
       loadFailed={loadFailed}
