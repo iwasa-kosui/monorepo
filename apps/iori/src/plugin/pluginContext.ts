@@ -208,7 +208,7 @@ const createPluginDb = (deps: PluginContextDeps, plugin: IoriPlugin): PluginDb =
 const isoOf = (instant: number | null | undefined): string | null =>
   instant === null || instant === undefined ? null : new Date(instant).toISOString();
 
-const toPluginPost = (origin: string, post: PostWithAuthor): PluginPost => ({
+export const toPluginPost = (origin: string, post: PostWithAuthor): PluginPost => ({
   id: post.postId,
   actorId: post.actorId,
   uri: post.type === 'remote' ? post.uri : `${origin}/users/${post.username}/posts/${post.postId}`,

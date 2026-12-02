@@ -1,0 +1,73 @@
+import { afterEach, describe, expect, it } from 'vitest';
+
+import { createPluginEventSeed } from '../__tests__/pluginEventSeed.ts';
+import { createSqliteD1Fixture } from '../__tests__/sqliteFixture.ts';
+import { createD1PluginEventCursorStore, createD1PluginEventSource } from './pluginEventCursorStore.ts';
+
+const fixtures: Array<ReturnType<typeof createSqliteD1Fixture>> = [];
+afterEach(() => {
+  for (const fixture of fixtures.splice(0)) fixture.sqlite.close();
+});
+
+const setup = () => {
+  const fixture = createSqliteD1Fixture();
+  fixtures.push(fixture);
+  return {
+    seed: createPluginEventSeed(fixture),
+    store: createD1PluginEventCursorStore(fixture.db),
+    source: createD1PluginEventSource(fixture.db),
+  };
+};
+
+const key = { pluginId: 'alpha', handlerName: 'on-post' };
+
+describe('プラグインのイベントのカーソルのストア', () => {
+  it('世代番号が違う呼び出しは、確定位置・連続失敗回数・処理中の状態を書き換えず、失敗を知らせる', async () => {
+    const { seed, store } = setup();
+    seed.putCursor('alpha', 'on-post', {
+      sent: [200, 'b'],
+      confirmed: [100, 'a'],
+      generation: 3,
+      inFlightSince: 50,
+      failures: 2,
+    });
+    const before = seed.cursor('alpha', 'on-post');
+
+    const advanced = await store.advance({ key, generation: 2, confirmed: { occurredAt: 200, eventId: 'b' }, at: 1 });
+    const failures = await store.recordFailure({ key, generation: 2, at: 1 });
+    await store.finish({ key, generation: 2, at: 1 });
+    const rewound = await store.rewind({ key, generation: 2, at: 1 });
+
+    expect([advanced, failures, rewound]).toEqual([false, undefined, false]);
+    expect(seed.cursor('alpha', 'on-post')).toEqual(before);
+  });
+
+  it('処理中のカーソルには送信を記録せず、先に記録した配送処理だけが世代番号を得る', async () => {
+    const { seed, store } = setup();
+    seed.putCursor('alpha', 'on-post', { sent: [100, 'a'], confirmed: [100, 'a'], generation: 3 });
+    const sent = { occurredAt: 200, eventId: 'b' };
+
+    const first = await store.markSent({ key, generation: 3, sent, at: 10 });
+    const second = await store.markSent({ key, generation: 3, sent, at: 11 });
+
+    expect([first, second]).toEqual([4, undefined]);
+    expect(seed.cursor('alpha', 'on-post')).toMatchObject({ generation: 4, in_flight_since: 10 });
+  });
+
+  it('同じ occurredAt のイベントは eventId の順に読み、位置より後のものだけを返す', async () => {
+    const { seed, source } = setup();
+    for (const eventId of ['c', 'a', 'b']) seed.addEvent({ eventId, occurredAt: 100 });
+    seed.addEvent({ eventId: 'z', occurredAt: 99 });
+
+    const records = await source.readAfter({
+      after: { occurredAt: 100, eventId: 'a' },
+      occurredBefore: 1000,
+      eventNames: ['post.created'],
+      limit: 10,
+    });
+    const latest = await source.latestPosition();
+
+    expect(records.map(({ eventId }) => eventId)).toEqual(['b', 'c']);
+    expect(latest).toEqual({ occurredAt: 100, eventId: 'c' });
+  });
+});

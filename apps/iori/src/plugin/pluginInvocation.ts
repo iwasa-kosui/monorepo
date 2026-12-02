@@ -157,13 +157,14 @@ export const runPluginInvocation = async (
   run: () => void | Promise<void>,
   deps: Readonly<{ now: () => number; timeoutMs: number }>,
   failure: Readonly<{ message: string; fields: Readonly<Record<string, unknown>> }>,
-): Promise<void> => {
+): Promise<boolean> => {
   try {
     await runWithTimeout(run, deps.timeoutMs);
   } catch (error) {
     console.error(failure.message, { ...failure.fields, error: summarizeError(error) });
     await recordFailure(ports, prepared.pluginId, error, deps.now);
-    return;
+    return false;
   }
   if ((prepared.health?.consecutiveFailures ?? 0) > 0) await ports.failureCounter.recordSuccess(prepared.pluginId);
+  return true;
 };

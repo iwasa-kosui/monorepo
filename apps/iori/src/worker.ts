@@ -55,6 +55,8 @@ import { Session } from './domain/session/session.ts';
 import { SessionId } from './domain/session/sessionId.ts';
 import { processCloudflareFedifyQueueBatch } from './federation.cloudflare.ts';
 import { installedPluginRegistry as pluginRegistry } from './plugin/installedPluginRegistry.ts';
+import { PluginEventMessage } from './plugin/pluginEventMessage.ts';
+import { type PluginEventQueueMessage, processPluginEventMessages } from './plugin/pluginEventProcessor.ts';
 import { PluginInboxMessage } from './plugin/pluginInboxMessage.ts';
 import { type PluginInboxQueueMessage, processPluginInboxMessages } from './plugin/pluginInboxProcessor.ts';
 import { createConsolePluginLogger } from './plugin/pluginLogger.ts';
@@ -438,6 +440,7 @@ export default {
     const blueskySyncMessages: BlueskySyncQueueMessage[] = [];
     const pluginScheduledMessages: PluginScheduledQueueMessage[] = [];
     const pluginInboxMessages: PluginInboxQueueMessage[] = [];
+    const pluginEventMessages: PluginEventQueueMessage[] = [];
     const messages = batch.messages.filter((message) => {
       if (PluginScheduledMessage.isType(message.body)) {
         pluginScheduledMessages.push(message);
@@ -445,6 +448,10 @@ export default {
       }
       if (PluginInboxMessage.isType(message.body)) {
         pluginInboxMessages.push(message);
+        return false;
+      }
+      if (PluginEventMessage.isType(message.body)) {
+        pluginEventMessages.push(message);
         return false;
       }
       if (BlueskySyncMessage.isType(message.body)) {
@@ -456,6 +463,7 @@ export default {
     const blueskySync = processBlueskySyncMessages(withReadRetryEnv(env), blueskySyncMessages);
     const pluginScheduled = processPluginScheduledMessages(withReadRetryEnv(env), pluginScheduledMessages);
     const pluginInbox = processPluginInboxMessages(withReadRetryEnv(env), pluginInboxMessages);
+    const pluginEvent = processPluginEventMessages(withReadRetryEnv(env), pluginEventMessages);
     try {
       if (messages.length > 0) {
         await processCloudflareFedifyQueueBatch(
@@ -465,7 +473,7 @@ export default {
         );
       }
     } finally {
-      await Promise.all([blueskySync, pluginScheduled, pluginInbox]);
+      await Promise.all([blueskySync, pluginScheduled, pluginInbox, pluginEvent]);
     }
   },
   scheduled: async (
