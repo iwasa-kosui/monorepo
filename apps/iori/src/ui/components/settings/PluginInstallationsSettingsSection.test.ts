@@ -14,6 +14,7 @@ const baseProps: Parameters<typeof PluginInstallationsSettingsView>[0] = {
       instanceSettingsValid: true,
       hasInstanceSecrets: false,
       hasActorSecrets: false,
+      capabilities: [],
     },
     {
       id: 'beta',
@@ -25,6 +26,7 @@ const baseProps: Parameters<typeof PluginInstallationsSettingsView>[0] = {
       instanceSettingsValid: false,
       hasInstanceSecrets: false,
       hasActorSecrets: false,
+      capabilities: [],
     },
   ],
   rejected: [{ id: 'gamma', reasons: ['apiVersion "^9.0.0" does not accept the plugin API version of this iori'] }],
@@ -87,6 +89,7 @@ describe('PluginInstallationsSettingsView', () => {
       instanceSettingsValid: false,
       hasInstanceSecrets: false,
       hasActorSecrets: false,
+      capabilities: [],
     });
   });
 
@@ -106,6 +109,15 @@ describe('PluginInstallationsSettingsView', () => {
     expect(onToggleSettings).toHaveBeenCalledWith(expect.objectContaining({ id: 'beta' }));
   });
 
+  it('capabilities を宣言したプラグインについてだけ、その機能を描画する', () => {
+    const [alpha, beta] = baseProps.plugins!;
+    const plugins = [{ ...alpha!, capabilities: ['fetch' as const] }, beta!];
+
+    const text = textOf(PluginInstallationsSettingsView({ ...baseProps, plugins }));
+
+    expect(text.match(/外部への HTTP リクエスト/g)).toHaveLength(1);
+  });
+
   it('設定が検証に通らないプラグインについてだけ、止まっていることを描画する', () => {
     const text = textOf(PluginInstallationsSettingsView(baseProps));
 
@@ -123,6 +135,7 @@ describe('PluginInstallationsSettingsView', () => {
       instanceSettingsValid: true,
       hasInstanceSecrets: true,
       hasActorSecrets: false,
+      capabilities: [],
     }];
 
     expect(collect(PluginInstallationsSettingsView({ ...baseProps, plugins }), 'button')).toHaveLength(1);

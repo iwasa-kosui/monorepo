@@ -5,7 +5,11 @@ import {
   checkPluginDeclaration,
   defineConfig,
   definePlugin,
+  PluginFetchError,
+  type PluginInboxContext,
   pluginInstanceSecretEnvName,
+  type PluginRouteContext,
+  type PluginScheduledContext,
   pluginTablePrefix,
 } from './definePlugin.js';
 import { checkPluginSettingsSchema } from './settingsSchema.js';
@@ -334,6 +338,43 @@ describe('移行ファイルの宣言', () => {
     expect(pluginTablePrefix('actor') + 'settings').not.toBe('plugin_actor_settings');
     expect('plugin_actor_settings'.startsWith(pluginTablePrefix('actor'))).toBe(false);
     expect('plugin_installations'.startsWith(pluginTablePrefix('installations'))).toBe(false);
+  });
+});
+
+describe('capabilities の宣言', () => {
+  it('fetch を宣言した宣言と、capabilities を宣言しない宣言を受け付ける', () => {
+    expect(() => definePlugin({ ...valid, capabilities: ['fetch'] })).not.toThrow();
+    expect(() => definePlugin({ ...valid, capabilities: [] })).not.toThrow();
+    expect(() => definePlugin(valid)).not.toThrow();
+  });
+
+  it('未知の capability を例外にする', () => {
+    expect(() => definePlugin({ ...valid, capabilities: ['ai'] } as never)).toThrow('Invalid plugin declaration');
+  });
+
+  it('同じ capability の重複を例外にする', () => {
+    expect(() => definePlugin({ ...valid, capabilities: ['fetch', 'fetch'] })).toThrow(
+      'capabilities must not contain the same capability more than once',
+    );
+  });
+
+  it('配列以外の capabilities を例外にする', () => {
+    expect(() => definePlugin({ ...valid, capabilities: 'fetch' } as never)).toThrow('Invalid plugin declaration');
+  });
+});
+
+describe('ctx.fetch の型', () => {
+  it('route、scheduled、inbox の ctx が、同じ形の fetch を持つ', () => {
+    expectTypeOf<PluginRouteContext['fetch']>().toEqualTypeOf<PluginScheduledContext['fetch']>();
+    expectTypeOf<PluginRouteContext['fetch']>().toEqualTypeOf<PluginInboxContext['fetch']>();
+  });
+
+  it('PluginFetchError は reason を持ち、Error として扱える', () => {
+    const error = new PluginFetchError('limit_exceeded', 'too many calls');
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.reason).toBe('limit_exceeded');
+    expect(error.name).toBe('PluginFetchError');
   });
 });
 

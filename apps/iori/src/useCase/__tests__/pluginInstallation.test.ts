@@ -121,6 +121,7 @@ describe('ListPluginInstallations と ChangePluginInstallation', () => {
         instanceSettingsValid: true,
         hasInstanceSecrets: false,
         hasActorSecrets: false,
+        capabilities: [],
       },
       {
         id: 'sample-instance',
@@ -132,6 +133,7 @@ describe('ListPluginInstallations と ChangePluginInstallation', () => {
         instanceSettingsValid: true,
         hasInstanceSecrets: false,
         hasActorSecrets: false,
+        capabilities: [],
       },
     ]);
   });
@@ -156,6 +158,7 @@ describe('ListPluginInstallations と ChangePluginInstallation', () => {
         instanceSettingsValid: true,
         hasInstanceSecrets: false,
         hasActorSecrets: false,
+        capabilities: [],
       },
       {
         id: 'sample-instance',
@@ -167,6 +170,7 @@ describe('ListPluginInstallations と ChangePluginInstallation', () => {
         instanceSettingsValid: true,
         hasInstanceSecrets: false,
         hasActorSecrets: false,
+        capabilities: [],
       },
     ]);
   });
@@ -235,6 +239,7 @@ describe('インスタンスで無効にしたプラグインとアクターの�
       actorSettingsValid: true,
       hasInstanceSecrets: false,
       hasActorSecrets: false,
+      capabilities: [],
     }]);
   });
 });

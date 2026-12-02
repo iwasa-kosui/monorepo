@@ -4,8 +4,10 @@ import z from 'zod/v4';
 
 import { createMastodonSeed } from '../adaptor/d1/__tests__/mastodonSeed.ts';
 import { createSqliteD1Fixture } from '../adaptor/d1/__tests__/sqliteFixture.ts';
+import { createSafeFetcher } from '../adaptor/http/safeFetch.ts';
 import { createPluginScheduledProcessPorts } from '../runtime/pluginRuntime.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
+import { createPluginContextFactory } from './pluginContext.ts';
 import { PluginInboxMessage } from './pluginInboxMessage.ts';
 import {
   PLUGIN_INBOX_STALE_AFTER_MS,
@@ -23,6 +25,11 @@ afterEach(() => {
 const NOW = Date.UTC(2026, 11, 2, 12, 0, 0);
 const HOUR = 60 * 60 * 1000;
 const activity = { type: 'Create', id: 'https://remote.example/activities/1', object: { type: 'Note' } };
+
+const ORIGIN = 'https://iori.example';
+
+const contextWith = (fetchImpl: typeof fetch) => () =>
+  createPluginContextFactory({ fetcher: createSafeFetcher({ origin: ORIGIN, fetch: fetchImpl }), origin: ORIGIN });
 
 const handlerOf = (observe: PluginInboxHandler['observe']): PluginInboxHandler => ({
   name: 'observe-posts',
@@ -93,6 +100,7 @@ const process = async (
     {
       registry,
       createPorts: () => createPluginScheduledProcessPorts(s.fixture.db, {} as IoriWorkerEnv),
+      createContext: contextWith(async () => new Response('ok')),
       createLogger: () => logs,
       now: () => NOW,
       timeoutMs: 30_000,
@@ -129,6 +137,53 @@ describe('プラグインの inbox ハンドラを処理するコンシューマ
     expect(observe.mock.calls[0]![1].actor).toBeUndefined();
     expect(s.installation('alpha')?.consecutive_failures).toBe(0);
     expect(acks[0]).toHaveBeenCalledOnce();
+  });
+
+  it('fetch を宣言したプラグインの observe に ctx.fetch を渡し、Queue のメッセージごとに呼び出しの回数を数え直す', async () => {
+    quiet();
+    const s = setup();
+    const fetchImpl = vi.fn(async () => new Response('remote body'));
+    const bodies: string[] = [];
+    const plugin = definePlugin({
+      id: 'alpha',
+      apiVersion: '^0.1.0',
+      scope: 'instance',
+      capabilities: ['fetch'],
+      extensions: {
+        activityPub: {
+          inbox: [handlerOf(async (_activity, ctx) => {
+            for (let index = 0; index < 50; index++) {
+              bodies.push(await (await ctx.fetch('https://remote.example/a')).text());
+            }
+          })],
+        },
+      },
+    });
+    s.insertInstallation('alpha');
+
+    await process(s, PluginRegistry.build([plugin]), [messageOf('alpha'), messageOf('alpha')], {
+      createContext: contextWith(fetchImpl as unknown as typeof fetch),
+    });
+
+    expect(bodies).toHaveLength(100);
+    expect(bodies[0]).toBe('remote body');
+    expect(s.installation('alpha')?.consecutive_failures).toBe(0);
+  });
+
+  it('fetch を宣言しないプラグインの ctx.fetch は、capability_missing で失敗して、失敗として数える', async () => {
+    quiet();
+    const s = setup();
+    const fetchImpl = vi.fn();
+    const registry = PluginRegistry.build([
+      pluginOf('alpha', (_activity, ctx) => ctx.fetch('https://remote.example/a').then(() => undefined), 'instance'),
+    ]);
+
+    await process(s, registry, [messageOf('alpha')], {
+      createContext: contextWith(fetchImpl as unknown as typeof fetch),
+    });
+
+    expect(s.installation('alpha')?.consecutive_failures).toBe(1);
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it('scope が actor のプラグインには、そのアクターの id とユーザー名を渡す', async () => {

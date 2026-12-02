@@ -45,9 +45,11 @@ import {
 } from '../adaptor/d1/pluginInstallation/pluginInstallationSettingsValuesResolver.ts';
 import { createD1PluginInstallationStatesResolver } from '../adaptor/d1/pluginInstallation/pluginInstallationStatesResolver.ts';
 import { createD1UserResolver } from '../adaptor/d1/user/userResolver.ts';
+import { createSafeFetcher } from '../adaptor/http/safeFetch.ts';
 import { InstanceTimeZone } from '../domain/instanceSettings/instanceSettings.ts';
 import { Instant } from '../domain/instant/instant.ts';
 import { pluginActorSecretAad } from '../domain/pluginActorSetting/pluginActorSetting.ts';
+import { createPluginContextFactory, type PluginContextFactory } from '../plugin/pluginContext.ts';
 import type { PluginRegistry } from '../plugin/pluginRegistry.ts';
 import {
   type PluginActorSecretCipherFor,
@@ -103,6 +105,9 @@ const createSecretsFor = (
     onDecryptFailed: logDecryptFailed,
   });
 
+export const createPluginContextFactoryOf = (env: IoriWorkerEnv): PluginContextFactory =>
+  createPluginContextFactory({ fetcher: createSafeFetcher({ origin: env.ORIGIN }), origin: env.ORIGIN });
+
 export const createPluginRuntimePorts = (db: IoriD1Db, registry: PluginRegistry, env: IoriWorkerEnv) => {
   const userResolver = createD1UserResolver(db);
   const actorResolverByUserId = createD1ActorResolverByUserId(db);
@@ -124,6 +129,7 @@ export const createPluginRuntimePorts = (db: IoriD1Db, registry: PluginRegistry,
   return {
     registry,
     secretsFor: createSecretsFor(db, env, resolveCipherFor),
+    createContext: createPluginContextFactoryOf(env),
     userResolver,
     actorResolverByUserId,
     pluginActorSettingResolver,

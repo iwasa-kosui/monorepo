@@ -1,4 +1,10 @@
-import type { IoriPlugin, PluginLogger, PluginRoute, PluginRouteContext } from '@iwasa-kosui/iori-plugin-api';
+import type {
+  IoriPlugin,
+  PluginLogger,
+  PluginRoute,
+  PluginRouteContext,
+  PluginSettings as PluginSettingsOf,
+} from '@iwasa-kosui/iori-plugin-api';
 import { type Context, Hono, type MiddlewareHandler } from 'hono';
 
 import type { ActorResolverByUserId } from '../../domain/actor/actor.ts';
@@ -15,6 +21,7 @@ import {
   type PluginInstallationSettingsValuesResolver,
 } from '../../domain/pluginInstallation/pluginInstallation.ts';
 import type { UserResolver } from '../../domain/user/user.ts';
+import type { PluginContextFactory } from '../../plugin/pluginContext.ts';
 import type { PluginRegistry } from '../../plugin/pluginRegistry.ts';
 import type { PluginSecretsFor } from '../../plugin/pluginSealedValues.ts';
 import { PluginSettings } from '../../plugin/pluginSettings.ts';
@@ -33,6 +40,7 @@ export type WorkerPluginRoutesRouterDeps = Readonly<{
   pluginInstallationSettingsValuesResolver: PluginInstallationSettingsValuesResolver;
   isInstanceAdmin: IsInstanceAdmin;
   secretsFor: PluginSecretsFor;
+  createContext: PluginContextFactory;
   createLogger: (pluginId: string) => PluginLogger;
 }>;
 
@@ -51,6 +59,7 @@ export const createWorkerPluginRoutesRouter = ({
   pluginInstallationSettingsValuesResolver,
   isInstanceAdmin,
   secretsFor,
+  createContext,
   createLogger,
 }: WorkerPluginRoutesRouterDeps): Hono<MastodonAuthEnv> => {
   const instanceSettingsOfRequest = new WeakMap<Request, PluginSettingsValues>();
@@ -71,13 +80,9 @@ export const createWorkerPluginRoutesRouter = ({
   const handlerOf = (plugin: IoriPlugin, route: PluginRoute) => async (c: Context<MastodonAuthEnv>) => {
     const log = createLogger(plugin.id);
     const instanceSettings = instanceSettingsOfRequest.get(c.req.raw) ?? {};
-    const baseContext = {
-      plugin: { id: plugin.id },
-      settings: { instance: instanceSettings },
-      secrets: secretsFor(plugin, undefined),
-      log,
-    } satisfies PluginRouteContext;
-    let context: PluginRouteContext = baseContext;
+    let actor: Readonly<{ id: string; username: string }> | undefined;
+    let settings: PluginSettingsOf = { instance: instanceSettings };
+    let secrets = secretsFor(plugin, undefined);
 
     if (route.auth !== 'public') {
       const principal = getMastodonPrincipal(c);
@@ -87,11 +92,11 @@ export const createWorkerPluginRoutesRouter = ({
         if (!await isInstanceAdmin(userId)) return c.json(forbidden, 403);
       } else {
         const user = (await userResolver.resolve(userId)).val;
-        const actor = (await actorResolverByUserId.resolve(userId)).val;
-        if (user === undefined || actor === undefined) return c.json(forbidden, 403);
+        const resolvedActor = (await actorResolverByUserId.resolve(userId)).val;
+        if (user === undefined || resolvedActor === undefined) return c.json(forbidden, 403);
         let actorSettings: PluginSettingsValues = {};
         if (plugin.scope === 'actor') {
-          const key = { pluginId: PluginId.orThrow(plugin.id), actorId: actor.id };
+          const key = { pluginId: PluginId.orThrow(plugin.id), actorId: resolvedActor.id };
           const setting = (await pluginActorSettingResolver.resolve(key)).val;
           if (!PluginActorSetting.isEnabled(setting)) return c.json(notFound, 404);
           if (PluginSettings.isDeclared(plugin, 'actor')) {
@@ -104,16 +109,14 @@ export const createWorkerPluginRoutesRouter = ({
             actorSettings = parsed.values;
           }
         }
-        context = {
-          ...baseContext,
-          actor: { id: actor.id, username: user.username },
-          settings: plugin.scope === 'actor'
-            ? { instance: instanceSettings, actor: actorSettings }
-            : { instance: instanceSettings },
-          secrets: secretsFor(plugin, plugin.scope === 'actor' ? actor.id : undefined),
-        };
+        actor = { id: resolvedActor.id, username: user.username };
+        settings = plugin.scope === 'actor'
+          ? { instance: instanceSettings, actor: actorSettings }
+          : { instance: instanceSettings };
+        secrets = secretsFor(plugin, plugin.scope === 'actor' ? resolvedActor.id : undefined);
       }
     }
+    const context: PluginRouteContext = createContext({ plugin, actor, settings, secrets, log });
 
     try {
       const response = await route.handle(c.req.raw, context);

@@ -10,6 +10,7 @@ const baseProps: Parameters<typeof PluginsSettingsView>[0] = {
       hasActorSettings: false,
       actorSettingsValid: true,
       hasActorSecrets: false,
+      capabilities: [],
       hasInstanceSecrets: false,
     },
     {
@@ -18,6 +19,7 @@ const baseProps: Parameters<typeof PluginsSettingsView>[0] = {
       hasActorSettings: true,
       actorSettingsValid: false,
       hasActorSecrets: false,
+      capabilities: [],
       hasInstanceSecrets: false,
     },
   ],
@@ -48,6 +50,14 @@ const collectButtons = (node: unknown): readonly Record<string, unknown>[] => {
   return collectButtons(children);
 };
 
+const textOf = (node: unknown): string => {
+  if (typeof node === 'string') return node;
+  if (Array.isArray(node)) return node.map(textOf).join('');
+  if (typeof node !== 'object' || node === null || !('tag' in node)) return '';
+  const { tag, props, children } = node as { tag: unknown; props: Record<string, unknown>; children: unknown };
+  return typeof tag === 'function' ? textOf(tag({ ...props, children })) : textOf(children);
+};
+
 describe('PluginsSettingsView', () => {
   it('プラグインが 0 件のときは、何も描画しない', () => {
     expect(PluginsSettingsView({ ...baseProps, plugins: [] })).toBeNull();
@@ -70,8 +80,18 @@ describe('PluginsSettingsView', () => {
       hasActorSettings: true,
       actorSettingsValid: false,
       hasActorSecrets: false,
+      capabilities: [],
       hasInstanceSecrets: false,
     });
+  });
+
+  it('capabilities を宣言したプラグインについてだけ、その機能を描画する', () => {
+    const [alpha, beta] = baseProps.plugins!;
+    const plugins = [{ ...alpha!, capabilities: ['fetch' as const] }, beta!];
+
+    const text = textOf(PluginsSettingsView({ ...baseProps, plugins }));
+
+    expect(text.match(/外部への HTTP リクエスト/g)).toHaveLength(1);
   });
 
   it('切り替え中のプラグインのチェックボックスだけを無効にする', () => {
@@ -97,6 +117,7 @@ describe('PluginsSettingsView', () => {
       hasActorSettings: false,
       actorSettingsValid: true,
       hasActorSecrets: true,
+      capabilities: [],
       hasInstanceSecrets: false,
     }];
 

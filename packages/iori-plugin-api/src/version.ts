@@ -1,4 +1,4 @@
-export const PLUGIN_API_VERSION = '0.1.6';
+export const PLUGIN_API_VERSION = '0.1.7';
 
 export const API_VERSION_RANGE_PATTERN = /^\^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
