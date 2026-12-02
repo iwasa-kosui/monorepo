@@ -33,7 +33,8 @@ const json = (result: unknown, status = 200) =>
 
 type Fixture = ReturnType<typeof createSqliteD1Fixture>;
 type Call = { method: string; path: string; sql?: string };
-const fakeFetch = (fixture: Fixture, options: { names?: string[]; meta?: Record<string, unknown> } = {}) => {
+type FakeOptions = { names?: string[]; meta?: Record<string, unknown>; queryResponse?: () => Response };
+const fakeFetch = (fixture: Fixture, options: FakeOptions = {}) => {
   const calls: Call[] = [];
   const fetchRequest = async (url: URL, init: RequestInit) => {
     const path = url.pathname.replace('/client/v4', '');
@@ -45,6 +46,7 @@ const fakeFetch = (fixture: Fixture, options: { names?: string[]; meta?: Record<
     }
     if (method === 'GET' && path === databasePath) return json({ name: databaseName, uuid: databaseUuid });
     if (method === 'POST' && path === `${databasePath}/query`) {
+      if (options.queryResponse) return options.queryResponse();
       return json(
         sql!.split(';\n').map((statement) => ({
           results: fixture.sqlite.prepare(statement).all(),
@@ -60,7 +62,7 @@ const fakeFetch = (fixture: Fixture, options: { names?: string[]; meta?: Record<
 const run = async (
   fixture: Fixture,
   overrides: Record<string, string | undefined> = {},
-  options: { names?: string[]; meta?: Record<string, unknown> } = {},
+  options: FakeOptions = {},
 ) => {
   const { calls, fetchRequest } = fakeFetch(fixture, options);
   const notices: string[] = [];
@@ -100,8 +102,57 @@ describe('x-data-stats SQL', () => {
     const fixture = createSqliteD1Fixture();
     const rows = fixture.sqlite.prepare(xDataSql).all() as Array<{ target: string; n: number }>;
     expect(rows.map((row) => row.target)).toEqual([...xDataTargets]);
-    expect(rows).toHaveLength(52);
+    expect(rows).toHaveLength(54);
     expect(rows.filter((row) => row.n !== 0)).toEqual([]);
+  });
+});
+
+const insertEvent = (
+  fixture: Fixture,
+  eventId: string,
+  eventName: string,
+  state: string | null,
+  payload: string | null,
+) =>
+  fixture.sqlite.prepare(
+    'INSERT INTO domain_events (eventId, aggregateId, aggregateName, aggregateState, eventName, eventPayload, occurredAt) VALUES (?, ?, ?, ?, ?, ?, ?)',
+  ).run(eventId, `{"id":"${eventId}"}`, 'digest', state, eventName, payload, 1);
+const countOf = (outputs: string[], prefix: string) =>
+  (JSON.parse(outputs[0]).rows as Array<{ target: string; n: number }>)
+    .filter((row) => row.target.startsWith(prefix))
+    .map((row) => row.n);
+
+describe('x-data-stats with digest.created rows that are not JSON', () => {
+  it('succeeds and counts the rows that are not JSON without counting NULL', async () => {
+    const fixture = createSqliteD1Fixture();
+    insertEvent(fixture, 'a', 'digest.created', 'not json', '{"xPostsPostId":"post-1"}');
+    insertEvent(fixture, 'b', 'digest.created', '{"xPostsPostId":"post-2"}', '{broken');
+    insertEvent(fixture, 'c', 'digest.created', null, null);
+    insertEvent(fixture, 'd', 'digest.created', '', 'oops');
+    insertEvent(fixture, 'e', 'digest.created', 'also not json', null);
+    insertEvent(fixture, 'f', 'digest.updated', 'not json', 'not json');
+    const { outputs, error } = await run(fixture);
+    expect(error).toBeUndefined();
+    const rows = JSON.parse(outputs[0]).rows as Array<{ target: string; n: number }>;
+    expect(rows.find((row) => row.target.startsWith('X の節の投稿 ID'))?.n).toBe(2);
+    expect(rows.filter((row) => row.target.startsWith('JSON 確認'))).toEqual([
+      { target: 'JSON 確認: digest.created の aggregateState が JSON として読めない行（消さない）', n: 3 },
+      { target: 'JSON 確認: digest.created の eventPayload が JSON として読めない行（消さない）', n: 2 },
+    ]);
+  });
+  it('counts 0 in both JSON check rows when every digest.created row is JSON or NULL', async () => {
+    const fixture = createSqliteD1Fixture();
+    insertEvent(fixture, 'a', 'digest.created', '{"xPostsPostId":"post-1"}', '{}');
+    insertEvent(fixture, 'b', 'digest.created', null, null);
+    const { outputs, error } = await run(fixture);
+    expect(error).toBeUndefined();
+    expect(countOf(outputs, 'JSON 確認')).toEqual([0, 0]);
+  });
+  it('guards every json_extract in the SQL with json_valid', () => {
+    const extracts = xDataSql.match(/json_extract\((\w+),/g) ?? [];
+    const guarded = xDataSql.match(/CASE WHEN json_valid\((\w+)\) THEN json_extract\(\1,/g) ?? [];
+    expect(extracts.length).toBeGreaterThan(0);
+    expect(guarded).toHaveLength(extracts.length);
   });
 });
 
@@ -198,5 +249,70 @@ describe('x-data-stats input and database checks', () => {
       expect(line).not.toContain(accountId);
       expect(line).not.toContain(databaseUuid);
     }
+  });
+});
+
+describe('x-data-stats D1 error classification', () => {
+  const rejected = (body: string, status = 400) => () => new Response(body, { status });
+  const errorBody = (message: string) => JSON.stringify({ success: false, errors: [{ code: 7500, message }] });
+  const failure = async (body: string, status = 400) => {
+    const { error, outputs } = await run(createSqliteD1Fixture(), {}, { queryResponse: rejected(body, status) });
+    expect(outputs).toEqual([]);
+    return xDataStatsFailureLines(error);
+  };
+  it('prints the malformed-json class and keeps the message out of the lines', async () => {
+    const lines = await failure(errorBody('D1_ERROR: malformed JSON: secret-fixture-text'));
+    expect(lines).toEqual([
+      diag('x-data-stats-query', 'd1-error-malformed-json'),
+      diag('x-data-stats-query', 'd1-http-400'),
+    ]);
+    for (const line of lines) {
+      expect(line).not.toContain('malformed JSON');
+      expect(line).not.toContain('secret-fixture-text');
+    }
+  });
+  it('lets the class line through the public log filter', async () => {
+    const lines = await failure(errorBody('malformed JSON: secret-fixture-text'));
+    const written: string[] = [];
+    const original = process.stderr.write.bind(process.stderr);
+    process.stderr.write = ((chunk: string) => {
+      written.push(String(chunk));
+      return true;
+    }) as typeof process.stderr.write;
+    try {
+      await publishChildDiagnostics(lines.join('\n'));
+    } finally {
+      process.stderr.write = original;
+    }
+    expect(written).toEqual(lines.map((line) => `${line}\n`));
+  });
+  it.each([
+    ['no such table: posts', 'd1-error-no-such-table'],
+    ['no such column: xPostsPostId', 'd1-error-no-such-column'],
+    ['near "FROM": syntax error at offset 12', 'd1-error-syntax-error'],
+    ['something else failed', 'd1-error-other'],
+  ])('classifies the message %j as %s', async (message, reason) => {
+    expect(await failure(errorBody(message))).toEqual([
+      diag('x-data-stats-query', reason),
+      diag('x-data-stats-query', 'd1-http-400'),
+    ]);
+  });
+  it.each([
+    ['a body that is not JSON', 'Bad Request: secret-fixture-text'],
+    ['an empty body', ''],
+    ['JSON without errors', '{"success":false}'],
+    ['errors that are not a list', '{"errors":"malformed JSON"}'],
+    ['a message that is not a string', '{"errors":[{"message":42}]}'],
+    ['a body longer than 4096 bytes', errorBody(`${'x'.repeat(5000)} malformed JSON`)],
+  ])('classifies %s as other', async (_label, body) => {
+    const lines = await failure(body);
+    expect(lines).toEqual([diag('x-data-stats-query', 'd1-error-other'), diag('x-data-stats-query', 'd1-http-400')]);
+    for (const line of lines) expect(line).not.toContain('secret-fixture-text');
+  });
+  it('keeps the api-forbidden reason and adds the class for a 403', async () => {
+    expect(await failure(errorBody('malformed JSON'), 403)).toEqual([
+      diag('x-data-stats-query', 'd1-error-malformed-json'),
+      diag('x-data-stats-query', 'api-forbidden'),
+    ]);
   });
 });

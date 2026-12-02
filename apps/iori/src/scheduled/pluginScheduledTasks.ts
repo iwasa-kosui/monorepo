@@ -2,6 +2,8 @@ import type { PluginLogger, PluginScheduledContext, PluginScheduledSlot } from '
 
 import type { ActorResolverById } from '../adaptor/d1/actor/actorResolverById.ts';
 import { createD1Db } from '../adaptor/d1/client.ts';
+import type { Agg } from '../domain/aggregate/index.ts';
+import type { InstanceTimeZone } from '../domain/instanceSettings/instanceSettings.ts';
 import { Instant } from '../domain/instant/instant.ts';
 import {
   PluginActorSetting,
@@ -22,7 +24,7 @@ import {
 import type { UserResolver } from '../domain/user/user.ts';
 import { installedPluginRegistry } from '../plugin/installedPluginRegistry.ts';
 import { createConsolePluginLogger } from '../plugin/pluginLogger.ts';
-import { PluginRegistry } from '../plugin/pluginRegistry.ts';
+import { PluginRegistry, type RegisteredScheduledTask } from '../plugin/pluginRegistry.ts';
 import { createPluginScheduledEnqueuePorts, createPluginScheduledProcessPorts } from '../runtime/pluginRuntime.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
 import { PluginScheduledMessage } from './pluginScheduledMessage.ts';
@@ -34,12 +36,15 @@ export const PLUGIN_SCHEDULED_TIMEOUT_MS = 30 * 1000;
 
 export const PLUGIN_SCHEDULED_STALE_AFTER_MS = {
   everyMinute: 60 * 1000,
+  hourly: 30 * 60 * 1000,
   every3Hours: 60 * 60 * 1000,
+  daily: 60 * 60 * 1000,
 } as const satisfies Record<PluginScheduledSlot, number>;
 
 export type PluginScheduledEnqueuePorts = Readonly<{
   statesResolver: PluginInstallationStatesResolver;
   enabledActorsResolver: PluginEnabledActorsResolver;
+  instanceTimeZoneResolver: Agg.Resolver<void, InstanceTimeZone>;
 }>;
 
 export type PluginScheduledProcessPorts = Readonly<{
@@ -52,18 +57,42 @@ export type PluginScheduledProcessPorts = Readonly<{
   suspendedStore: PluginInstallationSuspendedStore;
 }>;
 
+const HOUR_MS = 60 * 60 * 1000;
+
+const localHourOf = (epochMs: number, timeZone: InstanceTimeZone): number =>
+  Number(Instant.toLocalDateTime(Instant.orThrow(epochMs), timeZone).slice(11, 13));
+
+const onlyAtLocalHour = async (
+  scheduled: readonly RegisteredScheduledTask[],
+  ports: PluginScheduledEnqueuePorts,
+  scheduledTime: number,
+): Promise<readonly RegisteredScheduledTask[]> => {
+  const timeZone = (await ports.instanceTimeZoneResolver.resolve()).val;
+  const hour = localHourOf(scheduledTime, timeZone);
+  const previousHour = localHourOf(scheduledTime - HOUR_MS, timeZone);
+  const currentHour = hour < previousHour ? hour + 24 : hour;
+  return scheduled.filter(({ task }) =>
+    task.slot === 'daily'
+    && [task.hour, task.hour + 24].some((target) => previousHour < target && target <= currentHour)
+  );
+};
+
 export const createEnqueuePluginScheduledTask = (
   slot: PluginScheduledSlot,
   registry: PluginRegistry = installedPluginRegistry,
   createPorts: (env: IoriWorkerEnv) => PluginScheduledEnqueuePorts = (env) =>
-    createPluginScheduledEnqueuePorts(createD1Db(env.DB)),
+    createPluginScheduledEnqueuePorts(createD1Db(env.DB), env.DEFAULT_TIME_ZONE),
   now: () => number = Date.now,
 ): ScheduledTask => ({
   name: `enqueuePluginScheduled(${slot})`,
   run: async ({ env, scheduledTime }) => {
-    const registered = PluginRegistry.scheduledTasksOf(registry, slot);
-    if (registered.length === 0) return;
+    const scheduled = PluginRegistry.scheduledTasksOf(registry, slot);
+    if (scheduled.length === 0) return;
     const ports = createPorts(env);
+    const registered = slot === 'daily'
+      ? await onlyAtLocalHour(scheduled, ports, scheduledTime.getTime())
+      : scheduled;
+    if (registered.length === 0) return;
     const states = (await ports.statesResolver.resolve()).val;
     const installationById = new Map(states.map(({ installation }) => [installation.pluginId, installation]));
     const healthById = new Map(states.map(({ health }) => [health.pluginId, health]));
@@ -90,7 +119,9 @@ export const createEnqueuePluginScheduledTask = (
 });
 
 export const enqueuePluginScheduledEveryMinuteTask = createEnqueuePluginScheduledTask('everyMinute');
+export const enqueuePluginScheduledHourlyTask = createEnqueuePluginScheduledTask('hourly');
 export const enqueuePluginScheduledEvery3HoursTask = createEnqueuePluginScheduledTask('every3Hours');
+export const enqueuePluginScheduledDailyTask = createEnqueuePluginScheduledTask('daily');
 
 export type PluginScheduledQueueMessage = Readonly<{ body: unknown; ack: () => void }>;
 

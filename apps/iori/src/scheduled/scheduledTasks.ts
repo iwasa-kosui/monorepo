@@ -22,8 +22,10 @@ import {
   syncOwnInterestSourcesTask,
 } from './interestTasks.ts';
 import {
+  enqueuePluginScheduledDailyTask,
   enqueuePluginScheduledEvery3HoursTask,
   enqueuePluginScheduledEveryMinuteTask,
+  enqueuePluginScheduledHourlyTask,
 } from './pluginScheduledTasks.ts';
 
 export type ScheduledTaskContext = Readonly<{
@@ -64,6 +66,7 @@ export const scheduledTasks: ScheduledTaskTable = {
     followBackAiAgentFollowersTask,
     enqueuePluginScheduledEveryMinuteTask,
   ],
+  '0 * * * *': [enqueuePluginScheduledHourlyTask, enqueuePluginScheduledDailyTask],
   '0 21 * * *': [syncKosuiInterestSourcesTask, expireDigestsTask, removeExpiredDigestXPostsTask],
   '15 20 * * 1': [detectRadarVolumeTask],
   '30 * * * *': [createDailyDigestTask],

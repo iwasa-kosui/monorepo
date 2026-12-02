@@ -27,7 +27,9 @@ export type PluginRoute = Readonly<{
   handle: (request: Request, ctx: PluginRouteContext) => Response | Promise<Response>;
 }>;
 
-export type PluginScheduledSlot = 'everyMinute' | 'every3Hours';
+const scheduledSlotsWithoutHour = ['everyMinute', 'hourly', 'every3Hours'] as const;
+
+export type PluginScheduledSlot = typeof scheduledSlotsWithoutHour[number] | 'daily';
 
 export type PluginScheduledContext = Readonly<{
   plugin: Readonly<{ id: string }>;
@@ -36,12 +38,15 @@ export type PluginScheduledContext = Readonly<{
   log: PluginLogger;
 }>;
 
-export type PluginScheduledTask = Readonly<{
+type PluginScheduledTaskBase = Readonly<{
   name: string;
-  slot: PluginScheduledSlot;
   perActor?: boolean;
   run: (ctx: PluginScheduledContext) => void | Promise<void>;
 }>;
+
+export type PluginScheduledTask =
+  | (PluginScheduledTaskBase & Readonly<{ slot: typeof scheduledSlotsWithoutHour[number]; hour?: never }>)
+  | (PluginScheduledTaskBase & Readonly<{ slot: 'daily'; hour: number }>);
 
 export type PluginExtensions = Readonly<{
   routes?: readonly PluginRoute[];
@@ -66,12 +71,20 @@ const routeSchema = z.strictObject({
   handle: z.custom<PluginRoute['handle']>(isFunction, 'handle must be a function'),
 });
 
-const scheduledTaskSchema = z.strictObject({
+const scheduledTaskBaseShape = {
   name: z.string().regex(PLUGIN_ID_PATTERN, 'name must be lowercase letters, digits and single hyphens between them'),
-  slot: z.enum(['everyMinute', 'every3Hours']),
   perActor: z.boolean().optional(),
   run: z.custom<PluginScheduledTask['run']>(isFunction, 'run must be a function'),
-});
+};
+
+const scheduledTaskSchema = z.discriminatedUnion('slot', [
+  z.strictObject({ ...scheduledTaskBaseShape, slot: z.enum(scheduledSlotsWithoutHour) }),
+  z.strictObject({
+    ...scheduledTaskBaseShape,
+    slot: z.literal('daily'),
+    hour: z.number().int().min(0).max(23),
+  }),
+]);
 
 const pluginSchema = z.strictObject({
   id: z.string().regex(PLUGIN_ID_PATTERN, 'id must be lowercase letters, digits and single hyphens between them'),

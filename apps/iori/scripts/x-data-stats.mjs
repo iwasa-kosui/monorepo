@@ -7,7 +7,7 @@ import { operationFailureLines } from './operation-diagnostics.mjs';
 import { parseWorkflowInvocation, workflowTimeBudget } from './workflow-context.mjs';
 
 export const xDataSql = [
-  `WITH xp(postId) AS (SELECT xPostsPostId AS postId FROM digests WHERE xPostsPostId IS NOT NULL UNION SELECT json_extract(aggregateState, '$.xPostsPostId') FROM domain_events WHERE eventName = 'digest.created' AND json_extract(aggregateState, '$.xPostsPostId') IS NOT NULL UNION SELECT json_extract(eventPayload, '$.xPostsPostId') FROM domain_events WHERE eventName = 'digest.created' AND json_extract(eventPayload, '$.xPostsPostId') IS NOT NULL)`,
+  `WITH xp(postId) AS (SELECT xPostsPostId AS postId FROM digests WHERE xPostsPostId IS NOT NULL UNION SELECT CASE WHEN json_valid(aggregateState) THEN json_extract(aggregateState, '$.xPostsPostId') END FROM domain_events WHERE eventName = 'digest.created' AND CASE WHEN json_valid(aggregateState) THEN json_extract(aggregateState, '$.xPostsPostId') END IS NOT NULL UNION SELECT CASE WHEN json_valid(eventPayload) THEN json_extract(eventPayload, '$.xPostsPostId') END FROM domain_events WHERE eventName = 'digest.created' AND CASE WHEN json_valid(eventPayload) THEN json_extract(eventPayload, '$.xPostsPostId') END IS NOT NULL)`,
   `SELECT 'X の節の投稿 ID（重複なし）' AS target, count(*) AS n FROM xp`,
   `UNION ALL SELECT 'posts' AS target, count(*) AS n FROM posts WHERE postId IN (SELECT postId FROM xp)`,
   `UNION ALL SELECT 'remote_posts' AS target, count(*) AS n FROM remote_posts WHERE postId IN (SELECT postId FROM xp)`,
@@ -51,6 +51,8 @@ export const xDataSql = [
   `UNION ALL SELECT 'feed_entries（X の取り込み元）' AS target, count(*) AS n FROM feed_entries WHERE feedSourceId IN (SELECT feedSourceId FROM feed_sources WHERE kind = 'x_user')`,
   `UNION ALL SELECT 'feed_sources（X）' AS target, count(*) AS n FROM feed_sources WHERE kind = 'x_user'`,
   `UNION ALL SELECT 'FK 確認: articles.rootPostId が X の節の投稿（0 であること）' AS target, count(*) AS n FROM articles WHERE rootPostId IN (SELECT postId FROM xp)`,
+  `UNION ALL SELECT 'JSON 確認: digest.created の aggregateState が JSON として読めない行（消さない）' AS target, count(*) AS n FROM domain_events WHERE eventName = 'digest.created' AND aggregateState IS NOT NULL AND json_valid(aggregateState) = 0`,
+  `UNION ALL SELECT 'JSON 確認: digest.created の eventPayload が JSON として読めない行（消さない）' AS target, count(*) AS n FROM domain_events WHERE eventName = 'digest.created' AND eventPayload IS NOT NULL AND json_valid(eventPayload) = 0`,
   `UNION ALL SELECT '参考: digests.postId が X の節の投稿（0 であること）' AS target, count(*) AS n FROM digests WHERE postId IN (SELECT postId FROM xp)`,
   `UNION ALL SELECT '参考: X の節の投稿への返信（local_posts.inReplyToUri、消さない）' AS target, count(*) AS n FROM local_posts WHERE EXISTS (SELECT 1 FROM (SELECT postId FROM xp) x WHERE local_posts.inReplyToUri LIKE '%/posts/' || x.postId)`,
   `UNION ALL SELECT '参考: X の節の投稿への返信（remote_posts.inReplyToUri、消さない）' AS target, count(*) AS n FROM remote_posts WHERE inReplyToUri IN (SELECT uri FROM remote_posts WHERE postId IN (SELECT postId FROM xp))`,
@@ -106,7 +108,7 @@ export const xDataStats = async ({
   if (!/^[a-f0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID) || !GENERATION.test(env.IORI_GENERATION ?? '')) {
     throw fail('x-data-stats', 'config-invalid', 'X data statistics inputs are invalid.');
   }
-  const { query } = await openD1Query({ env, signal, fetchRequest, prefix: 'x-data-stats' });
+  const { query } = await openD1Query({ env, signal, fetchRequest, prefix: 'x-data-stats', classifyHttpError: true });
   const results = await query('x-data-stats-query', xDataSql);
   const rows = buildRows(results);
   const durationMs = durationOf(results);

@@ -1,6 +1,9 @@
+import { RA } from '@iwasa-kosui/result';
+
 import { createD1ActorResolverById } from '../adaptor/d1/actor/actorResolverById.ts';
 import { createD1ActorResolverByUserId } from '../adaptor/d1/actor/actorResolverByUserId.ts';
 import type { IoriD1Db } from '../adaptor/d1/client.ts';
+import { createD1InstanceSettingsResolver } from '../adaptor/d1/instanceSettings/instanceSettingsResolver.ts';
 import { createD1PluginActorSettingChangedStore } from '../adaptor/d1/pluginActorSetting/pluginActorSettingChangedStore.ts';
 import {
   createD1PluginActorSettingResolver,
@@ -22,6 +25,7 @@ import {
 } from '../adaptor/d1/pluginInstallation/pluginInstallationResolver.ts';
 import { createD1PluginInstallationStatesResolver } from '../adaptor/d1/pluginInstallation/pluginInstallationStatesResolver.ts';
 import { createD1UserResolver } from '../adaptor/d1/user/userResolver.ts';
+import { InstanceTimeZone } from '../domain/instanceSettings/instanceSettings.ts';
 import { Instant } from '../domain/instant/instant.ts';
 import type { PluginRegistry } from '../plugin/pluginRegistry.ts';
 import { ChangePluginActorSettingUseCase } from '../useCase/changePluginActorSetting.ts';
@@ -75,10 +79,20 @@ export const createPluginRuntimePorts = (db: IoriD1Db, registry: PluginRegistry)
   };
 };
 
-export const createPluginScheduledEnqueuePorts = (db: IoriD1Db) => ({
-  statesResolver: createD1PluginInstallationStatesResolver(db),
-  enabledActorsResolver: createD1PluginEnabledActorsResolver(db),
-});
+export const createPluginScheduledEnqueuePorts = (db: IoriD1Db, defaultTimeZone?: string) => {
+  const instanceSettingsResolver = createD1InstanceSettingsResolver(db);
+  return {
+    statesResolver: createD1PluginInstallationStatesResolver(db),
+    enabledActorsResolver: createD1PluginEnabledActorsResolver(db),
+    instanceTimeZoneResolver: {
+      resolve: () =>
+        RA.flow(
+          instanceSettingsResolver.resolve(),
+          RA.map((settings) => settings?.timeZone ?? InstanceTimeZone.resolveDefault(defaultTimeZone)),
+        ),
+    },
+  };
+};
 
 export const createPluginScheduledProcessPorts = (db: IoriD1Db) => ({
   installationResolver: createD1PluginInstallationResolver(db),

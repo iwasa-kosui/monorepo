@@ -11,7 +11,7 @@ const route = (overrides: Partial<PluginRoute> = {}): PluginRoute => ({
   ...overrides,
 });
 
-const task = (overrides: Partial<PluginScheduledTask> = {}): PluginScheduledTask => ({
+const task = (overrides: Partial<Exclude<PluginScheduledTask, { slot: 'daily' }>> = {}): PluginScheduledTask => ({
   name: 'sync',
   slot: 'everyMinute',
   run: () => undefined,
