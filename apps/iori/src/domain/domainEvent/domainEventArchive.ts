@@ -116,6 +116,8 @@ export const ARCHIVE_PLAIN_EVENT_NAMES = [
   'notification.replyNotificationCreated',
   'notification.replyNotificationDeleted',
   'notification.repostNotificationCreated',
+  'pluginActorSetting.disabled',
+  'pluginActorSetting.enabled',
   'post.created',
   'post.deleted',
   'post.remotePostCreated',

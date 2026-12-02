@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+
+import { checkPluginDeclaration, defineConfig, definePlugin } from './definePlugin.js';
+
+const route = { method: 'GET', path: '/ping', auth: 'public', handle: () => new Response('pong') } as const;
+const valid = { id: 'sample-plugin', apiVersion: '^0.1.0', scope: 'actor', extensions: { routes: [route] } } as const;
+
+describe('definePlugin', () => {
+  it('正しい宣言は、そのまま返す', () => {
+    expect(definePlugin(valid)).toBe(valid);
+  });
+
+  it('routes を省いた宣言も受け付ける', () => {
+    expect(() => definePlugin({ ...valid, extensions: {} })).not.toThrow();
+  });
+
+  it.each([
+    ['id が大文字を含む', { ...valid, id: 'Sample' }],
+    ['id の先頭がハイフン', { ...valid, id: '-sample' }],
+    ['id の末尾がハイフン', { ...valid, id: 'sample-' }],
+    ['id にハイフンが連続する', { ...valid, id: 'sa--mple' }],
+    ['id にアンダースコアを含む', { ...valid, id: 'sa_mple' }],
+    ['id が空', { ...valid, id: '' }],
+    ['apiVersion が範囲ではなく版', { ...valid, apiVersion: '0.1.0' }],
+    ['apiVersion が ~ の範囲', { ...valid, apiVersion: '~0.1.0' }],
+    ['scope が未知の値', { ...valid, scope: 'global' }],
+    ['route の method が未知の値', { ...valid, extensions: { routes: [{ ...route, method: 'TRACE' }] } }],
+    ['route の auth が未知の値', { ...valid, extensions: { routes: [{ ...route, auth: 'user' }] } }],
+    ['route の handle が関数ではない', { ...valid, extensions: { routes: [{ ...route, handle: 'x' }] } }],
+  ])('不正な宣言を例外にする: %s', (_name, input) => {
+    expect(() => definePlugin(input as never)).toThrow('Invalid plugin declaration');
+  });
+
+  it('checkPluginDeclaration は、例外にせず理由を返す', () => {
+    const checked = checkPluginDeclaration({ ...valid, id: 'Sample' });
+
+    expect(checked.ok).toBe(false);
+    expect(!checked.ok && checked.issues[0]).toContain('id');
+  });
+});
+
+describe('defineConfig', () => {
+  it('列挙したプラグインを保つ', () => {
+    const plugin = definePlugin(valid);
+
+    expect(defineConfig({ plugins: [plugin] }).plugins).toEqual([plugin]);
+  });
+});
