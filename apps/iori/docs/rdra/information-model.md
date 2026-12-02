@@ -593,12 +593,14 @@ erDiagram
 
 ### 4.1 Post関連イベント
 
-| イベント名               | トリガー               | aggregateState |
-| ------------------------ | ---------------------- | -------------- |
-| `post.created`           | ローカル投稿作成       | `LocalPost`    |
-| `post.remotePostCreated` | リモート投稿受信       | `RemotePost`   |
-| `post.remotePostUpdated` | リモート投稿の編集受信 | `RemotePost`   |
-| `post.deleted`           | 投稿削除               | `undefined`    |
+| イベント名                   | トリガー                   | aggregateState |
+| ---------------------------- | -------------------------- | -------------- |
+| `post.created`               | ローカル投稿作成           | `LocalPost`    |
+| `post.remotePostCreated`     | リモート投稿受信           | `RemotePost`   |
+| `post.updated`               | ローカル投稿編集           | `LocalPost`    |
+| `post.remotePostUpdated`     | リモート投稿の編集受信     | `RemotePost`   |
+| `post.remotePostPollUpdated` | リモート投稿の投票更新受信 | `RemotePost`   |
+| `post.deleted`               | 投稿削除                   | `undefined`    |
 
 `post.deleted` の payload は、`postId` と `deletedAt` に加えて、削除した投稿の種別 `type`（`local` か `remote`）、投稿者の `actorId`、`visibility` を持ちます。コアは、削除をプラグインに届けるために、足した3項目を使います。
 
@@ -606,12 +608,13 @@ erDiagram
 
 ### 4.2 Article関連イベント
 
-| イベント名            | トリガー     | aggregateState |
-| --------------------- | ------------ | -------------- |
-| `article.created`     | 手記作成     | `Article`      |
-| `article.published`   | 手記公開     | `Article`      |
-| `article.unpublished` | 手記非公開化 | `Article`      |
-| `article.deleted`     | 手記削除     | `undefined`    |
+| イベント名             | トリガー         | aggregateState |
+| ---------------------- | ---------------- | -------------- |
+| `article.created`      | 手記作成         | `Article`      |
+| `article.published`    | 手記公開         | `Article`      |
+| `article.unpublished`  | 手記非公開化     | `Article`      |
+| `article.titleChanged` | 手記タイトル変更 | `Article`      |
+| `article.deleted`      | 手記削除         | `undefined`    |
 
 ### 4.3 Like関連イベント
 
@@ -650,16 +653,22 @@ erDiagram
 
 ### 4.7 Notification関連イベント
 
-| イベント名                                   | トリガー         | aggregateState           |
-| -------------------------------------------- | ---------------- | ------------------------ |
-| `notification.likeNotificationCreated`       | いいね通知作成   | `LikeNotification`       |
-| `notification.likeNotificationDeleted`       | いいね通知削除   | `undefined`              |
-| `notification.followNotificationCreated`     | フォロー通知作成 | `FollowNotification`     |
-| `notification.emojiReactNotificationCreated` | 絵文字通知作成   | `EmojiReactNotification` |
-| `notification.emojiReactNotificationDeleted` | 絵文字通知削除   | `undefined`              |
-| `notification.replyNotificationCreated`      | リプライ通知作成 | `ReplyNotification`      |
-| `notification.replyNotificationDeleted`      | リプライ通知削除 | `undefined`              |
-| `notification.notificationsRead`             | 通知既読化       | `undefined`              |
+| イベント名                                   | トリガー           | aggregateState           |
+| -------------------------------------------- | ------------------ | ------------------------ |
+| `notification.likeNotificationCreated`       | いいね通知作成     | `LikeNotification`       |
+| `notification.likeNotificationDeleted`       | いいね通知削除     | `undefined`              |
+| `notification.followNotificationCreated`     | フォロー通知作成   | `FollowNotification`     |
+| `notification.emojiReactNotificationCreated` | 絵文字通知作成     | `EmojiReactNotification` |
+| `notification.emojiReactNotificationDeleted` | 絵文字通知削除     | `undefined`              |
+| `notification.replyNotificationCreated`      | リプライ通知作成   | `ReplyNotification`      |
+| `notification.replyNotificationDeleted`      | リプライ通知削除   | `undefined`              |
+| `notification.mentionNotificationCreated`    | メンション通知作成 | `MentionNotification`    |
+| `notification.mentionNotificationDeleted`    | メンション通知削除 | `undefined`              |
+| `notification.repostNotificationCreated`     | リポスト通知作成   | `RepostNotification`     |
+| `notification.blueskyNotificationCreated`    | Bluesky通知作成    | `BlueskyNotification`    |
+| `notification.notificationsRead`             | 通知既読化         | `undefined`              |
+| `notification.notificationDismissed`         | 通知消去           | `undefined`              |
+| `notification.notificationsCleared`          | 通知全件消去       | `undefined`              |
 
 ---
 
