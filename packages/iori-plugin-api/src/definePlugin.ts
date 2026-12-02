@@ -270,6 +270,8 @@ export const pluginEventNames = [
   'post.deleted',
   'like.localLikeCreated',
   'repost.repostCreated',
+  'like.localLikeDeleted',
+  'repost.repostDeleted',
 ] as const;
 
 export type PluginEventName = typeof pluginEventNames[number];
@@ -293,12 +295,18 @@ export type PluginLikeCreatedEvent = PluginEventBase & Readonly<{ name: 'like.lo
 
 export type PluginRepostCreatedEvent = PluginEventBase & Readonly<{ name: 'repost.repostCreated'; post: PluginPost }>;
 
+export type PluginLikeDeletedEvent = PluginEventBase & Readonly<{ name: 'like.localLikeDeleted'; postId: string }>;
+
+export type PluginRepostDeletedEvent = PluginEventBase & Readonly<{ name: 'repost.repostDeleted'; postId: string }>;
+
 export type PluginEvent =
   | PluginPostCreatedEvent
   | PluginPostUpdatedEvent
   | PluginPostDeletedEvent
   | PluginLikeCreatedEvent
-  | PluginRepostCreatedEvent;
+  | PluginRepostCreatedEvent
+  | PluginLikeDeletedEvent
+  | PluginRepostDeletedEvent;
 
 export type PluginEventContext<
   TSettings = PluginSettings,

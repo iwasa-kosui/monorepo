@@ -620,6 +620,8 @@ erDiagram
 | `like.likeCreated` | いいね作成 | `Like`         |
 | `like.likeDeleted` | いいね削除 | `undefined`    |
 
+`like.localLikeDeleted` の payload は、`likeId` に加えて、削除するいいねの `actorId` と `postId` を持ちます。コアは、取り消しをプラグインに届けるために、足した2項目を使います。この変更より前に書かれた `like.localLikeDeleted` は、足した2項目を持ちません。
+
 ### 4.4 EmojiReact関連イベント
 
 | イベント名           | トリガー               | aggregateState |
@@ -633,6 +635,8 @@ erDiagram
 | ---------------------- | ------------ | -------------- |
 | `repost.repostCreated` | リポスト作成 | `Repost`       |
 | `repost.repostDeleted` | リポスト削除 | `undefined`    |
+
+`repost.repostDeleted` の payload は、`repostId` に加えて、削除するリポストの `actorId` と `postId` を持ちます。コアは、取り消しをプラグインに届けるために、足した2項目を使います。この変更より前に書かれた `repost.repostDeleted` は、足した2項目を持ちません。
 
 ### 4.6 Follow関連イベント
 

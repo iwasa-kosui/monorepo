@@ -190,6 +190,14 @@ describe('events の宣言', () => {
     ).not.toThrow();
   });
 
+  it('like.localLikeDeleted と repost.repostDeleted を購読するハンドラを宣言した宣言を受け付ける', () => {
+    expect(() =>
+      definePlugin(
+        declaredWith([{ ...eventHandler, events: ['like.localLikeDeleted', 'repost.repostDeleted'] }]) as never,
+      )
+    ).not.toThrow();
+  });
+
   it.each([
     ['events が空', [{ ...eventHandler, events: [] }]],
     ['カタログに無いイベント名', [{ ...eventHandler, events: ['post.remotePostCreated'] }]],
@@ -321,6 +329,31 @@ describe('defineEventHandler', () => {
         expectTypeOf(event.post).toEqualTypeOf<PluginPost>();
         expectTypeOf(event).not.toHaveProperty('actorId');
         expectTypeOf(event).not.toHaveProperty('likeId');
+      },
+    });
+  });
+
+  it('like.localLikeDeleted と repost.repostDeleted のハンドラの event は、投稿の ID だけを持つ', () => {
+    defineEventHandler({
+      name: 'on-undo',
+      events: ['like.localLikeDeleted', 'repost.repostDeleted'],
+      handle: async (event) => {
+        expectTypeOf(event.name).toEqualTypeOf<'like.localLikeDeleted' | 'repost.repostDeleted'>();
+        expectTypeOf(event.postId).toEqualTypeOf<string>();
+        expectTypeOf(event).not.toHaveProperty('actorId');
+        expectTypeOf(event).not.toHaveProperty('likeId');
+        expectTypeOf(event).not.toHaveProperty('repostId');
+      },
+    });
+  });
+
+  it('like.localLikeDeleted と repost.repostDeleted のハンドラが event.post を読むと、型エラーになる', () => {
+    defineEventHandler({
+      name: 'on-undo',
+      events: ['like.localLikeDeleted', 'repost.repostDeleted'],
+      handle: async (event) => {
+        // @ts-expect-error 取り消しのイベントには post が無い
+        void event.post;
       },
     });
   });
