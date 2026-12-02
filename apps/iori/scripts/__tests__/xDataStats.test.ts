@@ -100,7 +100,7 @@ describe('x-data-stats SQL', () => {
     const fixture = createSqliteD1Fixture();
     const rows = fixture.sqlite.prepare(xDataSql).all() as Array<{ target: string; n: number }>;
     expect(rows.map((row) => row.target)).toEqual([...xDataTargets]);
-    expect(rows).toHaveLength(46);
+    expect(rows).toHaveLength(52);
     expect(rows.filter((row) => row.n !== 0)).toEqual([]);
   });
 });

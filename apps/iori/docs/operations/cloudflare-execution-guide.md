@@ -480,14 +480,31 @@ IORI_NOTICE prune-federated-posts mode=dry-run candidates=<n> local_likes=<n> lo
 IORI_NOTICE x-data-stats target=<数える対象> n=<件数>
 ```
 
-行の値は、対象の名前と件数だけです。投稿の本文は出しません。数える対象は、次の4つに分かれます。
+行の値は、対象の名前と件数だけです。投稿の本文は出しません。数える対象は、次の5つに分かれます。
 
 - X の節の投稿 ID（重複なし）の件数。ダイジェストが持つ X の節の投稿 ID を、`digests`、`digest.created` のイベントの状態、`digest.created` のイベントの内容から集めて、重複を除いた件数です。
 - その投稿 ID に紐づく行の件数。投稿、いいね、通知、タイムラインの項目など、表ごとに1行です。
 - `domain_events` の行の件数。post の集約、X の取り込み元の feedEntry と feedSource の集約、`digest.xPostsRemoved` のイベント、digest の集約で X のキーを持つ行などです。
 - X の取り込み元の件数。`digest_items`、`feed_entries`、`feed_sources` の、種類が `x_user` の行と、`digest_x_posts` の全行、`digests.xPostsPostId` が NULL でない行です。
+- 表ごとの全行の件数。`全行: posts`、`全行: local_posts`、`全行: timeline_items`、`全行: notifications`、`全行: likes`、`全行: domain_events` の6行です。X の節の投稿 ID を使わずに数えるので、migration の後でも意味を持ちます。
 
 `FK 確認` と `参考` で始まる行は、削除の対象ではありません。`FK 確認` の行は 0 であることを確かめるための行です。`参考` の行は、消さずに残す返信の件数です。
+
+各行は、数え方ごとの件数です。`domain_events` の行は、1つの行が複数の数え方に当たることがあるので、作業者は `domain_events` の行を合計しません。合計は、migration が削除する行の数と一致しません。
+
+作業者は、migration の前の結果を保存してから、migration を流し、後の結果と比べます。後の結果の読み方は、次のとおりです。
+
+- migration は、`digests.xPostsPostId` を NULL にし、`digest.created` のイベントから `xPostsPostId` を取り除きます。このため、migration の後は、X の節の投稿 ID が DB に残りません。X の節の投稿 ID の件数と、その投稿 ID に紐づく行の件数は、削除が漏れていても必ず 0 になります。作業者は、この 0 を、削除が成功した証拠として扱いません。
+- 作業者は、migration の後に、X の節の投稿 ID の件数が 0 であることを確かめます。これに加えて、表ごとの全行の件数について、前の件数から後の件数を引いた差が、前に数えた X の節の件数と合うことを確かめます。対応する組は、次のとおりです。
+  - `全行: posts` の差と、前の `posts` の件数
+  - `全行: local_posts` の差と、前の `local_posts` の件数
+  - `全行: timeline_items` の差と、前の `timeline_items` の件数
+  - `全行: notifications` の差と、前の `notifications（詳細表の合計から重複を除いた数）` の件数
+  - `全行: likes` の差と、前の `likes` の件数
+  - `全行: domain_events` の差と、前の `domain_events` の各項目。`domain_events` の項目は重なるので、差が、削除する `domain_events` の項目（post の集約、feedEntry の2項目、feedSource、`digest.xPostsRemoved`、post と digest 以外の集約で X の投稿 ID を含む行）のうち最大の件数以上になり、これらの項目の合計以下になることを確かめます。
+- 全行の件数は、operation を実行する間に、フィードの収集やタイムラインの処理が行を増やします。このため、差は前の件数と厳密には一致しません。増えた行の分だけ、差は前の件数より小さくなります。作業者は、差が前の件数を超えていないことと、差が前の件数を大きく下回っていないことを確かめます。差が前の件数を大きく下回るときは、削除が漏れている可能性があるので、作業者は相談します。差が前の件数を超えるときは、migration 以外の削除が起きているので、作業者は相談します。
+- migration の後でも意味を持つ項目は、0 であることをそのまま確かめます。対象は、X の取り込み元（`feed_sources（X）`、`feed_entries（X の取り込み元）`、`digest_items（X の記事）`）、`articles.rootPostId` が X の節の投稿である行（`FK 確認`）、`digest_x_posts（全行）`、`digests.xPostsPostId（NULL にする行）`、`domain_events: feedEntry` と `domain_events: feedSource` の行、`domain_events: digest.xPostsRemoved`、`domain_events: digest の集約で X のキーを取り除く行（UPDATE）` です。
+- operation が D1 の制限時間を超えて失敗したときは、作業者は #1032 の migration を流さず、相談します。migration の `0070` が、`domain_events` に対して operation と同じ走査をするので、operation の失敗は、migration が失敗する危険を示すためです。
 
 最後の行は、D1 がクエリの実行にかかった時間です。D1 の応答の `meta.duration`（ミリ秒）を、次の形式で出します。応答に `meta.duration` がないときは、`不明` と出します。作業者は、migration を流す前に、同じ表を走査する SQL の所要時間を見積もるために、この値を使います。
 

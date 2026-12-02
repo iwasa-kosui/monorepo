@@ -54,6 +54,12 @@ export const xDataSql = [
   `UNION ALL SELECT '参考: digests.postId が X の節の投稿（0 であること）' AS target, count(*) AS n FROM digests WHERE postId IN (SELECT postId FROM xp)`,
   `UNION ALL SELECT '参考: X の節の投稿への返信（local_posts.inReplyToUri、消さない）' AS target, count(*) AS n FROM local_posts WHERE EXISTS (SELECT 1 FROM (SELECT postId FROM xp) x WHERE local_posts.inReplyToUri LIKE '%/posts/' || x.postId)`,
   `UNION ALL SELECT '参考: X の節の投稿への返信（remote_posts.inReplyToUri、消さない）' AS target, count(*) AS n FROM remote_posts WHERE inReplyToUri IN (SELECT uri FROM remote_posts WHERE postId IN (SELECT postId FROM xp))`,
+  `UNION ALL SELECT '全行: posts' AS target, count(*) AS n FROM posts`,
+  `UNION ALL SELECT '全行: local_posts' AS target, count(*) AS n FROM local_posts`,
+  `UNION ALL SELECT '全行: timeline_items' AS target, count(*) AS n FROM timeline_items`,
+  `UNION ALL SELECT '全行: notifications' AS target, count(*) AS n FROM notifications`,
+  `UNION ALL SELECT '全行: likes' AS target, count(*) AS n FROM likes`,
+  `UNION ALL SELECT '全行: domain_events' AS target, count(*) AS n FROM domain_events`,
 ].join('\n');
 export const xDataTargets = Object.freeze([...xDataSql.matchAll(/'([^']+)' AS target/g)].map((match) => match[1]));
 
