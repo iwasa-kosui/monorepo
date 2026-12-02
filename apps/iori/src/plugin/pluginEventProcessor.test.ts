@@ -619,6 +619,66 @@ describe('プラグインの events を処理するコンシューマー', () =>
       );
       expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(reactions[5]!.eventId);
     });
+
+    it(`ブロックしている投稿者の投稿への${label}も届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.seed.addBlock(s.author.userId, s.other.actorId);
+      const target = s.addPostEvent(s.other);
+      const reaction = s.addReactionEvent(name, { actorId: s.author.actorId, postId: target.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [reaction.eventId])]);
+
+      expect(calledWith(handle)).toEqual([reaction.eventId]);
+    });
+
+    it(`ミュートしている投稿者の投稿への${label}も届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.seed.addMute(s.author.userId, s.other.actorId);
+      const target = s.addPostEvent(s.other);
+      const reaction = s.addReactionEvent(name, { actorId: s.author.actorId, postId: target.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [reaction.eventId])]);
+
+      expect(calledWith(handle)).toEqual([reaction.eventId]);
+    });
+
+    it(`本人をブロックしている投稿者の投稿への${label}も届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.seed.addBlock(s.other.userId, s.author.actorId);
+      const target = s.addPostEvent(s.other);
+      const reaction = s.addReactionEvent(name, { actorId: s.author.actorId, postId: target.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [reaction.eventId])]);
+
+      expect(calledWith(handle)).toEqual([reaction.eventId]);
+    });
+
+    it(`本人をミュートしている投稿者の投稿への${label}も届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.seed.addMute(s.other.userId, s.author.actorId);
+      const target = s.addPostEvent(s.other);
+      const reaction = s.addReactionEvent(name, { actorId: s.author.actorId, postId: target.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [reaction.eventId])]);
+
+      expect(calledWith(handle)).toEqual([reaction.eventId]);
+    });
   });
 
   describe.each(
@@ -724,6 +784,51 @@ describe('プラグインの events を処理するコンシューマー', () =>
 
       expect(handle).not.toHaveBeenCalled();
       expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(undo.eventId);
+    });
+
+    it(`ブロックしている投稿者の投稿への${label}も届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.seed.addBlock(s.author.userId, s.other.actorId);
+      const target = s.addPostEvent(s.other);
+      const undo = s.addUndoEvent(name, { actorId: s.author.actorId, postId: target.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [undo.eventId])]);
+
+      expect(calledWith(handle)).toEqual([undo.eventId]);
+    });
+
+    it(`ミュートしている投稿者の投稿への${label}も届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.seed.addMute(s.author.userId, s.other.actorId);
+      const target = s.addPostEvent(s.other);
+      const undo = s.addUndoEvent(name, { actorId: s.author.actorId, postId: target.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [undo.eventId])]);
+
+      expect(calledWith(handle)).toEqual([undo.eventId]);
+    });
+
+    it(`本人をブロックしている投稿者の投稿への${label}も届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.seed.addBlock(s.other.userId, s.author.actorId);
+      const target = s.addPostEvent(s.other);
+      const undo = s.addUndoEvent(name, { actorId: s.author.actorId, postId: target.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [undo.eventId])]);
+
+      expect(calledWith(handle)).toEqual([undo.eventId]);
     });
   });
 
