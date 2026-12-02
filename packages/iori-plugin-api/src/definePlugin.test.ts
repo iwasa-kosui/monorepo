@@ -1,4 +1,4 @@
-import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { alias, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import z from 'zod/v4';
 
@@ -7,6 +7,8 @@ import {
   chunkInsertRows,
   defineConfig,
   definePlugin,
+  PluginDbError,
+  pluginDbErrorOf,
   PluginFetchError,
   type PluginInboxContext,
   pluginInstanceSecretEnvName,
@@ -400,6 +402,15 @@ describe('db の宣言', () => {
     expect(() => definePlugin({ ...declared, schema: { other } })).toThrow('must start with "plugin_sample_plugin__"');
   });
 
+  it('接頭辞付きの別名を付けた本体のテーブルを拒否する', () => {
+    const users = sqliteTable('users', { id: integer('id').primaryKey() });
+    const aliased = alias(users, 'plugin_sample_plugin__users');
+
+    expect(() => definePlugin({ ...declared, schema: { aliased } } as never)).toThrow(
+      'schema entries must be drizzle tables, not aliases',
+    );
+  });
+
   it('db を宣言せずに schema だけを宣言した宣言を拒否する', () => {
     expect(() => definePlugin({ ...valid, schema: { notes } })).toThrow('must declare the "db" capability');
   });
@@ -514,5 +525,22 @@ describe('defineConfig', () => {
     const plugin = definePlugin(valid);
 
     expect(defineConfig({ plugins: [plugin] }).plugins).toEqual([plugin]);
+  });
+});
+
+describe('pluginDbErrorOf', () => {
+  const dbError = new PluginDbError('limit_exceeded', 'too many statements');
+
+  it('PluginDbError そのものを返す', () => {
+    expect(pluginDbErrorOf(dbError)).toBe(dbError);
+  });
+
+  it('cause が PluginDbError の例外から、その cause を返す', () => {
+    expect(pluginDbErrorOf(new Error('Failed query', { cause: dbError }))).toBe(dbError);
+  });
+
+  it('PluginDbError でも、cause が PluginDbError の例外でもない値は undefined にする', () => {
+    expect(pluginDbErrorOf(new Error('other', { cause: new Error('inner') }))).toBeUndefined();
+    expect(pluginDbErrorOf('text')).toBeUndefined();
   });
 });

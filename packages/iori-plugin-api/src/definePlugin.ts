@@ -107,7 +107,14 @@ export class PluginDbError extends Error {
   }
 }
 
+export const pluginDbErrorOf = (error: unknown): PluginDbError | undefined => {
+  if (error instanceof PluginDbError) return error;
+  const cause = error instanceof Error ? error.cause : undefined;
+  return cause instanceof PluginDbError ? cause : undefined;
+};
+
 const drizzleTableNameSymbol = Symbol.for('drizzle:Name');
+const drizzleIsAliasSymbol = Symbol.for('drizzle:IsAlias');
 const drizzleTableColumnsSymbol = Symbol.for('drizzle:Columns');
 
 const D1_MAX_BOUND_PARAMETERS = 100;
@@ -349,8 +356,15 @@ const pluginSchema = z.strictObject({
     const tableName: unknown = typeof table === 'object' && table !== null
       ? Reflect.get(table, drizzleTableNameSymbol)
       : undefined;
+    const isAlias = typeof table === 'object' && table !== null && Reflect.get(table, drizzleIsAliasSymbol) === true;
     if (typeof tableName !== 'string') {
       ctx.addIssue({ code: 'custom', path: ['schema', key], message: 'schema entries must be drizzle tables' });
+    } else if (isAlias) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['schema', key],
+        message: 'schema entries must be drizzle tables, not aliases',
+      });
     } else if (!tableName.startsWith(tablePrefix)) {
       ctx.addIssue({
         code: 'custom',

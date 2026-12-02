@@ -1,5 +1,11 @@
 import type { D1Database } from '@cloudflare/workers-types';
-import { definePlugin, PluginDbError, type PluginFetch, PluginFetchError } from '@iwasa-kosui/iori-plugin-api';
+import {
+  definePlugin,
+  PluginDbError,
+  pluginDbErrorOf,
+  type PluginFetch,
+  PluginFetchError,
+} from '@iwasa-kosui/iori-plugin-api';
 import { integer, sqliteTable } from 'drizzle-orm/sqlite-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -386,9 +392,9 @@ const dbFixture = () => {
 
 const dbRejectsWith = async (call: Promise<unknown>, reason: string) => {
   const caught = await call.then(() => undefined, (error: unknown) => error);
-  const error = caught instanceof PluginDbError ? caught : (caught as { cause?: unknown } | undefined)?.cause;
+  const error = pluginDbErrorOf(caught);
   expect(error).toBeInstanceOf(PluginDbError);
-  expect((error as PluginDbError).reason).toBe(reason);
+  expect(error?.reason).toBe(reason);
 };
 
 describe('ctx.db の capability と文の上限', () => {
@@ -453,5 +459,21 @@ describe('ctx.db の capability と文の上限', () => {
     const client = (contextOf().db as unknown as { $client: D1Database }).$client;
 
     await dbRejectsWith(client.exec('DELETE FROM plugin_alpha__notes'), 'unsupported_operation');
+  });
+
+  it('withSession を、同期で unsupported_operation にする', () => {
+    const { contextOf } = dbFixture();
+    const client = (contextOf().db as unknown as { $client: D1Database }).$client;
+
+    const error = (() => {
+      try {
+        client.withSession();
+      } catch (caught) {
+        return caught;
+      }
+    })();
+
+    expect(error).toBeInstanceOf(PluginDbError);
+    expect((error as PluginDbError).reason).toBe('unsupported_operation');
   });
 });

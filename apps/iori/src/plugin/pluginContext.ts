@@ -146,8 +146,11 @@ const createPluginD1Client = (db: D1Database): D1Database => {
     return wrapped;
   };
 
-  const unsupported = (name: string) => async () => {
+  const unsupported = (name: string) => (): never => {
     throw new PluginDbError('unsupported_operation', `ctx.db does not support ${name}.`);
+  };
+  const unsupportedAsync = (name: string) => async () => {
+    unsupported(name)();
   };
 
   return new Proxy(db, {
@@ -159,7 +162,8 @@ const createPluginD1Client = (db: D1Database): D1Database => {
           return target.batch(batched.map((statement) => originals.get(statement) ?? statement));
         };
       }
-      if (key === 'exec' || key === 'dump' || key === 'withSession') return unsupported(String(key));
+      if (key === 'exec' || key === 'dump') return unsupportedAsync(String(key));
+      if (key === 'withSession') return unsupported(String(key));
       const value: unknown = Reflect.get(target, key);
       return typeof value === 'function' ? value.bind(target) : value;
     },
