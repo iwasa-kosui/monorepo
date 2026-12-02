@@ -1,5 +1,10 @@
 import type { D1Database } from '@cloudflare/workers-types';
-import { definePlugin, type PluginEvent, type PluginEventContext } from '@iwasa-kosui/iori-plugin-api';
+import {
+  definePlugin,
+  type PluginEvent,
+  type PluginEventContext,
+  type PluginEventName,
+} from '@iwasa-kosui/iori-plugin-api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import z from 'zod/v4';
 
@@ -31,12 +36,17 @@ const env = { ORIGIN: SEED_ORIGIN } as IoriWorkerEnv;
 
 type Handle = (event: PluginEvent, ctx: PluginEventContext) => Promise<void>;
 
-const pluginOf = (id: string, handle: Handle, scope: 'actor' | 'instance' = 'instance') =>
+const pluginOf = (
+  id: string,
+  handle: Handle,
+  scope: 'actor' | 'instance' = 'instance',
+  events: readonly PluginEventName[] = ['post.created'],
+) =>
   definePlugin({
     id,
     apiVersion: '^0.1.0',
     scope,
-    extensions: { events: [{ name: 'on-post', events: ['post.created'], handle }] },
+    extensions: { events: [{ name: 'on-post', events, handle }] },
   });
 
 const setup = () => {
@@ -49,7 +59,9 @@ const setup = () => {
   let counter = 0;
   const addPostEvent = (
     postAuthor: typeof author,
-    options: Readonly<{ visibility?: string; deletedAt?: number; occurredAt?: number }> = {},
+    options: Readonly<
+      { visibility?: string; deletedAt?: number; occurredAt?: number; eventName?: 'post.created' | 'post.updated' }
+    > = {},
   ) => {
     counter += 1;
     const post = seed.addLocalPost(postAuthor, NOW - 20 * MINUTE + counter, {
@@ -60,9 +72,26 @@ const setup = () => {
     events.addEvent({
       eventId,
       aggregateId: post.postId,
+      eventName: options.eventName,
       occurredAt: options.occurredAt ?? NOW - 10 * MINUTE + counter,
     });
     return { eventId, postId: post.postId };
+  };
+  const addDeletedEvent = (
+    payload: Readonly<Record<string, unknown>>,
+    options: Readonly<{ postId?: string; raw?: string }> = {},
+  ) => {
+    counter += 1;
+    const postId = options.postId ?? `00000000-0000-4000-8000-${String(counter).padStart(12, '0')}`;
+    const eventId = `d${counter}`;
+    events.addEvent({
+      eventId,
+      aggregateId: postId,
+      eventName: 'post.deleted',
+      eventPayload: options.raw ?? JSON.stringify({ postId, deletedAt: NOW - 10 * MINUTE, ...payload }),
+      occurredAt: NOW - 10 * MINUTE + counter,
+    });
+    return { eventId, postId };
   };
   const startCursor = (pluginId: string, columns: { generation?: number; failures?: number } = {}) =>
     events.putCursor(pluginId, 'on-post', {
@@ -79,7 +108,7 @@ const setup = () => {
   const installation = (pluginId: string) =>
     fixture.sqlite.prepare('SELECT enabled, consecutive_failures FROM plugin_installations WHERE plugin_id = ?')
       .get(pluginId) as { enabled: number; consecutive_failures: number } | undefined;
-  return { fixture, events, author, other, addPostEvent, startCursor, enableForActor, installation };
+  return { fixture, events, author, other, addPostEvent, addDeletedEvent, startCursor, enableForActor, installation };
 };
 
 const messageOf = (pluginId: string, eventIds: readonly string[], generation = 1) =>
@@ -257,7 +286,10 @@ describe('プラグインの events を処理するコンシューマー', () =>
       messageOf('alpha', posted.map(({ eventId }) => eventId)),
     ]);
 
-    expect(handle.mock.calls.map(([event]) => event.post.visibility)).toEqual(['public', 'unlisted']);
+    expect(handle.mock.calls.map(([event]) => event.name === 'post.created' && event.post.visibility)).toEqual([
+      'public',
+      'unlisted',
+    ]);
     expect(handle.mock.calls.every(([, ctx]) => ctx.actor === undefined)).toBe(true);
     expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(posted[3]!.eventId);
   });
@@ -296,6 +328,121 @@ describe('プラグインの events を処理するコンシューマー', () =>
 
     expect(calledWith(handle)).toEqual([kept.eventId]);
     expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe('e-orphan');
+  });
+
+  it('post.updated は、投稿を引いて post.created と同じ形で届け、投稿が消えていれば届けずに確定位置を進める', async () => {
+    quiet();
+    const s = setup();
+    s.startCursor('alpha');
+    const updated = s.addPostEvent(s.author, { eventName: 'post.updated' });
+    const gone = s.addPostEvent(s.author, { eventName: 'post.updated', deletedAt: NOW - 5 * MINUTE });
+    const handle = vi.fn<Handle>(async () => undefined);
+
+    await process(s, PluginRegistry.build([pluginOf('alpha', handle, 'instance', ['post.updated'])]), [
+      messageOf('alpha', [updated.eventId, gone.eventId]),
+    ]);
+
+    expect(calledWith(handle)).toEqual([updated.eventId]);
+    expect(handle.mock.calls[0]![0]).toMatchObject({
+      name: 'post.updated',
+      post: { id: updated.postId, author: { username: 'alice' } },
+    });
+    expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(gone.eventId);
+  });
+
+  it('購読していないイベントの名前は、届けずに確定位置を進める', async () => {
+    quiet();
+    const s = setup();
+    s.startCursor('alpha');
+    const updated = s.addPostEvent(s.author, { eventName: 'post.updated' });
+    const handle = vi.fn<Handle>(async () => undefined);
+
+    await process(s, PluginRegistry.build([pluginOf('alpha', handle)]), [messageOf('alpha', [updated.eventId])]);
+
+    expect(handle).not.toHaveBeenCalled();
+    expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(updated.eventId);
+  });
+
+  describe('post.deleted', () => {
+    const subscribe = (handle: Handle, scope: 'actor' | 'instance' = 'instance') =>
+      PluginRegistry.build([pluginOf('alpha', handle, scope, ['post.deleted'])]);
+
+    it('投稿を引かず、payload の投稿 ID、投稿者、公開範囲だけを渡し、内部の項目を渡さない', async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      const deleted = s.addDeletedEvent({
+        type: 'local',
+        actorId: s.author.actorId,
+        visibility: 'public',
+        userId: 'internal-user',
+        sourceText: 'secret draft',
+      });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [deleted.eventId])]);
+
+      expect(handle).toHaveBeenCalledOnce();
+      const [event, ctx] = handle.mock.calls[0]!;
+      expect(event).toEqual({
+        id: deleted.eventId,
+        name: 'post.deleted',
+        occurredAt: new Date(NOW - 10 * MINUTE + 1).toISOString(),
+        postId: deleted.postId,
+        actorId: s.author.actorId,
+        visibility: 'public',
+      });
+      expect(ctx.actor).toBeUndefined();
+    });
+
+    it('足した項目が無い古い行、壊れた payload、リモートの投稿の削除は、届けずに確定位置を進める', async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      const old = s.addDeletedEvent({});
+      const broken = s.addDeletedEvent({}, { raw: '{' });
+      const remote = s.addDeletedEvent({ type: 'remote', actorId: s.author.actorId, visibility: 'public' });
+      const local = s.addDeletedEvent({ type: 'local', actorId: s.author.actorId, visibility: 'unlisted' });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [
+        messageOf('alpha', [old.eventId, broken.eventId, remote.eventId, local.eventId]),
+      ]);
+
+      expect(calledWith(handle)).toEqual([local.eventId]);
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(local.eventId);
+    });
+
+    it('scope が instance のプラグインには、公開と未収載の削除だけを届ける', async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      const deleted = ['private', 'public', 'direct', 'unlisted', null].map((visibility) =>
+        s.addDeletedEvent({ type: 'local', actorId: s.author.actorId, visibility })
+      );
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', deleted.map(({ eventId }) => eventId))]);
+
+      expect(calledWith(handle)).toEqual([deleted[1]!.eventId, deleted[3]!.eventId]);
+    });
+
+    it('scope が actor のプラグインには、投稿者が有効にしているときだけ、投稿者のアクターの ctx で届ける', async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.enableForActor('alpha', s.other.actorId, false);
+      const mine = s.addDeletedEvent({ type: 'local', actorId: s.author.actorId, visibility: 'direct' });
+      const theirs = s.addDeletedEvent({ type: 'local', actorId: s.other.actorId, visibility: 'public' });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle, 'actor'), [messageOf('alpha', [mine.eventId, theirs.eventId])]);
+
+      expect(calledWith(handle)).toEqual([mine.eventId]);
+      expect(handle.mock.calls[0]![1].actor).toEqual({ id: s.author.actorId, username: 'alice' });
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(theirs.eventId);
+    });
   });
 
   it('プラグインが無効になっていたら、ハンドラを呼ばず、確定位置を進めず、処理中だけを解く', async () => {

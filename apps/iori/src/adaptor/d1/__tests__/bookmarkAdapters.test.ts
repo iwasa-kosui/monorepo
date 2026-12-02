@@ -62,17 +62,22 @@ describe('D1 の bookmark の store と resolver', () => {
     t.seed.addBookmark(t.other.actorId, post.postId, 20_000);
     t.seed.addBookmark(t.me.actorId, other.postId, 30_000);
     const postId = PostId.orThrow(post.postId);
+    const deleted = Post.deletePost(Instant.orThrow(40_000))(postId, {
+      type: 'remote',
+      actorId: ActorId.orThrow(t.alice.actorId),
+      visibility: 'public',
+    });
 
     const resolved = await createD1BookmarksResolverByPostId(t.fixture.db).resolve({ postId });
     if (!resolved.ok) throw new Error('resolve failed');
     expect(resolved.val.map((bookmark) => bookmark.actorId).sort()).toEqual([t.me.actorId, t.other.actorId].sort());
-    await expect(createD1PostDeletedStore(t.fixture.db).store(Post.deletePost(Instant.orThrow(40_000))(postId)))
+    await expect(createD1PostDeletedStore(t.fixture.db).store(deleted))
       .rejects.toThrow();
 
     await createD1BookmarkDeletedStore(t.fixture.db).store(
       ...resolved.val.map((bookmark) => Bookmark.deleteBookmark(bookmark, Instant.orThrow(40_000))),
     );
-    await createD1PostDeletedStore(t.fixture.db).store(Post.deletePost(Instant.orThrow(40_000))(postId));
+    await createD1PostDeletedStore(t.fixture.db).store(deleted);
 
     expect(t.count('bookmarks')).toBe(1);
     expect(t.count('bookmarks', `postId='${post.postId}'`)).toBe(0);

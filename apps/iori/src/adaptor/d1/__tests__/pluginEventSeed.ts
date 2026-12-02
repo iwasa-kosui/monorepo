@@ -14,15 +14,18 @@ export type CursorRow = Readonly<{
 
 export const createPluginEventSeed = ({ sqlite }: Fixture) => {
   const addEvent = (
-    input: Readonly<{ eventId: string; aggregateId?: string; eventName?: string; occurredAt: number }>,
+    input: Readonly<
+      { eventId: string; aggregateId?: string; eventName?: string; eventPayload?: string; occurredAt: number }
+    >,
   ) =>
     sqlite.prepare(
-      'INSERT INTO domain_events(eventId, aggregateId, aggregateName, aggregateState, eventName, eventPayload, occurredAt) VALUES (?, ?, ?, NULL, ?, NULL, ?)',
+      'INSERT INTO domain_events(eventId, aggregateId, aggregateName, aggregateState, eventName, eventPayload, occurredAt) VALUES (?, ?, ?, NULL, ?, ?, ?)',
     ).run(
       input.eventId,
       input.aggregateId ?? input.eventId,
       'post',
       input.eventName ?? 'post.created',
+      input.eventPayload ?? null,
       input.occurredAt,
     );
 

@@ -7,7 +7,7 @@ import { FederatedTimelineItem } from '../../src/domain/federatedTimeline/federa
 import { Instant } from '../../src/domain/instant/instant.ts';
 import { Like } from '../../src/domain/like/like.ts';
 import { Notification } from '../../src/domain/notification/notification.ts';
-import { Post } from '../../src/domain/post/post.ts';
+import { PostEvent } from '../../src/domain/post/post.ts';
 import { Repost } from '../../src/domain/repost/repost.ts';
 import { TimelineItem } from '../../src/domain/timeline/timelineItem.ts';
 import {
@@ -639,7 +639,9 @@ describe('delete-blocked-domain-posts domain events', () => {
         )
       ),
       ...[federated.bp1, federated.bp2].map((id) => FederatedTimelineItem.deleteFederatedTimelineItem(cast(id), at)),
-      ...[bp1.postId, bp2.postId].map((postId) => Post.deletePost(at)(cast(postId))),
+      ...[bp1.postId, bp2.postId].map((postId) =>
+        PostEvent.create(cast(postId), undefined, 'post.deleted', { postId: cast(postId), deletedAt: at }, at)
+      ),
     ];
     expect(sorted(eventRows(fixture))).toEqual(sorted(expected.map(eventRow)));
   });

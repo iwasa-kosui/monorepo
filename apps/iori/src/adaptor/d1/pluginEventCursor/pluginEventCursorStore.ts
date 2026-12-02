@@ -123,13 +123,26 @@ const eventColumns = {
   eventId: domainEventsTable.eventId,
   aggregateId: domainEventsTable.aggregateId,
   eventName: domainEventsTable.eventName,
+  aggregateState: domainEventsTable.aggregateState,
+  eventPayload: domainEventsTable.eventPayload,
   occurredAt: domainEventsTable.occurredAt,
 };
 
-const toRecord = (row: { eventId: string; aggregateId: string; eventName: string; occurredAt: Date }) => ({
+const toRecord = (
+  row: {
+    eventId: string;
+    aggregateId: string;
+    eventName: string;
+    aggregateState: string | null;
+    eventPayload: string | null;
+    occurredAt: Date;
+  },
+) => ({
   eventId: row.eventId,
   aggregateId: row.aggregateId,
   eventName: row.eventName,
+  aggregateState: row.aggregateState,
+  eventPayload: row.eventPayload,
   occurredAt: row.occurredAt.getTime(),
 });
 

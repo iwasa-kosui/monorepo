@@ -10,13 +10,14 @@ import type { ActorId } from '../domain/actor/actorId.ts';
 import { Instant } from '../domain/instant/instant.ts';
 import { PluginActorSetting, PluginId } from '../domain/pluginActorSetting/pluginActorSetting.ts';
 import { PluginInstallation } from '../domain/pluginInstallation/pluginInstallation.ts';
-import { Post, type PostsWithAuthorResolverByPostIds, type PostWithAuthor } from '../domain/post/post.ts';
+import type { PostsWithAuthorResolverByPostIds } from '../domain/post/post.ts';
 import { PostId } from '../domain/post/postId.ts';
+import { Visibility } from '../domain/post/visibility.ts';
 import { createPluginContextFactoryOf, createPluginScheduledProcessPorts } from '../runtime/pluginRuntime.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
 import { installedPluginRegistry } from './installedPluginRegistry.ts';
 import type { PluginContextFactory } from './pluginContext.ts';
-import { toPluginPost } from './pluginContext.ts';
+import { parsePostDeletedPayload, toPluginPostDeletedEvent, toPluginPostEvent } from './pluginEventCatalog.ts';
 import {
   PLUGIN_EVENT_MAX_FAILURES,
   type PluginEventCursorKey,
@@ -73,7 +74,9 @@ const defaultDeps: PluginEventDeps = {
   timeoutMs: PLUGIN_EVENT_TIMEOUT_MS,
 };
 
-type Recipient = Readonly<{ actorId: ActorId | undefined }> | undefined;
+type Recipient = Readonly<{ actorId: ActorId | undefined }>;
+
+type Delivery = Readonly<{ recipient: Recipient; event: PluginEvent }>;
 
 const postIdOf = (record: PluginEventRecord): PostId | undefined => {
   const parsed = PostId.parse(record.aggregateId);
@@ -95,35 +98,51 @@ const deliver = async (
   const ports = deps.createPorts(env);
 
   const records = await eventPorts.source.readByIds(message.eventIds);
-  const postIds = records.flatMap((record) => postIdOf(record) ?? []);
+  const postIds = records.flatMap((record) => record.eventName === 'post.deleted' ? [] : postIdOf(record) ?? []);
   const posts = (await eventPorts.postsResolver.resolve({ postIds, currentActorId: undefined })).val;
 
   const enabledByActor = new Map<ActorId, boolean>();
-  const recipientOf = async (post: PostWithAuthor): Promise<Recipient> => {
-    if (plugin.scope === 'instance') return Post.isVisibleToAnonymous(post) ? { actorId: undefined } : undefined;
-    let enabled = enabledByActor.get(post.actorId);
-    if (enabled === undefined) {
-      enabled = PluginActorSetting.isEnabled(
-        (await ports.actorSettingResolver.resolve({ pluginId, actorId: post.actorId })).val,
-      );
-      enabledByActor.set(post.actorId, enabled);
+  const recipientOf = async (
+    { actorId, visibility }: Readonly<{ actorId: ActorId; visibility: Visibility | null }>,
+  ): Promise<Recipient | undefined> => {
+    if (plugin.scope === 'instance') {
+      return Visibility.isVisibleToAnonymous(visibility) ? { actorId: undefined } : undefined;
     }
-    return enabled ? { actorId: post.actorId } : undefined;
+    let enabled = enabledByActor.get(actorId);
+    if (enabled === undefined) {
+      enabled = PluginActorSetting.isEnabled((await ports.actorSettingResolver.resolve({ pluginId, actorId })).val);
+      enabledByActor.set(actorId, enabled);
+    }
+    return enabled ? { actorId } : undefined;
+  };
+
+  const deliveryOf = async (record: PluginEventRecord): Promise<Delivery | undefined> => {
+    if (!handler.events.some((name) => name === record.eventName)) return undefined;
+    if (record.eventName === 'post.deleted') {
+      const payload = parsePostDeletedPayload(record);
+      if (payload === undefined || payload.type !== 'local') return undefined;
+      const recipient = await recipientOf(payload);
+      return recipient === undefined ? undefined : { recipient, event: toPluginPostDeletedEvent(record, payload) };
+    }
+    if (record.eventName !== 'post.created' && record.eventName !== 'post.updated') return undefined;
+    const postId = postIdOf(record);
+    const post = postId === undefined ? undefined : posts.get(postId);
+    if (post === undefined) return undefined;
+    const recipient = await recipientOf(post);
+    return recipient === undefined
+      ? undefined
+      : { recipient, event: toPluginPostEvent(env.ORIGIN, record.eventName, record, post) };
   };
 
   for (const record of records) {
     const position = { occurredAt: record.occurredAt, eventId: record.eventId };
     const advance = () => eventPorts.cursorStore.advance({ key, generation, confirmed: position, at: deps.now() });
-    const postId = postIdOf(record);
-    const post = postId === undefined ? undefined : posts.get(postId);
-    const recipient =
-      post === undefined || record.eventName !== 'post.created' || !handler.events.includes(record.eventName)
-        ? undefined
-        : await recipientOf(post);
-    if (post === undefined || recipient === undefined) {
+    const delivery = await deliveryOf(record);
+    if (delivery === undefined) {
       if (!await advance()) return;
       continue;
     }
+    const { recipient, event } = delivery;
 
     const remaining = deadline - deps.now();
     if (remaining < PLUGIN_EVENT_MIN_REMAINING_MS) return;
@@ -152,12 +171,6 @@ const deliver = async (
       continue;
     }
 
-    const event: PluginEvent = {
-      id: record.eventId,
-      name: 'post.created',
-      occurredAt: new Date(record.occurredAt).toISOString(),
-      post: toPluginPost(env.ORIGIN, post),
-    };
     const ctx = deps.createContext(env)({
       plugin,
       actor: prepared.actor,

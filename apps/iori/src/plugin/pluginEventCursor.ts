@@ -22,6 +22,8 @@ export type PluginEventRecord = Readonly<{
   eventId: string;
   aggregateId: string;
   eventName: string;
+  aggregateState: string | null;
+  eventPayload: string | null;
   occurredAt: number;
 }>;
 

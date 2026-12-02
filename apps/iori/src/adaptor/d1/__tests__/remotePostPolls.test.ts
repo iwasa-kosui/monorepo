@@ -207,7 +207,13 @@ describe('投票を持つ投稿の削除', () => {
     const created = createRemote(t.alice.actorId, poll());
     await createD1PostCreatedStore(t.db).store(created);
 
-    await createD1PostDeletedStore(t.db).store(Post.deletePost(Instant.now())(created.aggregateState.postId));
+    await createD1PostDeletedStore(t.db).store(
+      Post.deletePost(Instant.now())(created.aggregateState.postId, {
+        type: 'remote',
+        actorId: created.aggregateState.actorId,
+        visibility: created.aggregateState.visibility,
+      }),
+    );
 
     expect(pollRows(t, created.aggregateState.postId)).toEqual([]);
     expect(t.sqlite.prepare('SELECT count(*) AS n FROM posts').get()).toEqual({ n: 0 });
