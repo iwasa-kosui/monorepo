@@ -94,9 +94,37 @@ export type PluginScheduledTask<TSettings = PluginSettings, TSecretName extends 
   )
   | (PluginScheduledTaskBase<TSettings, TSecretName> & Readonly<{ slot: 'daily'; hour: number }>);
 
+export type PluginInboxActivityType = 'Create';
+
+export type PluginInboxActivity = Readonly<Record<string, unknown>>;
+
+export type PluginInboxContext<TSettings = PluginSettings, TSecretName extends string = string> = Readonly<{
+  plugin: Readonly<{ id: string }>;
+  actor?: Readonly<{ id: string; username: string }>;
+  settings: TSettings;
+  secrets: PluginSecrets<TSecretName>;
+  log: PluginLogger;
+  activityType: PluginInboxActivityType;
+  receivedAt: Date;
+}>;
+
+export type PluginInboxHandler<TSettings = PluginSettings, TSecretName extends string = string> = Readonly<{
+  name: string;
+  types: readonly PluginInboxActivityType[];
+  observe: (
+    activity: PluginInboxActivity,
+    ctx: PluginInboxContext<TSettings, TSecretName>,
+  ) => void | Promise<void>;
+}>;
+
+export type PluginActivityPubExtensions<TSettings = PluginSettings, TSecretName extends string = string> = Readonly<{
+  inbox?: readonly PluginInboxHandler<TSettings, TSecretName>[];
+}>;
+
 export type PluginExtensions<TSettings = PluginSettings, TSecretName extends string = string> = Readonly<{
   routes?: readonly PluginRoute<TSettings, TSecretName>[];
   scheduled?: readonly PluginScheduledTask<TSettings, TSecretName>[];
+  activityPub?: PluginActivityPubExtensions<TSettings, TSecretName>;
 }>;
 
 type PluginDefinitionOf<
@@ -147,6 +175,15 @@ const scheduledTaskSchema = z.discriminatedUnion('slot', [
   }),
 ]);
 
+const inboxHandlerSchema = z.strictObject({
+  name: z.string().regex(PLUGIN_ID_PATTERN, 'name must be lowercase letters, digits and single hyphens between them'),
+  types: z.array(z.literal('Create')).min(1, 'types must not be empty').refine(
+    (types) => new Set(types).size === types.length,
+    'types must not contain the same type more than once',
+  ),
+  observe: z.custom<PluginInboxHandler['observe']>(isFunction, 'observe must be a function'),
+});
+
 const settingsObjectSchema = z.unknown().superRefine((value, ctx) => {
   const checked = checkPluginSettingsSchema(value);
   if (checked.ok) return;
@@ -174,6 +211,9 @@ const pluginSchema = z.strictObject({
   extensions: z.strictObject({
     routes: z.array(routeSchema).optional(),
     scheduled: z.array(scheduledTaskSchema).optional(),
+    activityPub: z.strictObject({
+      inbox: z.array(inboxHandlerSchema).optional(),
+    }).optional(),
   }),
 }).superRefine((plugin, ctx) => {
   if (plugin.scope !== 'actor' && plugin.settings?.actor !== undefined) {

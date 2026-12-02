@@ -7,6 +7,7 @@ import { ActorId } from '../actor/actorId.ts';
 import { AggregateEvent, type DomainEvent } from '../aggregate/event.ts';
 import type { Agg } from '../aggregate/index.ts';
 import { Instant } from '../instant/instant.ts';
+import type { UserId } from '../user/userId.ts';
 
 const PluginIdSym = Symbol('PluginId');
 const pluginIdZodType = z.string().min(1).brand(PluginIdSym).describe('PluginId');
@@ -226,6 +227,8 @@ export type PluginActorSettingResolver = Agg.Resolver<
 >;
 export type PluginActorSettingsResolverByActorId = Agg.Resolver<ActorId, readonly PluginActorSetting[]>;
 export type PluginEnabledActorsResolver = Agg.Resolver<PluginId, readonly ActorId[]>;
+export type PluginEnabledLocalActor = Readonly<{ actorId: ActorId; userId: UserId; uri: string }>;
+export type PluginEnabledLocalActorsResolver = Agg.Resolver<PluginId, readonly PluginEnabledLocalActor[]>;
 
 export const PluginActorSetting = {
   ...schema,

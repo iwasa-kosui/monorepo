@@ -12,6 +12,7 @@ import { checkPluginSettingsSchema } from './settingsSchema.js';
 
 const route = { method: 'GET', path: '/ping', auth: 'public', handle: () => new Response('pong') } as const;
 const task = { name: 'sync-feeds', slot: 'everyMinute', run: () => undefined } as const;
+const inboxHandler = { name: 'observe-posts', types: ['Create'], observe: () => undefined } as const;
 const valid = { id: 'sample-plugin', apiVersion: '^0.1.0', scope: 'actor', extensions: { routes: [route] } } as const;
 
 describe('definePlugin', () => {
@@ -93,6 +94,64 @@ describe('definePlugin', () => {
 
     expect(checked.ok).toBe(false);
     expect(!checked.ok && checked.issues.join('\n')).toContain('unknownExtension');
+  });
+});
+
+describe('activityPub.inbox の宣言', () => {
+  const declaredWith = (inbox: unknown) => ({ ...valid, extensions: { activityPub: { inbox } } });
+
+  it('Create を受け取る inbox ハンドラを宣言した宣言を受け付ける', () => {
+    expect(() => definePlugin(declaredWith([inboxHandler, { ...inboxHandler, name: 'second' }]) as never)).not
+      .toThrow();
+  });
+
+  it('inbox を省いた activityPub も受け付ける', () => {
+    expect(() => definePlugin({ ...valid, extensions: { activityPub: {} } })).not.toThrow();
+  });
+
+  it.each([
+    ['types が空', [{ ...inboxHandler, types: [] }]],
+    ['types が Create 以外', [{ ...inboxHandler, types: ['Like'] }]],
+    ['types に Create 以外が混じる', [{ ...inboxHandler, types: ['Create', 'Announce'] }]],
+    ['types に同じ型が重複する', [{ ...inboxHandler, types: ['Create', 'Create'] }]],
+    ['types が無い', [{ name: 'observe-posts', observe: () => undefined }]],
+    ['observe が関数ではない', [{ ...inboxHandler, observe: 'x' }]],
+    ['observe が無い', [{ name: 'observe-posts', types: ['Create'] }]],
+    ['name が大文字を含む', [{ ...inboxHandler, name: 'Observe' }]],
+    ['name が空', [{ ...inboxHandler, name: '' }]],
+    ['ハンドラに未知の項目がある', [{ ...inboxHandler, filter: () => true }]],
+    ['inbox が配列ではない', inboxHandler],
+  ])('不正な inbox の宣言を例外にする: %s', (_name, inbox) => {
+    expect(() => definePlugin(declaredWith(inbox) as never)).toThrow('Invalid plugin declaration');
+  });
+
+  it('activityPub に未知の拡張点のキーがあると例外にする', () => {
+    expect(() => definePlugin({ ...valid, extensions: { activityPub: { outbox: [] } } } as never)).toThrow(
+      'Invalid plugin declaration',
+    );
+  });
+
+  it('observe の ctx.settings と ctx.secrets の型は、宣言から導かれる', () => {
+    definePlugin({
+      ...valid,
+      secrets: { instance: ['API_KEY'] },
+      settings: { instance: z.object({ limit: z.number() }) },
+      extensions: {
+        activityPub: {
+          inbox: [{
+            ...inboxHandler,
+            observe: async (activity, ctx) => {
+              expectTypeOf(activity).toEqualTypeOf<Readonly<Record<string, unknown>>>();
+              expectTypeOf(ctx.settings.instance.limit).toEqualTypeOf<number>();
+              expectTypeOf(ctx.secrets.get).parameter(0).toEqualTypeOf<'API_KEY'>();
+              expectTypeOf(ctx.activityType).toEqualTypeOf<'Create'>();
+              expectTypeOf(ctx.receivedAt).toEqualTypeOf<Date>();
+              await ctx.secrets.get('API_KEY');
+            },
+          }],
+        },
+      },
+    });
   });
 });
 
