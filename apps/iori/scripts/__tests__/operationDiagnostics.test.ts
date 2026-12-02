@@ -287,14 +287,13 @@ INSERT INTO d1_migrations (name) VALUES ('${initialName}');`;
       expect(cleanup).toHaveBeenCalledTimes(2);
       expect(stages).toEqual(['deploy-worker-migrate', 'deploy-worker-deploy']);
     });
-    it('does not deploy and prints config-invalid when a plugin migration is rejected', async () => {
-      const tables = await initialTables();
+    it('runs no D1 command and does not deploy, printing config-invalid, when a plugin migration is rejected', async () => {
       const { calls, runCommand } = scenario([]);
       const stages: string[] = [];
       const fixture = await pluginFixture({ '0001_bad.sql': 'DROP TABLE plugin_installations;' });
-      const { path, input } = await pluginInput(runCommand, stages, fixture);
+      const { input } = await pluginInput(runCommand, stages, fixture);
       const failure = await deployReviewedWorkerVersion(input).catch((error: unknown) => error);
-      expect(calls).toEqual([execute(path, readSql(tables), true), applyArgs(path)]);
+      expect(calls).toEqual([]);
       expect(operationFailureLines(stages.at(-1)!, failure)).toEqual([
         operationLine('deploy-worker-migrate', 'config-invalid'),
       ]);

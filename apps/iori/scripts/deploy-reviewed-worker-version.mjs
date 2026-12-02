@@ -126,6 +126,14 @@ export const deployReviewedWorkerVersion = async (
         migrationFailure = withReason(new Error('D1 baseline mismatch; retain current state.'), 'd1-baseline-mismatch');
         return migrationFailure;
       };
+      const prepared = preparePluginMigrations({ plugins: await loadPlugins(), outDir: pluginMigrationsDirectory });
+      if (!prepared.ok) {
+        migrationFailure = withReason(
+          new Error('Plugin migration is invalid; retain current state.'),
+          'config-invalid',
+        );
+        throw migrationFailure;
+      }
       const initial = await readInitialMigration();
       if (initial === undefined) throw baselineMismatch();
       const readRows = async (sql, name) =>
@@ -152,14 +160,6 @@ export const deployReviewedWorkerVersion = async (
         );
       }
       await runD1(['migrations', 'apply', 'DB', '--remote', '--config', config.path], 'd1-migrate');
-      const prepared = preparePluginMigrations({ plugins: await loadPlugins(), outDir: pluginMigrationsDirectory });
-      if (!prepared.ok) {
-        migrationFailure = withReason(
-          new Error('Plugin migration is invalid; retain current state.'),
-          'config-invalid',
-        );
-        throw migrationFailure;
-      }
       if (prepared.count > 0) {
         pluginConfig = await createDeploymentWorkerConfig({
           admissionMode: mode,

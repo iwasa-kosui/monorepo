@@ -24,11 +24,11 @@ const applyRemote = (configPath) => {
 const config = await createDeploymentWorkerConfig();
 let pluginConfig;
 try {
-  applyRemote(config.path);
   const prepared = preparePluginMigrations({ plugins: await loadIoriPlugins() });
   if (!prepared.ok) {
     throw new Error(`Plugin migrations are invalid:\n${prepared.errors.join('\n')}`);
   }
+  applyRemote(config.path);
   if (prepared.count > 0) {
     pluginConfig = await createDeploymentWorkerConfig({
       d1Migrations: { dir: prepared.directory, table: PLUGIN_MIGRATIONS_TABLE },

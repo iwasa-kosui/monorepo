@@ -13,21 +13,32 @@ export const PLUGIN_MIGRATIONS_TABLE = 'plugin_d1_migrations';
 
 const FILE_NAME_PATTERN = /^(\d{4})_([a-z0-9_]+)\.sql$/;
 const BREAKPOINT = '--> statement-breakpoint';
-const IDENTIFIER = String.raw`(?:\`[^\`]+\`|"[^"]+"|\[[^\]]+\]|[A-Za-z_][A-Za-z0-9_$]*)(?![\w$]|\s*\.)`;
-const IF_NOT_EXISTS = String.raw`(?:IF\s+NOT\s+EXISTS\s+)?`;
-const IF_EXISTS = String.raw`(?:IF\s+EXISTS\s+)?`;
+const IDENTIFIER = String.raw`(?:\`[^\`]+\`|"[^"]+"|\[[^\]]+\]|[A-Za-z_][A-Za-z0-9_$]*(?![\w$]))(?!\s*\.)`;
+const BEFORE_IDENTIFIER = String.raw`(?:\s+|(?=[\`"\[]))`;
+const AFTER_IDENTIFIER = String.raw`(?:\s+|(?<=[\`"\]]))`;
+const IF_NOT_EXISTS = String.raw`(?:IF\s+NOT\s+EXISTS${BEFORE_IDENTIFIER})?`;
+const IF_EXISTS = String.raw`(?:IF\s+EXISTS${BEFORE_IDENTIFIER})?`;
 
 const statementRules = [
-  new RegExp(String.raw`^CREATE\s+TABLE\s+${IF_NOT_EXISTS}(${IDENTIFIER})`, 'i'),
-  new RegExp(String.raw`^CREATE\s+(?:UNIQUE\s+)?INDEX\s+${IF_NOT_EXISTS}(${IDENTIFIER})\s+ON\s+(${IDENTIFIER})`, 'i'),
-  new RegExp(String.raw`^ALTER\s+TABLE\s+(${IDENTIFIER})`, 'i'),
-  new RegExp(String.raw`^DROP\s+(?:TABLE|INDEX)\s+${IF_EXISTS}(${IDENTIFIER})`, 'i'),
-  new RegExp(String.raw`^INSERT\s+INTO\s+(${IDENTIFIER})`, 'i'),
-  new RegExp(String.raw`^UPDATE\s+(${IDENTIFIER})`, 'i'),
-  new RegExp(String.raw`^DELETE\s+FROM\s+(${IDENTIFIER})`, 'i'),
+  new RegExp(String.raw`^CREATE\s+TABLE${BEFORE_IDENTIFIER}${IF_NOT_EXISTS}(${IDENTIFIER})`, 'i'),
+  new RegExp(
+    String
+      .raw`^CREATE\s+(?:UNIQUE\s+)?INDEX${BEFORE_IDENTIFIER}${IF_NOT_EXISTS}(${IDENTIFIER})${AFTER_IDENTIFIER}ON${BEFORE_IDENTIFIER}(${IDENTIFIER})`,
+    'i',
+  ),
+  new RegExp(String.raw`^ALTER\s+TABLE${BEFORE_IDENTIFIER}(${IDENTIFIER})`, 'i'),
+  new RegExp(String.raw`^DROP\s+(?:TABLE|INDEX)${BEFORE_IDENTIFIER}${IF_EXISTS}(${IDENTIFIER})`, 'i'),
+  new RegExp(String.raw`^INSERT\s+INTO${BEFORE_IDENTIFIER}(${IDENTIFIER})`, 'i'),
+  new RegExp(String.raw`^UPDATE${BEFORE_IDENTIFIER}(${IDENTIFIER})`, 'i'),
+  new RegExp(String.raw`^DELETE\s+FROM${BEFORE_IDENTIFIER}(${IDENTIFIER})`, 'i'),
 ];
-const renameRule = new RegExp(String.raw`^ALTER\s+TABLE\s+${IDENTIFIER}\s+RENAME\s+TO\s+(${IDENTIFIER})`, 'i');
-const referenceRule = new RegExp(String.raw`\bREFERENCES\s+(${IDENTIFIER})`, 'gi');
+const renameRule = new RegExp(
+  String
+    .raw`^ALTER\s+TABLE${BEFORE_IDENTIFIER}${IDENTIFIER}${AFTER_IDENTIFIER}RENAME\s+TO${BEFORE_IDENTIFIER}(${IDENTIFIER})`,
+  'i',
+);
+const referenceKeyword = /\bREFERENCES\b/gi;
+const referenceRule = new RegExp(String.raw`\bREFERENCES${BEFORE_IDENTIFIER}(${IDENTIFIER})`, 'gi');
 
 const identifierName = (token) => /^[`"[]/.test(token) ? token.slice(1, -1) : token;
 
@@ -102,7 +113,11 @@ const checkStatement = (statement, prefix) => {
     if (renamed === null) return `statement is not allowed: ${summarize(statement.masked)}`;
     names.push(identifierName(renamed[1]));
   }
-  for (const reference of statement.masked.matchAll(referenceRule)) names.push(identifierName(reference[1]));
+  const references = [...statement.masked.matchAll(referenceRule)];
+  if (references.length !== (statement.masked.match(referenceKeyword) ?? []).length) {
+    return `a REFERENCES target cannot be read: ${summarize(statement.masked)}`;
+  }
+  for (const reference of references) names.push(identifierName(reference[1]));
   const outside = names.find((name) => !name.toLowerCase().startsWith(prefix));
   if (outside !== undefined) return `"${outside}" is outside the table prefix "${prefix}"`;
   return undefined;
