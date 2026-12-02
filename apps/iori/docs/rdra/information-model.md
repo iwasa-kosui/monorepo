@@ -615,19 +615,21 @@ erDiagram
 
 ### 4.3 Like関連イベント
 
-| イベント名         | トリガー   | aggregateState |
-| ------------------ | ---------- | -------------- |
-| `like.likeCreated` | いいね作成 | `Like`         |
-| `like.likeDeleted` | いいね削除 | `undefined`    |
+| イベント名               | トリガー                 | aggregateState |
+| ------------------------ | ------------------------ | -------------- |
+| `like.localLikeCreated`  | ローカルのいいね作成     | `LocalLike`    |
+| `like.localLikeDeleted`  | ローカルのいいね削除     | `undefined`    |
+| `like.remoteLikeCreated` | リモートのいいね受信     | `RemoteLike`   |
+| `like.remoteLikeDeleted` | リモートのいいね削除受信 | `undefined`    |
 
 `like.localLikeDeleted` の payload は、`likeId` に加えて、削除するいいねの `actorId` と `postId` を持ちます。コアは、取り消しをプラグインに届けるために、足した2項目を使います。この変更より前に書かれた `like.localLikeDeleted` は、足した2項目を持ちません。
 
 ### 4.4 EmojiReact関連イベント
 
-| イベント名           | トリガー               | aggregateState |
-| -------------------- | ---------------------- | -------------- |
-| `emojiReact.created` | 絵文字リアクション作成 | `EmojiReact`   |
-| `emojiReact.deleted` | 絵文字リアクション削除 | `undefined`    |
+| イベント名                     | トリガー               | aggregateState |
+| ------------------------------ | ---------------------- | -------------- |
+| `emojiReact.emojiReactCreated` | 絵文字リアクション作成 | `EmojiReact`   |
+| `emojiReact.emojiReactDeleted` | 絵文字リアクション削除 | `undefined`    |
 
 ### 4.5 Repost関連イベント
 
