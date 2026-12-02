@@ -35,6 +35,15 @@ const setup = async () => {
             return new Response('ok');
           },
         },
+        {
+          method: 'POST',
+          path: '/write',
+          auth: 'admin',
+          handle: () => {
+            calls.push('write');
+            return new Response('ok');
+          },
+        },
       ],
     },
   });
@@ -144,6 +153,40 @@ describe('インスタンスで無効にしたプラグイン', () => {
     expect(responses.map((response) => response.status)).toEqual([404, 404, 404, 404, 404]);
     expect(t.calls).toEqual([]);
     expect((await t.request('/plugins/sample-instance/info')).status).toBe(200);
+  });
+
+  it('不正な Bearer トークンと別オリジンからのセッション付き書き込みも、認証より前に 404 にして、handle を呼ばない', async () => {
+    const t = await setup();
+    await t.request(installationPath('counted'), put(t.admin.bearer, { enabled: false }));
+    const invalidBearer = { Authorization: 'Bearer invalid-token' };
+    const crossOrigin = { Origin: 'https://other.example', ...cookie(t.admin.sessionId) };
+
+    const responses = await Promise.all([
+      t.request('/plugins/counted/write', { method: 'POST', headers: invalidBearer, body: 'x' }),
+      t.request('/plugins/counted/write', { method: 'POST', headers: crossOrigin, body: 'x' }),
+    ]);
+
+    expect(responses.map((response) => response.status)).toEqual([404, 404]);
+    expect(t.calls).toEqual([]);
+  });
+
+  it('有効なときは、不正な Bearer トークンを 401、別オリジンからのセッション付き書き込みを 403 にして、handle を呼ばない', async () => {
+    const t = await setup();
+
+    const invalidBearer = await t.request('/plugins/counted/write', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer invalid-token' },
+      body: 'x',
+    });
+    const crossOrigin = await t.request('/plugins/counted/write', {
+      method: 'POST',
+      headers: { Origin: 'https://other.example', ...cookie(t.admin.sessionId) },
+      body: 'x',
+    });
+
+    expect(invalidBearer.status).toBe(401);
+    expect(crossOrigin.status).toBe(403);
+    expect(t.calls).toEqual([]);
   });
 
   it('アクター向けの一覧に出さず、アクターの設定の変更を 404 にして、保存済みの選択は消さない', async () => {
