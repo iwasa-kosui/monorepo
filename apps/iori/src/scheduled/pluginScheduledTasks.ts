@@ -10,6 +10,7 @@ import {
   type PluginInstallationStatesResolver,
 } from '../domain/pluginInstallation/pluginInstallation.ts';
 import { installedPluginRegistry } from '../plugin/installedPluginRegistry.ts';
+import type { PluginContextFactory } from '../plugin/pluginContext.ts';
 import {
   type PluginInvocationPorts,
   preparePluginInvocation,
@@ -18,7 +19,11 @@ import {
 } from '../plugin/pluginInvocation.ts';
 import { createConsolePluginLogger } from '../plugin/pluginLogger.ts';
 import { PluginRegistry, type RegisteredScheduledTask } from '../plugin/pluginRegistry.ts';
-import { createPluginScheduledEnqueuePorts, createPluginScheduledProcessPorts } from '../runtime/pluginRuntime.ts';
+import {
+  createPluginContextFactoryOf,
+  createPluginScheduledEnqueuePorts,
+  createPluginScheduledProcessPorts,
+} from '../runtime/pluginRuntime.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
 import { PluginScheduledMessage } from './pluginScheduledMessage.ts';
 import type { ScheduledTask } from './scheduledTasks.ts';
@@ -113,6 +118,7 @@ export type PluginScheduledQueueMessage = Readonly<{ body: unknown; ack: () => v
 export type PluginScheduledDeps = Readonly<{
   registry: PluginRegistry;
   createPorts: (env: IoriWorkerEnv) => PluginScheduledProcessPorts;
+  createContext: (env: IoriWorkerEnv) => PluginContextFactory;
   createLogger: (pluginId: string) => PluginLogger;
   now: () => number;
   timeoutMs: number;
@@ -121,6 +127,7 @@ export type PluginScheduledDeps = Readonly<{
 const defaultDeps: PluginScheduledDeps = {
   registry: installedPluginRegistry,
   createPorts: (env) => createPluginScheduledProcessPorts(createD1Db(env.DB), env),
+  createContext: createPluginContextFactoryOf,
   createLogger: createConsolePluginLogger,
   now: Date.now,
   timeoutMs: PLUGIN_SCHEDULED_TIMEOUT_MS,
@@ -168,12 +175,14 @@ const processMessage = async (env: IoriWorkerEnv, body: unknown, deps: PluginSch
   if (prepared === undefined) return;
 
   const ctx: PluginScheduledContext = {
-    plugin: { id: plugin.id },
-    ...(prepared.actor === undefined ? {} : { actor: prepared.actor }),
-    settings: prepared.settings,
-    secrets: prepared.secrets,
+    ...deps.createContext(env)({
+      plugin,
+      actor: prepared.actor,
+      settings: prepared.settings,
+      secrets: prepared.secrets,
+      log: prepared.log,
+    }),
     scheduledTime: message.scheduledTime,
-    log: prepared.log,
   };
   await runPluginInvocation(ports, prepared, () => task.run(ctx), deps, {
     message: 'iori plugin scheduled task failed.',

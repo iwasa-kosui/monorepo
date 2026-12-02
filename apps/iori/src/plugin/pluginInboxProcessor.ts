@@ -1,9 +1,10 @@
 import type { PluginInboxContext, PluginLogger } from '@iwasa-kosui/iori-plugin-api';
 
 import { createD1Db } from '../adaptor/d1/client.ts';
-import { createPluginScheduledProcessPorts } from '../runtime/pluginRuntime.ts';
+import { createPluginContextFactoryOf, createPluginScheduledProcessPorts } from '../runtime/pluginRuntime.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
 import { installedPluginRegistry } from './installedPluginRegistry.ts';
+import type { PluginContextFactory } from './pluginContext.ts';
 import { PluginInboxMessage } from './pluginInboxMessage.ts';
 import {
   type PluginInvocationPorts,
@@ -23,6 +24,7 @@ export type PluginInboxQueueMessage = Readonly<{ body: unknown; ack: () => void 
 export type PluginInboxDeps = Readonly<{
   registry: PluginRegistry;
   createPorts: (env: IoriWorkerEnv) => PluginInvocationPorts;
+  createContext: (env: IoriWorkerEnv) => PluginContextFactory;
   createLogger: (pluginId: string) => PluginLogger;
   now: () => number;
   timeoutMs: number;
@@ -31,6 +33,7 @@ export type PluginInboxDeps = Readonly<{
 const defaultDeps: PluginInboxDeps = {
   registry: installedPluginRegistry,
   createPorts: (env) => createPluginScheduledProcessPorts(createD1Db(env.DB), env),
+  createContext: createPluginContextFactoryOf,
   createLogger: createConsolePluginLogger,
   now: Date.now,
   timeoutMs: PLUGIN_INBOX_TIMEOUT_MS,
@@ -80,11 +83,13 @@ const processMessage = async (env: IoriWorkerEnv, body: unknown, deps: PluginInb
   if (prepared === undefined) return;
 
   const ctx: PluginInboxContext = {
-    plugin: { id: plugin.id },
-    ...(prepared.actor === undefined ? {} : { actor: prepared.actor }),
-    settings: prepared.settings,
-    secrets: prepared.secrets,
-    log: prepared.log,
+    ...deps.createContext(env)({
+      plugin,
+      actor: prepared.actor,
+      settings: prepared.settings,
+      secrets: prepared.secrets,
+      log: prepared.log,
+    }),
     activityType: message.activityType,
     receivedAt: new Date(message.receivedAt),
   };

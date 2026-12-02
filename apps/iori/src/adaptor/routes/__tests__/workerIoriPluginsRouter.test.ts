@@ -1,5 +1,7 @@
+import { definePlugin } from '@iwasa-kosui/iori-plugin-api';
 import { describe, expect, it } from 'vitest';
 
+import { PluginRegistry } from '../../../plugin/pluginRegistry.ts';
 import { setupReadApi } from './helper/mastodonReadHarness.ts';
 import { samplePluginRegistry } from './helper/samplePlugins.ts';
 
@@ -36,8 +38,26 @@ describe('iori のプラグイン API', () => {
         actorSettingsValid: true,
         hasInstanceSecrets: false,
         hasActorSecrets: false,
+        capabilities: [],
       }],
     });
+  });
+
+  it('GET はプラグインが宣言した capabilities を返す', async () => {
+    const declared = definePlugin({
+      id: 'fetcher',
+      apiVersion: '^0.1.0',
+      scope: 'actor',
+      capabilities: ['fetch'],
+      extensions: {},
+    });
+    const t = setupReadApi({ pluginRegistry: PluginRegistry.build([declared]) });
+    const me = await t.signIn('read');
+
+    const response = await t.request(path, { headers: me.bearer });
+    const body = await response.json() as { plugins: Array<{ id: string; capabilities: string[] }> };
+
+    expect(body.plugins.map((plugin) => [plugin.id, plugin.capabilities])).toEqual([['fetcher', ['fetch']]]);
   });
 
   it('GET はローカルのアクターを持たないユーザーを 422 にする', async () => {
@@ -69,6 +89,7 @@ describe('iori のプラグイン API', () => {
         actorSettingsValid: true,
         hasInstanceSecrets: false,
         hasActorSecrets: false,
+        capabilities: [],
       }],
     });
     expect(await theirs.json()).toEqual({
@@ -79,6 +100,7 @@ describe('iori のプラグイン API', () => {
         actorSettingsValid: true,
         hasInstanceSecrets: false,
         hasActorSecrets: false,
+        capabilities: [],
       }],
     });
   });

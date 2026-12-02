@@ -53,13 +53,51 @@ export const pluginInstanceSecretEnvName = (pluginId: string, name: string): str
 
 export const pluginTablePrefix = (id: string): string => `plugin_${id.replaceAll('-', '_')}__`;
 
-export type PluginRouteContext<TSettings = PluginSettings, TSecretName extends string = string> = Readonly<{
+const pluginCapabilities = ['fetch'] as const;
+
+export type PluginCapability = typeof pluginCapabilities[number];
+
+export type PluginFetchInit = Readonly<{
+  method?: 'GET' | 'HEAD' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  headers?: Readonly<Record<string, string>>;
+  body?: string;
+}>;
+
+export type PluginFetch = (url: string | URL, init?: PluginFetchInit) => Promise<Response>;
+
+export type PluginFetchErrorReason =
+  | 'capability_missing'
+  | 'limit_exceeded'
+  | 'invalid_url'
+  | 'blocked_url'
+  | 'too_many_redirects'
+  | 'too_large'
+  | 'timeout'
+  | 'network';
+
+export class PluginFetchError extends Error {
+  override readonly name = 'PluginFetchError';
+  readonly reason: PluginFetchErrorReason;
+
+  constructor(reason: PluginFetchErrorReason, message: string) {
+    super(message);
+    this.reason = reason;
+  }
+}
+
+type PluginContextBase<TSettings, TSecretName extends string> = Readonly<{
   plugin: Readonly<{ id: string }>;
   actor?: Readonly<{ id: string; username: string }>;
   settings: TSettings;
   secrets: PluginSecrets<TSecretName>;
   log: PluginLogger;
+  fetch: PluginFetch;
 }>;
+
+export type PluginRouteContext<TSettings = PluginSettings, TSecretName extends string = string> = PluginContextBase<
+  TSettings,
+  TSecretName
+>;
 
 export type PluginRoute<TSettings = PluginSettings, TSecretName extends string = string> = Readonly<{
   method: PluginRouteMethod;
@@ -72,14 +110,9 @@ const scheduledSlotsWithoutHour = ['everyMinute', 'hourly', 'every3Hours'] as co
 
 export type PluginScheduledSlot = typeof scheduledSlotsWithoutHour[number] | 'daily';
 
-export type PluginScheduledContext<TSettings = PluginSettings, TSecretName extends string = string> = Readonly<{
-  plugin: Readonly<{ id: string }>;
-  actor?: Readonly<{ id: string; username: string }>;
-  settings: TSettings;
-  secrets: PluginSecrets<TSecretName>;
-  scheduledTime: number;
-  log: PluginLogger;
-}>;
+export type PluginScheduledContext<TSettings = PluginSettings, TSecretName extends string = string> =
+  & PluginContextBase<TSettings, TSecretName>
+  & Readonly<{ scheduledTime: number }>;
 
 type PluginScheduledTaskBase<TSettings, TSecretName extends string> = Readonly<{
   name: string;
@@ -98,15 +131,9 @@ export type PluginInboxActivityType = 'Create';
 
 export type PluginInboxActivity = Readonly<Record<string, unknown>>;
 
-export type PluginInboxContext<TSettings = PluginSettings, TSecretName extends string = string> = Readonly<{
-  plugin: Readonly<{ id: string }>;
-  actor?: Readonly<{ id: string; username: string }>;
-  settings: TSettings;
-  secrets: PluginSecrets<TSecretName>;
-  log: PluginLogger;
-  activityType: PluginInboxActivityType;
-  receivedAt: Date;
-}>;
+export type PluginInboxContext<TSettings = PluginSettings, TSecretName extends string = string> =
+  & PluginContextBase<TSettings, TSecretName>
+  & Readonly<{ activityType: PluginInboxActivityType; receivedAt: Date }>;
 
 export type PluginInboxHandler<TSettings = PluginSettings, TSecretName extends string = string> = Readonly<{
   name: string;
@@ -138,6 +165,7 @@ type PluginDefinitionOf<
   scope: PluginScope;
   settings?: TDeclaration;
   secrets?: TSecrets;
+  capabilities?: readonly PluginCapability[];
   migrations?: string;
   extensions: PluginExtensions<TSettings, TSecretName>;
 }>;
@@ -207,6 +235,10 @@ const pluginSchema = z.strictObject({
     instance: z.array(secretNameSchema).optional(),
     actor: z.array(secretNameSchema).optional(),
   }).optional(),
+  capabilities: z.array(z.enum(pluginCapabilities)).refine(
+    (capabilities) => new Set(capabilities).size === capabilities.length,
+    'capabilities must not contain the same capability more than once',
+  ).optional(),
   migrations: z.string().min(1, 'migrations must not be empty').optional(),
   extensions: z.strictObject({
     routes: z.array(routeSchema).optional(),

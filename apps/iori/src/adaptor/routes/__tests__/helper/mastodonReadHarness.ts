@@ -12,6 +12,7 @@ import { nobleArgon2idDerive } from '../../../../domain/password/argon2idDerive.
 import type { PostVersionsResolverByPostId } from '../../../../domain/post/post.ts';
 import { PostInteractions } from '../../../../domain/postInteraction/postInteractions.ts';
 import { UserId } from '../../../../domain/user/userId.ts';
+import { createPluginContextFactory } from '../../../../plugin/pluginContext.ts';
 import { PluginRegistry } from '../../../../plugin/pluginRegistry.ts';
 import type { BlueskyChat } from '../../../../ports/blueskyChat.ts';
 import type {
@@ -250,6 +251,7 @@ import { createD1UserResolver } from '../../../d1/user/userResolver.ts';
 import { createD1UserResolverByUsername } from '../../../d1/user/userResolverByUsername.ts';
 import { createD1UserPreferencesResolverByUserId } from '../../../d1/userPreferences/userPreferencesResolverByUserId.ts';
 import { createD1UserPreferencesSavedStore } from '../../../d1/userPreferences/userPreferencesSavedStore.ts';
+import type { SafeFetcher } from '../../../http/safeFetch.ts';
 import { createStatusAssembler } from '../../../mastodon/statusAssembler.ts';
 import { htmlToPlainText } from '../../../text/htmlToPlainText.ts';
 import { createMastodonAuthn } from '../../mastodonAuthn.ts';
@@ -321,6 +323,7 @@ export const setupReadApi = (
     postVersionsResolver?: PostVersionsResolverByPostId;
     pluginRegistry?: PluginRegistry;
     pluginLogger?: (pluginId: string) => PluginLogger;
+    pluginFetcher?: SafeFetcher;
     pluginEnv?: Readonly<Record<string, unknown>>;
   }> = {},
 ) => {
@@ -1146,6 +1149,9 @@ export const setupReadApi = (
         '/',
         createWorkerPluginRoutesRouter({
           ...plugins,
+          ...(options.pluginFetcher === undefined
+            ? {}
+            : { createContext: createPluginContextFactory({ fetcher: options.pluginFetcher, origin: ORIGIN }) }),
           authn,
           createLogger: options.pluginLogger ?? (() => ({ info: () => {}, warn: () => {}, error: () => {} })),
         }),
