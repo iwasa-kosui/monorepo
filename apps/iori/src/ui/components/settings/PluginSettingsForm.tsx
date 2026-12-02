@@ -101,8 +101,8 @@ export const textToLines = (text: string): readonly string[] => text === '' ? []
 
 export const linesToText = (lines: readonly string[]): string => lines.join('\n');
 
-export const normalizeSettingsValues = (fields: readonly SettingsField[], values: Values): Values =>
-  Object.fromEntries(
+export const normalizeSettingsValues = (fields: readonly SettingsField[], values: Values): Values => {
+  const normalized = Object.fromEntries(
     Object.entries(values).map(([name, value]) => {
       const field = fields.find((item) => item.name === name);
       return field?.kind === 'array' && Array.isArray(value)
@@ -110,6 +110,13 @@ export const normalizeSettingsValues = (fields: readonly SettingsField[], values
         : [name, value];
     }),
   );
+  const booleans = fields.flatMap((field) =>
+    field.kind === 'boolean' && normalized[field.name] === undefined
+      ? [[field.name, field.defaultValue ?? false] as const]
+      : []
+  );
+  return { ...normalized, ...Object.fromEntries(booleans) };
+};
 
 export const partitionIssues = (
   fields: readonly SettingsField[],
@@ -183,10 +190,7 @@ const SettingsFieldInput = ({ id, field, value, onValue }: Omit<FieldProps, 'iss
           id={id}
           type={field.format === 'uri' ? 'url' : 'text'}
           value={text}
-          minLength={field.minLength}
           maxLength={field.maxLength}
-          pattern={field.pattern}
-          required={field.required}
           onInput={(e: Event) => {
             const next = (e.target as HTMLInputElement).value;
             onValue(next === '' ? undefined : next);
@@ -201,10 +205,7 @@ const SettingsFieldInput = ({ id, field, value, onValue }: Omit<FieldProps, 'iss
           id={id}
           type='number'
           value={typeof value === 'number' ? String(value) : ''}
-          min={field.minimum}
-          max={field.maximum}
           step={field.integer ? 1 : 'any'}
-          required={field.required}
           onInput={(e: Event) => {
             const next = (e.target as HTMLInputElement).value;
             onValue(next === '' ? undefined : Number(next));

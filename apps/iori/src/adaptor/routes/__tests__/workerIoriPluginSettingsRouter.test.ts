@@ -364,6 +364,15 @@ describe('ルートの ctx.settings', () => {
     expect(await publicRoute.json()).toEqual({ instance: { greeting: 'hello', limit: 3 } });
   });
 
+  it('認証が admin のルートには、actor のキーを渡さない', async () => {
+    const t = await setup();
+    const session = cookie(t.admin.sessionId);
+
+    const adminRoute = await t.request('/plugins/sample-settings/admin-show', { headers: session });
+
+    expect(await adminRoute.json()).toEqual({ instance: { greeting: 'hello', limit: 3 } });
+  });
+
   it('保存済みのインスタンス設定がスキーマに通らなくなったら、無効のときと同じ 404 にして、直すと戻る', async () => {
     const t = await setup();
     await t.request(actorEnabledPath('sample-settings'), put(t.admin.bearer, { enabled: true }));

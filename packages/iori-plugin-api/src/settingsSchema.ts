@@ -13,7 +13,7 @@ const isJsonObject = (value: unknown): value is JsonObject =>
 
 const commonKeys = ['type', 'title', 'description', 'default'];
 const stringKeys = [...commonKeys, 'minLength', 'maxLength', 'format', 'pattern', 'enum'];
-const numberKeys = [...commonKeys, 'minimum', 'maximum'];
+const numberKeys = [...commonKeys, 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum'];
 const arrayKeys = [...commonKeys, 'items', 'minItems', 'maxItems'];
 const rootKeys = ['$schema', 'type', 'title', 'description', 'properties', 'required', 'additionalProperties'];
 

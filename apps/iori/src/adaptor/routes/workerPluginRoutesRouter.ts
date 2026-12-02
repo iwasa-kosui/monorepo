@@ -103,7 +103,9 @@ export const createWorkerPluginRoutesRouter = ({
         context = {
           ...baseContext,
           actor: { id: actor.id, username: user.username },
-          settings: { instance: instanceSettings, actor: actorSettings },
+          settings: plugin.scope === 'actor'
+            ? { instance: instanceSettings, actor: actorSettings }
+            : { instance: instanceSettings },
         };
       }
     }

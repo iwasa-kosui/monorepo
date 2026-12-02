@@ -567,6 +567,7 @@ describe('プラグインの scheduled を処理する consumer', () => {
       const alice = s.seed.addLocalActor('alice');
       s.enableForActor('alpha', alice.actorId);
       storeSettings(s, '{"limit":0}');
+      const warn = vi.spyOn(console, 'warn');
       const run = vi.fn();
       const registry = PluginRegistry.build([settingsPluginOf(run)]);
 
@@ -578,6 +579,11 @@ describe('プラグインの scheduled を処理する consumer', () => {
       expect(run).not.toHaveBeenCalled();
       expect(s.installation('alpha')?.consecutive_failures).toBe(0);
       acks.forEach((ack) => expect(ack).toHaveBeenCalledOnce());
+      expect(warn.mock.calls.map(([, fields]) => fields)).toEqual([
+        { pluginId: 'alpha', taskName: 'global', actorId: undefined, kind: 'instance' },
+        { pluginId: 'alpha', taskName: 'each', actorId: alice.actorId, kind: 'instance' },
+      ]);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('limit');
     });
 
     it('保存済みのアクター設定がスキーマに通らないアクターだけ、perActor のタスクを呼ばない', async () => {
@@ -591,6 +597,7 @@ describe('プラグインの scheduled を処理する consumer', () => {
         '{"nickname":""}',
         alice.actorId,
       );
+      const warn = vi.spyOn(console, 'warn');
       const run = vi.fn<(ctx: PluginScheduledContext) => void>();
       const registry = PluginRegistry.build([settingsPluginOf(run)]);
 
@@ -601,6 +608,10 @@ describe('プラグインの scheduled を処理する consumer', () => {
 
       expect(run.mock.calls.map(([ctx]) => ctx.actor?.username)).toEqual(['bob']);
       acks.forEach((ack) => expect(ack).toHaveBeenCalledOnce());
+      expect(warn.mock.calls.map(([, fields]) => fields)).toEqual([
+        { pluginId: 'alpha', taskName: 'each', actorId: alice.actorId, kind: 'actor' },
+      ]);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('nickname');
     });
   });
 

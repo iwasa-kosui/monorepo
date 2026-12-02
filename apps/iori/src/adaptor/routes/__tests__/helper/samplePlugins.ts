@@ -72,6 +72,12 @@ const settingsRoutes = [
     auth: 'actor',
     handle: (_request: Request, ctx: { settings: unknown }) => Response.json(ctx.settings),
   },
+  {
+    method: 'GET',
+    path: '/admin-show',
+    auth: 'admin',
+    handle: (_request: Request, ctx: { settings: unknown }) => Response.json(ctx.settings),
+  },
 ] as const;
 
 export const settingsPlugin = definePlugin({

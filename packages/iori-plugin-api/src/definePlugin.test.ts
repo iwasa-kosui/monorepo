@@ -192,6 +192,12 @@ describe('checkPluginSettingsSchema', () => {
     expect(checked.ok).toBe(true);
   });
 
+  it('positive() や lt() が出す排他的な下限と上限を持つ数値を受け付ける', () => {
+    const checked = checkPluginSettingsSchema(z.object({ rate: z.number().positive(), cap: z.number().lt(10) }));
+
+    expect(checked.ok).toBe(true);
+  });
+
   it('拒否するときは、項目名つきの理由を返す', () => {
     const checked = checkPluginSettingsSchema(z.object({ nested: z.object({ a: z.string() }) }));
 

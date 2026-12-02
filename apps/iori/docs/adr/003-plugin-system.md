@@ -243,7 +243,7 @@ export default defineConfig({
 - 最上位は object にする。
 - 各項目は、次のいずれかにする。
   - 文字列。長さ、`format`、`pattern`、列挙を指定できる。
-  - 数値と整数。最小と最大を指定できる。
+  - 数値と整数。最小と最大（排他的な指定を含む）を指定できる。
   - 真偽値。
   - 文字列の配列。
 - 入れ子の object、union、nullable、record、`transform` による変換のどれかを含むスキーマは、`definePlugin` が例外を投げて拒否する。

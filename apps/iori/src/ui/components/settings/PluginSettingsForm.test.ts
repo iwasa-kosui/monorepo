@@ -77,7 +77,19 @@ describe('textToLines と normalizeSettingsValues', () => {
   it('保存するときは配列の空行を除き、ほかの値はそのまま残す', () => {
     const values = normalizeSettingsValues(readSettingsFields(schema), { tags: ['a', '', '  ', 'b'], retries: 2 });
 
-    expect(values).toEqual({ tags: ['a', 'b'], retries: 2 });
+    expect(values).toEqual({ tags: ['a', 'b'], retries: 2, notify: true });
+  });
+
+  it('真偽値の項目が未設定なら、default があれば default を、なければ false を入れる', () => {
+    const fields = readSettingsFields({
+      properties: { withDefault: { type: 'boolean', default: true }, plain: { type: 'boolean' } },
+    });
+
+    expect(normalizeSettingsValues(fields, {})).toEqual({ withDefault: true, plain: false });
+    expect(normalizeSettingsValues(fields, { withDefault: false, plain: true })).toEqual({
+      withDefault: false,
+      plain: true,
+    });
   });
 });
 
@@ -99,11 +111,13 @@ describe('partitionIssues', () => {
 });
 
 describe('PluginSettingsFormView', () => {
-  it('型ごとに対応する入力を描画する', () => {
+  it('型ごとに対応する入力を描画し、ブラウザの制約検証の属性は付けない', () => {
     const view = PluginSettingsFormView(baseProps);
 
-    expect(inputById(view, 'p-endpoint')).toMatchObject({ type: 'url', required: true });
-    expect(inputById(view, 'p-retries')).toMatchObject({ type: 'number', min: 0, max: 5, step: 1 });
+    expect(inputById(view, 'p-endpoint')).toMatchObject({ type: 'url' });
+    expect(inputById(view, 'p-endpoint')).not.toHaveProperty('required');
+    expect(inputById(view, 'p-retries')).not.toHaveProperty('min');
+    expect(inputById(view, 'p-retries')).toMatchObject({ type: 'number', step: 1 });
     expect(inputById(view, 'p-ratio')).toMatchObject({ type: 'number', step: 'any' });
     expect(inputById(view, 'p-notify')).toMatchObject({ type: 'checkbox' });
     expect(collect(view, 'select').map((props) => props.id)).toEqual(['p-mode']);

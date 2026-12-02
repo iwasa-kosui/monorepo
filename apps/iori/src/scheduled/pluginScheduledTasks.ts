@@ -232,7 +232,15 @@ const processMessage = async (env: IoriWorkerEnv, body: unknown, deps: PluginSch
     'instance',
     (await ports.installationSettingsValuesResolver.resolve(pluginId)).val,
   );
-  if (!instanceSettings.ok) return;
+  if (!instanceSettings.ok) {
+    console.warn('iori plugin scheduled: settings do not satisfy the schema, task skipped.', {
+      pluginId: plugin.id,
+      taskName: task.name,
+      actorId: message.actorId,
+      kind: 'instance',
+    });
+    return;
+  }
   const actor = message.actorId === undefined ? undefined : await resolveActor(ports, pluginId, message.actorId);
   if (message.actorId !== undefined && actor === undefined) return;
   let actorSettings: PluginSettingsValues | undefined;
@@ -242,7 +250,15 @@ const processMessage = async (env: IoriWorkerEnv, body: unknown, deps: PluginSch
       'actor',
       (await ports.actorSettingValuesResolver.resolve({ pluginId, actorId: message.actorId })).val,
     );
-    if (!parsed.ok) return;
+    if (!parsed.ok) {
+      console.warn('iori plugin scheduled: settings do not satisfy the schema, task skipped.', {
+        pluginId: plugin.id,
+        taskName: task.name,
+        actorId: message.actorId,
+        kind: 'actor',
+      });
+      return;
+    }
     actorSettings = parsed.values;
   }
 
