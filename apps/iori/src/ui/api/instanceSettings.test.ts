@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { readSiteName, readTimeZone, saveInstanceSettings } from './instanceSettings.ts';
+import { readLocale, readSiteName, readTimeZone, readTranslator, saveInstanceSettings } from './instanceSettings.ts';
 
 const documentWith = (siteName: string | undefined) =>
   ({ getElementById: () => ({ dataset: { siteName } }) }) as unknown as Document;
@@ -12,6 +12,29 @@ describe('readSiteName', () => {
 
   it.each([undefined, ''])('サイト名が %j のとき、ホスト名を返す', (siteName) => {
     expect(readSiteName(documentWith(siteName), 'iori.example.com')).toBe('iori.example.com');
+  });
+});
+
+const documentWithLocale = (locale: string | undefined) =>
+  ({ getElementById: () => ({ dataset: { locale } }) }) as unknown as Document;
+
+describe('readLocale', () => {
+  it('サーバーが殻に埋めた言語を返す', () => {
+    expect(readLocale(documentWithLocale('ja'))).toBe('ja');
+  });
+
+  it.each([undefined, '', 'xx'])('言語が %j のとき、ja を返す', (locale) => {
+    expect(readLocale(documentWithLocale(locale))).toBe('ja');
+  });
+
+  it('#root が無いとき、ja を返す', () => {
+    expect(readLocale({ getElementById: () => null } as unknown as Document)).toBe('ja');
+  });
+});
+
+describe('readTranslator', () => {
+  it('殻の言語の辞書で、キーの文言を返す', () => {
+    expect(readTranslator(documentWithLocale('ja'))('settingsView.title')).toBe('設定');
   });
 });
 
