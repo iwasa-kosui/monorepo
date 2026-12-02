@@ -109,7 +109,7 @@ describe('processBlueskySyncMessages', () => {
     const deps: BlueskySyncDeps = {
       listAccounts: async () => overrides.active ?? [accountOf(ALICE), accountOf(BOB), accountOf(CAROL)],
       steps: overrides.steps ?? [step('timeline'), step('notifications'), step('chatPush')],
-      now: () => SCHEDULED + 60_000,
+      now: () => SCHEDULED + 10_000,
     };
     return { calls, deps, step };
   };
@@ -135,12 +135,12 @@ describe('processBlueskySyncMessages', () => {
     expect(message.ack).toHaveBeenCalledOnce();
   });
 
-  it('scheduledTime が 5 分より古いメッセージは、処理せずに ack して info に出す', async () => {
+  it('scheduledTime が 60 秒より古いメッセージは、処理せずに ack して info に出す', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
     const t = setup();
     const message = messageOf([ALICE]);
 
-    await processBlueskySyncMessages(ENABLED as never, [message], { ...t.deps, now: () => SCHEDULED + 5 * 60_000 + 1 });
+    await processBlueskySyncMessages(ENABLED as never, [message], { ...t.deps, now: () => SCHEDULED + 60_000 + 1 });
 
     expect(t.calls).toEqual([]);
     expect(message.ack).toHaveBeenCalledOnce();
@@ -150,12 +150,12 @@ describe('processBlueskySyncMessages', () => {
     });
   });
 
-  it('ちょうど 5 分前のメッセージは処理する', async () => {
+  it('ちょうど 60 秒前のメッセージは処理する', async () => {
     const t = setup();
 
     await processBlueskySyncMessages(ENABLED as never, [messageOf([ALICE])], {
       ...t.deps,
-      now: () => SCHEDULED + 5 * 60_000,
+      now: () => SCHEDULED + 60_000,
     });
 
     expect(t.calls).toHaveLength(3);

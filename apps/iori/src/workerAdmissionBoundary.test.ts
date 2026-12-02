@@ -125,3 +125,26 @@ it('does not call Fedify when a batch holds only Bluesky sync messages', async (
   expect(processCloudflareFedifyQueueBatch).not.toHaveBeenCalled();
   expect(sync.ack).toHaveBeenCalledOnce();
 });
+it('rejects when Fedify fails, after acknowledging Bluesky sync messages without retry', async () => {
+  vi.clearAllMocks();
+  const failure = new Error('fedify boom');
+  vi.mocked(processCloudflareFedifyQueueBatch).mockRejectedValueOnce(failure);
+  const env = admissionFixture();
+  const sync = {
+    body: { type: 'iori-bluesky-sync', userIds: ['00000000-0000-4000-8000-000000000001'], scheduledTime: 0 },
+    ack: vi.fn(),
+    retry: vi.fn(),
+  };
+  const fedify = { body: { type: 'inbox', id: 'a' }, ack: vi.fn(), retry: vi.fn() };
+  vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  await expect(
+    worker.queue(
+      { queue: 'iori-production-fixture1-fedify', messages: [sync, fedify] } as never,
+      env as never,
+      {} as ExecutionContext,
+    ),
+  ).rejects.toBe(failure);
+  expect(processCloudflareFedifyQueueBatch).toHaveBeenCalledOnce();
+  expect(sync.ack).toHaveBeenCalledOnce();
+  expect(sync.retry).not.toHaveBeenCalled();
+});
