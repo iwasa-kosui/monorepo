@@ -106,6 +106,15 @@ describe('PluginRegistry.build', () => {
     expect(registry.rejections.map((rejection) => rejection.pluginId)).toEqual(['Bad_ID', '(unknown)']);
   });
 
+  it('本体が知らない拡張点のキーを持つプラグインを除外して、ほかのプラグインは登録する', () => {
+    const withScheduled = { ...plugin({ id: 'future' }), extensions: { routes: [route()], scheduled: [] } };
+
+    const registry = PluginRegistry.build([withScheduled, plugin({ id: 'good' })]);
+
+    expect([...registry.plugins.keys()]).toEqual(['good']);
+    expect(reasonsOf(registry, 'future')).toContain('scheduled');
+  });
+
   it('actorScoped は scope が actor のプラグインだけを返す', () => {
     const registry = PluginRegistry.build([plugin({ id: 'one' }), plugin({ id: 'two', scope: 'instance' })]);
 

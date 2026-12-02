@@ -27,6 +27,9 @@ describe('definePlugin', () => {
     ['route の method が未知の値', { ...valid, extensions: { routes: [{ ...route, method: 'TRACE' }] } }],
     ['route の auth が未知の値', { ...valid, extensions: { routes: [{ ...route, auth: 'user' }] } }],
     ['route の handle が関数ではない', { ...valid, extensions: { routes: [{ ...route, handle: 'x' }] } }],
+    ['本体が知らない拡張点のキーを持つ', { ...valid, extensions: { routes: [route], scheduled: [] } }],
+    ['宣言に未知の項目がある', { ...valid, version: '1.0.0' }],
+    ['route に未知の項目がある', { ...valid, extensions: { routes: [{ ...route, middleware: [] }] } }],
   ])('不正な宣言を例外にする: %s', (_name, input) => {
     expect(() => definePlugin(input as never)).toThrow('Invalid plugin declaration');
   });
@@ -36,6 +39,13 @@ describe('definePlugin', () => {
 
     expect(checked.ok).toBe(false);
     expect(!checked.ok && checked.issues[0]).toContain('id');
+  });
+
+  it('checkPluginDeclaration は、未知の拡張点のキーを理由にして返す', () => {
+    const checked = checkPluginDeclaration({ ...valid, extensions: { scheduled: [] } });
+
+    expect(checked.ok).toBe(false);
+    expect(!checked.ok && checked.issues.join('\n')).toContain('scheduled');
   });
 });
 

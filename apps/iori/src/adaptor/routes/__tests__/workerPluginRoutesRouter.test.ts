@@ -162,6 +162,23 @@ describe('プラグインのルート', () => {
       }
     });
 
+    it('path が "/" の route を /plugins/<id> で公開し、末尾にスラッシュを付けた /plugins/<id>/ を 404 にする', async () => {
+      const root = definePlugin({
+        id: 'rooted',
+        apiVersion: '^0.1.0',
+        scope: 'instance',
+        extensions: { routes: [{ method: 'GET', path: '/', auth: 'public', handle: () => new Response('root') }] },
+      });
+      const t = setup(PluginRegistry.build([root]));
+
+      const bare = await t.request('/plugins/rooted');
+      const slash = await t.request('/plugins/rooted/');
+
+      expect(bare.status).toBe(200);
+      expect(await bare.text()).toBe('root');
+      expect(slash.status).toBe(404);
+    });
+
     it('検証で除外されたプラグインのルートを 404 にして、残りのプラグインは動き続ける', async () => {
       const broken = definePlugin({
         id: 'broken',

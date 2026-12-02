@@ -42,18 +42,18 @@ export type IoriPlugin = PluginDefinition;
 
 const isFunction = (value: unknown): value is (...args: never[]) => unknown => typeof value === 'function';
 
-const routeSchema = z.object({
+const routeSchema = z.strictObject({
   method: z.enum(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']),
   path: z.string(),
   auth: z.enum(['public', 'actor', 'admin']),
   handle: z.custom<PluginRoute['handle']>(isFunction, 'handle must be a function'),
 });
 
-const pluginSchema = z.object({
+const pluginSchema = z.strictObject({
   id: z.string().regex(PLUGIN_ID_PATTERN, 'id must be lowercase letters, digits and single hyphens between them'),
   apiVersion: z.string().regex(API_VERSION_RANGE_PATTERN, 'apiVersion must be a caret range such as ^0.1.0'),
   scope: z.enum(['instance', 'actor']),
-  extensions: z.object({
+  extensions: z.strictObject({
     routes: z.array(routeSchema).optional(),
   }),
 });

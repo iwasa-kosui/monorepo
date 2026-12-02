@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-import { satisfiesApiVersion } from './version.js';
+import { PLUGIN_API_VERSION, satisfiesApiVersion } from './version.js';
 
 describe('satisfiesApiVersion', () => {
   it.each([
@@ -31,5 +32,15 @@ describe('satisfiesApiVersion', () => {
   it('版を省略すると、本体が受け付ける版と比べる', () => {
     expect(satisfiesApiVersion('^0.1.0')).toBe(true);
     expect(satisfiesApiVersion('^0.2.0')).toBe(false);
+  });
+});
+
+describe('PLUGIN_API_VERSION', () => {
+  it('package.json の version と一致する', () => {
+    const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+      version: string;
+    };
+
+    expect(PLUGIN_API_VERSION).toBe(manifest.version);
   });
 });

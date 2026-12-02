@@ -79,7 +79,7 @@ export const createWorkerPluginRoutesRouter = ({
   const router = new Hono<MastodonAuthEnv>().onError(handleInternalError);
   for (const plugin of registry.plugins.values()) {
     for (const route of plugin.extensions.routes ?? []) {
-      const path = `/plugins/${plugin.id}${route.path}`;
+      const path = route.path === '/' ? `/plugins/${plugin.id}` : `/plugins/${plugin.id}${route.path}`;
       if (route.auth === 'public') router.on(route.method, path, handlerOf(plugin, route));
       else router.on(route.method, path, authn.optionalAuth, handlerOf(plugin, route));
     }
