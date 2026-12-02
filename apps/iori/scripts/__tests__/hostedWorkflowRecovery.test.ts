@@ -42,8 +42,7 @@ const migrationDiagnostics = async (
       GITHUB_REF: 'refs/heads/main',
       GITHUB_SHA: codeSha,
       MAIN_SHA: codeSha,
-      IORI_MIGRATION_RUN_ID: 'run1',
-      IORI_ENVIRONMENT: 'staging',
+      IORI_ENVIRONMENT: 'production',
       IORI_GENERATION: 'fixture1',
       IORI_OPERATION: operation,
       IORI_JOB_STARTED_AT: String(Date.now() - 60_000),
@@ -64,7 +63,7 @@ it.each([
   ['Reviewed main changed.', 'reviewed-main-changed'],
   ['Reviewed checkout mismatch.', 'reviewed-checkout-mismatch'],
 ])('prints the reviewed-main stage and reason when the check fails with "%s"', async (message, reason) => {
-  const result = await migrationDiagnostics('deploy-worker', { main: () => new Error(message) });
+  const result = await migrationDiagnostics('x-data-stats', { main: () => new Error(message) });
   expect(result.writes).toEqual([
     `IORI_DIAG stage=hosted-reviewed-main program=none exit=none signal=none reason=${reason}\n`,
   ]);

@@ -10,21 +10,7 @@ import { createWorkflowDirectory, parseWorkflowInvocation, workflowTimeBudget } 
 
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
 const operations = Object.freeze({
-  'deploy-worker': 'deploy-active-worker.mjs',
-  'put-worker-secrets': 'worker-bindings-put.mjs',
-  'put-bluesky-secrets': 'worker-bindings-put.mjs',
-  'delete-rehearsal-d1': 'delete-rehearsal-d1.mjs',
-  'move-unfollowed-reposts-dry-run': 'move-unfollowed-reposts.mjs',
-  'move-unfollowed-reposts': 'move-unfollowed-reposts.mjs',
-  'delete-unfollowed-posts-dry-run': 'delete-unfollowed-posts.mjs',
-  'delete-unfollowed-posts': 'delete-unfollowed-posts.mjs',
-  'domain-events-stats': 'domain-events-stats.mjs',
   'x-data-stats': 'x-data-stats.mjs',
-  'digest-quality-sample': 'digest-quality-sample.mjs',
-  'delete-blocked-domain-posts-dry-run': 'delete-blocked-domain-posts.mjs',
-  'delete-blocked-domain-posts': 'delete-blocked-domain-posts.mjs',
-  'prune-federated-posts-dry-run': 'prune-federated-posts.mjs',
-  'ensure-event-archive-bucket': 'ensure-event-archive-bucket.mjs',
 });
 const invocation = (env, deferIdentity = false) => parseWorkflowInvocation(env, { deferIdentity });
 const privateBase = async env => {
