@@ -603,6 +603,7 @@ export const instanceSettingsTable = sqliteTable('instance_settings', {
   aboutText: text('about_text').notNull(),
   timeZone: text('time_zone').notNull(),
   locale: text('locale').notNull(),
+  botPersona: text('bot_persona').notNull().default(''),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 }, (table) => [
   check('instance_settings_singleton', sql`${table.id} = 1`),
