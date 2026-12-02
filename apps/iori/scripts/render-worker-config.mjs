@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { parseAdmission } from '../src/workerAdmission.ts';
+import { parseAdmission } from './workerAdmission.ts';
 
 export const workerConfigTokens = [
   '__WORKER_NAME__',

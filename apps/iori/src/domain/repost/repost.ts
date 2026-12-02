@@ -39,7 +39,7 @@ export type RepostCreated = RepostEvent<Repost, 'repost.repostCreated', Repost>;
 export type RepostDeleted = RepostEvent<
   undefined,
   'repost.repostDeleted',
-  { repostId: RepostId }
+  { repostId: RepostId; actorId: ActorId; postId: PostId }
 >;
 
 const createRepost = (payload: Repost, now: Instant): RepostCreated => {
@@ -57,7 +57,7 @@ const deleteRepost = (repost: Repost, now: Instant): RepostDeleted => {
     toAggregateId(repost),
     undefined,
     'repost.repostDeleted',
-    { repostId: repost.repostId },
+    { repostId: repost.repostId, actorId: repost.actorId, postId: repost.postId },
     now,
   );
 };

@@ -358,6 +358,8 @@ export const createAiAgentBotRuntime = async (
     memoryChangedStore: createD1AiAgentBotMemoryChangedStore(db),
     actorResolverById: runtime.mastodon.actorResolverById,
     isInstanceAdmin: IsInstanceAdmin.create({ userResolver: createD1UserResolver(db) }),
+    getInstanceSettingsUseCase: runtime.instanceSettings.getInstanceSettingsUseCase,
+    origin: env.ORIGIN,
     chatModel,
     now: Instant.now,
   };
@@ -388,6 +390,8 @@ export const createAiAgentBotRuntime = async (
     postMusing: PostAiAgentMusingUseCase.create({
       memoriesResolverBySubject: shared.memoriesResolverBySubject,
       memoryChangedStore: shared.memoryChangedStore,
+      getInstanceSettingsUseCase: shared.getInstanceSettingsUseCase,
+      origin: shared.origin,
       chatModel,
       now: Instant.now,
     }),

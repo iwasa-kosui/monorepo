@@ -77,6 +77,7 @@ describe('ChangePluginActorSetting と ListActorPlugins', () => {
         actorSettingsValid: true,
         hasInstanceSecrets: false,
         hasActorSecrets: false,
+        capabilities: [],
       }],
     });
   });
@@ -94,6 +95,7 @@ describe('ChangePluginActorSetting と ListActorPlugins', () => {
       actorSettingsValid: true,
       hasInstanceSecrets: false,
       hasActorSecrets: false,
+      capabilities: [],
     }]);
     expect((await list.run({ userId: bob.userId })).val).toEqual([{
       id: 'sample-actor',
@@ -102,6 +104,7 @@ describe('ChangePluginActorSetting と ListActorPlugins', () => {
       actorSettingsValid: true,
       hasInstanceSecrets: false,
       hasActorSecrets: false,
+      capabilities: [],
     }]);
   });
 
@@ -118,6 +121,7 @@ describe('ChangePluginActorSetting と ListActorPlugins', () => {
       actorSettingsValid: true,
       hasInstanceSecrets: false,
       hasActorSecrets: false,
+      capabilities: [],
     }]);
   });
 

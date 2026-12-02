@@ -1,36 +1,18 @@
-import { useState } from 'hono/jsx';
+import { useEffect, useState } from 'hono/jsx';
 import { render } from 'hono/jsx/dom';
 
+import { fetchInstanceSettingsOrThrow, readSiteName } from '../api/instanceSettings.ts';
 import { AboutArchitecture, bodyClass, cardClass, insetClass, listClass } from '../components/AboutArchitecture.tsx';
-
-const USERNAME = 'kosui';
-const BLUESKY_HANDLE = 'kosui.me';
 
 const content = {
   ja: {
-    label: 'iori 庵',
-    title: 'blog.kosui.me について',
-    lead:
-      'ここは kosui が個人で運営している小さなサーバーです。日々のメモと記事をここに書き、Fediverse と Bluesky に届けています。サーバーは、自作のソフトウェア「iori」で動いています。',
-    follow: {
-      title: 'フォローする',
-      description:
-        'Fediverse と Bluesky のどちらからでもフォローできます。アカウントがなくても、投稿と記事はこのサイトで読めます。',
-      fediverseDescription: 'Mastodon や Misskey など、ActivityPub に対応したサービスから',
-      blueskyDescription: 'Bluesky のアカウントから',
-      copy: 'コピー',
-      copied: 'コピーしました',
-      note: '新しいアカウントの登録は受け付けていません。',
-      followFediverse: 'Fediverse でフォローする',
-      followBluesky: 'Bluesky でフォローする',
-      postsLink: '投稿を読む',
-      articlesLink: '記事を読む',
-    },
+    title: (siteName: string) => `${siteName} について`,
+    server: { title: 'このサーバーについて' },
     about: {
       title: 'iori とは',
       quote: '静かに思索し、知を紡ぎ、世界と繋がる小さな隠れ家',
       description:
-        'iori（庵）は、Fediverse につながる個人向けのナレッジ管理ソフトウェアです。私は次の4つを実現するために iori を作っています。',
+        'このサーバーは、iori（庵）というソフトウェアで動いています。iori は、Fediverse につながる個人向けのナレッジ管理ソフトウェアです。次の4つを実現するために作られています。',
       goals: [
         '大規模なプラットフォームに依存せず、自分の知識の置き場所を持つ',
         '思いついたことを流さず、蓄積して整理する',
@@ -88,33 +70,17 @@ const content = {
     },
   },
   en: {
-    label: 'iori 庵',
-    title: 'About blog.kosui.me',
-    lead:
-      'This is a small server run by kosui. I write my daily notes and articles here and deliver them to the Fediverse and Bluesky. The server runs on iori, software I build myself.',
-    follow: {
-      title: 'Follow',
-      description:
-        'You can follow from either the Fediverse or Bluesky. Without an account, you can still read the posts and articles on this site.',
-      fediverseDescription: 'From Mastodon, Misskey, or any ActivityPub service',
-      blueskyDescription: 'From your Bluesky account',
-      copy: 'Copy',
-      copied: 'Copied',
-      note: 'New account registration is closed.',
-      followFediverse: 'Follow on the Fediverse',
-      followBluesky: 'Follow on Bluesky',
-      postsLink: 'Read posts',
-      articlesLink: 'Read articles',
-    },
+    title: (siteName: string) => `About ${siteName}`,
+    server: { title: 'About this server' },
     about: {
       title: 'What is iori',
       quote: 'A small hermitage for quiet contemplation, weaving knowledge, and connecting with the world',
       description:
-        'iori (庵) is personal knowledge management software connected to the Fediverse. I build iori to do four things.',
+        'This server runs on iori (庵), personal knowledge management software connected to the Fediverse. iori is built to do four things.',
       goals: [
-        'Own a place for my knowledge without depending on large platforms',
+        'Own a place for your knowledge without depending on large platforms',
         'Accumulate and organize thoughts instead of letting them slip away',
-        'Collect knowledge from others via the Fediverse and combine it with my own',
+        'Collect knowledge from others via the Fediverse and combine it with your own',
         'Share accumulated knowledge when needed',
       ],
       unitsTitle: 'Three units of writing',
@@ -175,90 +141,37 @@ const detectLanguage = (): 'ja' | 'en' => {
   return 'en';
 };
 
-const primaryButtonClass =
-  'px-5 py-2.5 bg-terracotta hover:bg-terracotta-dark text-white font-medium rounded-clay shadow-clay-btn hover:shadow-clay-btn-hover transition-all text-center active:scale-[0.98] active:translate-y-px';
-const blueskyButtonClass =
-  'px-5 py-2.5 bg-[#4A7FB5] hover:bg-[#3D6C9C] text-white font-medium rounded-clay shadow-clay-btn hover:shadow-clay-btn-hover transition-all text-center active:scale-[0.98] active:translate-y-px';
-const secondaryButtonClass =
-  'px-5 py-2.5 border border-warm-gray-dark dark:border-gray-600 text-charcoal dark:text-gray-200 hover:bg-sand-light/50 dark:hover:bg-gray-700/50 font-medium rounded-clay transition-all text-center active:scale-[0.98] active:translate-y-px';
 const h2Class = 'text-xl font-semibold text-charcoal dark:text-white mb-4';
 const h3Class = 'font-medium text-charcoal dark:text-white mb-2';
 
-const AboutPage = () => {
-  const lang = detectLanguage();
+type AboutViewProps = Readonly<{
+  lang: 'ja' | 'en';
+  siteName: string;
+  siteDescription: string;
+  aboutText: string;
+}>;
+
+const AboutView = ({ lang, siteName, siteDescription, aboutText }: AboutViewProps) => {
   const t = content[lang];
-  document.documentElement.lang = lang;
-
-  const handle = `@${USERNAME}@${window.location.host}`;
-  const [copied, setCopied] = useState(false);
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(handle);
-    } catch {
-      return;
-    }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
   return (
     <div class='space-y-6'>
       <header class='px-2 py-6 sm:py-10'>
-        <p class='text-sm font-medium tracking-widest text-terracotta dark:text-terracotta-light mb-3'>
-          {t.label}
-        </p>
         <h1 class='text-3xl sm:text-4xl font-bold text-charcoal dark:text-white mb-6'>
-          {t.title}
+          {t.title(siteName)}
         </h1>
-        <p class='text-lg leading-relaxed text-charcoal-light dark:text-gray-300 max-w-2xl'>
-          {t.lead}
-        </p>
+        {siteDescription.trim() !== '' && (
+          <p class='text-lg leading-relaxed text-charcoal-light dark:text-gray-300 max-w-2xl'>
+            {siteDescription}
+          </p>
+        )}
       </header>
 
-      <section class={cardClass}>
-        <h2 class={h2Class}>{t.follow.title}</h2>
-        <p class={`${bodyClass} mb-4`}>{t.follow.description}</p>
-        <div class='grid gap-4 sm:grid-cols-2 mb-3'>
-          <div class={`${insetClass} flex flex-col gap-3 p-4`}>
-            <div>
-              <h3 class='font-semibold text-sage-dark dark:text-sage'>Fediverse</h3>
-              <p class='text-xs text-charcoal-light dark:text-gray-400'>{t.follow.fediverseDescription}</p>
-            </div>
-            <div class='flex items-center justify-between gap-2'>
-              <code class='font-mono text-sm text-charcoal dark:text-white break-all'>{handle}</code>
-              <button
-                type='button'
-                onClick={handleCopy}
-                class='shrink-0 px-2.5 py-1 text-xs border border-warm-gray-dark dark:border-gray-600 text-charcoal dark:text-gray-200 hover:bg-sand-light/50 dark:hover:bg-gray-700/50 rounded-clay transition-all active:scale-[0.98]'
-              >
-                {copied ? t.follow.copied : t.follow.copy}
-              </button>
-            </div>
-            <a href='/follow' class={`${primaryButtonClass} mt-auto`}>{t.follow.followFediverse}</a>
-          </div>
-          <div class={`${insetClass} flex flex-col gap-3 p-4`}>
-            <div>
-              <h3 class='font-semibold text-[#4A7FB5] dark:text-[#7FB0DE]'>Bluesky</h3>
-              <p class='text-xs text-charcoal-light dark:text-gray-400'>{t.follow.blueskyDescription}</p>
-            </div>
-            <code class='font-mono text-sm text-charcoal dark:text-white break-all'>@{BLUESKY_HANDLE}</code>
-            <a
-              href={`https://bsky.app/profile/${BLUESKY_HANDLE}`}
-              target='_blank'
-              rel='noopener noreferrer'
-              class={`${blueskyButtonClass} mt-auto`}
-            >
-              {t.follow.followBluesky}
-            </a>
-          </div>
-        </div>
-        <p class='text-xs text-charcoal-light dark:text-gray-400 mb-5'>{t.follow.note}</p>
-        <div class='flex flex-wrap gap-3'>
-          <a href={`/users/${USERNAME}`} class={secondaryButtonClass}>{t.follow.postsLink}</a>
-          <a href='/articles' class={secondaryButtonClass}>{t.follow.articlesLink}</a>
-        </div>
-      </section>
+      {aboutText.trim() !== '' && (
+        <section class={cardClass}>
+          <h2 class={h2Class}>{t.server.title}</h2>
+          <p class={`${bodyClass} whitespace-pre-wrap break-words`}>{aboutText}</p>
+        </section>
+      )}
 
       <section class={cardClass}>
         <h2 class={h2Class}>{t.about.title}</h2>
@@ -312,6 +225,26 @@ const AboutPage = () => {
         </a>
       </section>
     </div>
+  );
+};
+
+const AboutPage = () => {
+  const lang = detectLanguage();
+  document.documentElement.lang = lang;
+  const [settings, setSettings] = useState({ siteDescription: '', aboutText: '' });
+
+  useEffect(() => {
+    // 読み込めなかったときは、設定の本文を出さずに iori の説明だけを表示する
+    fetchInstanceSettingsOrThrow().then(setSettings, () => undefined);
+  }, []);
+
+  return (
+    <AboutView
+      lang={lang}
+      siteName={readSiteName(document, window.location.host)}
+      siteDescription={settings.siteDescription}
+      aboutText={settings.aboutText}
+    />
   );
 };
 

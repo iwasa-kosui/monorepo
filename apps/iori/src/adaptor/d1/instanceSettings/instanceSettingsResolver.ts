@@ -21,6 +21,7 @@ export const createD1InstanceSettingsResolver = (db: IoriD1Db): InstanceSettings
         aboutText: row.aboutText,
         timeZone: InstanceTimeZone.resolveDefault(row.timeZone),
         locale: row.locale,
+        botPersona: row.botPersona,
       }),
     );
   },

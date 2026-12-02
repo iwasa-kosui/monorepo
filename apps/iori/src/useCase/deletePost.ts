@@ -173,7 +173,11 @@ const create = ({
         }
 
         // Delete the post via event store
-        const deleteEvent = Post.deletePost(now)(postId);
+        const deleteEvent = Post.deletePost(now)(postId, {
+          type: post.type,
+          actorId: post.actorId,
+          visibility: post.visibility,
+        });
         await postDeletedStore.store(deleteEvent);
         await removeBlueskyCrosspost?.run({ postId });
 

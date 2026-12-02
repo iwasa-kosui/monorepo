@@ -18,6 +18,7 @@ on:
       - "!apps/iori/scripts/__tests__/**"
       - "!apps/iori/scripts/**/*.d.mts"
       - "apps/iori/package.json"
+      - "apps/iori/iori.config.ts"
       - "apps/iori/tsconfig.json"
       - "apps/iori/vite.config.js"
       - "packages/result/src/**"

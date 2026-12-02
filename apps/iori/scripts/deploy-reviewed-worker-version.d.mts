@@ -9,6 +9,8 @@ export function deployReviewedWorkerVersion(
     signal: AbortSignal;
     runCommand?: InfrastructureCommand;
     migrateD1?: boolean;
+    loadPlugins?: () => Promise<readonly { readonly id: string; readonly migrations?: string }[]>;
+    pluginMigrationsDirectory?: string;
     onStage?: (stage: string) => void;
   },
 ): Promise<string>;

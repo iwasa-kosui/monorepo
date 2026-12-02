@@ -1,11 +1,28 @@
+import { alias, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import z from 'zod/v4';
 
-import { checkPluginDeclaration, defineConfig, definePlugin, pluginInstanceSecretEnvName } from './definePlugin.js';
+import {
+  checkPluginDeclaration,
+  chunkInsertRows,
+  defineConfig,
+  defineEventHandler,
+  definePlugin,
+  PluginDbError,
+  pluginDbErrorOf,
+  PluginFetchError,
+  type PluginInboxContext,
+  pluginInstanceSecretEnvName,
+  type PluginPost,
+  type PluginRouteContext,
+  type PluginScheduledContext,
+  pluginTablePrefix,
+} from './definePlugin.js';
 import { checkPluginSettingsSchema } from './settingsSchema.js';
 
 const route = { method: 'GET', path: '/ping', auth: 'public', handle: () => new Response('pong') } as const;
 const task = { name: 'sync-feeds', slot: 'everyMinute', run: () => undefined } as const;
+const inboxHandler = { name: 'observe-posts', types: ['Create'], observe: () => undefined } as const;
 const valid = { id: 'sample-plugin', apiVersion: '^0.1.0', scope: 'actor', extensions: { routes: [route] } } as const;
 
 describe('definePlugin', () => {
@@ -87,6 +104,284 @@ describe('definePlugin', () => {
 
     expect(checked.ok).toBe(false);
     expect(!checked.ok && checked.issues.join('\n')).toContain('unknownExtension');
+  });
+});
+
+describe('activityPub.inbox の宣言', () => {
+  const declaredWith = (inbox: unknown) => ({ ...valid, extensions: { activityPub: { inbox } } });
+
+  it('Create を受け取る inbox ハンドラを宣言した宣言を受け付ける', () => {
+    expect(() => definePlugin(declaredWith([inboxHandler, { ...inboxHandler, name: 'second' }]) as never)).not
+      .toThrow();
+  });
+
+  it('inbox を省いた activityPub も受け付ける', () => {
+    expect(() => definePlugin({ ...valid, extensions: { activityPub: {} } })).not.toThrow();
+  });
+
+  it.each([
+    ['types が空', [{ ...inboxHandler, types: [] }]],
+    ['types が Create 以外', [{ ...inboxHandler, types: ['Like'] }]],
+    ['types に Create 以外が混じる', [{ ...inboxHandler, types: ['Create', 'Announce'] }]],
+    ['types に同じ型が重複する', [{ ...inboxHandler, types: ['Create', 'Create'] }]],
+    ['types が無い', [{ name: 'observe-posts', observe: () => undefined }]],
+    ['observe が関数ではない', [{ ...inboxHandler, observe: 'x' }]],
+    ['observe が無い', [{ name: 'observe-posts', types: ['Create'] }]],
+    ['name が大文字を含む', [{ ...inboxHandler, name: 'Observe' }]],
+    ['name が空', [{ ...inboxHandler, name: '' }]],
+    ['ハンドラに未知の項目がある', [{ ...inboxHandler, filter: () => true }]],
+    ['inbox が配列ではない', inboxHandler],
+  ])('不正な inbox の宣言を例外にする: %s', (_name, inbox) => {
+    expect(() => definePlugin(declaredWith(inbox) as never)).toThrow('Invalid plugin declaration');
+  });
+
+  it('activityPub に未知の拡張点のキーがあると例外にする', () => {
+    expect(() => definePlugin({ ...valid, extensions: { activityPub: { outbox: [] } } } as never)).toThrow(
+      'Invalid plugin declaration',
+    );
+  });
+
+  it('observe の ctx.settings と ctx.secrets の型は、宣言から導かれる', () => {
+    definePlugin({
+      ...valid,
+      secrets: { instance: ['API_KEY'] },
+      settings: { instance: z.object({ limit: z.number() }) },
+      extensions: {
+        activityPub: {
+          inbox: [{
+            ...inboxHandler,
+            observe: async (activity, ctx) => {
+              expectTypeOf(activity).toEqualTypeOf<Readonly<Record<string, unknown>>>();
+              expectTypeOf(ctx.settings.instance.limit).toEqualTypeOf<number>();
+              expectTypeOf(ctx.secrets.get).parameter(0).toEqualTypeOf<'API_KEY'>();
+              expectTypeOf(ctx.activityType).toEqualTypeOf<'Create'>();
+              expectTypeOf(ctx.receivedAt).toEqualTypeOf<Date>();
+              await ctx.secrets.get('API_KEY');
+            },
+          }],
+        },
+      },
+    });
+  });
+});
+
+describe('events の宣言', () => {
+  const eventHandler = { name: 'on-post', events: ['post.created'], handle: async () => undefined } as const;
+  const declaredWith = (events: unknown) => ({ ...valid, extensions: { events } });
+
+  it('post.created を購読するハンドラを宣言した宣言を受け付ける', () => {
+    expect(() => definePlugin(declaredWith([eventHandler, { ...eventHandler, name: 'second' }]) as never)).not
+      .toThrow();
+  });
+
+  it('post.updated と post.deleted を購読するハンドラを宣言した宣言を受け付ける', () => {
+    expect(() =>
+      definePlugin(
+        declaredWith([{ ...eventHandler, events: ['post.created', 'post.updated', 'post.deleted'] }]) as never,
+      )
+    ).not.toThrow();
+  });
+
+  it('like.localLikeCreated と repost.repostCreated を購読するハンドラを宣言した宣言を受け付ける', () => {
+    expect(() =>
+      definePlugin(
+        declaredWith([{ ...eventHandler, events: ['like.localLikeCreated', 'repost.repostCreated'] }]) as never,
+      )
+    ).not.toThrow();
+  });
+
+  it('like.localLikeDeleted と repost.repostDeleted を購読するハンドラを宣言した宣言を受け付ける', () => {
+    expect(() =>
+      definePlugin(
+        declaredWith([{ ...eventHandler, events: ['like.localLikeDeleted', 'repost.repostDeleted'] }]) as never,
+      )
+    ).not.toThrow();
+  });
+
+  it.each([
+    ['events が空', [{ ...eventHandler, events: [] }]],
+    ['カタログに無いイベント名', [{ ...eventHandler, events: ['post.remotePostCreated'] }]],
+    ['カタログに無いイベント名が混じる', [{ ...eventHandler, events: ['post.created', 'follow.followAccepted'] }]],
+    ['同じイベント名が重複する', [{ ...eventHandler, events: ['post.created', 'post.created'] }]],
+    ['events が無い', [{ name: 'on-post', handle: async () => undefined }]],
+    ['handle が関数ではない', [{ ...eventHandler, handle: 'x' }]],
+    ['handle が無い', [{ name: 'on-post', events: ['post.created'] }]],
+    ['name が大文字を含む', [{ ...eventHandler, name: 'OnPost' }]],
+    ['name が空', [{ ...eventHandler, name: '' }]],
+    ['ハンドラに未知の項目がある', [{ ...eventHandler, filter: () => true }]],
+    ['ハンドラ名が重複する', [eventHandler, eventHandler]],
+    ['events が配列ではない', eventHandler],
+  ])('不正な events の宣言を例外にする: %s', (_name, events) => {
+    expect(() => definePlugin(declaredWith(events) as never)).toThrow('Invalid plugin declaration');
+  });
+
+  it('ハンドラ名の重複を、重複した名前と位置を示して返す', () => {
+    const checked = checkPluginDeclaration(declaredWith([eventHandler, eventHandler]));
+
+    expect(!checked.ok && checked.issues).toEqual([
+      'extensions.events.1.name: event handler name "on-post" is declared more than once',
+    ]);
+  });
+
+  it('handle の event と ctx の型は、宣言から導かれる', () => {
+    definePlugin({
+      ...valid,
+      secrets: { actor: ['API_KEY'] },
+      settings: { actor: z.object({ limit: z.number() }) },
+      extensions: {
+        events: [{
+          ...eventHandler,
+          handle: async (event, ctx) => {
+            expectTypeOf(event.name).toEqualTypeOf<'post.created'>();
+            expectTypeOf(event.occurredAt).toEqualTypeOf<string>();
+            expectTypeOf(event.post.content).toEqualTypeOf<string>();
+            expectTypeOf(ctx.settings.actor?.limit).toEqualTypeOf<number | undefined>();
+            expectTypeOf(ctx.secrets.get).parameter(0).toEqualTypeOf<'API_KEY'>();
+            await ctx.secrets.get('API_KEY');
+          },
+        }],
+      },
+    });
+  });
+
+  it('post.deleted だけを購読するハンドラの event は、投稿の本体を持たず、投稿の ID と投稿者と公開範囲を持つ', () => {
+    definePlugin({
+      ...valid,
+      extensions: {
+        events: [{
+          name: 'on-delete',
+          events: ['post.deleted'],
+          handle: async (event) => {
+            expectTypeOf(event.name).toEqualTypeOf<'post.deleted'>();
+            expectTypeOf(event.postId).toEqualTypeOf<string>();
+            expectTypeOf(event.actorId).toEqualTypeOf<string>();
+            expectTypeOf(event.visibility).toEqualTypeOf<PluginPost['visibility']>();
+            expectTypeOf(event).not.toHaveProperty('post');
+          },
+        }],
+      },
+    });
+  });
+
+  it('post.deleted だけを購読するハンドラが event.post を読むと、型エラーになる', () => {
+    definePlugin({
+      ...valid,
+      extensions: {
+        events: [{
+          name: 'on-delete',
+          events: ['post.deleted'],
+          handle: async (event) => {
+            // @ts-expect-error post.deleted には post が無い
+            void event.post;
+          },
+        }],
+      },
+    });
+  });
+
+  it('複数のイベントを購読するハンドラの event は、name で絞り込める', () => {
+    definePlugin({
+      ...valid,
+      extensions: {
+        events: [{
+          name: 'on-post',
+          events: ['post.created', 'post.updated', 'post.deleted'],
+          handle: async (event) => {
+            if (event.name === 'post.deleted') expectTypeOf(event.postId).toEqualTypeOf<string>();
+            else expectTypeOf(event.post.content).toEqualTypeOf<string>();
+          },
+        }],
+      },
+    });
+  });
+});
+
+describe('defineEventHandler', () => {
+  it('post.created だけを購読するハンドラの event は、post.deleted を含まない', () => {
+    defineEventHandler({
+      name: 'on-created',
+      events: ['post.created'],
+      handle: async (event) => {
+        expectTypeOf(event.name).toEqualTypeOf<'post.created'>();
+        expectTypeOf(event.post.content).toEqualTypeOf<string>();
+        expectTypeOf(event).not.toHaveProperty('postId');
+      },
+    });
+  });
+
+  it('post.deleted だけを購読するハンドラが event.post を読むと、型エラーになる', () => {
+    defineEventHandler({
+      name: 'on-deleted',
+      events: ['post.deleted'],
+      handle: async (event) => {
+        // @ts-expect-error post.deleted には post が無い
+        void event.post;
+      },
+    });
+  });
+
+  it('like.localLikeCreated と repost.repostCreated のハンドラの event は、投稿の本体だけを持つ', () => {
+    defineEventHandler({
+      name: 'on-like',
+      events: ['like.localLikeCreated', 'repost.repostCreated'],
+      handle: async (event) => {
+        expectTypeOf(event.name).toEqualTypeOf<'like.localLikeCreated' | 'repost.repostCreated'>();
+        expectTypeOf(event.post).toEqualTypeOf<PluginPost>();
+        expectTypeOf(event).not.toHaveProperty('actorId');
+        expectTypeOf(event).not.toHaveProperty('likeId');
+      },
+    });
+  });
+
+  it('like.localLikeDeleted と repost.repostDeleted のハンドラの event は、投稿の ID だけを持つ', () => {
+    defineEventHandler({
+      name: 'on-undo',
+      events: ['like.localLikeDeleted', 'repost.repostDeleted'],
+      handle: async (event) => {
+        expectTypeOf(event.name).toEqualTypeOf<'like.localLikeDeleted' | 'repost.repostDeleted'>();
+        expectTypeOf(event.postId).toEqualTypeOf<string>();
+        expectTypeOf(event).not.toHaveProperty('actorId');
+        expectTypeOf(event).not.toHaveProperty('likeId');
+        expectTypeOf(event).not.toHaveProperty('repostId');
+      },
+    });
+  });
+
+  it('like.localLikeDeleted と repost.repostDeleted のハンドラが event.post を読むと、型エラーになる', () => {
+    defineEventHandler({
+      name: 'on-undo',
+      events: ['like.localLikeDeleted', 'repost.repostDeleted'],
+      handle: async (event) => {
+        // @ts-expect-error 取り消しのイベントには post が無い
+        void event.post;
+      },
+    });
+  });
+
+  it('events に書いた名前が違う複数のハンドラを、definePlugin に並べて渡せる', () => {
+    const created = defineEventHandler({ name: 'on-created', events: ['post.created'], handle: async () => undefined });
+    const deleted = defineEventHandler({ name: 'on-deleted', events: ['post.deleted'], handle: async () => undefined });
+    const liked = defineEventHandler({
+      name: 'on-liked',
+      events: ['like.localLikeCreated'],
+      handle: async () => undefined,
+    });
+
+    expect(() => definePlugin({ ...valid, extensions: { events: [created, deleted, liked] } })).not.toThrow();
+  });
+
+  it('definePlugin に直接並べた書き方も、そのまま通る', () => {
+    expect(() =>
+      definePlugin({
+        ...valid,
+        extensions: {
+          events: [
+            { name: 'on-created', events: ['post.created'], handle: async () => undefined },
+            { name: 'on-liked', events: ['like.localLikeCreated'], handle: async () => undefined },
+          ],
+        },
+      })
+    ).not.toThrow();
   });
 });
 
@@ -236,6 +531,168 @@ describe('秘密値の宣言', () => {
   });
 });
 
+describe('移行ファイルの宣言', () => {
+  it('相対パスと絶対パスの移行ファイルのディレクトリを受け付ける', () => {
+    expect(() => definePlugin({ ...valid, migrations: './migrations' })).not.toThrow();
+    expect(() => definePlugin({ ...valid, migrations: '/opt/plugins/sample/migrations' })).not.toThrow();
+  });
+
+  it('空文字の移行ファイルのディレクトリを例外にする', () => {
+    expect(() => definePlugin({ ...valid, migrations: '' })).toThrow('Invalid plugin declaration');
+  });
+
+  it('文字列以外の移行ファイルのディレクトリを例外にする', () => {
+    expect(() => definePlugin({ ...valid, migrations: ['./migrations'] } as never)).toThrow(
+      'Invalid plugin declaration',
+    );
+  });
+
+  it('テーブルの接頭辞は、id のハイフンを置き換えて二重のアンダースコアで終わる', () => {
+    expect(pluginTablePrefix('feed-reader').endsWith('__')).toBe(true);
+    expect(pluginTablePrefix('feed-reader')).not.toContain('-');
+  });
+
+  it('ハイフンの位置が違う id は、接頭辞が他方の接頭辞の内側に入らない', () => {
+    const a = pluginTablePrefix('a');
+    const ab = pluginTablePrefix('a-b');
+
+    expect(ab.startsWith(a)).toBe(false);
+    expect(a.startsWith(ab)).toBe(false);
+  });
+
+  it('本体のテーブルの名前は、どの id の接頭辞にも入らない', () => {
+    expect(pluginTablePrefix('actor') + 'settings').not.toBe('plugin_actor_settings');
+    expect('plugin_actor_settings'.startsWith(pluginTablePrefix('actor'))).toBe(false);
+    expect('plugin_installations'.startsWith(pluginTablePrefix('installations'))).toBe(false);
+  });
+});
+
+describe('capabilities の宣言', () => {
+  it('fetch を宣言した宣言と、capabilities を宣言しない宣言を受け付ける', () => {
+    expect(() => definePlugin({ ...valid, capabilities: ['fetch'] })).not.toThrow();
+    expect(() => definePlugin({ ...valid, capabilities: ['core.read'] })).not.toThrow();
+    expect(() => definePlugin({ ...valid, capabilities: [] })).not.toThrow();
+    expect(() => definePlugin(valid)).not.toThrow();
+  });
+
+  it('未知の capability を例外にする', () => {
+    expect(() => definePlugin({ ...valid, capabilities: ['ai'] } as never)).toThrow('Invalid plugin declaration');
+  });
+
+  it('同じ capability の重複を例外にする', () => {
+    expect(() => definePlugin({ ...valid, capabilities: ['fetch', 'fetch'] })).toThrow(
+      'capabilities must not contain the same capability more than once',
+    );
+  });
+
+  it('配列以外の capabilities を例外にする', () => {
+    expect(() => definePlugin({ ...valid, capabilities: 'fetch' } as never)).toThrow('Invalid plugin declaration');
+  });
+});
+
+describe('ctx.fetch の型', () => {
+  it('route、scheduled、inbox の ctx が、同じ形の fetch を持つ', () => {
+    expectTypeOf<PluginRouteContext['fetch']>().toEqualTypeOf<PluginScheduledContext['fetch']>();
+    expectTypeOf<PluginRouteContext['fetch']>().toEqualTypeOf<PluginInboxContext['fetch']>();
+  });
+
+  it('PluginFetchError は reason を持ち、Error として扱える', () => {
+    const error = new PluginFetchError('limit_exceeded', 'too many calls');
+
+    expect(error).toBeInstanceOf(Error);
+    expect(error.reason).toBe('limit_exceeded');
+    expect(error.name).toBe('PluginFetchError');
+  });
+});
+
+describe('db の宣言', () => {
+  const notes = sqliteTable('plugin_sample_plugin__notes', { id: integer('id').primaryKey(), body: text('body') });
+  const declared = { ...valid, capabilities: ['db'], schema: { notes } } as const;
+
+  it('接頭辞で始まるテーブルを持つ schema と db の宣言を受け付ける', () => {
+    expect(() => definePlugin(declared)).not.toThrow();
+  });
+
+  it('プラグインの接頭辞で始まらないテーブル名を、本体のテーブルを指さないように拒否する', () => {
+    const users = sqliteTable('users', { id: integer('id').primaryKey() });
+
+    expect(() => definePlugin({ ...declared, schema: { users } })).toThrow('must start with "plugin_sample_plugin__"');
+  });
+
+  it('別のプラグインの接頭辞で始まるテーブル名を拒否する', () => {
+    const other = sqliteTable('plugin_other__notes', { id: integer('id').primaryKey() });
+
+    expect(() => definePlugin({ ...declared, schema: { other } })).toThrow('must start with "plugin_sample_plugin__"');
+  });
+
+  it('接頭辞付きの別名を付けた本体のテーブルを拒否する', () => {
+    const users = sqliteTable('users', { id: integer('id').primaryKey() });
+    const aliased = alias(users, 'plugin_sample_plugin__users');
+
+    expect(() => definePlugin({ ...declared, schema: { aliased } } as never)).toThrow(
+      'schema entries must be drizzle tables, not aliases',
+    );
+  });
+
+  it('db を宣言せずに schema だけを宣言した宣言を拒否する', () => {
+    expect(() => definePlugin({ ...valid, schema: { notes } })).toThrow('must declare the "db" capability');
+  });
+
+  it('テーブルでない値を schema に置いた宣言を拒否する', () => {
+    expect(() => definePlugin({ ...declared, schema: { notes: {} } } as never)).toThrow(
+      'schema entries must be drizzle tables',
+    );
+  });
+
+  it('schema のテーブルを、route の ctx.db から参照できる型にする', () => {
+    definePlugin({
+      ...declared,
+      extensions: {
+        routes: [{
+          method: 'GET',
+          path: '/notes',
+          auth: 'public',
+          handle: (_request, ctx) => {
+            expectTypeOf(ctx.db.query).toHaveProperty('notes');
+            return new Response('ok');
+          },
+        }],
+      },
+    });
+  });
+});
+
+describe('chunkInsertRows', () => {
+  const notes = sqliteTable('plugin_sample_plugin__notes', {
+    id: integer('id').primaryKey(),
+    body: text('body'),
+    createdAt: integer('created_at'),
+  });
+  const rows = (count: number) => Array.from({ length: count }, (_, id) => ({ id, body: `note ${id}` }));
+
+  it('1 文の束縛が 100 個以下になるように、列数で割った行数ごとに分ける', () => {
+    const chunks = chunkInsertRows(notes, rows(70));
+
+    expect(chunks.map((chunk) => chunk.length)).toEqual([33, 33, 4]);
+    expect(chunks.flat()).toEqual(rows(70));
+  });
+
+  it('100 行以下でも列が多ければ分け、行が無ければ空にする', () => {
+    expect(chunkInsertRows(notes, rows(33))).toHaveLength(1);
+    expect(chunkInsertRows(notes, rows(34))).toHaveLength(2);
+    expect(chunkInsertRows(notes, [])).toEqual([]);
+  });
+
+  it('列が 100 を超えるテーブルでも、1 行ずつに分けて終わる', () => {
+    const wide = sqliteTable(
+      'plugin_sample_plugin__wide',
+      Object.fromEntries(Array.from({ length: 101 }, (_, index) => [`c${index}`, integer(`c${index}`)])),
+    );
+
+    expect(chunkInsertRows(wide, [{}, {}, {}]).map((chunk) => chunk.length)).toEqual([1, 1, 1]);
+  });
+});
+
 describe('checkPluginSettingsSchema', () => {
   it('画面に描画できる項目を、既定値を必須にしない JSON Schema に変換する', () => {
     const checked = checkPluginSettingsSchema(z.object({
@@ -291,5 +748,22 @@ describe('defineConfig', () => {
     const plugin = definePlugin(valid);
 
     expect(defineConfig({ plugins: [plugin] }).plugins).toEqual([plugin]);
+  });
+});
+
+describe('pluginDbErrorOf', () => {
+  const dbError = new PluginDbError('limit_exceeded', 'too many statements');
+
+  it('PluginDbError そのものを返す', () => {
+    expect(pluginDbErrorOf(dbError)).toBe(dbError);
+  });
+
+  it('cause が PluginDbError の例外から、その cause を返す', () => {
+    expect(pluginDbErrorOf(new Error('Failed query', { cause: dbError }))).toBe(dbError);
+  });
+
+  it('PluginDbError でも、cause が PluginDbError の例外でもない値は undefined にする', () => {
+    expect(pluginDbErrorOf(new Error('other', { cause: new Error('inner') }))).toBeUndefined();
+    expect(pluginDbErrorOf('text')).toBeUndefined();
   });
 });

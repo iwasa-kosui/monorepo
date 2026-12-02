@@ -54,6 +54,7 @@ export type UndoFollowingProcessedStore = Agg.Store<UndoFollowingProcessed>;
 export type FollowRequestedStore = Agg.Store<FollowRequested>;
 export type FollowResolver = Agg.Resolver<FollowAggregateId, Follow | undefined>;
 export type FollowedByLocalActorResolverByActorUri = Agg.Resolver<{ actorUri: string }, boolean>;
+export type LocalFollowerActorIdsResolverByActorUri = Agg.Resolver<{ actorUri: string }, readonly ActorId[]>;
 export const Follow = {
   ...schema,
   acceptFollow,

@@ -35,6 +35,8 @@ import {
   AI_AGENT_BOT_MAX_STEPS,
   AI_AGENT_BOT_MODEL,
   AI_AGENT_BOT_REASONING_EFFORT,
+  type AiAgentBotInstanceDeps,
+  loadAiAgentBotInstance,
   mentionSystemPrompt,
   mentionUserPrompt,
 } from './aiAgent/aiAgentBotPrompts.ts';
@@ -84,6 +86,7 @@ type ActorResolverById = Agg.Resolver<ActorId, Actor | undefined>;
 type Deps =
   & FollowupSchedulerDeps
   & AgentMemoryDeps
+  & AiAgentBotInstanceDeps
   & Readonly<{
     pendingTriggersResolver: AiAgentBotPendingTriggersResolver;
     triggerClaimedStore: AiAgentBotTriggerClaimedStore;
@@ -206,9 +209,10 @@ const create = (deps: Deps): RespondToAiAgentMentionsUseCase => {
       ? []
       : [createDigestTool(() => sendDigest(ownerUserId))];
 
+    const instance = await loadAiAgentBotInstance(deps);
     const result = await agent({
       model: AI_AGENT_BOT_MODEL,
-      system: mentionSystemPrompt({ canSendDigest: digestTools.length > 0 }),
+      system: mentionSystemPrompt(instance, { canSendDigest: digestTools.length > 0 }),
       input: mentionUserPrompt({
         thread: formatPosts(thread.filter((post) => post.postId !== trigger.postId)),
         trigger: formatPost(triggerPost),

@@ -1,3 +1,4 @@
+import type { PluginCapability } from '@iwasa-kosui/iori-plugin-api';
 import { RA } from '@iwasa-kosui/result';
 
 import type { Instant } from '../domain/instant/instant.ts';
@@ -29,6 +30,7 @@ export type InstancePluginListItem =
     instanceSettingsValid: boolean;
     hasInstanceSecrets: boolean;
     hasActorSecrets: boolean;
+    capabilities: readonly PluginCapability[];
   }>;
 
 export type PluginInstallationList = Readonly<{
@@ -84,6 +86,7 @@ const create = ({
             instanceSettingsValid: PluginSettings.parse(plugin, 'instance', settingsById.get(plugin.id) ?? {}).ok,
             hasInstanceSecrets: PluginSealedValues.hasDeclared(plugin, 'instance'),
             hasActorSecrets: PluginSealedValues.hasDeclared(plugin, 'actor'),
+            capabilities: plugin.capabilities ?? [],
           };
         }),
         rejections: pluginRegistry.rejections,

@@ -605,6 +605,7 @@ export const instanceSettingsTable = sqliteTable('instance_settings', {
   aboutText: text('about_text').notNull(),
   timeZone: text('time_zone').notNull(),
   locale: text('locale').notNull(),
+  botPersona: text('bot_persona').notNull().default(''),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 }, (table) => [
   check('instance_settings_singleton', sql`${table.id} = 1`),
@@ -1016,6 +1017,21 @@ export const pluginActorSettingsTable = sqliteTable('plugin_actor_settings', {
   index('plugin_actor_settings_actor_id_idx').on(table.actorId),
 ]);
 
+export const pluginEventCursorsTable = sqliteTable('plugin_event_cursors', {
+  pluginId: text('plugin_id').notNull(),
+  handlerName: text('handler_name').notNull(),
+  sentOccurredAt: integer('sent_occurred_at', { mode: 'timestamp_ms' }).notNull(),
+  sentEventId: text('sent_event_id').notNull(),
+  confirmedOccurredAt: integer('confirmed_occurred_at', { mode: 'timestamp_ms' }).notNull(),
+  confirmedEventId: text('confirmed_event_id').notNull(),
+  generation: integer('generation').notNull().default(0),
+  inFlightSince: integer('in_flight_since', { mode: 'timestamp_ms' }),
+  consecutiveFailures: integer('consecutive_failures').notNull().default(0),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+}, (table) => [
+  primaryKey({ columns: [table.pluginId, table.handlerName] }),
+]);
+
 export const schema = {
   usersTable,
   keysTable,
@@ -1105,4 +1121,5 @@ export const schema = {
   aiAgentBotMemoriesTable,
   pluginActorSettingsTable,
   pluginInstallationsTable,
+  pluginEventCursorsTable,
 } as const;

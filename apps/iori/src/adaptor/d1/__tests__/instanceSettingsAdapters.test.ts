@@ -21,13 +21,14 @@ const setup = () => {
   };
 };
 
-const settingsOf = (siteName: string) =>
+const settingsOf = (siteName: string, botPersona = '物の見方について:\n- うのみにしない。') =>
   InstanceSettings.orThrow({
     siteName,
     siteDescription: '説明',
     aboutText: '本文\n2 行目',
     timeZone: 'Asia/Tokyo',
     locale: 'ja',
+    botPersona,
   });
 
 describe('インスタンス設定の Resolver と Store', () => {
@@ -57,6 +58,26 @@ describe('インスタンス設定の Resolver と Store', () => {
     ]);
   });
 
+  it('2 回目の保存で、bot の人格文も上書きする。空にも戻せる', async () => {
+    const { resolver, store } = setup();
+
+    await store.store(InstanceSettings.save(settingsOf('Site', '辛口に書く。'), Instant.orThrow(1_000)));
+    await store.store(InstanceSettings.save(settingsOf('Site', '穏やかに書く。'), Instant.orThrow(2_000)));
+    expect((await resolver.resolve()).val?.botPersona).toBe('穏やかに書く。');
+
+    await store.store(InstanceSettings.save(settingsOf('Site', ''), Instant.orThrow(3_000)));
+    expect((await resolver.resolve()).val?.botPersona).toBe('');
+  });
+
+  it('bot_persona を指定せずに入れた行（列を足す前からある行と同じ）は、人格文が空の設定として読む', async () => {
+    const { fixture, resolver } = setup();
+    fixture.sqlite.prepare(
+      'INSERT INTO instance_settings(id, site_name, site_description, about_text, time_zone, locale, updated_at) VALUES (1, ?, ?, ?, ?, ?, ?)',
+    ).run('Site', '説明', '本文', 'Asia/Tokyo', 'ja', 0);
+
+    expect((await resolver.resolve()).val?.botPersona).toBe('');
+  });
+
   it('保存のたびにドメインイベントを残す', async () => {
     const { fixture, store } = setup();
 
@@ -80,6 +101,7 @@ describe('インスタンス設定の Resolver と Store', () => {
       aboutText: '',
       timeZone: 'UTC',
       locale: 'ja',
+      botPersona: '',
     });
   });
 

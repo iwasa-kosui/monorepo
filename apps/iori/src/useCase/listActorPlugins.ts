@@ -1,3 +1,4 @@
+import type { PluginCapability } from '@iwasa-kosui/iori-plugin-api';
 import { RA } from '@iwasa-kosui/result';
 
 import type { ActorResolverByUserId } from '../domain/actor/actor.ts';
@@ -27,6 +28,7 @@ export type ActorPluginListItem =
     actorSettingsValid: boolean;
     hasInstanceSecrets: boolean;
     hasActorSecrets: boolean;
+    capabilities: readonly PluginCapability[];
   }>;
 
 export type ListActorPluginsUseCase = UseCase<Input, readonly ActorPluginListItem[], UserNotFoundError>;
@@ -69,6 +71,7 @@ const create = ({
           actorSettingsValid: PluginSettings.parse(plugin, 'actor', settingsById.get(plugin.id) ?? {}).ok,
           hasInstanceSecrets: PluginSealedValues.hasDeclared(plugin, 'instance'),
           hasActorSecrets: PluginSealedValues.hasDeclared(plugin, 'actor'),
+          capabilities: plugin.capabilities ?? [],
         })),
     );
   };

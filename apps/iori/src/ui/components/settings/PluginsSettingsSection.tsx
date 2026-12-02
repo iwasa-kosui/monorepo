@@ -11,6 +11,7 @@ import {
   saveActorPluginSettings,
   setActorPluginEnabled,
 } from '../../api/mastodonClient.ts';
+import { describePluginCapabilities } from './pluginCapabilities.ts';
 import { PluginActorSecretsEditor } from './PluginCredentials.tsx';
 import { PluginSettingsEditor } from './PluginSettingsForm.tsx';
 import { SettingsSection } from './SettingsSection.tsx';
@@ -55,6 +56,11 @@ export const PluginsSettingsView = (
                 />
                 {plugin.id}
               </label>
+              {describePluginCapabilities(plugin.capabilities) !== undefined && (
+                <span class='block text-xs text-charcoal-light dark:text-gray-400'>
+                  {describePluginCapabilities(plugin.capabilities)}
+                </span>
+              )}
               {plugin.hasActorSettings && !plugin.actorSettingsValid && (
                 <span class='block text-xs text-terracotta dark:text-terracotta-light'>
                   設定が検証に通らないため、このアカウントではプラグインが止まっています

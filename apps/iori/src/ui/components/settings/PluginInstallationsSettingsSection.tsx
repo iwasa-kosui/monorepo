@@ -10,6 +10,7 @@ import {
   saveInstancePluginSettings,
   setInstancePluginEnabled,
 } from '../../api/mastodonClient.ts';
+import { describePluginCapabilities } from './pluginCapabilities.ts';
 import { PluginInstanceSecretsPanel } from './PluginCredentials.tsx';
 import { PluginSettingsEditor } from './PluginSettingsForm.tsx';
 import { SettingsSection } from './SettingsSection.tsx';
@@ -71,6 +72,11 @@ export const PluginInstallationsSettingsView = (
                 />
                 {plugin.id}
               </label>
+              {describePluginCapabilities(plugin.capabilities) !== undefined && (
+                <span class='block text-xs text-charcoal-light dark:text-gray-400'>
+                  {describePluginCapabilities(plugin.capabilities)}
+                </span>
+              )}
               {plugin.suspendedUntil !== null && (
                 <span class='block text-xs text-terracotta dark:text-terracotta-light'>
                   連続して失敗したため停止中です（{formatSuspendedUntil(plugin.suspendedUntil)} まで）

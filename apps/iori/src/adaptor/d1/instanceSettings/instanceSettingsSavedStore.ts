@@ -26,6 +26,7 @@ export const createD1InstanceSettingsSavedStore = (db: IoriD1Db): InstanceSettin
               aboutText: sql`excluded.about_text`,
               timeZone: sql`excluded.time_zone`,
               locale: sql`excluded.locale`,
+              botPersona: sql`excluded.bot_persona`,
               updatedAt: sql`excluded.updated_at`,
             },
           }),

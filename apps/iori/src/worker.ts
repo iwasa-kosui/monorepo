@@ -55,6 +55,10 @@ import { Session } from './domain/session/session.ts';
 import { SessionId } from './domain/session/sessionId.ts';
 import { processCloudflareFedifyQueueBatch } from './federation.cloudflare.ts';
 import { installedPluginRegistry as pluginRegistry } from './plugin/installedPluginRegistry.ts';
+import { PluginEventMessage } from './plugin/pluginEventMessage.ts';
+import { type PluginEventQueueMessage, processPluginEventMessages } from './plugin/pluginEventProcessor.ts';
+import { PluginInboxMessage } from './plugin/pluginInboxMessage.ts';
+import { type PluginInboxQueueMessage, processPluginInboxMessages } from './plugin/pluginInboxProcessor.ts';
 import { createConsolePluginLogger } from './plugin/pluginLogger.ts';
 import { withD1ReadRetry } from './runtime/d1ReadRetry.ts';
 import { createD1TimingCollector, instrumentEnvD1, logD1Timing } from './runtime/d1Timing.ts';
@@ -65,15 +69,6 @@ import { type BlueskySyncQueueMessage, processBlueskySyncMessages } from './sche
 import { PluginScheduledMessage } from './scheduled/pluginScheduledMessage.ts';
 import { type PluginScheduledQueueMessage, processPluginScheduledMessages } from './scheduled/pluginScheduledTasks.ts';
 import { dispatchScheduled, scheduledTasks } from './scheduled/scheduledTasks.ts';
-import { readOnlySmokeEnvironment } from './smokeCapabilities.ts';
-import {
-  admissionRejected,
-  admitWorkerRequest,
-  hasNoBody,
-  isSmokeMarker,
-  parseAdmission,
-  smokeMarker,
-} from './workerAdmission.ts';
 import type { IoriWorkerEnv } from './workerEnv.ts';
 import { createWorkerPageFallback } from './workerPageFallback.ts';
 
@@ -141,18 +136,8 @@ export default {
     env: IoriWorkerEnv,
     executionCtx: ExecutionContext,
   ) => {
-    const admission = await admitWorkerRequest(request, env);
-    if (!admission) return admissionRejected();
-    if (new URL(request.url).pathname === '/__smoke__/queue-enqueue') {
-      if (admission.capability !== 'smoke' || request.method !== 'POST' || !hasNoBody(request)) {
-        return admissionRejected();
-      }
-      await env.FEDIFY_QUEUE.send(smokeMarker(admission.identity));
-      return Response.json({ accepted: true, queue: { enqueued: 1 } }, { headers: { 'Cache-Control': 'no-store' } });
-    }
     const d1Timing = createD1TimingCollector();
     env = instrumentEnvD1(withReadRetryEnv(env), d1Timing);
-    if (admission.capability === 'smoke') env = readOnlySmokeEnvironment(env);
     const runtime = await createWorkerRuntimePorts(env, (promise) => executionCtx.waitUntil(promise));
 
     const response = await createIoriApp({
@@ -202,7 +187,6 @@ export default {
           if (!identity.isLoggedIn) return c.redirect('/sign-in');
           return c.redirect('/messages');
         });
-        app.all('/__smoke__/*', (c) => c.notFound());
         app.route('/users', createWorkerRemoteFollowRedirectRouter());
         app.route(
           '/',
@@ -260,7 +244,7 @@ export default {
             authn,
             createContext,
             instance: {
-              domain: admission.identity.hostname,
+              domain: new URL(env.ORIGIN).hostname,
               vapidPublicKey: runtime.core.vapidPublicKey,
               translationEnabled: runtime.textGenerator !== undefined,
             },
@@ -453,40 +437,33 @@ export default {
     env: IoriWorkerEnv,
     executionCtx: ExecutionContext,
   ): Promise<void> => {
-    const identity = parseAdmission(env);
-    if (
-      !identity || identity.mode !== 'active'
-      || batch.queue !== `iori-${identity.environment}-${identity.generation}-fedify`
-    ) {
-      batch.retryAll();
-      return;
-    }
     const blueskySyncMessages: BlueskySyncQueueMessage[] = [];
     const pluginScheduledMessages: PluginScheduledQueueMessage[] = [];
+    const pluginInboxMessages: PluginInboxQueueMessage[] = [];
+    const pluginEventMessages: PluginEventQueueMessage[] = [];
     const messages = batch.messages.filter((message) => {
       if (PluginScheduledMessage.isType(message.body)) {
         pluginScheduledMessages.push(message);
+        return false;
+      }
+      if (PluginInboxMessage.isType(message.body)) {
+        pluginInboxMessages.push(message);
+        return false;
+      }
+      if (PluginEventMessage.isType(message.body)) {
+        pluginEventMessages.push(message);
         return false;
       }
       if (BlueskySyncMessage.isType(message.body)) {
         blueskySyncMessages.push(message);
         return false;
       }
-      if (isSmokeMarker(message.body, identity)) {
-        message.ack();
-        return false;
-      }
-      // Fedify ignores unknown types successfully; reserved malformed markers must never be implicitly acknowledged.
-      if (
-        message.body !== null && typeof message.body === 'object' && Reflect.get(message.body, 'type') === 'iori-smoke'
-      ) {
-        message.retry();
-        return false;
-      }
       return true;
     });
     const blueskySync = processBlueskySyncMessages(withReadRetryEnv(env), blueskySyncMessages);
     const pluginScheduled = processPluginScheduledMessages(withReadRetryEnv(env), pluginScheduledMessages);
+    const pluginInbox = processPluginInboxMessages(withReadRetryEnv(env), pluginInboxMessages);
+    const pluginEvent = processPluginEventMessages(withReadRetryEnv(env), pluginEventMessages);
     try {
       if (messages.length > 0) {
         await processCloudflareFedifyQueueBatch(
@@ -496,7 +473,7 @@ export default {
         );
       }
     } finally {
-      await Promise.all([blueskySync, pluginScheduled]);
+      await Promise.all([blueskySync, pluginScheduled, pluginInbox, pluginEvent]);
     }
   },
   scheduled: async (
@@ -504,14 +481,6 @@ export default {
     env: IoriWorkerEnv,
     executionCtx: ExecutionContext,
   ): Promise<void> => {
-    const identity = parseAdmission(env);
-    if (!identity || identity.mode !== 'active') {
-      console.info('iori scheduled: skipped because admission is not active.', {
-        cron: controller.cron,
-        mode: identity?.mode,
-      });
-      return;
-    }
     await dispatchScheduled(controller.cron, scheduledTasks, {
       env: withReadRetryEnv(env),
       scheduledTime: new Date(controller.scheduledTime),

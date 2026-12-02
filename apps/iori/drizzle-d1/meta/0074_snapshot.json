@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "be19cbf0-fea3-4c8b-8941-c7a17d179e7c",
+  "id": "ea4e9028-8fdf-4f1d-bf57-59f0a9c8cb9a",
   "prevId": "55199af8-6b33-47a4-86e0-8f3020cf6909",
   "tables": {
     "actors": {
@@ -2285,21 +2285,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "deliveryHour": {
-          "name": "deliveryHour",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 6
-        },
-        "timeZone": {
-          "name": "timeZone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "createdAt": {
           "name": "createdAt",
           "type": "integer",
@@ -3434,6 +3419,14 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "bot_persona": {
+          "name": "bot_persona",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
         },
         "updated_at": {
           "name": "updated_at",

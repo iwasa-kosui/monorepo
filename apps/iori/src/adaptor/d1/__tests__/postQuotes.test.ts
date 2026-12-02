@@ -89,7 +89,13 @@ describe('post_quotes の保存', () => {
     const event = createRemote(alice.actorId, 'https://remote.example/notes/quoted');
     await createD1PostCreatedStore(t.db).store(event);
 
-    await createD1PostDeletedStore(t.db).store(Post.deletePost(Instant.now())(event.aggregateState.postId));
+    await createD1PostDeletedStore(t.db).store(
+      Post.deletePost(Instant.now())(event.aggregateState.postId, {
+        type: 'remote',
+        actorId: event.aggregateState.actorId,
+        visibility: event.aggregateState.visibility,
+      }),
+    );
 
     expect(quoteRows(t)).toEqual([]);
   });
