@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stripVTControlCharacters } from 'node:util';
 
 import {
   baselineSql,
@@ -25,6 +26,7 @@ const templatePath = join(appRoot, 'workers/iori/wrangler.deploy.template.jsonc'
 const generatedDirectory = join(appRoot, 'workers/iori/.generated');
 
 const REQUIRED_VARIABLES = [
+  'CLOUDFLARE_API_TOKEN',
   'CLOUDFLARE_ACCOUNT_ID',
   'IORI_WORKER_NAME',
   'ORIGIN',
@@ -75,6 +77,7 @@ export const parseDeployEnvironment = (env) => {
   return {
     ok: true,
     value: {
+      apiToken: env.CLOUDFLARE_API_TOKEN,
       accountId: env.CLOUDFLARE_ACCOUNT_ID,
       workerName: env.IORI_WORKER_NAME,
       origin: env.ORIGIN,
@@ -87,6 +90,7 @@ export const parseDeployEnvironment = (env) => {
       queueName: env.IORI_QUEUE_NAME,
       queueConsumer: env.IORI_QUEUE_CONSUMER !== 'false',
       deadLetterQueueName: isBlank(env.IORI_DLQ_NAME) ? undefined : env.IORI_DLQ_NAME,
+      requireExistingWorker: env.IORI_REQUIRE_EXISTING_WORKER === 'true',
       vapidSubject: env.VAPID_SUBJECT,
       defaultTimeZone: env.DEFAULT_TIME_ZONE,
     },
@@ -117,6 +121,39 @@ export const findD1DatabaseId = (listing, name) =>
 
 export const findKvNamespaceId = (listing, title) =>
   findOne({ listing, nameKey: 'title', idKey: 'id', name: title, kind: 'KV namespace' });
+
+const checkR2Bucket = async ({ fetchImpl, accountId, apiToken, name }) => {
+  let response;
+  try {
+    response = await fetchImpl(
+      `https://api.cloudflare.com/client/v4/accounts/${accountId}/r2/buckets/${encodeURIComponent(name)}`,
+      { headers: { Authorization: `Bearer ${apiToken}` } },
+    );
+  } catch (error) {
+    return { state: 'unknown', reason: error instanceof Error ? error.message : String(error) };
+  }
+  if (response.status === 404) return { state: 'missing' };
+  if (response.status !== 200) return { state: 'unknown', reason: `HTTP ${response.status}` };
+  try {
+    const body = await response.json();
+    if (body?.success === true) return { state: 'exists' };
+  } catch {
+    return { state: 'unknown', reason: 'HTTP 200 with a body that is not JSON' };
+  }
+  return { state: 'unknown', reason: 'HTTP 200 with success other than true' };
+};
+
+const isQueueInfoFor = (output, name) =>
+  [...stripVTControlCharacters(output).matchAll(/^\W*Queue Name:\s+(\S+)\s*$/gm)].some((match) => match[1] === name);
+
+const isNonEmptyArray = (text) => {
+  try {
+    const parsed = JSON.parse(text);
+    return Array.isArray(parsed) && parsed.length > 0;
+  } catch {
+    return false;
+  }
+};
 
 const replaceTokens = (node, values) => {
   if (typeof node === 'string') {
@@ -180,6 +217,7 @@ export const runWrangler = (args, { capture = false } = {}) => {
 export const deploy = async ({
   env = process.env,
   run = runWrangler,
+  fetchImpl = fetch,
   loadPlugins = loadIoriPlugins,
   pluginMigrationsDirectory = PLUGIN_MIGRATIONS_DIRECTORY,
   outputDirectory = generatedDirectory,
@@ -215,6 +253,42 @@ export const deploy = async ({
       (listing) => findKvNamespaceId(listing, environment.kvNamespaceTitle),
     ),
   };
+
+  if (environment.requireExistingWorker) {
+    const result = run(['deployments', 'list', '--name', environment.workerName, '--json'], { capture: true });
+    if (result.status !== 0 || !isNonEmptyArray(result.stdout)) {
+      throw new Error(
+        `The Worker "${environment.workerName}" does not exist or has no deployment. Check IORI_WORKER_NAME.`,
+      );
+    }
+  }
+
+  const missing = [];
+  const unverified = [];
+  for (const name of [environment.r2BucketName, environment.r2EventArchiveBucketName]) {
+    const result = await checkR2Bucket({
+      fetchImpl,
+      accountId: environment.accountId,
+      apiToken: environment.apiToken,
+      name,
+    });
+    if (result.state === 'missing') missing.push(`R2 bucket "${name}"`);
+    if (result.state === 'unknown') unverified.push(`R2 bucket "${name}" (${result.reason})`);
+  }
+  const queueNames = [environment.queueName];
+  if (environment.deadLetterQueueName !== undefined) queueNames.push(environment.deadLetterQueueName);
+  for (const name of queueNames) {
+    const result = run(['queues', 'info', name], { capture: true });
+    if (result.status !== 0 || !isQueueInfoFor(result.stdout, name)) missing.push(`Queue "${name}"`);
+  }
+  const problems = [];
+  if (missing.length > 0) {
+    problems.push(`These Cloudflare resources do not exist, and deploy does not create them: ${missing.join(', ')}.`);
+  }
+  if (unverified.length > 0) {
+    problems.push(`These Cloudflare resources could not be checked: ${unverified.join(', ')}.`);
+  }
+  if (problems.length > 0) throw new Error(problems.join('\n'));
 
   mkdirSync(outputDirectory, { recursive: true });
   const writeConfig = (name, d1Migrations) => {
@@ -265,7 +339,17 @@ export const deploy = async ({
     wrangler(['d1', 'migrations', 'apply', 'DB', '--remote', '--config', pluginConfigPath], 'Plugin D1 migration');
   }
 
-  wrangler(['deploy', '--config', configPath, '--minify'], 'wrangler deploy');
+  wrangler(
+    [
+      'deploy',
+      '--config',
+      configPath,
+      '--minify',
+      '--experimental-provision=false',
+      '--experimental-auto-create=false',
+    ],
+    'wrangler deploy',
+  );
 };
 
 const isMain = process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url);

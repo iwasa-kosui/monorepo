@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { deploy, findD1DatabaseId, findKvNamespaceId, parseDeployEnvironment, renderDeployConfig } from '../deploy.mjs';
 
 const validEnv = {
+  CLOUDFLARE_API_TOKEN: 'test-token',
   CLOUDFLARE_ACCOUNT_ID: '00000000000000000000000000000000',
   IORI_WORKER_NAME: 'iori-example',
   ORIGIN: 'https://iori.example.com',
@@ -39,6 +40,11 @@ describe('parseDeployEnvironment', () => {
     expect(errors[0]).toContain('IORI_WORKER_NAME');
     expect(errors[0]).toContain('IORI_QUEUE_NAME');
     expect(errors[0]).toContain('VAPID_SUBJECT');
+  });
+
+  it('CLOUDFLARE_API_TOKEN が無いときは不足として示す', () => {
+    const { CLOUDFLARE_API_TOKEN: _token, ...rest } = validEnv;
+    expect(errorsOf(rest)[0]).toContain('CLOUDFLARE_API_TOKEN');
   });
 
   it('KV の ID も title も無ければ失敗し、どちらか一方があれば通る', () => {
@@ -148,6 +154,7 @@ describe('deploy', () => {
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'iori-deploy-test-'));
     calls = [];
+    fetchCalls = [];
   });
 
   afterEach(() => {
@@ -155,6 +162,33 @@ describe('deploy', () => {
   });
 
   const subcommand = (args: readonly string[]) => args.slice(0, args[0] === 'kv' ? 3 : 2).join(' ');
+
+  const existing = { queues: ['iori-queue'], workers: ['iori-example'] };
+
+  const answerLookup = (args: readonly string[], found = existing) => {
+    if (args[0] === 'queues') {
+      return found.queues.includes(args[2] ?? '')
+        ? { status: 0, stdout: `Queue Name: ${args[2]}\nQueue ID: q-1\n` }
+        : { status: 1, stdout: '' };
+    }
+    if (args[0] === 'deployments') {
+      return found.workers.includes(args[3] ?? '')
+        ? { status: 0, stdout: '[{"id":"deployment-1"}]' }
+        : { status: 1, stdout: '' };
+    }
+    return undefined;
+  };
+
+  type FetchCall = { url: string; authorization: string };
+  let fetchCalls: FetchCall[];
+
+  const fakeFetch =
+    (outcomes: Record<string, number | Error> = {}) => (url: string, init: { headers: { Authorization: string } }) => {
+      fetchCalls.push({ url, authorization: init.headers.Authorization });
+      const outcome = outcomes[decodeURIComponent(url.split('/').at(-1) ?? '')] ?? 200;
+      if (outcome instanceof Error) return Promise.reject(outcome);
+      return Promise.resolve({ status: outcome, json: () => Promise.resolve({ success: outcome === 200 }) });
+    };
 
   const options = (
     failing: string | undefined,
@@ -165,10 +199,11 @@ describe('deploy', () => {
     outputDirectory: join(root, 'out'),
     pluginMigrationsDirectory: join(root, 'plugin-migrations'),
     loadPlugins: () => Promise.resolve(plugins),
+    fetchImpl: fakeFetch(),
     run: (args: readonly string[]) => {
       calls.push([...args]);
       if (failing !== undefined && subcommand(args) === failing) return { status: 1, stdout: '' };
-      return { status: 0, stdout: '[{"success":true,"results":[]}]' };
+      return answerLookup(args) ?? { status: 0, stdout: '[{"success":true,"results":[]}]' };
     },
   });
 
@@ -206,6 +241,8 @@ describe('deploy', () => {
       ...options(undefined, [], env),
       run: (args) => {
         calls.push([...args]);
+        const looked = answerLookup(args);
+        if (looked !== undefined) return looked;
         if (args[0] === 'd1' && args[1] === 'list') {
           return { status: 0, stdout: '[{"uuid":"d1-found","name":"iori-db"}]' };
         }
@@ -231,7 +268,7 @@ describe('deploy', () => {
       run: (args) => {
         calls.push([...args]);
         if (subcommand(args) === 'd1 migrations' && ++applied === 2) return { status: 1, stdout: '' };
-        return { status: 0, stdout: '[{"success":true,"results":[]}]' };
+        return answerLookup(args) ?? { status: 0, stdout: '[{"success":true,"results":[]}]' };
       },
     })).rejects.toThrow('Plugin D1 migration failed');
     expect(calls.map(subcommand)).not.toContain('deploy --config');
@@ -242,10 +279,113 @@ describe('deploy', () => {
       ...options(undefined),
       run: (args) => {
         calls.push([...args]);
-        return { status: 0, stdout: '[{"success":true,"results":[{"name":"d1_migrations"}]}]' };
+        return answerLookup(args)
+          ?? { status: 0, stdout: '[{"success":true,"results":[{"name":"d1_migrations"}]}]' };
       },
     })).rejects.toThrow('baseline mismatch');
     expect(calls.map(subcommand)).not.toContain('d1 migrations');
     expect(calls.map(subcommand)).not.toContain('deploy --config');
+  });
+
+  const expectNothingChanged = () => {
+    const subcommands = calls.map(subcommand);
+    expect(subcommands).not.toContain('d1 migrations');
+    expect(subcommands).not.toContain('d1 execute');
+    expect(subcommands).not.toContain('deploy --config');
+  };
+
+  it('R2 バケットが無いときは、無い名前を示して migration も deploy も呼ばない', async () => {
+    await expect(deploy({ ...options(undefined), fetchImpl: fakeFetch({ 'iori-archive': 404 }) })).rejects.toThrow(
+      'R2 bucket "iori-archive"',
+    );
+    expectNothingChanged();
+  });
+
+  it.each([401, 403, 500])(
+    'R2 バケットの確認が HTTP %i で終わったときは、存在しないとは言わずに確認できなかったと示して失敗する',
+    async (status) => {
+      const failure = deploy({ ...options(undefined), fetchImpl: fakeFetch({ 'iori-uploads': status }) });
+      await expect(failure).rejects.toThrow(`R2 bucket "iori-uploads" (HTTP ${status})`);
+      await expect(failure).rejects.toThrow('could not be checked');
+      await expect(failure).rejects.not.toThrow('do not exist');
+      expectNothingChanged();
+    },
+  );
+
+  it('R2 バケットの確認で通信に失敗したときは、確認できなかったと示して失敗する', async () => {
+    await expect(deploy({ ...options(undefined), fetchImpl: fakeFetch({ 'iori-uploads': new Error('network down') }) }))
+      .rejects.toThrow('network down');
+    expectNothingChanged();
+  });
+
+  it('R2 バケットの確認に、API トークンとアカウント ID と名前を使う', async () => {
+    await deploy(options(undefined));
+    expect(fetchCalls).toEqual([
+      {
+        url: `https://api.cloudflare.com/client/v4/accounts/${validEnv.CLOUDFLARE_ACCOUNT_ID}/r2/buckets/iori-uploads`,
+        authorization: 'Bearer test-token',
+      },
+      {
+        url: `https://api.cloudflare.com/client/v4/accounts/${validEnv.CLOUDFLARE_ACCOUNT_ID}/r2/buckets/iori-archive`,
+        authorization: 'Bearer test-token',
+      },
+    ]);
+  });
+
+  it('Queue が無いときは、無い名前を示して migration も deploy も呼ばない', async () => {
+    const base = options(undefined);
+    await expect(deploy({
+      ...base,
+      run: (args) => answerLookup(args, { ...existing, queues: [] }) ?? base.run(args),
+    })).rejects.toThrow('Queue "iori-queue"');
+    expectNothingChanged();
+  });
+
+  it('IORI_DLQ_NAME があるときは、その Queue の存在も確かめる', async () => {
+    await expect(deploy(options(undefined, [], { ...validEnv, IORI_DLQ_NAME: 'iori-dlq' }))).rejects.toThrow(
+      'Queue "iori-dlq"',
+    );
+    expectNothingChanged();
+  });
+
+  it('IORI_REQUIRE_EXISTING_WORKER が true で Worker が無いときは、migration も deploy も呼ばない', async () => {
+    await expect(
+      deploy(
+        options(undefined, [], { ...validEnv, IORI_REQUIRE_EXISTING_WORKER: 'true', IORI_WORKER_NAME: 'iori-missing' }),
+      ),
+    )
+      .rejects.toThrow('"iori-missing"');
+    expect(calls.map(subcommand)).toContain('deployments list');
+    expectNothingChanged();
+  });
+
+  it('IORI_REQUIRE_EXISTING_WORKER が true で Worker があれば deploy まで進む', async () => {
+    await deploy(options(undefined, [], { ...validEnv, IORI_REQUIRE_EXISTING_WORKER: 'true' }));
+    expect(calls.find((args) => args[0] === 'deployments')).toEqual([
+      'deployments',
+      'list',
+      '--name',
+      'iori-example',
+      '--json',
+    ]);
+    expect(calls.map(subcommand).at(-1)).toBe('deploy --config');
+  });
+
+  it.each([undefined, 'false', ''])(
+    'IORI_REQUIRE_EXISTING_WORKER が %j のときは Worker を確かめない',
+    async (value) => {
+      await deploy(
+        options(undefined, [], { ...validEnv, IORI_REQUIRE_EXISTING_WORKER: value, IORI_WORKER_NAME: 'iori-new' }),
+      );
+      expect(calls.map(subcommand)).not.toContain('deployments list');
+      expect(calls.map(subcommand).at(-1)).toBe('deploy --config');
+    },
+  );
+
+  it('wrangler deploy に、リソースの自動作成を止める引数を渡す', async () => {
+    await deploy(options(undefined));
+    const deployCall = calls.find((args) => args[0] === 'deploy');
+    expect(deployCall).toContain('--experimental-provision=false');
+    expect(deployCall).toContain('--experimental-auto-create=false');
   });
 });

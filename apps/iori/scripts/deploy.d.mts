@@ -1,6 +1,7 @@
 import type { WorkerConfig } from './worker-config-file.mjs';
 
 export type DeployEnvironment = {
+  apiToken: string;
   accountId: string;
   workerName: string;
   origin: string;
@@ -13,6 +14,7 @@ export type DeployEnvironment = {
   queueName: string;
   queueConsumer: boolean;
   deadLetterQueueName: string | undefined;
+  requireExistingWorker: boolean;
   vapidSubject: string;
   defaultTimeZone: string;
 };
@@ -42,6 +44,10 @@ export const runWrangler: (args: readonly string[], options?: { capture?: boolea
 export const deploy: (input?: {
   env?: Record<string, string | undefined>;
   run?: (args: readonly string[], options?: { capture?: boolean }) => WranglerResult;
+  fetchImpl?: (url: string, init: { headers: { Authorization: string } }) => Promise<{
+    status: number;
+    json: () => Promise<unknown>;
+  }>;
   loadPlugins?: () => Promise<readonly { readonly id: string; readonly migrations?: string }[]>;
   pluginMigrationsDirectory?: string;
   outputDirectory?: string;

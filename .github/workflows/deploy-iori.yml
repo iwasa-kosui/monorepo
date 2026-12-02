@@ -53,6 +53,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -90,3 +92,4 @@ jobs:
           IORI_R2_EVENT_ARCHIVE_BUCKET_NAME: ${{ vars.IORI_R2_EVENT_ARCHIVE_BUCKET_NAME }}
           DEFAULT_TIME_ZONE: ${{ vars.DEFAULT_TIME_ZONE }}
           IORI_QUEUE_CONSUMER: "false"
+          IORI_REQUIRE_EXISTING_WORKER: "true"
