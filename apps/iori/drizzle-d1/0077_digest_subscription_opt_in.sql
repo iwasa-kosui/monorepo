@@ -1,0 +1,2 @@
+UPDATE `digest_subscriptions` SET `enabled` = 0, `updatedAt` = CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER) WHERE `userId` NOT IN (SELECT `userId` FROM `users` WHERE `role` = 'admin');--> statement-breakpoint
+INSERT INTO `digest_subscriptions` (`userId`, `enabled`, `deliveryHour`, `timeZone`, `createdAt`, `updatedAt`) SELECT `userId`, 1, 6, NULL, CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER), CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER) FROM `users` WHERE `role` = 'admin' ON CONFLICT(`userId`) DO NOTHING;

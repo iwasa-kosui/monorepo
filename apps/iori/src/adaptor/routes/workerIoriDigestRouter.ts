@@ -5,9 +5,10 @@ import type {
   HatenaTrendsResolverByFetchedSince,
   TimelineLinkTrendsResolverByUserId,
 } from '../../domain/digest/digestMaterial.ts';
-import type {
-  DigestSubscription,
-  DigestSubscriptionResolverByUserId,
+import {
+  DEFAULT_DIGEST_DELIVERY_HOUR,
+  type DigestSubscription,
+  type DigestSubscriptionResolverByUserId,
 } from '../../domain/digestSubscription/digestSubscription.ts';
 import type {
   DigestTopicNotFoundError,
@@ -31,6 +32,7 @@ import {
   RETIRED_FEED_SOURCE_KIND,
 } from '../../domain/feedSource/feedSource.ts';
 import { FeedSourceId } from '../../domain/feedSource/feedSourceId.ts';
+import { InstanceTimeZone } from '../../domain/instanceSettings/instanceSettings.ts';
 import { Instant } from '../../domain/instant/instant.ts';
 import { Scope } from '../../domain/oauth/scope.ts';
 import type { UserId } from '../../domain/user/userId.ts';
@@ -68,7 +70,9 @@ export type WorkerIoriDigestRouterDeps = Readonly<{
   isInstanceAdmin: IsInstanceAdmin;
 }>;
 
-export type IoriDigestSubscriptionResponse = Readonly<{ subscription: Readonly<{ enabled: boolean }> }>;
+export type IoriDigestSubscriptionResponse = Readonly<{
+  subscription: Readonly<{ enabled: boolean; deliveryHour: number; timeZone: string | null }>;
+}>;
 
 export type IoriDigestTopicBody = Readonly<{
   topicKey: string;
@@ -233,10 +237,21 @@ const toPreviewDigestItemBody = (item: DigestItemPreview) => ({
   assignment: item.assignment,
 });
 
-const toSubscriptionBody = (subscription: Pick<DigestSubscription, 'enabled'> | undefined) =>
+const toSubscriptionBody = (
+  subscription: Pick<DigestSubscription, 'enabled' | 'deliveryHour' | 'timeZone'> | undefined,
+) =>
   ({
-    subscription: { enabled: subscription?.enabled ?? true },
+    subscription: {
+      enabled: subscription?.enabled ?? false,
+      deliveryHour: subscription?.deliveryHour ?? DEFAULT_DIGEST_DELIVERY_HOUR,
+      timeZone: subscription?.timeZone ?? null,
+    },
   }) satisfies IoriDigestSubscriptionResponse;
+
+const subscriptionScheduleBody = z.object({
+  deliveryHour: z.number().int().min(0).max(23).optional(),
+  timeZone: z.nullable(InstanceTimeZone.zodType).optional(),
+});
 
 const readEnabled = (body: RequestBody): boolean | undefined => {
   const enabled = body.enabled;
@@ -314,9 +329,18 @@ export const createWorkerIoriDigestRouter = ({
     .put('/iori/v1/digest/subscription', authn.requireUser(writeAccounts), async (c) => {
       const userId = userIdOf(c);
       if (userId === undefined) return c.json(invalidToken, 401);
-      const enabled = readEnabled(await readRequestBody(c));
+      const body = await readRequestBody(c);
+      const enabled = readEnabled(body);
       if (enabled === undefined) return c.json({ error: 'Validation failed: enabled' }, 400);
-      const saved = await saveDigestSubscriptionUseCase.run({ userId, enabled });
+      const schedule = subscriptionScheduleBody.safeParse({
+        deliveryHour: body.deliveryHour,
+        timeZone: body.timeZone,
+      });
+      if (!schedule.success) {
+        const fields = [...new Set(schedule.error.issues.map((issue) => issue.path.join('.')))].join(', ');
+        return c.json({ error: `Validation failed: ${fields}` }, 400);
+      }
+      const saved = await saveDigestSubscriptionUseCase.run({ userId, enabled, ...schedule.data });
       return saved.ok ? c.json(toSubscriptionBody(saved.val)) : c.json(internalServerError, 500);
     })
     .get('/iori/v1/feed-sources', authn.requireUser(readStatuses), async (c) => {

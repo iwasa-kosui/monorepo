@@ -36,17 +36,22 @@ export type ScheduledTaskContext = Readonly<{
 }>;
 export type ScheduledTask = Readonly<{
   name: string;
-  after?: string;
+  after?: string | readonly string[];
   run: (context: ScheduledTaskContext) => Promise<void>;
 }>;
 export type ScheduledTaskTable = Readonly<Record<string, readonly ScheduledTask[]>>;
 
+export const onlyEvery3Hours = (task: ScheduledTask): ScheduledTask => ({
+  ...task,
+  run: async (context) => {
+    if (context.scheduledTime.getUTCHours() % 3 !== 0) return;
+    await task.run(context);
+  },
+});
+
 // キーは wrangler の triggers.crons の式と一字一句同じにする（event.cron で照合するため）
 export const scheduledTasks: ScheduledTaskTable = {
   '0 0,3,6,9,12,15,18,21 * * *': [
-    collectFeedsTask,
-    syncOwnInterestSourcesTask,
-    { ...embedOwnInterestSourcesTask, after: syncOwnInterestSourcesTask.name },
     pruneFederatedPostsTask,
     // アカウントを切り替えている途中の人のクロスポストは、再送の対象から外す
     retryBlueskyCrosspostsTask,
@@ -68,10 +73,16 @@ export const scheduledTasks: ScheduledTaskTable = {
     enqueuePluginScheduledEveryMinuteTask,
     enqueuePluginEventsTask,
   ],
-  '0 * * * *': [enqueuePluginScheduledHourlyTask, enqueuePluginScheduledDailyTask],
-  '0 21 * * *': [syncKosuiInterestSourcesTask],
+  '0 * * * *': [
+    enqueuePluginScheduledHourlyTask,
+    enqueuePluginScheduledDailyTask,
+    onlyEvery3Hours(collectFeedsTask),
+    onlyEvery3Hours(syncOwnInterestSourcesTask),
+    { ...onlyEvery3Hours(embedOwnInterestSourcesTask), after: syncOwnInterestSourcesTask.name },
+    { ...createDailyDigestTask, after: [collectFeedsTask.name, embedOwnInterestSourcesTask.name] },
+  ],
+  '0 21 * * *': [syncKosuiInterestSourcesTask, expireDigestsTask, removeExpiredDigestXPostsTask],
   '15 20 * * 1': [detectRadarVolumeTask],
-  '30 21 * * *': [createDailyDigestTask, expireDigestsTask, removeExpiredDigestXPostsTask],
   '0 19 * * *': [archiveDomainEventsTask],
 };
 
@@ -87,13 +98,19 @@ export const dispatchScheduled = async (
   }
   const runs = new Map<string, Promise<void>>();
   const results = await Promise.allSettled(tasks.map((task) => {
-    const prerequisite = task.after === undefined ? undefined : runs.get(task.after);
-    if (task.after !== undefined && prerequisite === undefined) {
-      console.warn('iori scheduled task prerequisite not found.', { cron, task: task.name, after: task.after });
+    const afterNames = task.after === undefined ? [] : typeof task.after === 'string' ? [task.after] : task.after;
+    const prerequisites: Promise<void>[] = [];
+    for (const after of afterNames) {
+      const prerequisite = runs.get(after);
+      if (prerequisite === undefined) {
+        console.warn('iori scheduled task prerequisite not found.', { cron, task: task.name, after });
+      } else {
+        prerequisites.push(prerequisite);
+      }
     }
-    const run = prerequisite === undefined
+    const run = prerequisites.length === 0
       ? task.run(context)
-      : prerequisite.catch(() => undefined).then(() => task.run(context));
+      : Promise.allSettled(prerequisites).then(() => task.run(context));
     runs.set(task.name, run);
     return run;
   }));
