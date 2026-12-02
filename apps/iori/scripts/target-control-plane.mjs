@@ -256,6 +256,7 @@ export const createTargetControlPlane = ({ identity: supplied, token, fetchReque
       'IORI_BLUESKY_CROSSPOST',
       'IORI_BLUESKY_TIMELINE',
       'IORI_AI_AGENT_BOT',
+      'IORI_BLOCK_AI_CRAWLERS',
       'BLUESKY_IDENTIFIER',
       'BLUESKY_APP_PASSWORD',
       'BLUESKY_CREDENTIAL_KEY',

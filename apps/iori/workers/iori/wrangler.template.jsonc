@@ -33,6 +33,7 @@
     "IORI_BLUESKY_CROSSPOST": "enabled",
     "IORI_BLUESKY_TIMELINE": "enabled",
     "IORI_AI_AGENT_BOT": "enabled",
+    "IORI_BLOCK_AI_CRAWLERS": "images",
   },
   "d1_databases": [
     {
