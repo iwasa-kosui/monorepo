@@ -13,7 +13,9 @@ export function request(options: {
   token: string;
   signal?: AbortSignal;
   fetchRequest: typeof fetch;
+  classifyHttpError?: boolean;
 }): Promise<{ result: unknown; success: boolean }>;
+export function classifyD1ErrorBody(response: Response): Promise<string>;
 export function listDatabases(context: {
   accountId: string;
   token: string;

@@ -488,7 +488,7 @@ IORI_NOTICE x-data-stats target=<数える対象> n=<件数>
 - X の取り込み元の件数。`digest_items`、`feed_entries`、`feed_sources` の、種類が `x_user` の行と、`digest_x_posts` の全行、`digests.xPostsPostId` が NULL でない行です。
 - 表ごとの全行の件数。`全行: posts`、`全行: local_posts`、`全行: timeline_items`、`全行: notifications`、`全行: likes`、`全行: domain_events` の6行です。X の節の投稿 ID を使わずに数えるので、migration の後でも意味を持ちます。
 
-`FK 確認` と `参考` で始まる行は、削除の対象ではありません。`FK 確認` の行は 0 であることを確かめるための行です。`参考` の行は、消さずに残す返信の件数です。
+`FK 確認`、`JSON 確認`、`参考` で始まる行は、削除の対象ではありません。`FK 確認` の行は 0 であることを確かめるための行です。`JSON 確認` の行は、`digest.created` のイベントのうち、`aggregateState` か `eventPayload` が JSON として読めない行の件数です（NULL は数えません）。operation は、JSON として読めない行から投稿 ID を取り出さないので、この行が 0 でないときは、その行の投稿 ID が数えた件数に入っていません。`参考` の行は、消さずに残す返信の件数です。
 
 各行は、数え方ごとの件数です。`domain_events` の行は、1つの行が複数の数え方に当たることがあるので、作業者は `domain_events` の行を合計しません。合計は、migration が削除する行の数と一致しません。
 
@@ -513,6 +513,8 @@ IORI_NOTICE x-data-stats duration_ms=<ミリ秒、または不明>
 ```
 
 この operation は、結果の全体を JSON（`generatedAt`、`durationMs`、`rows`）にして標準出力へも書きます。`durationMs` は、`meta.duration` がないとき null です。標準出力は、job の非公開ログに残り、job の終了時に消えます。
+
+D1 が 200 以外を返して operation が失敗したとき、operation は、公開ログの `reason=d1-http-<status>` の行の前に、`reason=d1-error-<分類>` の行を1行出します。`<分類>` は、operation が D1 の応答のエラーメッセージを読んで決めた値で、`malformed-json`（JSON として読めない値がある）、`no-such-table`、`no-such-column`、`syntax-error`、`other`（それ以外か、応答の本文が読めない）のどれかです。operation は、エラーメッセージそのものを公開ログに出しません。
 
 #### IORI_BLOCK_AI_CRAWLERS を切り替える
 
