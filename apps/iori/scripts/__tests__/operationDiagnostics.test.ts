@@ -1,7 +1,7 @@
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { assertWorkflowOutput } from '../assert-workflow-output.mjs';
 import {
@@ -101,6 +101,7 @@ describe('a real deployment with D1 migrations', () => {
       }),
     );
     mocks.config.mockResolvedValue({ path, cleanup: vi.fn() });
+    const pluginMigrationsDirectory = join(await mkdtemp(join(tmpdir(), 'operation-plugin-out-')), 'plugin-migrations');
     return {
       path,
       input: {
@@ -111,6 +112,8 @@ describe('a real deployment with D1 migrations', () => {
         signal: new AbortController().signal,
         runCommand: runCommand as never,
         migrateD1: true,
+        loadPlugins: async () => [],
+        pluginMigrationsDirectory,
         onStage,
       },
     };
@@ -225,6 +228,95 @@ INSERT INTO d1_migrations (name) VALUES ('${initialName}');`;
       applyArgs(path),
       deployArgs(path),
     ]);
+  });
+  describe('with plugin migrations', () => {
+    afterEach(() => {
+      mocks.config.mockReset();
+    });
+    const pluginFixture = async (files: Record<string, string>) => {
+      const base = await mkdtemp(join(tmpdir(), 'operation-plugin-migrations-'));
+      await mkdir(join(base, 'sample'));
+      for (const [name, sql] of Object.entries(files)) await writeFile(join(base, 'sample', name), sql);
+      return {
+        outDir: join(base, 'out'),
+        plugins: [{ id: 'sample', migrations: join(base, 'sample') }],
+      };
+    };
+    const validFiles = { '0001_create_items.sql': 'CREATE TABLE plugin_sample__items (id TEXT PRIMARY KEY);' };
+    const pluginInput = async (
+      runCommand: unknown,
+      stages: string[],
+      fixture: Awaited<ReturnType<typeof pluginFixture>>,
+    ) => {
+      const { path, input } = await deployInput(runCommand, (stage) => stages.push(stage));
+      const pluginPath = `${path}.plugin`;
+      const cleanup = vi.fn();
+      mocks.config.mockResolvedValueOnce({ path, cleanup }).mockResolvedValueOnce({ path: pluginPath, cleanup });
+      return {
+        path,
+        pluginPath,
+        cleanup,
+        input: { ...input, loadPlugins: async () => fixture.plugins, pluginMigrationsDirectory: fixture.outDir },
+      };
+    };
+    it('does not apply a second time when no plugin has migrations', async () => {
+      const tables = await initialTables();
+      const { calls, runCommand } = scenario([]);
+      const { path, input } = await deployInput(runCommand, () => {});
+      await expect(deployReviewedWorkerVersion(input)).resolves.toBe('next');
+      expect(calls).toEqual([execute(path, readSql(tables), true), applyArgs(path), deployArgs(path)]);
+      expect(mocks.config).toHaveBeenCalledTimes(1);
+    });
+    it('applies the plugin migrations after the core migrations and before the deploy', async () => {
+      const tables = await initialTables();
+      const { calls, runCommand } = scenario([]);
+      const stages: string[] = [];
+      const fixture = await pluginFixture(validFiles);
+      const { path, pluginPath, cleanup, input } = await pluginInput(runCommand, stages, fixture);
+      await expect(deployReviewedWorkerVersion(input)).resolves.toBe('next');
+      expect(calls).toEqual([
+        execute(path, readSql(tables), true),
+        applyArgs(path),
+        applyArgs(pluginPath),
+        deployArgs(path),
+      ]);
+      expect(await readdir(fixture.outDir)).toEqual(['0001_sample__create_items.sql']);
+      expect(mocks.config).toHaveBeenLastCalledWith(
+        expect.objectContaining({ d1Migrations: { dir: fixture.outDir, table: 'plugin_d1_migrations' } }),
+      );
+      expect(cleanup).toHaveBeenCalledTimes(2);
+      expect(stages).toEqual(['deploy-worker-migrate', 'deploy-worker-deploy']);
+    });
+    it('does not deploy and prints config-invalid when a plugin migration is rejected', async () => {
+      const tables = await initialTables();
+      const { calls, runCommand } = scenario([]);
+      const stages: string[] = [];
+      const fixture = await pluginFixture({ '0001_bad.sql': 'DROP TABLE plugin_installations;' });
+      const { path, input } = await pluginInput(runCommand, stages, fixture);
+      const failure = await deployReviewedWorkerVersion(input).catch((error: unknown) => error);
+      expect(calls).toEqual([execute(path, readSql(tables), true), applyArgs(path)]);
+      expect(operationFailureLines(stages.at(-1)!, failure)).toEqual([
+        operationLine('deploy-worker-migrate', 'config-invalid'),
+      ]);
+    });
+    it('does not deploy and prints command-failed when the plugin migration apply fails', async () => {
+      const tables = await initialTables();
+      const { calls, runCommand } = scenario([]);
+      const stages: string[] = [];
+      const fixture = await pluginFixture(validFiles);
+      const { path, pluginPath, input } = await pluginInput(runCommand, stages, fixture);
+      runCommand.mockImplementation(async (_program: string, args: string[]) => {
+        calls.push(args);
+        return args[3] === 'migrations' && args.includes(pluginPath)
+          ? { status: 1, stdout: '', stderr: '' }
+          : { status: 0, stdout: d1Json([]), stderr: '' };
+      });
+      const failure = await deployReviewedWorkerVersion(input).catch((error: unknown) => error);
+      expect(calls).toEqual([execute(path, readSql(tables), true), applyArgs(path), applyArgs(pluginPath)]);
+      expect(operationFailureLines(stages.at(-1)!, failure)).toEqual([
+        operationLine('deploy-worker-migrate', 'command-failed'),
+      ]);
+    });
   });
   it('stops with d1-baseline-mismatch and does not write, apply or deploy when only part of the schema exists', async () => {
     const tables = await initialTables();

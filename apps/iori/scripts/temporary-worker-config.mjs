@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -8,6 +9,7 @@ import { createTemporaryWorkerConfig, workerConfigTokens } from './render-worker
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const templatePath = join(appRoot, 'workers/iori/wrangler.template.jsonc');
 const templateDirectory = dirname(templatePath);
+const localConfigPath = join(appRoot, 'workers/iori/wrangler.local.jsonc');
 
 const requireEnv = (name) => {
   const value = process.env[name] ?? (name === 'ACCOUNT_ID' ? process.env.CLOUDFLARE_ACCOUNT_ID : undefined);
@@ -81,7 +83,7 @@ const readTerraformWorkerBindings = async () => {
   }
 };
 
-const resolveWorkerPaths = (rendered, { withoutQueueProducer }) => {
+const resolveWorkerPaths = (rendered, { withoutQueueProducer, d1Migrations }) => {
   const config = JSON.parse(stripJsonc(rendered));
   return JSON.stringify(
     {
@@ -95,7 +97,8 @@ const resolveWorkerPaths = (rendered, { withoutQueueProducer }) => {
         : { ...config.assets, directory: resolveFromTemplate(config.assets.directory) },
       d1_databases: config.d1_databases?.map((database) => ({
         ...database,
-        migrations_dir: resolveFromTemplate(database.migrations_dir),
+        migrations_dir: resolveFromTemplate(d1Migrations?.dir ?? database.migrations_dir),
+        migrations_table: d1Migrations?.table ?? database.migrations_table,
       })),
       queues: withoutQueueProducer
         ? { ...config.queues, producers: undefined }
@@ -107,7 +110,7 @@ const resolveWorkerPaths = (rendered, { withoutQueueProducer }) => {
 };
 
 export const createDeploymentWorkerConfig = async (
-  { withoutQueueProducer = false, admissionMode, admissionEnvironment } = {},
+  { withoutQueueProducer = false, admissionMode, admissionEnvironment, d1Migrations } = {},
 ) => {
   const template = await readFile(templatePath, 'utf8');
   const bindings = await readTerraformWorkerBindings();
@@ -126,6 +129,17 @@ export const createDeploymentWorkerConfig = async (
   return createTemporaryWorkerConfig({
     template,
     values,
-    transform: (rendered) => resolveWorkerPaths(rendered, { withoutQueueProducer }),
+    transform: (rendered) => resolveWorkerPaths(rendered, { withoutQueueProducer, d1Migrations }),
   });
+};
+
+export const createLocalWorkerConfig = async ({ d1Migrations } = {}) => {
+  const directory = await mkdtemp(join(tmpdir(), 'iori-wrangler-'));
+  const path = join(directory, 'wrangler.jsonc');
+  await writeFile(
+    path,
+    resolveWorkerPaths(await readFile(localConfigPath, 'utf8'), { withoutQueueProducer: false, d1Migrations }),
+    { mode: 0o600 },
+  );
+  return { path, cleanup: () => rm(directory, { recursive: true, force: true }) };
 };

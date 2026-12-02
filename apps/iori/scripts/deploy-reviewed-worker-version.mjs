@@ -4,6 +4,12 @@ import { join } from 'node:path';
 
 import { runInfrastructureCommand } from './infrastructure-command.mjs';
 import { readPrivateBounded } from './migration-file-stream.mjs';
+import {
+  loadIoriPlugins,
+  PLUGIN_MIGRATIONS_DIRECTORY,
+  PLUGIN_MIGRATIONS_TABLE,
+  preparePluginMigrations,
+} from './plugin-migrations.mjs';
 import { withReason } from './target-preparation-diagnostics.mjs';
 import { createDeploymentWorkerConfig } from './temporary-worker-config.mjs';
 const MIGRATIONS_TABLE = 'd1_migrations';
@@ -53,6 +59,8 @@ export const deployReviewedWorkerVersion = async (
     signal,
     runCommand = runInfrastructureCommand,
     migrateD1 = false,
+    loadPlugins = loadIoriPlugins,
+    pluginMigrationsDirectory = PLUGIN_MIGRATIONS_DIRECTORY,
     onStage = () => {},
   },
 ) => {
@@ -63,6 +71,7 @@ export const deployReviewedWorkerVersion = async (
   const outputPath = join(directory, 'deployment.ndjson');
   await writeFile(outputPath, '', { mode: 0o600 });
   let migrationFailure;
+  let pluginConfig;
   try {
     const rendered = JSON.parse(await readFile(config.path, 'utf8'));
     if (
@@ -143,6 +152,22 @@ export const deployReviewedWorkerVersion = async (
         );
       }
       await runD1(['migrations', 'apply', 'DB', '--remote', '--config', config.path], 'd1-migrate');
+      const prepared = preparePluginMigrations({ plugins: await loadPlugins(), outDir: pluginMigrationsDirectory });
+      if (!prepared.ok) {
+        migrationFailure = withReason(
+          new Error('Plugin migration is invalid; retain current state.'),
+          'config-invalid',
+        );
+        throw migrationFailure;
+      }
+      if (prepared.count > 0) {
+        pluginConfig = await createDeploymentWorkerConfig({
+          admissionMode: mode,
+          admissionEnvironment,
+          d1Migrations: { dir: prepared.directory, table: PLUGIN_MIGRATIONS_TABLE },
+        });
+        await runD1(['migrations', 'apply', 'DB', '--remote', '--config', pluginConfig.path], 'd1-plugin-migrate');
+      }
       onStage('deploy-worker-deploy');
     }
     const result = await runCommand('pnpm', ['exec', 'wrangler', 'deploy', '--config', config.path, '--minify'], {
@@ -177,6 +202,7 @@ export const deployReviewedWorkerVersion = async (
     // eslint-disable-next-line preserve-caught-error -- 公開される CI のログに配備の詳細を出さないため、原因を付けない。
     throw new Error('Reviewed Worker deployment failed; retain current state.');
   } finally {
+    await pluginConfig?.cleanup();
     await config.cleanup();
   }
 };

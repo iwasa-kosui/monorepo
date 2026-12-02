@@ -1,7 +1,13 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import z from 'zod/v4';
 
-import { checkPluginDeclaration, defineConfig, definePlugin, pluginInstanceSecretEnvName } from './definePlugin.js';
+import {
+  checkPluginDeclaration,
+  defineConfig,
+  definePlugin,
+  pluginInstanceSecretEnvName,
+  pluginTablePrefix,
+} from './definePlugin.js';
 import { checkPluginSettingsSchema } from './settingsSchema.js';
 
 const route = { method: 'GET', path: '/ping', auth: 'public', handle: () => new Response('pong') } as const;
@@ -233,6 +239,42 @@ describe('秘密値の宣言', () => {
         }],
       },
     });
+  });
+});
+
+describe('移行ファイルの宣言', () => {
+  it('相対パスと絶対パスの移行ファイルのディレクトリを受け付ける', () => {
+    expect(() => definePlugin({ ...valid, migrations: './migrations' })).not.toThrow();
+    expect(() => definePlugin({ ...valid, migrations: '/opt/plugins/sample/migrations' })).not.toThrow();
+  });
+
+  it('空文字の移行ファイルのディレクトリを例外にする', () => {
+    expect(() => definePlugin({ ...valid, migrations: '' })).toThrow('Invalid plugin declaration');
+  });
+
+  it('文字列以外の移行ファイルのディレクトリを例外にする', () => {
+    expect(() => definePlugin({ ...valid, migrations: ['./migrations'] } as never)).toThrow(
+      'Invalid plugin declaration',
+    );
+  });
+
+  it('テーブルの接頭辞は、id のハイフンを置き換えて二重のアンダースコアで終わる', () => {
+    expect(pluginTablePrefix('feed-reader').endsWith('__')).toBe(true);
+    expect(pluginTablePrefix('feed-reader')).not.toContain('-');
+  });
+
+  it('ハイフンの位置が違う id は、接頭辞が他方の接頭辞の内側に入らない', () => {
+    const a = pluginTablePrefix('a');
+    const ab = pluginTablePrefix('a-b');
+
+    expect(ab.startsWith(a)).toBe(false);
+    expect(a.startsWith(ab)).toBe(false);
+  });
+
+  it('本体のテーブルの名前は、どの id の接頭辞にも入らない', () => {
+    expect(pluginTablePrefix('actor') + 'settings').not.toBe('plugin_actor_settings');
+    expect('plugin_actor_settings'.startsWith(pluginTablePrefix('actor'))).toBe(false);
+    expect('plugin_installations'.startsWith(pluginTablePrefix('installations'))).toBe(false);
   });
 });
 

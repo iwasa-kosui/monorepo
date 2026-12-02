@@ -51,6 +51,8 @@ export type PluginSecretNamesOf<TDeclaration extends PluginSecretsDeclaration> =
 export const pluginInstanceSecretEnvName = (pluginId: string, name: string): string =>
   `PLUGIN_${pluginId.toUpperCase().replaceAll('-', '_')}__${name}`;
 
+export const pluginTablePrefix = (id: string): string => `plugin_${id.replaceAll('-', '_')}__`;
+
 export type PluginRouteContext<TSettings = PluginSettings, TSecretName extends string = string> = Readonly<{
   plugin: Readonly<{ id: string }>;
   actor?: Readonly<{ id: string; username: string }>;
@@ -108,6 +110,7 @@ type PluginDefinitionOf<
   scope: PluginScope;
   settings?: TDeclaration;
   secrets?: TSecrets;
+  migrations?: string;
   extensions: PluginExtensions<TSettings, TSecretName>;
 }>;
 
@@ -167,6 +170,7 @@ const pluginSchema = z.strictObject({
     instance: z.array(secretNameSchema).optional(),
     actor: z.array(secretNameSchema).optional(),
   }).optional(),
+  migrations: z.string().min(1, 'migrations must not be empty').optional(),
   extensions: z.strictObject({
     routes: z.array(routeSchema).optional(),
     scheduled: z.array(scheduledTaskSchema).optional(),
