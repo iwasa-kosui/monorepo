@@ -258,6 +258,7 @@ import { createWorkerIoriBlueskyRouter } from '../../workerIoriBlueskyRouter.ts'
 import { createWorkerIoriDigestRouter } from '../../workerIoriDigestRouter.ts';
 import { createWorkerIoriFediverseConversationsRouter } from '../../workerIoriFediverseConversationsRouter.ts';
 import { createWorkerIoriInstanceSettingsRouter } from '../../workerIoriInstanceSettingsRouter.ts';
+import { createWorkerIoriPluginInstallationsRouter } from '../../workerIoriPluginInstallationsRouter.ts';
 import { createWorkerIoriPluginsRouter } from '../../workerIoriPluginsRouter.ts';
 import { createWorkerIoriPreferencesRouter } from '../../workerIoriPreferencesRouter.ts';
 import { createWorkerIoriSearchRouter } from '../../workerIoriSearchRouter.ts';
@@ -1134,6 +1135,7 @@ export const setupReadApi = (
       );
       const plugins = createPluginRuntimePorts(db, options.pluginRegistry ?? PluginRegistry.empty);
       root.route('/api', createWorkerIoriPluginsRouter({ ...plugins, authn }));
+      root.route('/api', createWorkerIoriPluginInstallationsRouter({ ...plugins, authn }));
       root.route(
         '/',
         createWorkerPluginRoutesRouter({

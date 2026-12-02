@@ -27,6 +27,7 @@ import { createWorkerIoriBlueskyRouter } from './adaptor/routes/workerIoriBluesk
 import { createWorkerIoriDigestRouter } from './adaptor/routes/workerIoriDigestRouter.ts';
 import { createWorkerIoriFediverseConversationsRouter } from './adaptor/routes/workerIoriFediverseConversationsRouter.ts';
 import { createWorkerIoriInstanceSettingsRouter } from './adaptor/routes/workerIoriInstanceSettingsRouter.ts';
+import { createWorkerIoriPluginInstallationsRouter } from './adaptor/routes/workerIoriPluginInstallationsRouter.ts';
 import { createWorkerIoriPluginsRouter } from './adaptor/routes/workerIoriPluginsRouter.ts';
 import { createWorkerIoriPreferencesRouter } from './adaptor/routes/workerIoriPreferencesRouter.ts';
 import { createWorkerIoriSearchRouter } from './adaptor/routes/workerIoriSearchRouter.ts';
@@ -362,6 +363,7 @@ export default {
         );
         const plugins = createPluginRuntimePorts(runtime.db, pluginRegistry);
         app.route('/api', createWorkerIoriPluginsRouter({ ...plugins, authn }));
+        app.route('/api', createWorkerIoriPluginInstallationsRouter({ ...plugins, authn }));
         app.route('/', createWorkerPluginRoutesRouter({ ...plugins, authn, createLogger: createConsolePluginLogger }));
         app.route('/api', createWorkerMastodonNotificationsRouter({ ...runtime.mastodon, authn }));
         app.route('/api', createWorkerMastodonMarkersRouter({ ...runtime.mastodon, authn }));

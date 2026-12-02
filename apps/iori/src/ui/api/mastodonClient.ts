@@ -36,6 +36,10 @@ import type {
   IoriBlueskyTimelineResponse,
 } from '../../adaptor/routes/workerIoriBlueskyRouter.ts';
 import type {
+  IoriAdminPluginInstallationResponse,
+  IoriAdminPluginsResponse,
+} from '../../adaptor/routes/workerIoriPluginInstallationsRouter.ts';
+import type {
   IoriPluginActorSettingResponse,
   IoriPluginsResponse,
 } from '../../adaptor/routes/workerIoriPluginsRouter.ts';
@@ -659,6 +663,23 @@ export const setActorPluginEnabled = async (pluginId: string, enabled: boolean):
   });
   if (!res.ok) throw await toApiError(res);
   return await res.json() as IoriPluginActorSettingResponse;
+};
+
+export type InstancePluginBody = IoriAdminPluginsResponse['plugins'][number];
+export type RejectedPluginBody = IoriAdminPluginsResponse['rejected'][number];
+
+export const fetchInstancePlugins = async (): Promise<IoriAdminPluginsResponse> =>
+  (await request<IoriAdminPluginsResponse>('/api/iori/v1/admin/plugins')).body;
+
+export const setInstancePluginEnabled = async (pluginId: string, enabled: boolean): Promise<InstancePluginBody> => {
+  const res = await fetch(`/api/iori/v1/admin/plugins/${encodeURIComponent(pluginId)}/installation`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({ enabled }),
+  });
+  if (!res.ok) throw await toApiError(res);
+  return await res.json() as IoriAdminPluginInstallationResponse;
 };
 
 export type SummarizeTimelineBody = Readonly<{ q?: string; since?: string; until?: string }>;
