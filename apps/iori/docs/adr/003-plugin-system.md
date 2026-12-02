@@ -550,10 +550,12 @@ Queue を使い回す理由は、新しい Queue を足すと、Terraform の ap
 
 渡す相手は次のとおりである。
 
-- `scope: 'instance'` のプラグインには、公開の Create だけを、アクターなしで1通渡す。公開の Create とは、Activity か object の `to` または `cc` に Public を含む Create である。
+- コアは、Create の公開範囲を、コアの受信処理と同じ方法で求める。object に宛先があれば object の宛先から求め、object に宛先が無ければ Activity の宛先から求める。
+- `scope: 'instance'` のプラグインには、コアが匿名の閲覧者に見せる公開範囲の Create だけを、アクターなしで1通渡す。判定は、コアの `Visibility.isVisibleToAnonymous` と同じである。この判定は public と unlisted を真とするので、インスタンスのプラグインには public と unlisted の Create を渡し、private と direct の Create は渡さない。
 - `scope: 'actor'` のプラグインには、次のローカルアクターごとに1通渡す。
-  - 受信したローカルアクター。Activity と object の `to`、`cc`、`bto`、`bcc`、`audience` に含まれるローカルアクターと、投稿者をフォローしているローカルアクターの和集合である。
-  - そのうち、そのプラグインを有効にし、投稿者をブロックしていないアクター。
+  - 宛先（公開範囲を求めたのと同じ object か Activity の `to`、`cc`、`bto`、`bcc`、`audience`）に含まれるローカルアクター。
+  - 公開範囲が public、unlisted、private のとき、投稿者をフォローしているローカルアクター。公開範囲が direct のとき、コアはフォロワーには渡さない。投稿者のフォロワーのコレクションの ID が取れないときも、コアはフォロワーには渡さない。
+  - 上の2つのうち、そのプラグインを有効にし、投稿者をブロックしていないアクターだけに渡す。
 - インスタンスで無効なプラグインと、停止中のプラグインには、渡さない。
 - この規則は、小節「アクセスできるデータの範囲」に書いたイベントの公開範囲の規則と同じ考え方に立つ。
 - インスタンスのドメインブロックの対象は、HTTP の受信の段階で拒否される。このため、プラグインにも届かない。
@@ -561,6 +563,8 @@ Queue を使い回す理由は、新しい Queue を足すと、Terraform の ap
 上限と失敗は次のとおりである。
 
 - Activity の JSON が UTF-8 で 100,000 バイトを超えたとき、コアは警告を出し、配送しない。Queue の1メッセージの上限 128KB に収めるためである。
+- `sendBatch` の1回の合計は 256KB までである。このため、コアは、メッセージを 100 件ずつ、かつ JSON の合計が 200,000 バイトを超えないように分けて積む。
+- コアの listener の後に行う配送の処理は、10 秒で打ち切る。10 秒を超えたとき、コアは警告を出し、配送を諦める。
 - consumer は、受信から1時間より古いメッセージを、処理せずに捨てて ack する。
 - 1メッセージの壁時計の上限は、`scheduled` と同じ 30 秒である。
 - 例外と時間切れは、プラグインの失敗として数える。連続の失敗で停止する規則は、`scheduled` と同じである。
@@ -688,8 +692,8 @@ B17 を複数の PR に分ける。
 - `activity` の型 `PluginInboxActivity`。受信した Activity の JSON-LD（Fedify の `toJsonLd()` の結果）を、`Readonly<Record<string, unknown>>` として渡す。
 - `ctx` の項目。`plugin`、`actor?`、`settings`、`secrets`、`log`、`activityType`、`receivedAt` を持つ。
 - 呼ぶ時機。コアの Create の listener が例外なく終わった後に、コアがメッセージ（`type` は `iori-plugin-inbox`）を `FEDIFY_QUEUE` に積み、プラグインは別の呼び出しで動く。専用の Queue は入れない。
-- 渡す相手。`scope: 'instance'` のプラグインには、公開の Create をアクターなしで1通渡す。`scope: 'actor'` のプラグインには、受信したローカルアクターのうち、そのプラグインを有効にし、投稿者をブロックしていないアクターごとに1通渡す。
-- 上限と失敗。Activity の JSON が UTF-8 で 100,000 バイトを超えたら配送しない。受信から1時間より古いメッセージは捨てる。壁時計の上限は 30 秒である。失敗は、`scheduled` と同じ規則で数え、連続の失敗でプラグインを停止する。
+- 渡す相手。公開範囲は、コアの受信処理と同じく、object に宛先があれば object の宛先から、無ければ Activity の宛先から求める。`scope: 'instance'` のプラグインには、コアが匿名の閲覧者に見せる公開範囲（コアの `Visibility.isVisibleToAnonymous` と同じ判定）の Create だけを、アクターなしで1通渡す。この判定は public と unlisted を真とするので、インスタンスのプラグインには public と unlisted の Create を渡し、private と direct の Create は渡さない。`scope: 'actor'` のプラグインには、宛先（公開範囲を求めたのと同じ object か Activity の `to`、`cc`、`bto`、`bcc`、`audience`）に含まれるローカルアクターに渡す。公開範囲が public、unlisted、private のときは、投稿者をフォローしているローカルアクターにも渡す。direct のときと、投稿者のフォロワーのコレクションの ID が取れないときは、フォロワーには渡さない。どちらの場合も、そのプラグインを有効にし、投稿者をブロックしていないアクターごとに1通渡す。
+- 上限と失敗。Activity の JSON が UTF-8 で 100,000 バイトを超えたら配送しない。`sendBatch` には、100 件ずつ、かつ JSON の合計が 200,000 バイトを超えないように分けて積む。コアの listener の後の配送の処理は、10 秒で打ち切る。受信から1時間より古いメッセージは捨てる。壁時計の上限は 30 秒である。失敗は、`scheduled` と同じ規則で数え、連続の失敗でプラグインを停止する。
 - 有効か、停止中か、設定の検証、実行と失敗の記録の処理を、`scheduled` と共有する。共有の処理は `apps/iori/src/plugin/pluginInvocation.ts` に置く。
 - `PLUGIN_API_VERSION` とパッケージの版を `0.1.6` に上げる。`activityPub.inbox` を足す、互換を保つ変更のためである。
 
@@ -773,6 +777,7 @@ B17 を複数の PR に分ける。
 
 - Workers Paid を前提にするか。この ADR は Workers Paid を仮の前提にしている。Queues は Workers Free でも使える。しかし現在の iori は cron 式を 7 つ使っており、Workers Free のアカウントあたりの上限 5 を超えている。ただし、移行後の cron 式は毎分、毎時、3時間ごとの3つになり、Workers Free の上限 5 に収まる。cron 式の数は移行前だけの理由であり、移行後に Workers Paid が要る理由は、Workers Free の1日 10,000 operations と CPU 時間 10 ms である。また iori はすでに Fedify の配送に Queue を使っている。Workers Free の1日 10,000 operations と CPU 時間 10 ms は、プラグインの処理に不足するおそれがある。ユーザーの判断を待っている。
 - Worker Loader の正式提供と、Workers Free での Queue consumer の CPU 時間。Worker Loader は、2026-12-01 の時点で、正式提供を告げる公式の発表が見つからなかった。正式提供になったら、案1を再検討する。Workers Free での Queue consumer の CPU 時間は、未確認である。
+- `activityPub.inbox` と `scheduled` の consumer の処理時間。consumer は、メッセージを順に処理し、1通ごとに最大 30 秒かかる。成功するが遅いハンドラでは、1回の呼び出しの壁時計の上限に近づく。メッセージの処理の並列化か、バッチの件数の調整を、後続の PR で決める。
 
 ## 参考資料
 

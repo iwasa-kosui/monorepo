@@ -24,6 +24,7 @@ import {
   createD1PluginActorSettingValuesResolverByActorId,
 } from '../adaptor/d1/pluginActorSetting/pluginActorSettingValuesResolver.ts';
 import { createD1PluginEnabledActorsResolver } from '../adaptor/d1/pluginActorSetting/pluginEnabledActorsResolver.ts';
+import { createD1PluginEnabledLocalActorsResolver } from '../adaptor/d1/pluginActorSetting/pluginEnabledLocalActorsResolver.ts';
 import { createD1PluginInstallationChangedStore } from '../adaptor/d1/pluginInstallation/pluginInstallationChangedStore.ts';
 import {
   createD1PluginFailureCounter,
@@ -222,9 +223,8 @@ export const createPluginScheduledEnqueuePorts = (db: IoriD1Db, defaultTimeZone?
 
 export const createPluginInboxDeliveryPorts = (db: IoriD1Db) => ({
   statesResolver: createD1PluginInstallationStatesResolver(db),
-  enabledActorsResolver: createD1PluginEnabledActorsResolver(db),
+  enabledLocalActorsResolver: createD1PluginEnabledLocalActorsResolver(db),
   actorResolverByUri: createD1ActorResolverByUri(db),
-  actorResolverById: createD1ActorResolverById(db),
   localFollowerActorIdsResolver: createD1LocalFollowerActorIdsResolverByActorUri(db),
   blockResolver: createD1BlockResolver(db),
 });

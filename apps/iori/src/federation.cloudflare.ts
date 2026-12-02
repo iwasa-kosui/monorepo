@@ -57,7 +57,10 @@ import { createD1UserResolverByUsername } from './adaptor/d1/user/userResolverBy
 import { createActorDispatcher } from './adaptor/fedify/actorDispatcherFactory.ts';
 import { createFollowersCounter, createFollowersDispatcher } from './adaptor/fedify/followersDispatcherFactory.ts';
 import { createCloudflareInboxListener } from './adaptor/fedify/inboxListener/cloudflareInboxListener.ts';
-import { withPluginInboxDelivery } from './adaptor/fedify/inboxListener/withPluginInboxDelivery.ts';
+import {
+  PLUGIN_INBOX_DELIVERY_TIMEOUT_MS,
+  withPluginInboxDelivery,
+} from './adaptor/fedify/inboxListener/withPluginInboxDelivery.ts';
 import { FedifyKeyGenerator } from './adaptor/fedify/keyGenerator.ts';
 import { createKeyPairsDispatcher } from './adaptor/fedify/keyPairsDispatcherFactory.ts';
 import { createObjectDispatcher } from './adaptor/fedify/objectDispatcherFactory.ts';
@@ -283,6 +286,7 @@ export const createCloudflareFederationRuntime = async (
         ...createPluginInboxDeliveryPorts(db),
         queue: env.FEDIFY_QUEUE,
         now: Date.now,
+        timeoutMs: PLUGIN_INBOX_DELIVERY_TIMEOUT_MS,
       }),
     )
     .on(Delete, inboxListener.onDelete)

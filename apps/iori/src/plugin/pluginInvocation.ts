@@ -55,10 +55,16 @@ export type PreparedPluginInvocation = Readonly<{
 
 export const summarizeError = (error: unknown): string => error instanceof Error ? error.message : String(error);
 
+export class PluginTimeoutError extends Error {
+  constructor(timeoutMs: number) {
+    super(`timed out after ${timeoutMs} ms`);
+  }
+}
+
 export const runWithTimeout = async (run: () => void | Promise<void>, timeoutMs: number): Promise<void> => {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`timed out after ${timeoutMs} ms`)), timeoutMs);
+    timer = setTimeout(() => reject(new PluginTimeoutError(timeoutMs)), timeoutMs);
   });
   try {
     await Promise.race([(async () => run())(), timeout]);

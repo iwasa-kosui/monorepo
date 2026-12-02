@@ -6,41 +6,43 @@ import type { ActorId } from '../../../domain/actor/actorId.ts';
 import type { BlockResolver } from '../../../domain/block/block.ts';
 import type { LocalFollowerActorIdsResolverByActorUri } from '../../../domain/follow/follow.ts';
 import { Instant } from '../../../domain/instant/instant.ts';
-import { type PluginEnabledActorsResolver, PluginId } from '../../../domain/pluginActorSetting/pluginActorSetting.ts';
+import {
+  type PluginEnabledLocalActor,
+  type PluginEnabledLocalActorsResolver,
+  PluginId,
+} from '../../../domain/pluginActorSetting/pluginActorSetting.ts';
 import {
   PluginInstallation,
   type PluginInstallationStatesResolver,
 } from '../../../domain/pluginInstallation/pluginInstallation.ts';
+import { Visibility } from '../../../domain/post/visibility.ts';
 import { PluginInboxMessage } from '../../../plugin/pluginInboxMessage.ts';
-import { summarizeError } from '../../../plugin/pluginInvocation.ts';
+import { PluginTimeoutError, runWithTimeout, summarizeError } from '../../../plugin/pluginInvocation.ts';
 import { PluginRegistry } from '../../../plugin/pluginRegistry.ts';
 import { isBlockedBy } from '../../../useCase/helper/isBlockedBy.ts';
-import type { ActorResolverById } from '../../d1/actor/actorResolverById.ts';
 import { type AddressedRecipients, extractRecipientActorUris } from '../extractRecipients.ts';
+import { INSTANCE_ACTOR_IDENTIFIER } from '../sharedKeyDispatcher.ts';
 
 export const PLUGIN_INBOX_ACTIVITY_MAX_BYTES = 100_000;
 
-const QUEUE_BATCH_MAX_MESSAGES = 100;
+export const PLUGIN_INBOX_DELIVERY_TIMEOUT_MS = 10 * 1000;
 
-const PUBLIC_ADDRESSES: ReadonlySet<string> = new Set([
-  'https://www.w3.org/ns/activitystreams#Public',
-  'as:Public',
-  'Public',
-]);
+const QUEUE_BATCH_MAX_MESSAGES = 100;
+const QUEUE_BATCH_MAX_BYTES = 200_000;
 
 export type PluginInboxDeliveryDeps = Readonly<{
   registry: PluginRegistry;
   origin: string;
   statesResolver: PluginInstallationStatesResolver;
-  enabledActorsResolver: PluginEnabledActorsResolver;
+  enabledLocalActorsResolver: PluginEnabledLocalActorsResolver;
   actorResolverByUri: ActorResolverByUri;
-  actorResolverById: ActorResolverById;
   localFollowerActorIdsResolver: LocalFollowerActorIdsResolverByActorUri;
   blockResolver: BlockResolver;
   queue: Readonly<{
     sendBatch: (messages: Iterable<{ body: PluginInboxMessage; contentType: 'json' }>) => Promise<unknown>;
   }>;
   now: () => number;
+  timeoutMs: number;
 }>;
 
 type Json = Readonly<Record<string, unknown>>;
@@ -64,10 +66,20 @@ const addressedObjectsOf = (json: Json): readonly Json[] => {
   return [json, ...embedded];
 };
 
-const isPublic = (json: Json): boolean =>
-  addressedObjectsOf(json).some((addressed) =>
-    [...idsOf(addressed['to']), ...idsOf(addressed['cc'])].some((id) => PUBLIC_ADDRESSES.has(id))
-  );
+const embeddedObjectOf = (json: Json): Json | undefined => {
+  const object = json['object'];
+  return (Array.isArray(object) ? object : [object]).find(isRecord);
+};
+
+const hasAddress = (addressed: Json): boolean => idsOf(addressed['to']).length + idsOf(addressed['cc']).length > 0;
+
+const visibilityOf = (json: Json, followersUri: string | undefined): Visibility | null => {
+  const object = embeddedObjectOf(json);
+  const addressed = object !== undefined && hasAddress(object) ? object : json;
+  const to = idsOf(addressed['to']);
+  const cc = idsOf(addressed['cc']);
+  return to.length + cc.length === 0 ? null : Visibility.fromAddressing({ to, cc, followersUri });
+};
 
 const urlsOf = (value: unknown): readonly URL[] =>
   idsOf(value).filter((id) => URL.canParse(id)).map((id) => new URL(id));
@@ -80,40 +92,93 @@ const addressedOf = (addressed: Json): AddressedRecipients => ({
   audienceIds: urlsOf(addressed['audience']),
 });
 
-const byteLengthOf = (json: Json): number => new TextEncoder().encode(JSON.stringify(json)).byteLength;
+const byteLengthOf = (value: unknown): number => new TextEncoder().encode(JSON.stringify(value)).byteLength;
 
-const candidateLocalActorIds = async (
+const followersIdOf = async (ctx: InboxContext<unknown>, activity: Create): Promise<URL | undefined> => {
+  try {
+    const documentLoader = await ctx.getDocumentLoader({ identifier: ctx.recipient ?? INSTANCE_ACTOR_IDENTIFIER });
+    const actor = await activity.getActor({ documentLoader });
+    return actor?.followersId ?? undefined;
+  } catch (error) {
+    console.warn('iori plugin inbox: failed to resolve the followers of the author, followers skipped.', {
+      activityId: activity.id?.href,
+      error: summarizeError(error),
+    });
+    return undefined;
+  }
+};
+
+const reachesFollowers = async (ctx: InboxContext<unknown>, activity: Create, json: Json): Promise<boolean> => {
+  const visibility = visibilityOf(json, undefined);
+  if (visibility === 'public' || visibility === 'unlisted') return true;
+  if (visibility !== 'direct') return false;
+  const followersId = await followersIdOf(ctx, activity);
+  return followersId !== undefined && visibilityOf(json, followersId.href) === 'private';
+};
+
+const candidateActors = async (
   deps: PluginInboxDeliveryDeps,
+  ctx: InboxContext<unknown>,
+  activity: Create,
   json: Json,
-  authorUri: string | undefined,
-): Promise<ReadonlySet<ActorId>> => {
-  const recipientUris = extractRecipientActorUris(addressedObjectsOf(json).map(addressedOf), deps.origin);
-  const recipients = await Promise.all(recipientUris.map(async (uri) => {
-    const actor = (await deps.actorResolverByUri.resolve(uri)).val;
-    return actor?.type === 'local' ? actor.id : undefined;
-  }));
-  const followers = authorUri === undefined
-    ? []
-    : (await deps.localFollowerActorIdsResolver.resolve({ actorUri: authorUri })).val;
-  return new Set([...recipients, ...followers].filter((id): id is ActorId => id !== undefined));
+  enabled: ReadonlyMap<ActorId, PluginEnabledLocalActor>,
+): Promise<readonly PluginEnabledLocalActor[]> => {
+  const recipientUris = new Set(extractRecipientActorUris(addressedObjectsOf(json).map(addressedOf), deps.origin));
+  const candidateIds = new Set<ActorId>(
+    [...enabled.values()].filter((actor) => recipientUris.has(actor.uri)).map((actor) => actor.actorId),
+  );
+  const authorUri = activity.actorId?.href;
+  if (authorUri !== undefined && await reachesFollowers(ctx, activity, json)) {
+    for (const actorId of (await deps.localFollowerActorIdsResolver.resolve({ actorUri: authorUri })).val) {
+      candidateIds.add(actorId);
+    }
+  }
+  return [...candidateIds].flatMap((actorId) => enabled.get(actorId) ?? []);
 };
 
 const withoutActorsBlockingAuthor = async (
   deps: PluginInboxDeliveryDeps,
-  actorIds: readonly ActorId[],
+  actors: readonly PluginEnabledLocalActor[],
   authorUri: string | undefined,
 ): Promise<ReadonlySet<ActorId>> => {
+  if (actors.length === 0) return new Set();
   const author = authorUri === undefined ? undefined : (await deps.actorResolverByUri.resolve(authorUri)).val;
-  const kept = await Promise.all(actorIds.map(async (actorId) => {
-    const actor = (await deps.actorResolverById.resolve(actorId)).val;
-    if (actor === undefined || actor.type !== 'local') return undefined;
-    if (author !== undefined && await isBlockedBy(deps.blockResolver, actor.userId, author.id)) return undefined;
-    return actorId;
-  }));
+  const kept = await Promise.all(
+    actors.map(async ({ actorId, userId }) =>
+      author !== undefined && await isBlockedBy(deps.blockResolver, userId, author.id) ? undefined : actorId
+    ),
+  );
   return new Set(kept.filter((id): id is ActorId => id !== undefined));
 };
 
-const deliver = async (deps: PluginInboxDeliveryDeps, activity: Create): Promise<void> => {
+const splitIntoBatches = (
+  messages: readonly PluginInboxMessage[],
+  activityBytes: number,
+): readonly (readonly PluginInboxMessage[])[] => {
+  const batches: PluginInboxMessage[][] = [];
+  let current: PluginInboxMessage[] = [];
+  let currentBytes = 0;
+  for (const message of messages) {
+    const bytes = activityBytes + byteLengthOf({ ...message, activity: {} });
+    if (
+      current.length > 0 && (current.length >= QUEUE_BATCH_MAX_MESSAGES || currentBytes + bytes > QUEUE_BATCH_MAX_BYTES)
+    ) {
+      batches.push(current);
+      current = [];
+      currentBytes = 0;
+    }
+    current.push(message);
+    currentBytes += bytes;
+  }
+  if (current.length > 0) batches.push(current);
+  return batches;
+};
+
+const deliver = async (
+  deps: PluginInboxDeliveryDeps,
+  ctx: InboxContext<unknown>,
+  activity: Create,
+): Promise<void> => {
   const handlers = PluginRegistry.inboxHandlersOf(deps.registry, 'Create');
   if (handlers.length === 0) return;
   const json = await activity.toJsonLd();
@@ -155,31 +220,26 @@ const deliver = async (deps: PluginInboxDeliveryDeps, activity: Create): Promise
     });
   const messages: PluginInboxMessage[] = [];
 
-  if (isPublic(json)) {
+  if (Visibility.isVisibleToAnonymous(visibilityOf(json, undefined))) {
     for (const { plugin, handler } of active) {
       if (plugin.scope === 'instance') messages.push(create(plugin.id, handler.name));
     }
   }
 
   const actorScoped = active.filter(({ plugin }) => plugin.scope === 'actor');
-  const enabledByPlugin = new Map<string, ReadonlySet<ActorId>>();
+  const enabledByPlugin = new Map<string, ReadonlyMap<ActorId, PluginEnabledLocalActor>>();
   for (const { plugin } of actorScoped) {
     if (enabledByPlugin.has(plugin.id)) continue;
-    enabledByPlugin.set(
-      plugin.id,
-      new Set((await deps.enabledActorsResolver.resolve(PluginId.orThrow(plugin.id))).val),
-    );
+    const enabled = (await deps.enabledLocalActorsResolver.resolve(PluginId.orThrow(plugin.id))).val;
+    enabledByPlugin.set(plugin.id, new Map(enabled.map((actor) => [actor.actorId, actor])));
   }
-  if ([...enabledByPlugin.values()].some((enabled) => enabled.size > 0)) {
-    const authorUri = activity.actorId?.href;
-    const candidates = await candidateLocalActorIds(deps, json, authorUri);
-    const enabledCandidates = [...candidates].filter((actorId) =>
-      [...enabledByPlugin.values()].some((enabled) => enabled.has(actorId))
-    );
-    const eligible = await withoutActorsBlockingAuthor(deps, enabledCandidates, authorUri);
+  const allEnabled = new Map([...enabledByPlugin.values()].flatMap((enabled) => [...enabled]));
+  if (allEnabled.size > 0) {
+    const candidates = await candidateActors(deps, ctx, activity, json, allEnabled);
+    const eligible = await withoutActorsBlockingAuthor(deps, candidates, activity.actorId?.href);
     for (const { plugin, handler } of actorScoped) {
       const enabled = enabledByPlugin.get(plugin.id);
-      for (const actorId of enabledCandidates) {
+      for (const { actorId } of candidates) {
         if (enabled?.has(actorId) === true && eligible.has(actorId)) {
           messages.push(create(plugin.id, handler.name, actorId));
         }
@@ -187,10 +247,8 @@ const deliver = async (deps: PluginInboxDeliveryDeps, activity: Create): Promise
     }
   }
 
-  for (let index = 0; index < messages.length; index += QUEUE_BATCH_MAX_MESSAGES) {
-    await deps.queue.sendBatch(
-      messages.slice(index, index + QUEUE_BATCH_MAX_MESSAGES).map((body) => ({ body, contentType: 'json' as const })),
-    );
+  for (const batch of splitIntoBatches(messages, bytes)) {
+    await deps.queue.sendBatch(batch.map((body) => ({ body, contentType: 'json' as const })));
   }
 };
 
@@ -201,8 +259,15 @@ export const withPluginInboxDelivery = <TResult>(
 async (ctx: InboxContext<unknown>, activity: Create): Promise<TResult> => {
   const result = await onCreate(ctx, activity);
   try {
-    await deliver(deps, activity);
+    await runWithTimeout(() => deliver(deps, ctx, activity), deps.timeoutMs);
   } catch (error) {
+    if (error instanceof PluginTimeoutError) {
+      console.warn('iori plugin inbox: delivery timed out, given up.', {
+        activityId: activity.id?.href,
+        timeoutMs: deps.timeoutMs,
+      });
+      return result;
+    }
     console.error('iori plugin inbox: delivery failed.', {
       activityId: activity.id?.href,
       error: summarizeError(error),
