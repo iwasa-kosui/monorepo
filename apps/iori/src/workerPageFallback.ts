@@ -130,6 +130,7 @@ export const createWorkerPageFallback = async (
       'Content-Type': 'text/html; charset=UTF-8',
       'Cache-Control': 'no-store',
       ...(page.private === true ? { 'X-Robots-Tag': 'noindex' } : {}),
+      ...(new URL(request.url).pathname === '/sign-up' ? { 'Referrer-Policy': 'no-referrer' } : {}),
     },
   });
 };

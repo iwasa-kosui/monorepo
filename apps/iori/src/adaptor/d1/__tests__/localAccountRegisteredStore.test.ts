@@ -97,12 +97,14 @@ describe('createD1LocalAccountRegisteredStore', () => {
     expect(countRows(fixture, 'domain_events')).toBe(3);
   });
 
-  it('ユーザー名が重複したときは RegistrationClosedError に変換せず投げ、追加の行を残さない', async () => {
+  it('ユーザー名が重複したときは UsernameAlreadyTakenError を返し、追加の行を残さない', async () => {
     const fixture = setup();
     const store = createD1LocalAccountRegisteredStore(fixture.db);
     await store.store(register('alice', 'member'));
 
-    await expect(store.store(register('alice', 'member'))).rejects.toThrow('UNIQUE constraint failed: users.username');
+    const result = await store.store(register('alice', 'member'));
+
+    expect(result).toMatchObject({ ok: false, err: { type: 'UsernameAlreadyTakenError' } });
 
     expect(countRows(fixture, 'users')).toBe(1);
     expect(countRows(fixture, 'user_passwords')).toBe(1);

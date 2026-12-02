@@ -4,11 +4,23 @@ import type { PlainMessageKey, Translator } from '../../../i18n/translator.ts';
 import { readTranslator } from '../../api/instanceSettings.ts';
 import {
   createAccountByAdmin,
+  fetchInvites,
   fetchRegistrationMode,
+  issueInvite,
+  type RegistrationInvite,
   type RegistrationMode,
+  revokeInvite,
   saveRegistrationMode,
 } from '../../api/mastodonClient.ts';
 import { type AccountCreationFailure, classifyAccountCreationFailure } from './accountCreationFailure.ts';
+import {
+  canRevokeInvite,
+  classifyInviteFailure,
+  formatInviteDate,
+  type InviteFailure,
+  inviteStatusLabel,
+  shouldNoteInviteUnavailable,
+} from './registrationInvites.ts';
 import { SettingsSection } from './SettingsSection.tsx';
 
 const registrationModes: readonly Readonly<
@@ -37,6 +49,13 @@ const accountCreationFailureKeys: Readonly<Record<AccountCreationFailure, PlainM
   failed: 'registrationSettings.createFailed',
 };
 
+const inviteFailureKeys: Readonly<Record<InviteFailure, PlainMessageKey>> = {
+  used: 'registrationSettings.inviteUsed',
+  notFound: 'registrationSettings.inviteNotFound',
+  forbidden: 'registrationSettings.inviteForbidden',
+  failed: 'registrationSettings.inviteFailed',
+};
+
 const inputClass =
   'w-full px-4 py-2 rounded-clay bg-warm-gray dark:bg-gray-700 text-charcoal dark:text-white placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-terracotta/30 border border-warm-gray-dark dark:border-gray-600 shadow-clay-inset';
 const buttonClass =
@@ -54,6 +73,8 @@ type ModeProps = Readonly<{
   onChange: (mode: RegistrationMode) => void;
   onSave: () => void;
 }>;
+
+type ModeSectionProps = Readonly<{ onModeSettled: (mode: RegistrationMode) => void }>;
 
 export const RegistrationModeSettingsView = (
   { t, mode, loadFailed, isSaving, savedMessage, errorText, onChange, onSave }: ModeProps,
@@ -96,7 +117,7 @@ export const RegistrationModeSettingsView = (
   </SettingsSection>
 );
 
-export const RegistrationModeSettingsSection = () => {
+export const RegistrationModeSettingsSection = ({ onModeSettled }: ModeSectionProps) => {
   const t = readTranslator(document);
   const [mode, setMode] = useState<RegistrationMode>('invite');
   const [loadFailed, setLoadFailed] = useState(false);
@@ -105,7 +126,10 @@ export const RegistrationModeSettingsSection = () => {
   const [errorText, setErrorText] = useState<string | undefined>(undefined);
 
   useEffect(() => {
-    fetchRegistrationMode().then(setMode, () => setLoadFailed(true));
+    fetchRegistrationMode().then((loaded) => {
+      setMode(loaded);
+      onModeSettled(loaded);
+    }, () => setLoadFailed(true));
   }, []);
 
   const handleChange = (next: RegistrationMode) => {
@@ -120,7 +144,9 @@ export const RegistrationModeSettingsSection = () => {
     setSavedMessage(undefined);
     setErrorText(undefined);
     try {
-      setMode(await saveRegistrationMode(mode));
+      const saved = await saveRegistrationMode(mode);
+      setMode(saved);
+      onModeSettled(saved);
       setSavedMessage(t('common.saved'));
     } catch {
       setErrorText(t('registrationSettings.saveFailed'));
@@ -242,9 +268,204 @@ export const CreateAccountSettingsSection = () => {
   );
 };
 
-export const RegistrationSettingsSection = () => (
-  <>
-    <RegistrationModeSettingsSection />
-    <CreateAccountSettingsSection />
-  </>
+type InvitesProps = Readonly<{
+  t: Translator;
+  registrationMode: RegistrationMode | undefined;
+  invites: readonly RegistrationInvite[];
+  loadFailed: boolean;
+  isIssuing: boolean;
+  issuedUrl: string | undefined;
+  copyMessage: string | undefined;
+  errorText: string | undefined;
+  revokingId: string | undefined;
+  onIssue: () => void;
+  onCopy: () => void;
+  onRevoke: (id: string) => void;
+}>;
+
+export const InvitesSettingsView = (
+  {
+    t,
+    registrationMode,
+    invites,
+    loadFailed,
+    isIssuing,
+    issuedUrl,
+    copyMessage,
+    errorText,
+    revokingId,
+    onIssue,
+    onCopy,
+    onRevoke,
+  }: InvitesProps,
+) => (
+  <SettingsSection id='invites' title={t('registrationSettings.invitesTitle')}>
+    <div class='bg-cream dark:bg-gray-800 rounded-clay shadow-clay dark:shadow-clay-dark p-5 space-y-3'>
+      {shouldNoteInviteUnavailable(registrationMode) && (
+        <p class='text-sm text-charcoal-light dark:text-gray-400'>
+          {t('registrationSettings.invitesUnavailable')}
+        </p>
+      )}
+      {loadFailed && (
+        <p role='alert' class='text-sm text-terracotta dark:text-terracotta-light'>
+          {t('registrationSettings.invitesLoadFailed')}
+        </p>
+      )}
+      <div class='flex justify-end'>
+        <button type='button' disabled={isIssuing} onClick={onIssue} class={buttonClass}>
+          {isIssuing ? t('registrationSettings.issuing') : t('registrationSettings.issue')}
+        </button>
+      </div>
+      {issuedUrl !== undefined && (
+        <div class='space-y-2'>
+          <div class='flex gap-2'>
+            <input
+              type='text'
+              readOnly
+              value={issuedUrl}
+              aria-label={t('registrationSettings.inviteLinkLabel')}
+              class={inputClass}
+            />
+            <button type='button' onClick={onCopy} class={`${buttonClass} shrink-0 whitespace-nowrap`}>
+              {t('registrationSettings.copy')}
+            </button>
+          </div>
+          <p class='text-xs text-charcoal-light dark:text-gray-400'>
+            {t('registrationSettings.issuedNote')}
+          </p>
+          {copyMessage !== undefined && (
+            <p role='status' class='text-sage-dark dark:text-sage text-sm'>{copyMessage}</p>
+          )}
+        </div>
+      )}
+      {errorText !== undefined && (
+        <p role='alert' class='text-sm text-terracotta dark:text-terracotta-light'>{errorText}</p>
+      )}
+      {invites.length > 0 && (
+        <ul class='space-y-2'>
+          {invites.map((invite) => (
+            <li
+              key={invite.id}
+              class='flex items-center justify-between gap-3 bg-warm-gray dark:bg-gray-700 rounded-clay p-3'
+            >
+              <span class='space-y-0.5'>
+                <span class='block text-sm text-charcoal dark:text-white'>
+                  {inviteStatusLabel(t, invite.status, invite.usedByUsername)}
+                </span>
+                <span class='block text-xs text-charcoal-light dark:text-gray-400'>
+                  {t('registrationSettings.issuedAt', { date: formatInviteDate(invite.createdAt) })}
+                </span>
+                <span class='block text-xs text-charcoal-light dark:text-gray-400'>
+                  {t('registrationSettings.expiresAt', { date: formatInviteDate(invite.expiresAt) })}
+                </span>
+              </span>
+              {canRevokeInvite(invite.status) && (
+                <button
+                  type='button'
+                  disabled={revokingId === invite.id}
+                  onClick={() => onRevoke(invite.id)}
+                  class={buttonClass}
+                >
+                  {t('registrationSettings.revoke')}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  </SettingsSection>
 );
+
+type InvitesSectionProps = Readonly<{ registrationMode: RegistrationMode | undefined }>;
+
+export const InvitesSettingsSection = ({ registrationMode }: InvitesSectionProps) => {
+  const t = readTranslator(document);
+  const [invites, setInvites] = useState<readonly RegistrationInvite[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [isIssuing, setIsIssuing] = useState(false);
+  const [issuedUrl, setIssuedUrl] = useState<string | undefined>(undefined);
+  const [copyMessage, setCopyMessage] = useState<string | undefined>(undefined);
+  const [errorText, setErrorText] = useState<string | undefined>(undefined);
+  const [revokingId, setRevokingId] = useState<string | undefined>(undefined);
+
+  const reload = async () => {
+    try {
+      setInvites(await fetchInvites());
+      setLoadFailed(false);
+    } catch {
+      setLoadFailed(true);
+    }
+  };
+
+  useEffect(() => {
+    void reload();
+  }, []);
+
+  const handleIssue = async () => {
+    if (isIssuing) return;
+    setIsIssuing(true);
+    setCopyMessage(undefined);
+    setErrorText(undefined);
+    try {
+      setIssuedUrl((await issueInvite()).url);
+      await reload();
+    } catch (error) {
+      setErrorText(t(inviteFailureKeys[classifyInviteFailure(error)]));
+    } finally {
+      setIsIssuing(false);
+    }
+  };
+
+  const handleCopy = async () => {
+    if (issuedUrl === undefined) return;
+    try {
+      await navigator.clipboard.writeText(issuedUrl);
+      setCopyMessage(t('registrationSettings.copied'));
+    } catch {
+      setCopyMessage(t('registrationSettings.copyFailed'));
+    }
+  };
+
+  const handleRevoke = async (id: string) => {
+    if (revokingId !== undefined) return;
+    setRevokingId(id);
+    setErrorText(undefined);
+    try {
+      await revokeInvite(id);
+    } catch (error) {
+      setErrorText(t(inviteFailureKeys[classifyInviteFailure(error)]));
+    } finally {
+      setRevokingId(undefined);
+    }
+    await reload();
+  };
+
+  return (
+    <InvitesSettingsView
+      t={t}
+      registrationMode={registrationMode}
+      invites={invites}
+      loadFailed={loadFailed}
+      isIssuing={isIssuing}
+      issuedUrl={issuedUrl}
+      copyMessage={copyMessage}
+      errorText={errorText}
+      revokingId={revokingId}
+      onIssue={handleIssue}
+      onCopy={handleCopy}
+      onRevoke={handleRevoke}
+    />
+  );
+};
+
+export const RegistrationSettingsSection = () => {
+  const [registrationMode, setRegistrationMode] = useState<RegistrationMode | undefined>(undefined);
+  return (
+    <>
+      <RegistrationModeSettingsSection onModeSettled={setRegistrationMode} />
+      <InvitesSettingsSection registrationMode={registrationMode} />
+      <CreateAccountSettingsSection />
+    </>
+  );
+};

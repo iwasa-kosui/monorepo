@@ -104,13 +104,16 @@ import type { GetRegistrationModeUseCase } from '../useCase/getRegistrationMode.
 import type { createGetTimelineUseCase } from '../useCase/getTimeline.ts';
 import type { IsInstanceAdmin } from '../useCase/isInstanceAdmin.ts';
 import type { IssueAuthorizationCodeUseCase } from '../useCase/issueAuthorizationCode.ts';
+import type { IssueRegistrationInviteUseCase } from '../useCase/issueRegistrationInvite.ts';
 import type { ListPasskeysUseCase } from '../useCase/listPasskeys.ts';
+import type { ListRegistrationInvitesUseCase } from '../useCase/listRegistrationInvites.ts';
 import type { ListRemoteActorFollowsUseCase } from '../useCase/listRemoteActorFollows.ts';
 import type { PreviewDigestTopicsUseCase } from '../useCase/previewDigestTopics.ts';
 import type { PublishArticleUseCase } from '../useCase/publishArticle.ts';
 import type { RegisterOAuthApplicationUseCase } from '../useCase/registerOAuthApplication.ts';
 import type { ResolveRemoteAccountUseCase } from '../useCase/resolveRemoteAccount.ts';
 import type { ResolveRemotePostUseCase } from '../useCase/resolveRemotePost.ts';
+import type { RevokeRegistrationInviteUseCase } from '../useCase/revokeRegistrationInvite.ts';
 import type { RevokeTokenUseCase } from '../useCase/revokeToken.ts';
 import type { SaveDigestSubscriptionUseCase } from '../useCase/saveDigestSubscription.ts';
 import type { SaveMarkersUseCase } from '../useCase/saveMarkers.ts';
@@ -320,9 +323,13 @@ export type IoriInstanceSettingsRuntimePorts = Readonly<{
   adminUsersResolver: AdminUsersResolver;
 }>;
 export type IoriAdminRuntimePorts = Readonly<{
+  origin: string;
   getRegistrationModeUseCase: GetRegistrationModeUseCase;
   changeRegistrationModeUseCase: ChangeRegistrationModeUseCase;
   createAccountByAdminUseCase: CreateAccountByAdminUseCase;
+  issueRegistrationInviteUseCase: IssueRegistrationInviteUseCase;
+  listRegistrationInvitesUseCase: ListRegistrationInvitesUseCase;
+  revokeRegistrationInviteUseCase: RevokeRegistrationInviteUseCase;
   isInstanceAdmin: IsInstanceAdmin;
 }>;
 export type IoriCoreRuntimePorts = Readonly<{
