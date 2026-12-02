@@ -3,7 +3,7 @@ import z from 'zod/v4';
 
 import { Instant } from '../instant/instant.ts';
 import { MAX_QUERY_LIMIT, TimelineSearchQuery } from '../timelineSearch/timelineSearchQuery.ts';
-import { DAY_MS } from './jst.ts';
+import { DAY_MS } from './dayMs.ts';
 
 export const MAX_SUMMARY_PERIOD_MS = 7 * DAY_MS;
 

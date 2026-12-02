@@ -58,7 +58,6 @@ import { createD1DirectMessageActorsResolverByUris } from '../adaptor/d1/fediver
 import { createD1DirectMessageNotificationsReadMarker } from '../adaptor/d1/fediverseConversation/directMessageNotificationsReadMarker.ts';
 import { createD1DirectMessagePostsResolver } from '../adaptor/d1/fediverseConversation/directMessagePostsResolver.ts';
 import { createD1HatenaTrendsResolverByFetchedSince } from '../adaptor/d1/feedEntry/hatenaTrendsResolverByFetchedSince.ts';
-import { createD1XFeedEntriesResolver } from '../adaptor/d1/feedEntry/xFeedEntriesResolver.ts';
 import { createD1AllFeedSourcesResolver } from '../adaptor/d1/feedSource/allFeedSourcesResolver.ts';
 import { createD1FeedSourceCreatedStore } from '../adaptor/d1/feedSource/feedSourceCreatedStore.ts';
 import { createD1FeedSourceEnabledChangedStore } from '../adaptor/d1/feedSource/feedSourceEnabledChangedStore.ts';
@@ -153,6 +152,14 @@ import { createD1PushSubscriptionCreatedStore } from '../adaptor/d1/pushSubscrip
 import { createD1PushSubscriptionResolverByEndpoint } from '../adaptor/d1/pushSubscription/pushSubscriptionResolverByEndpoint.ts';
 import { createD1PushSubscriptionsResolverByUserId } from '../adaptor/d1/pushSubscription/pushSubscriptionsResolverByUserId.ts';
 import { createD1RecommendableArticlesResolverByFetchedSince } from '../adaptor/d1/recommendation/recommendableArticlesResolverByFetchedSince.ts';
+import { createD1InvitedLocalAccountRegisteredStore } from '../adaptor/d1/registration/invitedLocalAccountRegisteredStore.ts';
+import { createD1RegistrationInviteIssuedStore } from '../adaptor/d1/registration/registrationInviteIssuedStore.ts';
+import {
+  createD1RegistrationInviteResolver,
+  createD1RegistrationInviteResolverByTokenHash,
+  createD1RegistrationInvitesResolver,
+} from '../adaptor/d1/registration/registrationInviteResolvers.ts';
+import { createD1RegistrationInviteRevokedStore } from '../adaptor/d1/registration/registrationInviteRevokedStore.ts';
 import { createD1RegistrationModeChangedStore } from '../adaptor/d1/registration/registrationModeChangedStore.ts';
 import { createD1RegistrationModeResolver } from '../adaptor/d1/registration/registrationModeResolver.ts';
 import { createD1AcceptedRelaysResolver } from '../adaptor/d1/relay/acceptedRelaysResolver.ts';
@@ -202,7 +209,6 @@ import { Instant } from '../domain/instant/instant.ts';
 import type { Argon2idDerive } from '../domain/password/argon2idDerive.ts';
 import { renderMarkdownToUnsanitizedHtml } from '../domain/post/postContent.ts';
 import { createCloudflareFederationRuntime, type WaitUntil } from '../federation.cloudflare.ts';
-import { createRefreshXPostsUseCase } from '../scheduled/feedTasks.ts';
 import { AcceptFollowRequestUseCase } from '../useCase/acceptFollowRequest.ts';
 import { AcceptUnfollowUseCase } from '../useCase/acceptUnfollow.ts';
 import { AddDigestTopicUseCase } from '../useCase/addDigestTopic.ts';
@@ -242,17 +248,19 @@ import { GetMediaUploadUseCase } from '../useCase/getMediaUpload.ts';
 import { GetPostInteractionsUseCase } from '../useCase/getPostInteractions.ts';
 import { GetRegistrationModeUseCase } from '../useCase/getRegistrationMode.ts';
 import { createGetTimelineUseCase } from '../useCase/getTimeline.ts';
-import { GetXFeedEntriesUseCase } from '../useCase/getXFeedEntries.ts';
 import { notifyMentions } from '../useCase/helper/notifyMentions.ts';
 import { IsInstanceAdmin } from '../useCase/isInstanceAdmin.ts';
 import { IssueAuthorizationCodeUseCase } from '../useCase/issueAuthorizationCode.ts';
+import { IssueRegistrationInviteUseCase } from '../useCase/issueRegistrationInvite.ts';
 import { ListPasskeysUseCase } from '../useCase/listPasskeys.ts';
+import { ListRegistrationInvitesUseCase } from '../useCase/listRegistrationInvites.ts';
 import { ListRemoteActorFollowsUseCase } from '../useCase/listRemoteActorFollows.ts';
 import { PreviewDigestTopicsUseCase } from '../useCase/previewDigestTopics.ts';
 import { PublishArticleUseCase } from '../useCase/publishArticle.ts';
 import { RegisterOAuthApplicationUseCase } from '../useCase/registerOAuthApplication.ts';
 import { ResolveRemoteAccountUseCase } from '../useCase/resolveRemoteAccount.ts';
 import { ResolveRemotePostUseCase } from '../useCase/resolveRemotePost.ts';
+import { RevokeRegistrationInviteUseCase } from '../useCase/revokeRegistrationInvite.ts';
 import { RevokeTokenUseCase } from '../useCase/revokeToken.ts';
 import { SaveDigestSubscriptionUseCase } from '../useCase/saveDigestSubscription.ts';
 import { SaveMarkersUseCase } from '../useCase/saveMarkers.ts';
@@ -353,6 +361,11 @@ export const createWorkerRuntimePorts = async (
   const instanceSettingsResolver = createD1InstanceSettingsResolver(db);
   const registrationModeResolver = createD1RegistrationModeResolver(db);
   const localAccountRegisteredStore = createD1LocalAccountRegisteredStore(db);
+  const getInstanceSettingsUseCase = GetInstanceSettingsUseCase.create({
+    instanceSettingsResolver,
+    origin: env.ORIGIN,
+    defaultTimeZone: env.DEFAULT_TIME_ZONE,
+  });
   const articleBodyWrittenStore = createD1ArticleBodyWrittenStore(db);
   const likeResolver = createD1LikeResolver(db);
   const bookmarkResolver = createD1BookmarkResolver(db);
@@ -592,6 +605,7 @@ export const createWorkerRuntimePorts = async (
         homePostsResolverByPeriod: createD1HomePostsResolverByPeriod(db),
         postsWithAuthorResolverByPostIds: createD1PostsWithAuthorResolverByPostIds(db),
         aiSummaryUsageRecorder: createD1AiSummaryUsageRecorder(db),
+        getInstanceSettingsUseCase,
         textGenerator,
         htmlToPlainText,
       }),
@@ -599,6 +613,7 @@ export const createWorkerRuntimePorts = async (
         postsWithAuthorResolverByPostIds: createD1PostsWithAuthorResolverByPostIds(db),
         postTranslationStore: createD1PostTranslationStore(db),
         aiTranslationUsageRecorder: createD1AiTranslationUsageRecorder(db),
+        getInstanceSettingsUseCase,
         textGenerator,
         htmlToPlainText,
       }),
@@ -719,11 +734,6 @@ export const createWorkerRuntimePorts = async (
         now: Instant.now,
       }),
       isInstanceAdmin,
-      getXFeedEntriesUseCase: GetXFeedEntriesUseCase.create({
-        xFeedEntriesResolver: createD1XFeedEntriesResolver(db),
-        now: Instant.now,
-      }),
-      refreshXPostsUseCase: createRefreshXPostsUseCase(env),
       digestTopicsResolverByUserId,
       addDigestTopicUseCase: AddDigestTopicUseCase.create({
         digestTopicsResolverByUserId,
@@ -755,6 +765,7 @@ export const createWorkerRuntimePorts = async (
         digestTopicItemsResolverByUserIdAndDigestDateFrom: createD1DigestTopicItemsResolverByUserIdAndDigestDateFrom(
           db,
         ),
+        getInstanceSettingsUseCase,
         topicRelevanceJudge: workersAi === undefined ? undefined : createWorkersAiTopicRelevanceJudge(workersAi),
         now: Instant.now,
       }),
@@ -1018,11 +1029,7 @@ export const createWorkerRuntimePorts = async (
       isInstanceAdmin,
     },
     instanceSettings: {
-      getInstanceSettingsUseCase: GetInstanceSettingsUseCase.create({
-        instanceSettingsResolver,
-        origin: env.ORIGIN,
-        defaultTimeZone: env.DEFAULT_TIME_ZONE,
-      }),
+      getInstanceSettingsUseCase,
       updateInstanceSettingsUseCase: UpdateInstanceSettingsUseCase.create({
         isInstanceAdmin,
         instanceSettingsSavedStore: createD1InstanceSettingsSavedStore(db),
@@ -1030,6 +1037,7 @@ export const createWorkerRuntimePorts = async (
       adminUsersResolver: createD1AdminUsersResolver(db),
     },
     admin: {
+      origin: env.ORIGIN,
       getRegistrationModeUseCase: GetRegistrationModeUseCase.create({
         isInstanceAdmin,
         registrationModeResolver,
@@ -1044,6 +1052,19 @@ export const createWorkerRuntimePorts = async (
         localAccountRegisteredStore,
         argon2idDerive: lazyWorkerArgon2idDerive,
       }),
+      issueRegistrationInviteUseCase: IssueRegistrationInviteUseCase.create({
+        isInstanceAdmin,
+        registrationInviteIssuedStore: createD1RegistrationInviteIssuedStore(db),
+      }),
+      listRegistrationInvitesUseCase: ListRegistrationInvitesUseCase.create({
+        isInstanceAdmin,
+        registrationInvitesResolver: createD1RegistrationInvitesResolver(db),
+      }),
+      revokeRegistrationInviteUseCase: RevokeRegistrationInviteUseCase.create({
+        isInstanceAdmin,
+        registrationInviteResolver: createD1RegistrationInviteResolver(db),
+        registrationInviteRevokedStore: createD1RegistrationInviteRevokedStore(db),
+      }),
       isInstanceAdmin,
     },
     core: {
@@ -1051,7 +1072,9 @@ export const createWorkerRuntimePorts = async (
         adminExistsResolver: createD1AdminExistsResolver(db),
         registrationModeResolver,
         userResolverByUsername: createD1UserResolverByUsername(db),
+        registrationInviteResolverByTokenHash: createD1RegistrationInviteResolverByTokenHash(db),
         localAccountRegisteredStore,
+        invitedLocalAccountRegisteredStore: createD1InvitedLocalAccountRegisteredStore(db),
         argon2idDerive: lazyWorkerArgon2idDerive,
       }),
       sendReplyUseCase: SendReplyUseCase.create({

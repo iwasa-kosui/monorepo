@@ -1,6 +1,7 @@
 import { RA } from '@iwasa-kosui/result';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { RETIRED_FEED_SOURCE_KIND } from '../../../domain/feedSource/feedSource.ts';
 import { Instant } from '../../../domain/instant/instant.ts';
 import { EMBEDDING_DIMENSIONS } from '../../../domain/interestSource/embedding.ts';
 import { float32ToBytes } from '../../../domain/interestSource/embeddingBytes.ts';
@@ -248,7 +249,7 @@ describe('iori のダイジェスト API', () => {
     const HOUR_MS = 60 * 60 * 1000;
     const vec = (...head: number[]) =>
       float32ToBytes(Float32Array.from({ length: EMBEDDING_DIMENSIONS }, (_, i) => head[i] ?? 0));
-    const today = () => Instant.toJstDate(Instant.now());
+    const today = () => Instant.toLocalDate(Instant.now(), 'Asia/Tokyo');
     const addTopic = (
       t: ReturnType<typeof setupReadApi>,
       userId: string,
@@ -374,7 +375,7 @@ describe('iori のダイジェスト API', () => {
       addEntry(t, 2, vec(2, 1, 0), Date.now() - HOUR_MS / 2);
       addEntry(t, 3, vec(1, 0, 0), Date.now() - 10 * HOUR_MS);
       seedDigest(t, me, today(), { topicKey: 'genai' });
-      seedDigest(t, me, Instant.toJstDate(Instant.addDuration(Instant.now(), -3 * 24 * HOUR_MS)), {
+      seedDigest(t, me, Instant.toLocalDate(Instant.addDuration(Instant.now(), -3 * 24 * HOUR_MS), 'Asia/Tokyo'), {
         topicKey: 'genai',
       });
       type Body = {
@@ -833,9 +834,9 @@ describe('iori のダイジェスト API', () => {
       t.sqlite.prepare('SELECT url, title, enabled FROM feed_sources WHERE feedSourceId = ?').get(feedSourceId);
     const countOf = (t: ReturnType<typeof setupReadApi>) =>
       t.sqlite.prepare('SELECT count(*) AS n FROM feed_sources').get();
-    const X_SOURCE_ID = '33333333-3333-4333-8333-333333333333';
-    const seedXSource = (t: ReturnType<typeof setupReadApi>, enabled = true) =>
-      seedSource(t, { feedSourceId: X_SOURCE_ID, kind: 'x_user', url: 'https://x.com/jack', enabled });
+    const RETIRED_SOURCE_ID = '33333333-3333-4333-8333-333333333333';
+    const seedRetiredSource = (t: ReturnType<typeof setupReadApi>) =>
+      seedSource(t, { feedSourceId: RETIRED_SOURCE_ID, kind: RETIRED_FEED_SOURCE_KIND, url: 'https://x.com/jack' });
     const signInAsOther = async (t: ReturnType<typeof setupReadApi>, scope: string) => {
       const other = await t.issueUserToken(scope);
       t.seed.addLocalActor('other', other.userId);
@@ -915,11 +916,11 @@ describe('iori のダイジェスト API', () => {
         ]);
       });
 
-      it('所有者でないユーザーには x_user の情報源を一覧から除く（Cookie）', async () => {
+      it('所有者でないユーザーにも廃止した種類の情報源は返さない（Cookie）', async () => {
         const t = setupReadApi();
         const other = await signInAsOther(t, 'read:statuses');
         seedSource(t);
-        seedXSource(t);
+        seedRetiredSource(t);
 
         const response = await t.request('/api/iori/v1/feed-sources', {
           headers: { Cookie: `sessionId=${other.sessionId}` },
@@ -932,16 +933,16 @@ describe('iori のダイジェスト API', () => {
         ]);
       });
 
-      it('所有者には x_user の情報源も返す', async () => {
+      it('所有者にも廃止した種類の情報源は返さない', async () => {
         const t = setupReadApi();
         const me = await t.signIn('read:statuses');
         seedSource(t);
-        seedXSource(t);
+        seedRetiredSource(t);
 
         const response = await t.request('/api/iori/v1/feed-sources', { headers: me.bearer });
 
         const { sources } = await response.json() as { sources: Array<{ kind: string }> };
-        expect(sources.map(({ kind }) => kind).toSorted()).toEqual(['rss', 'x_user']);
+        expect(sources.map(({ kind }) => kind)).toEqual(['rss']);
       });
     });
 
@@ -1036,23 +1037,6 @@ describe('iori のダイジェスト API', () => {
         expect(countOf(t)).toEqual({ n: 0 });
       });
 
-      it.each(['https://www.twitter.com/jack'])(
-        '所有者の rss の %s は、x_user の登録の有無によらず同じ 400 にする',
-        async (url) => {
-          const t = setupReadApi();
-          const me = await t.signIn('write:accounts');
-          const absent = await post(t, me.bearer, { url, title: 'ブログ' });
-          seedXSource(t);
-
-          const present = await post(t, me.bearer, { url, title: 'ブログ' });
-
-          expect(absent.status).toBe(400);
-          expect(present.status).toBe(400);
-          expect(await present.json()).toEqual(await absent.json());
-          expect(countOf(t)).toEqual({ n: 1 });
-        },
-      );
-
       it('kind を渡しても無視して rss で保存する', async () => {
         const t = setupReadApi();
         const me = await t.signIn('write:accounts');
@@ -1063,78 +1047,24 @@ describe('iori のダイジェスト API', () => {
         expect(t.sqlite.prepare('SELECT kind FROM feed_sources').all()).toEqual([{ kind: 'rss' }]);
       });
 
-      describe('kind が x_user', () => {
-        it('201 と追加した情報源を返し、https://x.com/<ユーザー名> と @<ユーザー名> で保存する', async () => {
-          const t = setupReadApi();
-          const me = await t.signIn('write:accounts');
+      it('廃止した種類の情報源の登録は受け付けず、400 にして何も作らない', async () => {
+        const t = setupReadApi();
+        const me = await t.signIn('write:accounts');
 
-          const response = await post(t, cookieOf(me), { kind: 'x_user', username: ' Kosui_Iwasa ' });
+        const response = await post(t, me.bearer, { kind: RETIRED_FEED_SOURCE_KIND, username: 'jack' });
 
-          expect(response.status).toBe(201);
-          expect(await response.json()).toEqual({
-            source: {
-              feedSourceId: expect.any(String),
-              kind: 'x_user',
-              url: 'https://x.com/kosui_iwasa',
-              title: '@Kosui_Iwasa',
-              enabled: true,
-              lastFetchedAt: null,
-              lastError: null,
-            },
-          });
-          expect(
-            t.sqlite.prepare('SELECT kind, url, title, enabled FROM feed_sources').all(),
-          ).toEqual([
-            {
-              kind: 'x_user',
-              url: 'https://x.com/kosui_iwasa',
-              title: '@Kosui_Iwasa',
-              enabled: 1,
-            },
-          ]);
-        });
+        expect(response.status).toBe(400);
+        expect(countOf(t)).toEqual({ n: 0 });
+      });
 
-        it.each([
-          ['username がない', { kind: 'x_user' }],
-          ['username に使えない文字がある', { kind: 'x_user', username: 'jack-x' }],
-        ])('%s と 400 にして、何も作らない', async (_label, invalid) => {
-          const t = setupReadApi();
-          const me = await t.signIn('write:accounts');
+      it('所有者でないユーザーの rss は 403 にし、何も作らない', async () => {
+        const t = setupReadApi();
+        const other = await signInAsOther(t, 'write:accounts');
 
-          const response = await post(t, me.bearer, invalid);
+        const response = await post(t, other.bearer, body);
 
-          expect(response.status).toBe(400);
-          expect(countOf(t)).toEqual({ n: 0 });
-        });
-
-        it('所有者でないユーザーの Cookie は 403 にし、何も作らない', async () => {
-          const t = setupReadApi();
-          const other = await signInAsOther(t, 'write:accounts');
-
-          const response = await post(t, cookieOf(other), { kind: 'x_user', username: 'jack' });
-
-          expect(response.status).toBe(403);
-          expect(countOf(t)).toEqual({ n: 0 });
-        });
-
-        it('所有者でないユーザーには、username が無くても 400 ではなく 403 を返す', async () => {
-          const t = setupReadApi();
-          const other = await signInAsOther(t, 'write:accounts');
-
-          const response = await post(t, other.bearer, { kind: 'x_user' });
-
-          expect(response.status).toBe(403);
-        });
-
-        it('所有者でないユーザーの rss は 403 にし、何も作らない', async () => {
-          const t = setupReadApi();
-          const other = await signInAsOther(t, 'write:accounts');
-
-          const response = await post(t, other.bearer, body);
-
-          expect(response.status).toBe(403);
-          expect(countOf(t)).toEqual({ n: 0 });
-        });
+        expect(response.status).toBe(403);
+        expect(countOf(t)).toEqual({ n: 0 });
       });
 
       it.each([
@@ -1221,29 +1151,6 @@ describe('iori のダイジェスト API', () => {
         expect(rowOf(t)).toMatchObject({ enabled: 0 });
       });
 
-      it('所有者でないユーザーの Cookie は x_user の情報源を変えられず、無い情報源と同じ 404 にする', async () => {
-        const t = setupReadApi();
-        const other = await signInAsOther(t, 'write:accounts');
-        seedXSource(t, false);
-
-        const response = await patch(t, X_SOURCE_ID, cookieOf(other), { enabled: true });
-
-        expect(response.status).toBe(404);
-        expect(await response.json()).toEqual({ error: 'Feed source not found' });
-        expect(rowOf(t, X_SOURCE_ID)).toMatchObject({ enabled: 0 });
-      });
-
-      it('所有者は x_user の情報源の有効・無効を変えられる', async () => {
-        const t = setupReadApi();
-        const me = await t.signIn('write:accounts');
-        seedXSource(t, false);
-
-        const response = await patch(t, X_SOURCE_ID, me.bearer, { enabled: true });
-
-        expect(response.status).toBe(200);
-        expect(rowOf(t, X_SOURCE_ID)).toMatchObject({ enabled: 1 });
-      });
-
       it('所有者でないユーザーは rss の情報源を変えられず、404 にする', async () => {
         const t = setupReadApi();
         const other = await signInAsOther(t, 'write:accounts');
@@ -1278,6 +1185,18 @@ describe('iori のダイジェスト API', () => {
         const response = await patch(t, SOURCE_ID, me.bearer, { enabled: false });
 
         expect(response.status).toBe(404);
+      });
+
+      it('廃止した種類の情報源は管理者が指定しても 404 にし、何も変えない', async () => {
+        const t = setupReadApi();
+        const me = await t.signIn('write:accounts');
+        seedRetiredSource(t);
+
+        const response = await patch(t, RETIRED_SOURCE_ID, me.bearer, { enabled: false });
+
+        expect(response.status).toBe(404);
+        expect(await response.json()).toEqual({ error: 'Feed source not found' });
+        expect(rowOf(t, RETIRED_SOURCE_ID)).toMatchObject({ enabled: 1 });
       });
 
       it.each([

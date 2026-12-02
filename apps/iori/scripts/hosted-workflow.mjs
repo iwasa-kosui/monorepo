@@ -13,7 +13,6 @@ const operations = Object.freeze({
   'deploy-worker': 'deploy-active-worker.mjs',
   'put-worker-secrets': 'worker-bindings-put.mjs',
   'put-bluesky-secrets': 'worker-bindings-put.mjs',
-  'put-twitterapi-secret': 'worker-bindings-put.mjs',
   'delete-rehearsal-d1': 'delete-rehearsal-d1.mjs',
   'move-unfollowed-reposts-dry-run': 'move-unfollowed-reposts.mjs',
   'move-unfollowed-reposts': 'move-unfollowed-reposts.mjs',

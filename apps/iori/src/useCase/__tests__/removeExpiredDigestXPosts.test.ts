@@ -9,7 +9,7 @@ import {
 import { Instant } from '../../domain/instant/instant.ts';
 import { PostId } from '../../domain/post/postId.ts';
 import { UserId } from '../../domain/user/userId.ts';
-import { X_USER_RETENTION_DAYS } from '../fetchXUserItems.ts';
+import { X_USER_RETENTION_DAYS } from '../collectFeedEntries.ts';
 import { RemoveExpiredDigestXPostsUseCase } from '../removeExpiredDigestXPosts.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -42,15 +42,13 @@ const setup = (options: { failingPostIds?: ReadonlySet<PostId> } = {}) => {
       userId,
       digestDate: '2026-11-01',
       postId,
-      xPostsPostId,
       trigger: 'scheduled',
       topicKey: 'summary',
       items: [],
       trends: [],
-      xPostFeedEntryIds: [],
     }, Instant.orThrow(createdAt));
     if (!created.ok) throw new Error('unexpected parse error');
-    digests.push(created.val.aggregateState);
+    digests.push({ ...created.val.aggregateState, xPostsPostId });
     if (xPostsPostId !== null) livePosts.add(xPostsPostId);
     return { digestId: created.val.aggregateState.digestId, xPostsPostId };
   };

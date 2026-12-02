@@ -616,6 +616,21 @@ export const registrationPolicyTable = sqliteTable('registration_policy', {
   check('registration_policy_single_row', sql`${table.id} = 1`),
 ]);
 
+export const registrationInvitesTable = sqliteTable('registration_invites', {
+  id: text('id').primaryKey(),
+  tokenHash: text('tokenHash').notNull().unique(),
+  createdBy: text('createdBy').notNull().references(() => usersTable.userId),
+  createdAt: timestamp().notNull(),
+  expiresAt: timestamp().notNull(),
+  revokedAt: timestamp(),
+});
+
+export const registrationInviteRedemptionsTable = sqliteTable('registration_invite_redemptions', {
+  inviteId: text('inviteId').primaryKey().references(() => registrationInvitesTable.id),
+  userId: text('userId').notNull().references(() => usersTable.userId),
+  redeemedAt: timestamp().notNull(),
+});
+
 export const digestsTable = sqliteTable('digests', {
   digestId: text('digestId').primaryKey(),
   userId: text('userId').notNull().references(() => usersTable.userId),
@@ -1046,6 +1061,8 @@ export const schema = {
   userPreferencesTable,
   instanceSettingsTable,
   registrationPolicyTable,
+  registrationInvitesTable,
+  registrationInviteRedemptionsTable,
   digestsTable,
   digestTopicsTable,
   digestRequestUsagesTable,

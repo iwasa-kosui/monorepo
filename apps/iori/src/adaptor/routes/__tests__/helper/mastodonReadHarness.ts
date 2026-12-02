@@ -58,20 +58,21 @@ import { FetchReplyNotesRecursiveUseCase } from '../../../../useCase/fetchReplyN
 import { GetInstanceSettingsUseCase } from '../../../../useCase/getInstanceSettings.ts';
 import { GetPostInteractionsUseCase } from '../../../../useCase/getPostInteractions.ts';
 import { GetRegistrationModeUseCase } from '../../../../useCase/getRegistrationMode.ts';
-import { GetXFeedEntriesUseCase } from '../../../../useCase/getXFeedEntries.ts';
 import { notifyMentions } from '../../../../useCase/helper/notifyMentions.ts';
 import { IsInstanceAdmin } from '../../../../useCase/isInstanceAdmin.ts';
+import { IssueRegistrationInviteUseCase } from '../../../../useCase/issueRegistrationInvite.ts';
 import { LikeBlueskyPostUseCase } from '../../../../useCase/likeBlueskyPost.ts';
+import { ListRegistrationInvitesUseCase } from '../../../../useCase/listRegistrationInvites.ts';
 import { ListRemoteActorFollowsUseCase } from '../../../../useCase/listRemoteActorFollows.ts';
 import { MarkBlueskyNotificationsSeenUseCase } from '../../../../useCase/markBlueskyNotificationsSeen.ts';
 import { PostToBlueskyUseCase } from '../../../../useCase/postToBluesky.ts';
 import { PreviewDigestTopicsUseCase } from '../../../../useCase/previewDigestTopics.ts';
 import { QuoteBlueskyPostUseCase } from '../../../../useCase/quoteBlueskyPost.ts';
-import type { RefreshXPostsUseCase } from '../../../../useCase/refreshXPosts.ts';
 import { ReplyToBlueskyPostUseCase } from '../../../../useCase/replyToBlueskyPost.ts';
 import { RepostBlueskyPostUseCase } from '../../../../useCase/repostBlueskyPost.ts';
 import { ResolveRemoteAccountUseCase } from '../../../../useCase/resolveRemoteAccount.ts';
 import { ResolveRemotePostUseCase } from '../../../../useCase/resolveRemotePost.ts';
+import { RevokeRegistrationInviteUseCase } from '../../../../useCase/revokeRegistrationInvite.ts';
 import { SaveDigestSubscriptionUseCase } from '../../../../useCase/saveDigestSubscription.ts';
 import { SaveMarkersUseCase } from '../../../../useCase/saveMarkers.ts';
 import { SaveUserPreferencesUseCase } from '../../../../useCase/saveUserPreferences.ts';
@@ -150,7 +151,6 @@ import { createD1DirectMessageActorsResolverByUris } from '../../../d1/fediverse
 import { createD1DirectMessageNotificationsReadMarker } from '../../../d1/fediverseConversation/directMessageNotificationsReadMarker.ts';
 import { createD1DirectMessagePostsResolver } from '../../../d1/fediverseConversation/directMessagePostsResolver.ts';
 import { createD1HatenaTrendsResolverByFetchedSince } from '../../../d1/feedEntry/hatenaTrendsResolverByFetchedSince.ts';
-import { createD1XFeedEntriesResolver } from '../../../d1/feedEntry/xFeedEntriesResolver.ts';
 import { createD1AllFeedSourcesResolver } from '../../../d1/feedSource/allFeedSourcesResolver.ts';
 import { createD1FeedSourceCreatedStore } from '../../../d1/feedSource/feedSourceCreatedStore.ts';
 import { createD1FeedSourceEnabledChangedStore } from '../../../d1/feedSource/feedSourceEnabledChangedStore.ts';
@@ -221,6 +221,12 @@ import { createD1PushSubscriptionCreatedStore } from '../../../d1/pushSubscripti
 import { createD1PushSubscriptionResolverByEndpoint } from '../../../d1/pushSubscription/pushSubscriptionResolverByEndpoint.ts';
 import { createD1PushSubscriptionsResolverByUserId } from '../../../d1/pushSubscription/pushSubscriptionsResolverByUserId.ts';
 import { createD1RecommendableArticlesResolverByFetchedSince } from '../../../d1/recommendation/recommendableArticlesResolverByFetchedSince.ts';
+import { createD1RegistrationInviteIssuedStore } from '../../../d1/registration/registrationInviteIssuedStore.ts';
+import {
+  createD1RegistrationInviteResolver,
+  createD1RegistrationInvitesResolver,
+} from '../../../d1/registration/registrationInviteResolvers.ts';
+import { createD1RegistrationInviteRevokedStore } from '../../../d1/registration/registrationInviteRevokedStore.ts';
 import { createD1RegistrationModeChangedStore } from '../../../d1/registration/registrationModeChangedStore.ts';
 import { createD1RegistrationModeResolver } from '../../../d1/registration/registrationModeResolver.ts';
 import { createD1AcceptedRelaysResolver } from '../../../d1/relay/acceptedRelaysResolver.ts';
@@ -256,7 +262,6 @@ import { createWorkerIoriPluginsRouter } from '../../workerIoriPluginsRouter.ts'
 import { createWorkerIoriPreferencesRouter } from '../../workerIoriPreferencesRouter.ts';
 import { createWorkerIoriSearchRouter } from '../../workerIoriSearchRouter.ts';
 import { createWorkerIoriSummaryRouter } from '../../workerIoriSummaryRouter.ts';
-import { createWorkerIoriXPostsRouter } from '../../workerIoriXPostsRouter.ts';
 import { createWorkerMastodonAccountsRouter } from '../../workerMastodonAccountsRouter.ts';
 import { createWorkerMastodonFallbackRouter } from '../../workerMastodonFallbackRouter.ts';
 import { createWorkerMastodonMarkersRouter } from '../../workerMastodonMarkersRouter.ts';
@@ -310,7 +315,6 @@ export const setupReadApi = (
     blueskyViewerDid?: () => RA<string, BlueskyClientError>;
     /** Bluesky のアカウントをつないでいるユーザーか。省略するとだれでもつないでいる扱い */
     blueskyLinked?: (userId: UserId) => boolean;
-    refreshXPosts?: RefreshXPostsUseCase;
     scheduleBlueskyCrosspost?: ScheduleBlueskyCrosspostUseCase;
     postVersionsResolver?: PostVersionsResolverByPostId;
     pluginRegistry?: PluginRegistry;
@@ -368,6 +372,11 @@ export const setupReadApi = (
     ),
   };
   const createContext = () => federation as never;
+  const getInstanceSettingsUseCase = GetInstanceSettingsUseCase.create({
+    instanceSettingsResolver: createD1InstanceSettingsResolver(db),
+    origin: ORIGIN,
+    defaultTimeZone: 'Asia/Tokyo',
+  });
   const remoteActorLookup = {
     lookup: vi.fn((): RA<never, never> =>
       RA.err({
@@ -746,6 +755,7 @@ export const setupReadApi = (
             homePostsResolverByPeriod: createD1HomePostsResolverByPeriod(db),
             postsWithAuthorResolverByPostIds: createD1PostsWithAuthorResolverByPostIds(db),
             aiSummaryUsageRecorder: createD1AiSummaryUsageRecorder(db),
+            getInstanceSettingsUseCase,
             textGenerator: options.textGenerator,
             htmlToPlainText,
           }),
@@ -762,6 +772,7 @@ export const setupReadApi = (
             postsWithAuthorResolverByPostIds: createD1PostsWithAuthorResolverByPostIds(db),
             postTranslationStore: createD1PostTranslationStore(db),
             aiTranslationUsageRecorder: createD1AiTranslationUsageRecorder(db),
+            getInstanceSettingsUseCase,
             textGenerator: options.textGenerator,
             translationTimeoutMs: options.translationTimeoutMs,
             htmlToPlainText,
@@ -941,6 +952,20 @@ export const setupReadApi = (
             localAccountRegisteredStore: createD1LocalAccountRegisteredStore(db),
             argon2idDerive: nobleArgon2idDerive,
           }),
+          issueRegistrationInviteUseCase: IssueRegistrationInviteUseCase.create({
+            isInstanceAdmin,
+            registrationInviteIssuedStore: createD1RegistrationInviteIssuedStore(db),
+          }),
+          listRegistrationInvitesUseCase: ListRegistrationInvitesUseCase.create({
+            isInstanceAdmin,
+            registrationInvitesResolver: createD1RegistrationInvitesResolver(db),
+          }),
+          revokeRegistrationInviteUseCase: RevokeRegistrationInviteUseCase.create({
+            isInstanceAdmin,
+            registrationInviteResolver: createD1RegistrationInviteResolver(db),
+            registrationInviteRevokedStore: createD1RegistrationInviteRevokedStore(db),
+          }),
+          origin: ORIGIN,
           createContext,
         }),
       );
@@ -959,11 +984,7 @@ export const setupReadApi = (
         '/api',
         createWorkerIoriInstanceSettingsRouter({
           authn,
-          getInstanceSettingsUseCase: GetInstanceSettingsUseCase.create({
-            instanceSettingsResolver: createD1InstanceSettingsResolver(db),
-            origin: ORIGIN,
-            defaultTimeZone: 'Asia/Tokyo',
-          }),
+          getInstanceSettingsUseCase,
           updateInstanceSettingsUseCase: UpdateInstanceSettingsUseCase.create({
             isInstanceAdmin: IsInstanceAdmin.create({ userResolver: createD1UserResolver(db) }),
             instanceSettingsSavedStore: createD1InstanceSettingsSavedStore(db),
@@ -1023,21 +1044,10 @@ export const setupReadApi = (
             recommendableArticlesResolverByFetchedSince: createD1RecommendableArticlesResolverByFetchedSince(db),
             digestTopicItemsResolverByUserIdAndDigestDateFrom:
               createD1DigestTopicItemsResolverByUserIdAndDigestDateFrom(db),
+            getInstanceSettingsUseCase,
             topicRelevanceJudge: options.topicRelevanceJudge,
             now: Instant.now,
           }),
-        }),
-      );
-      root.route(
-        '/api',
-        createWorkerIoriXPostsRouter({
-          authn,
-          getXFeedEntriesUseCase: GetXFeedEntriesUseCase.create({
-            xFeedEntriesResolver: createD1XFeedEntriesResolver(db),
-            now: Instant.now,
-          }),
-          refreshXPostsUseCase: options.refreshXPosts,
-          isInstanceAdmin: IsInstanceAdmin.create({ userResolver: createD1UserResolver(db) }),
         }),
       );
       root.route(
@@ -1172,6 +1182,7 @@ export const setupReadApi = (
 
   return {
     ...harness,
+    app,
     seed,
     db,
     request,

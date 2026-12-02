@@ -6,7 +6,7 @@ import { sha256Hex } from '../../../adaptor/crypto/sha256Hex.ts';
 import { toD1DomainEventRow } from '../../../adaptor/d1/eventRow.ts';
 import { ActorId } from '../../actor/actorId.ts';
 import { FeedEntry } from '../../feedEntry/feedEntry.ts';
-import { FeedSource } from '../../feedSource/feedSource.ts';
+import { FeedSource, type FeedSourceKind, RETIRED_FEED_SOURCE_KIND } from '../../feedSource/feedSource.ts';
 import { Instant } from '../../instant/instant.ts';
 import { EMBEDDING_DIMENSIONS } from '../../interestSource/embedding.ts';
 import { PostId } from '../../post/postId.ts';
@@ -140,10 +140,15 @@ describe('DomainEventArchive.redact の feed イベント', () => {
     return result.val;
   };
 
-  const xSource = unwrap(FeedSource.createFeedSource(
-    { kind: 'x_user', url: 'https://x.com/secret_user', title: '@secret_user' },
+  const xSourceCreated = unwrap(FeedSource.createFeedSource(
+    { kind: 'rss', url: 'https://x.com/secret_user', title: '@secret_user' },
     now,
   ));
+  const xSourceState: FeedSource = {
+    ...xSourceCreated.aggregateState,
+    kind: RETIRED_FEED_SOURCE_KIND as string as FeedSourceKind,
+  };
+  const xSource = { ...xSourceCreated, aggregateState: xSourceState, eventPayload: xSourceState };
   const rssSource = unwrap(FeedSource.createFeedSource(
     { kind: 'rss', url: 'https://example.com/feed.xml', title: 'Example Blog' },
     now,

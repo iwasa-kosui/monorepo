@@ -488,8 +488,15 @@
     {
       "idx": 69,
       "version": "6",
-      "when": 1796114863798,
-      "tag": "0069_plugin_actor_settings",
+      "when": 1796114160196,
+      "tag": "0069_registration_invites",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "6",
+      "when": 1796212973916,
+      "tag": "0070_plugin_actor_settings",
       "breakpoints": true
     }
   ]

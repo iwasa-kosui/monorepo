@@ -1,5 +1,6 @@
 import { useState } from 'hono/jsx';
 
+import { readTranslator } from '../../api/instanceSettings.ts';
 import { BlueskyProfileSettingsSection } from './BlueskyProfileSettingsSection.tsx';
 import { BlueskySettingsSection } from './BlueskySettingsSection.tsx';
 import { InstanceSettingsSection } from './InstanceSettingsSection.tsx';
@@ -10,7 +11,6 @@ import { ProfileSettingsSection } from './ProfileSettingsSection.tsx';
 import { RegistrationSettingsSection } from './RegistrationSettingsSection.tsx';
 import { RelaysSettingsSection } from './RelaysSettingsSection.tsx';
 import { SecuritySettingsSection } from './SecuritySettingsSection.tsx';
-import { XFeedSourcesSettingsSection } from './XFeedSourcesSettingsSection.tsx';
 
 type Props = Readonly<{
   isAdmin: boolean;
@@ -18,10 +18,11 @@ type Props = Readonly<{
 }>;
 
 export const SettingsView = ({ isAdmin, onProfileLoaded }: Props) => {
+  const t = readTranslator(document);
   const [blueskyProfileRevision, setBlueskyProfileRevision] = useState(0);
   return (
     <div>
-      <h1 class='text-2xl font-bold text-charcoal dark:text-white mb-6'>設定</h1>
+      <h1 class='text-2xl font-bold text-charcoal dark:text-white mb-6'>{t('settingsView.title')}</h1>
       <ProfileSettingsSection
         onLoaded={onProfileLoaded}
         onBlueskyProfileSaved={() => setBlueskyProfileRevision((revision) => revision + 1)}
@@ -35,7 +36,6 @@ export const SettingsView = ({ isAdmin, onProfileLoaded }: Props) => {
       {isAdmin && <RelaysSettingsSection />}
       {isAdmin && <RegistrationSettingsSection />}
       <SecuritySettingsSection />
-      {isAdmin && <XFeedSourcesSettingsSection />}
     </div>
   );
 };

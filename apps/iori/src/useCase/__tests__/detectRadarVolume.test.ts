@@ -9,18 +9,16 @@ import { createD1FeedEntriesResolverByFetchedBefore } from '../../adaptor/d1/fee
 import { createD1FeedEntryBookmarkCountUpdatedStore } from '../../adaptor/d1/feedEntry/feedEntryBookmarkCountUpdatedStore.ts';
 import { createD1FeedEntryCollectedStore } from '../../adaptor/d1/feedEntry/feedEntryCollectedStore.ts';
 import { createD1FeedEntryExpiredStore } from '../../adaptor/d1/feedEntry/feedEntryExpiredStore.ts';
-import { createD1FeedEntryMaxGuidResolverByFeedSourceId } from '../../adaptor/d1/feedEntry/feedEntryMaxGuidResolverByFeedSourceId.ts';
-import { createD1AllFeedSourcesResolver } from '../../adaptor/d1/feedSource/allFeedSourcesResolver.ts';
 import { createD1FeedSourceCreatedStore } from '../../adaptor/d1/feedSource/feedSourceCreatedStore.ts';
 import { createD1FeedSourceFetchedStore } from '../../adaptor/d1/feedSource/feedSourceFetchedStore.ts';
 import { createD1FeedSourceFetchFailedStore } from '../../adaptor/d1/feedSource/feedSourceFetchFailedStore.ts';
 import { createD1FeedSourcesResolverByEnabled } from '../../adaptor/d1/feedSource/feedSourcesResolverByEnabled.ts';
 import { domainEventsTable, feedEntriesTable, feedSourcesTable } from '../../adaptor/d1/schema.ts';
 import type { SafeFetcher, SafeFetchError, SafeFetchResult } from '../../adaptor/http/safeFetch.ts';
+import { FeedSource } from '../../domain/feedSource/feedSource.ts';
 import { Instant } from '../../domain/instant/instant.ts';
 import { CollectFeedEntriesUseCase } from '../collectFeedEntries.ts';
 import { DetectRadarVolumeUseCase } from '../detectRadarVolume.ts';
-import { EnsureDefaultFeedSourcesUseCase } from '../ensureDefaultFeedSources.ts';
 
 const NOW = Instant.orThrow(Date.UTC(2026, 5, 1));
 const DAY = 24 * 60 * 60 * 1000;
@@ -43,11 +41,14 @@ const vol34 = html(
 
 const setup = (fetchText: SafeFetcher['fetchText'], now: () => Instant = () => NOW) => {
   const db = createD1Db(createSqliteD1Fixture().binding);
-  const ensure = EnsureDefaultFeedSourcesUseCase.create({
-    allFeedSourcesResolver: createD1AllFeedSourcesResolver(db),
-    feedSourceCreatedStore: createD1FeedSourceCreatedStore(db),
-    now,
-  });
+  const seed = async () => {
+    const created = FeedSource.createFeedSource(
+      { kind: 'thoughtworks_radar', url: RADAR_URL, title: 'Thoughtworks Technology Radar' },
+      now(),
+    );
+    if (!created.ok) throw new Error(created.err.message);
+    await createD1FeedSourceCreatedStore(db).store(created.val);
+  };
   const detect = DetectRadarVolumeUseCase.create({
     feedSourcesResolverByEnabled: createD1FeedSourcesResolverByEnabled(db),
     feedEntriesResolverByFeedSourceIdAndGuids: createD1FeedEntriesResolverByFeedSourceIdAndGuids(db),
@@ -66,11 +67,10 @@ const setup = (fetchText: SafeFetcher['fetchText'], now: () => Instant = () => N
     feedEntryCollectedStore: createD1FeedEntryCollectedStore(db),
     feedEntryBookmarkCountUpdatedStore: createD1FeedEntryBookmarkCountUpdatedStore(db),
     feedEntryExpiredStore: createD1FeedEntryExpiredStore(db),
-    feedEntryMaxGuidResolverByFeedSourceId: createD1FeedEntryMaxGuidResolverByFeedSourceId(db),
     safeFetcher: { fetchText: async () => ok({ body: '<rss version="2.0"><channel></channel></rss>' }) },
     now,
   });
-  return { db, ensure, detect, collect };
+  return { db, seed, detect, collect };
 };
 
 const radarSource = async (db: ReturnType<typeof setup>['db']) => {
@@ -81,8 +81,8 @@ const radarSource = async (db: ReturnType<typeof setup>['db']) => {
 describe('DetectRadarVolumeUseCase', () => {
   it('collects the latest volume as one entry and records the fetch', async () => {
     const fetchText = vi.fn(async () => ok({ body: vol34, etag: '"r1"' }));
-    const { db, ensure, detect } = setup(fetchText);
-    await ensure.run();
+    const { db, seed, detect } = setup(fetchText);
+    await seed();
     expect((await detect.run()).val).toEqual({ sources: 1, failed: 0, collected: 1 });
     expect(fetchText).toHaveBeenCalledWith(
       RADAR_URL,
@@ -104,8 +104,8 @@ describe('DetectRadarVolumeUseCase', () => {
   });
 
   it('does not collect the same volume again', async () => {
-    const { db, ensure, detect } = setup(vi.fn(async () => ok({ body: vol34 })));
-    await ensure.run();
+    const { db, seed, detect } = setup(vi.fn(async () => ok({ body: vol34 })));
+    await seed();
     await detect.run();
     expect((await detect.run()).val).toEqual({ sources: 1, failed: 0, collected: 0 });
     expect(await db.select({ n: count() }).from(feedEntriesTable)).toEqual([{ n: 1 }]);
@@ -113,8 +113,8 @@ describe('DetectRadarVolumeUseCase', () => {
 
   it('collects a newer volume next to the stored one', async () => {
     let body = vol34;
-    const { db, ensure, detect } = setup(vi.fn(async () => ok({ body })));
-    await ensure.run();
+    const { db, seed, detect } = setup(vi.fn(async () => ok({ body })));
+    await seed();
     await detect.run();
     body = html(`${PDF_DIR}/2026/10/tr_technology_radar_vol_35_en.pdf`);
     expect((await detect.run()).val).toMatchObject({ collected: 1 });
@@ -125,8 +125,8 @@ describe('DetectRadarVolumeUseCase', () => {
   it('sends validators and does nothing on 304', async () => {
     const responses = [ok({ body: vol34, etag: '"r1"', lastModified: 'LM' })];
     const fetchText = vi.fn(async () => responses.shift() ?? ok({ status: 304 }));
-    const { db, ensure, detect } = setup(fetchText);
-    await ensure.run();
+    const { db, seed, detect } = setup(fetchText);
+    await seed();
     await detect.run();
     fetchText.mockClear();
     expect((await detect.run()).val).toEqual({ sources: 1, failed: 0, collected: 0 });
@@ -139,24 +139,24 @@ describe('DetectRadarVolumeUseCase', () => {
   });
 
   it('records a failure with a structure-change reason when no volume is found', async () => {
-    const { db, ensure, detect } = setup(vi.fn(async () => ok({ body: '<html></html>' })));
-    await ensure.run();
+    const { db, seed, detect } = setup(vi.fn(async () => ok({ body: '<html></html>' })));
+    await seed();
     expect((await detect.run()).val).toEqual({ sources: 1, failed: 1, collected: 0 });
     expect((await radarSource(db)).lastError).toContain('page structure may have changed');
     expect(await db.select({ n: count() }).from(feedEntriesTable)).toEqual([{ n: 0 }]);
   });
 
   it('records a fetch failure', async () => {
-    const { db, ensure, detect } = setup(vi.fn(async () => failed('down')));
-    await ensure.run();
+    const { db, seed, detect } = setup(vi.fn(async () => failed('down')));
+    await seed();
     expect((await detect.run()).val).toEqual({ sources: 1, failed: 1, collected: 0 });
     expect(await radarSource(db)).toMatchObject({ lastError: 'down', lastFetchedAt: new Date(NOW) });
   });
 
   it('fetches only enabled thoughtworks_radar sources', async () => {
     const fetchText = vi.fn(async () => ok({ body: vol34 }));
-    const { db, ensure, detect } = setup(fetchText);
-    await ensure.run();
+    const { db, seed, detect } = setup(fetchText);
+    await seed();
     await db.update(feedSourcesTable).set({ enabled: false }).where(eq(feedSourcesTable.url, RADAR_URL));
     expect((await detect.run()).val).toEqual({ sources: 0, failed: 0, collected: 0 });
     expect(fetchText).not.toHaveBeenCalled();
@@ -164,8 +164,8 @@ describe('DetectRadarVolumeUseCase', () => {
 
   it('keeps a radar entry past the retention period', async () => {
     let now = NOW;
-    const { db, ensure, detect, collect } = setup(vi.fn(async () => ok({ body: vol34 })), () => now);
-    await ensure.run();
+    const { db, seed, detect, collect } = setup(vi.fn(async () => ok({ body: vol34 })), () => now);
+    await seed();
     await detect.run();
     now = Instant.orThrow(NOW + 200 * DAY);
     expect((await collect.run()).val).toMatchObject({ expired: 0 });

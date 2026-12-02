@@ -1,36 +1,59 @@
 import { useEffect, useState } from 'hono/jsx';
 
+import type { PlainMessageKey, Translator } from '../../../i18n/translator.ts';
+import { readTranslator } from '../../api/instanceSettings.ts';
 import {
   createAccountByAdmin,
+  fetchInvites,
   fetchRegistrationMode,
+  issueInvite,
+  type RegistrationInvite,
   type RegistrationMode,
+  revokeInvite,
   saveRegistrationMode,
 } from '../../api/mastodonClient.ts';
 import { type AccountCreationFailure, classifyAccountCreationFailure } from './accountCreationFailure.ts';
+import {
+  canRevokeInvite,
+  classifyInviteFailure,
+  formatInviteDate,
+  type InviteFailure,
+  inviteStatusLabel,
+  shouldNoteInviteUnavailable,
+} from './registrationInvites.ts';
 import { SettingsSection } from './SettingsSection.tsx';
 
-const registrationModes: readonly Readonly<{ value: RegistrationMode; label: string; description: string }>[] = [
+const registrationModes: readonly Readonly<
+  { value: RegistrationMode; label: PlainMessageKey; description: PlainMessageKey }
+>[] = [
   {
     value: 'invite',
-    label: '招待制（既定）',
-    description: '管理者が発行した招待リンクを持つ人だけが登録できます。招待リンクの発行は今後追加します。',
+    label: 'registrationSettings.modeInvite',
+    description: 'registrationSettings.modeInviteDescription',
   },
   {
     value: 'admin_created',
-    label: '管理者がアカウントを作る',
-    description: '登録画面からは登録できません。管理者が下のフォームでアカウントを作ります。',
+    label: 'registrationSettings.modeAdminCreated',
+    description: 'registrationSettings.modeAdminCreatedDescription',
   },
   {
     value: 'open',
-    label: '誰でも登録できる',
-    description: '登録画面から誰でもアカウントを作れます。',
+    label: 'registrationSettings.modeOpen',
+    description: 'registrationSettings.modeOpenDescription',
   },
 ];
 
-const accountCreationFailureMessages: Readonly<Record<AccountCreationFailure, string>> = {
-  usernameTaken: 'そのユーザー名は使われています',
-  invalidInput: 'ユーザー名またはパスワードの形式が正しくありません（パスワードは16文字以上）',
-  failed: '作成できませんでした',
+const accountCreationFailureKeys: Readonly<Record<AccountCreationFailure, PlainMessageKey>> = {
+  usernameTaken: 'registrationSettings.usernameTaken',
+  invalidInput: 'registrationSettings.invalidAccountInput',
+  failed: 'registrationSettings.createFailed',
+};
+
+const inviteFailureKeys: Readonly<Record<InviteFailure, PlainMessageKey>> = {
+  used: 'registrationSettings.inviteUsed',
+  notFound: 'registrationSettings.inviteNotFound',
+  forbidden: 'registrationSettings.inviteForbidden',
+  failed: 'registrationSettings.inviteFailed',
 };
 
 const inputClass =
@@ -41,6 +64,7 @@ const buttonClass =
 const valueOf = (event: Event): string => (event.target as HTMLInputElement).value;
 
 type ModeProps = Readonly<{
+  t: Translator;
   mode: RegistrationMode;
   loadFailed: boolean;
   isSaving: boolean;
@@ -50,17 +74,19 @@ type ModeProps = Readonly<{
   onSave: () => void;
 }>;
 
+type ModeSectionProps = Readonly<{ onModeSettled: (mode: RegistrationMode) => void }>;
+
 export const RegistrationModeSettingsView = (
-  { mode, loadFailed, isSaving, savedMessage, errorText, onChange, onSave }: ModeProps,
+  { t, mode, loadFailed, isSaving, savedMessage, errorText, onChange, onSave }: ModeProps,
 ) => (
-  <SettingsSection id='registration' title='登録'>
+  <SettingsSection id='registration' title={t('registrationSettings.title')}>
     <div class='bg-cream dark:bg-gray-800 rounded-clay shadow-clay dark:shadow-clay-dark p-5 space-y-3'>
       {loadFailed && (
         <p role='alert' class='text-sm text-terracotta dark:text-terracotta-light'>
-          設定を読み込めませんでした
+          {t('common.settingsLoadFailed')}
         </p>
       )}
-      <div role='radiogroup' aria-label='登録方式' class='space-y-3'>
+      <div role='radiogroup' aria-label={t('registrationSettings.modeLabel')} class='space-y-3'>
         {registrationModes.map((option) => (
           <label key={option.value} class='flex items-start gap-2 cursor-pointer'>
             <input
@@ -72,8 +98,8 @@ export const RegistrationModeSettingsView = (
               class='mt-1'
             />
             <span>
-              <span class='block text-sm text-charcoal dark:text-white'>{option.label}</span>
-              <span class='block text-xs text-charcoal-light dark:text-gray-400'>{option.description}</span>
+              <span class='block text-sm text-charcoal dark:text-white'>{t(option.label)}</span>
+              <span class='block text-xs text-charcoal-light dark:text-gray-400'>{t(option.description)}</span>
             </span>
           </label>
         ))}
@@ -84,14 +110,15 @@ export const RegistrationModeSettingsView = (
       {savedMessage !== undefined && <p role='status' class='text-sage-dark dark:text-sage text-sm'>{savedMessage}</p>}
       <div class='flex justify-end'>
         <button type='button' disabled={isSaving} onClick={onSave} class={buttonClass}>
-          {isSaving ? '保存中...' : '保存'}
+          {isSaving ? t('common.saving') : t('common.save')}
         </button>
       </div>
     </div>
   </SettingsSection>
 );
 
-export const RegistrationModeSettingsSection = () => {
+export const RegistrationModeSettingsSection = ({ onModeSettled }: ModeSectionProps) => {
+  const t = readTranslator(document);
   const [mode, setMode] = useState<RegistrationMode>('invite');
   const [loadFailed, setLoadFailed] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -99,7 +126,10 @@ export const RegistrationModeSettingsSection = () => {
   const [errorText, setErrorText] = useState<string | undefined>(undefined);
 
   useEffect(() => {
-    fetchRegistrationMode().then(setMode, () => setLoadFailed(true));
+    fetchRegistrationMode().then((loaded) => {
+      setMode(loaded);
+      onModeSettled(loaded);
+    }, () => setLoadFailed(true));
   }, []);
 
   const handleChange = (next: RegistrationMode) => {
@@ -114,10 +144,12 @@ export const RegistrationModeSettingsSection = () => {
     setSavedMessage(undefined);
     setErrorText(undefined);
     try {
-      setMode(await saveRegistrationMode(mode));
-      setSavedMessage('保存しました');
+      const saved = await saveRegistrationMode(mode);
+      setMode(saved);
+      onModeSettled(saved);
+      setSavedMessage(t('common.saved'));
     } catch {
-      setErrorText('保存できませんでした');
+      setErrorText(t('registrationSettings.saveFailed'));
     } finally {
       setIsSaving(false);
     }
@@ -125,6 +157,7 @@ export const RegistrationModeSettingsSection = () => {
 
   return (
     <RegistrationModeSettingsView
+      t={t}
       mode={mode}
       loadFailed={loadFailed}
       isSaving={isSaving}
@@ -137,6 +170,7 @@ export const RegistrationModeSettingsSection = () => {
 };
 
 type CreateAccountProps = Readonly<{
+  t: Translator;
   username: string;
   password: string;
   isCreating: boolean;
@@ -148,16 +182,16 @@ type CreateAccountProps = Readonly<{
 }>;
 
 export const CreateAccountSettingsView = (
-  { username, password, isCreating, createdMessage, errorText, onUsernameInput, onPasswordInput, onSubmit }:
+  { t, username, password, isCreating, createdMessage, errorText, onUsernameInput, onPasswordInput, onSubmit }:
     CreateAccountProps,
 ) => (
-  <SettingsSection id='create-account' title='アカウントの作成'>
+  <SettingsSection id='create-account' title={t('registrationSettings.createAccountTitle')}>
     <form
       onSubmit={onSubmit}
       class='bg-cream dark:bg-gray-800 rounded-clay shadow-clay dark:shadow-clay-dark p-5 space-y-3'
     >
       <label class='block space-y-1'>
-        <span class='text-sm text-charcoal-light dark:text-gray-400'>ユーザー名</span>
+        <span class='text-sm text-charcoal-light dark:text-gray-400'>{t('registrationSettings.username')}</span>
         <input
           type='text'
           autocomplete='off'
@@ -168,7 +202,7 @@ export const CreateAccountSettingsView = (
         />
       </label>
       <label class='block space-y-1'>
-        <span class='text-sm text-charcoal-light dark:text-gray-400'>パスワード</span>
+        <span class='text-sm text-charcoal-light dark:text-gray-400'>{t('registrationSettings.password')}</span>
         <input
           type='password'
           autocomplete='new-password'
@@ -186,7 +220,7 @@ export const CreateAccountSettingsView = (
       )}
       <div class='flex justify-end'>
         <button type='submit' disabled={isCreating} class={buttonClass}>
-          {isCreating ? '作成中...' : '作成'}
+          {isCreating ? t('registrationSettings.creating') : t('registrationSettings.create')}
         </button>
       </div>
     </form>
@@ -194,6 +228,7 @@ export const CreateAccountSettingsView = (
 );
 
 export const CreateAccountSettingsSection = () => {
+  const t = readTranslator(document);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [isCreating, setIsCreating] = useState(false);
@@ -208,11 +243,11 @@ export const CreateAccountSettingsSection = () => {
     setErrorText(undefined);
     try {
       const created = await createAccountByAdmin({ username, password });
-      setCreatedMessage(`@${created.username} を作成しました`);
+      setCreatedMessage(t('registrationSettings.created', { username: created.username }));
       setUsername('');
       setPassword('');
     } catch (error) {
-      setErrorText(accountCreationFailureMessages[classifyAccountCreationFailure(error)]);
+      setErrorText(t(accountCreationFailureKeys[classifyAccountCreationFailure(error)]));
     } finally {
       setIsCreating(false);
     }
@@ -220,6 +255,7 @@ export const CreateAccountSettingsSection = () => {
 
   return (
     <CreateAccountSettingsView
+      t={t}
       username={username}
       password={password}
       isCreating={isCreating}
@@ -232,9 +268,204 @@ export const CreateAccountSettingsSection = () => {
   );
 };
 
-export const RegistrationSettingsSection = () => (
-  <>
-    <RegistrationModeSettingsSection />
-    <CreateAccountSettingsSection />
-  </>
+type InvitesProps = Readonly<{
+  t: Translator;
+  registrationMode: RegistrationMode | undefined;
+  invites: readonly RegistrationInvite[];
+  loadFailed: boolean;
+  isIssuing: boolean;
+  issuedUrl: string | undefined;
+  copyMessage: string | undefined;
+  errorText: string | undefined;
+  revokingId: string | undefined;
+  onIssue: () => void;
+  onCopy: () => void;
+  onRevoke: (id: string) => void;
+}>;
+
+export const InvitesSettingsView = (
+  {
+    t,
+    registrationMode,
+    invites,
+    loadFailed,
+    isIssuing,
+    issuedUrl,
+    copyMessage,
+    errorText,
+    revokingId,
+    onIssue,
+    onCopy,
+    onRevoke,
+  }: InvitesProps,
+) => (
+  <SettingsSection id='invites' title={t('registrationSettings.invitesTitle')}>
+    <div class='bg-cream dark:bg-gray-800 rounded-clay shadow-clay dark:shadow-clay-dark p-5 space-y-3'>
+      {shouldNoteInviteUnavailable(registrationMode) && (
+        <p class='text-sm text-charcoal-light dark:text-gray-400'>
+          {t('registrationSettings.invitesUnavailable')}
+        </p>
+      )}
+      {loadFailed && (
+        <p role='alert' class='text-sm text-terracotta dark:text-terracotta-light'>
+          {t('registrationSettings.invitesLoadFailed')}
+        </p>
+      )}
+      <div class='flex justify-end'>
+        <button type='button' disabled={isIssuing} onClick={onIssue} class={buttonClass}>
+          {isIssuing ? t('registrationSettings.issuing') : t('registrationSettings.issue')}
+        </button>
+      </div>
+      {issuedUrl !== undefined && (
+        <div class='space-y-2'>
+          <div class='flex gap-2'>
+            <input
+              type='text'
+              readOnly
+              value={issuedUrl}
+              aria-label={t('registrationSettings.inviteLinkLabel')}
+              class={inputClass}
+            />
+            <button type='button' onClick={onCopy} class={`${buttonClass} shrink-0 whitespace-nowrap`}>
+              {t('registrationSettings.copy')}
+            </button>
+          </div>
+          <p class='text-xs text-charcoal-light dark:text-gray-400'>
+            {t('registrationSettings.issuedNote')}
+          </p>
+          {copyMessage !== undefined && (
+            <p role='status' class='text-sage-dark dark:text-sage text-sm'>{copyMessage}</p>
+          )}
+        </div>
+      )}
+      {errorText !== undefined && (
+        <p role='alert' class='text-sm text-terracotta dark:text-terracotta-light'>{errorText}</p>
+      )}
+      {invites.length > 0 && (
+        <ul class='space-y-2'>
+          {invites.map((invite) => (
+            <li
+              key={invite.id}
+              class='flex items-center justify-between gap-3 bg-warm-gray dark:bg-gray-700 rounded-clay p-3'
+            >
+              <span class='space-y-0.5'>
+                <span class='block text-sm text-charcoal dark:text-white'>
+                  {inviteStatusLabel(t, invite.status, invite.usedByUsername)}
+                </span>
+                <span class='block text-xs text-charcoal-light dark:text-gray-400'>
+                  {t('registrationSettings.issuedAt', { date: formatInviteDate(invite.createdAt) })}
+                </span>
+                <span class='block text-xs text-charcoal-light dark:text-gray-400'>
+                  {t('registrationSettings.expiresAt', { date: formatInviteDate(invite.expiresAt) })}
+                </span>
+              </span>
+              {canRevokeInvite(invite.status) && (
+                <button
+                  type='button'
+                  disabled={revokingId === invite.id}
+                  onClick={() => onRevoke(invite.id)}
+                  class={buttonClass}
+                >
+                  {t('registrationSettings.revoke')}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  </SettingsSection>
 );
+
+type InvitesSectionProps = Readonly<{ registrationMode: RegistrationMode | undefined }>;
+
+export const InvitesSettingsSection = ({ registrationMode }: InvitesSectionProps) => {
+  const t = readTranslator(document);
+  const [invites, setInvites] = useState<readonly RegistrationInvite[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [isIssuing, setIsIssuing] = useState(false);
+  const [issuedUrl, setIssuedUrl] = useState<string | undefined>(undefined);
+  const [copyMessage, setCopyMessage] = useState<string | undefined>(undefined);
+  const [errorText, setErrorText] = useState<string | undefined>(undefined);
+  const [revokingId, setRevokingId] = useState<string | undefined>(undefined);
+
+  const reload = async () => {
+    try {
+      setInvites(await fetchInvites());
+      setLoadFailed(false);
+    } catch {
+      setLoadFailed(true);
+    }
+  };
+
+  useEffect(() => {
+    void reload();
+  }, []);
+
+  const handleIssue = async () => {
+    if (isIssuing) return;
+    setIsIssuing(true);
+    setCopyMessage(undefined);
+    setErrorText(undefined);
+    try {
+      setIssuedUrl((await issueInvite()).url);
+      await reload();
+    } catch (error) {
+      setErrorText(t(inviteFailureKeys[classifyInviteFailure(error)]));
+    } finally {
+      setIsIssuing(false);
+    }
+  };
+
+  const handleCopy = async () => {
+    if (issuedUrl === undefined) return;
+    try {
+      await navigator.clipboard.writeText(issuedUrl);
+      setCopyMessage(t('registrationSettings.copied'));
+    } catch {
+      setCopyMessage(t('registrationSettings.copyFailed'));
+    }
+  };
+
+  const handleRevoke = async (id: string) => {
+    if (revokingId !== undefined) return;
+    setRevokingId(id);
+    setErrorText(undefined);
+    try {
+      await revokeInvite(id);
+    } catch (error) {
+      setErrorText(t(inviteFailureKeys[classifyInviteFailure(error)]));
+    } finally {
+      setRevokingId(undefined);
+    }
+    await reload();
+  };
+
+  return (
+    <InvitesSettingsView
+      t={t}
+      registrationMode={registrationMode}
+      invites={invites}
+      loadFailed={loadFailed}
+      isIssuing={isIssuing}
+      issuedUrl={issuedUrl}
+      copyMessage={copyMessage}
+      errorText={errorText}
+      revokingId={revokingId}
+      onIssue={handleIssue}
+      onCopy={handleCopy}
+      onRevoke={handleRevoke}
+    />
+  );
+};
+
+export const RegistrationSettingsSection = () => {
+  const [registrationMode, setRegistrationMode] = useState<RegistrationMode | undefined>(undefined);
+  return (
+    <>
+      <RegistrationModeSettingsSection onModeSettled={setRegistrationMode} />
+      <InvitesSettingsSection registrationMode={registrationMode} />
+      <CreateAccountSettingsSection />
+    </>
+  );
+};

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createMastodonSeed } from '../adaptor/d1/__tests__/mastodonSeed.ts';
 import { createSqliteD1Fixture } from '../adaptor/d1/__tests__/sqliteFixture.ts';
-import { defaultFeedSources } from '../domain/feedSource/defaultFeedSources.ts';
+import { RETIRED_FEED_SOURCE_KIND } from '../domain/feedSource/feedSource.ts';
 import { EMBEDDING_DIMENSIONS } from '../domain/interestSource/embedding.ts';
 import { float32ToBytes } from '../domain/interestSource/embeddingBytes.ts';
 import { PostId } from '../domain/post/postId.ts';
@@ -39,17 +39,8 @@ const setup = (options: { ai?: 'working' | 'failing' | 'none'; feedBody?: string
   const order: string[] = [];
   const fixture = createSqliteD1Fixture();
   const { sqlite, binding } = fixture;
-  defaultFeedSources.forEach((source, index) => {
-    sqlite.prepare('INSERT INTO feed_sources(feedSourceId,kind,url,title,enabled,createdAt) VALUES (?,?,?,?,?,?)')
-      .run(
-        `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
-        source.kind,
-        source.url,
-        source.title,
-        source.url === FEED_URL ? 1 : 0,
-        1_000,
-      );
-  });
+  sqlite.prepare('INSERT INTO feed_sources(feedSourceId,kind,url,title,enabled,createdAt) VALUES (?,?,?,?,?,?)')
+    .run('00000000-0000-4000-8000-000000000f00', 'rss', FEED_URL, 'Zenn トレンド', 1, 1_000);
   mocks.fetchText.mockImplementation(async (url: string) => {
     order.push(`fetch:${url}`);
     if (url !== FEED_URL) return RA.err({ type: 'SafeFetchError', reason: 'network', message: 'no network in tests' });
@@ -68,7 +59,7 @@ const setup = (options: { ai?: 'working' | 'failing' | 'none'; feedBody?: string
     if (options.ai === 'failing') throw new Error('unavailable');
     return { data: (inputs['text'] as string[]).map(() => basis(0)) };
   });
-  const env = { DB: binding, AI: options.ai === 'none' ? undefined : { run } };
+  const env = { DB: binding, ORIGIN: 'https://iori.example.com', AI: options.ai === 'none' ? undefined : { run } };
   const context = (scheduledTime: number) =>
     ({ env, scheduledTime: new Date(scheduledTime), waitUntil: () => undefined }) as unknown as ScheduledTaskContext;
   const addPendingEntry = () => {
@@ -148,71 +139,21 @@ describe('collectFeedsTask', () => {
     expect(t.embeddedTitles()).toEqual(['old']);
   });
 
-  describe('TWITTERAPI_IO_API_KEY', () => {
-    const addXSource = (t: ReturnType<typeof setup>) =>
-      t.fixture.sqlite.prepare(
-        'INSERT INTO feed_sources(feedSourceId,kind,url,title,enabled,createdAt) VALUES (?,?,?,?,?,?)',
-      ).run('00000000-0000-4000-8000-0000000000f2', 'x_user', 'https://x.com/jack', '@jack', 1, 1_000);
-    const contextWith = (t: ReturnType<typeof setup>, token: string | undefined) =>
-      ({
-        ...t.context(COLLECT_TIME),
-        env: { ...t.env, ...(token === undefined ? {} : { TWITTERAPI_IO_API_KEY: token }) },
-      }) as unknown as ScheduledTaskContext;
-    const xCalls = () =>
-      mocks.fetchText.mock.calls.filter(([url]) => String(url).startsWith('https://api.twitterapi.io/'));
+  it('廃止した種類の情報源を、取得せず lastError も書かずに飛ばす', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const t = setup();
+    t.fixture.sqlite.prepare(
+      'INSERT INTO feed_sources(feedSourceId,kind,url,title,enabled,createdAt) VALUES (?,?,?,?,?,?)',
+    ).run('00000000-0000-4000-8000-0000000000f2', RETIRED_FEED_SOURCE_KIND, 'https://x.com/jack', '@jack', 1, 1_000);
 
-    it.each([['未設定', undefined], ['空文字', '']])(
-      '%s のとき X の情報源を、API を呼ばず lastError も書かずに飛ばす',
-      async (_label, token) => {
-        vi.spyOn(console, 'info').mockImplementation(() => undefined);
-        const t = setup();
-        addXSource(t);
+    await collectFeedsTask.run(t.context(COLLECT_TIME));
 
-        await collectFeedsTask.run(contextWith(t, token));
-
-        expect(xCalls()).toEqual([]);
-        expect(
-          t.fixture.sqlite.prepare('SELECT lastError, lastFetchedAt FROM feed_sources WHERE kind = \'x_user\'').get(),
-        )
-          .toEqual({ lastError: null, lastFetchedAt: null });
-      },
-    );
-
-    it('設定されているとき X-API-Key つきで twitterapi.io を呼び、投稿を保存する', async () => {
-      vi.spyOn(console, 'info').mockImplementation(() => undefined);
-      const t = setup();
-      addXSource(t);
-      const feed = mocks.fetchText.getMockImplementation()!;
-      mocks.fetchText.mockImplementation(async (url: string, options: unknown) =>
-        url.startsWith('https://api.twitterapi.io/twitter/tweet/advanced_search')
-          ? RA.ok({
-            status: 200,
-            body: JSON.stringify({
-              tweets: [{
-                id: '77',
-                text: 'hi',
-                createdAt: 'Wed Nov 04 20:00:00 +0000 2026',
-                isReply: false,
-                retweeted_tweet: null,
-              }],
-              has_next_page: false,
-              next_cursor: '',
-            }),
-            etag: null,
-            lastModified: null,
-            finalUrl: url,
-          })
-          : feed(url, options)
-      );
-
-      await collectFeedsTask.run(contextWith(t, 'secret-token'));
-
-      expect(xCalls()).toHaveLength(1);
-      expect(xCalls()[0]![1]).toMatchObject({ headers: { 'X-API-Key': 'secret-token' } });
-      expect(t.fixture.sqlite.prepare('SELECT guid, url FROM feed_entries WHERE guid = \'77\'').all()).toEqual([
-        { guid: '77', url: 'https://x.com/jack/status/77' },
-      ]);
-    });
+    expect(mocks.fetchText.mock.calls.filter(([url]) => String(url).includes('x.com'))).toEqual([]);
+    expect(
+      t.fixture.sqlite.prepare('SELECT lastError, lastFetchedAt FROM feed_sources WHERE feedSourceId = ?').get(
+        '00000000-0000-4000-8000-0000000000f2',
+      ),
+    ).toEqual({ lastError: null, lastFetchedAt: null });
   });
 
   it('埋め込みが失敗したら error ログを出し、取得は成功として投げない', async () => {
@@ -248,6 +189,9 @@ describe('collectFeedsTask', () => {
       1,
       1,
     );
+    t.fixture.sqlite.prepare(
+      'INSERT INTO digest_topics(userId,topicKey,name,description,sortOrder,enabled,createdAt,updatedAt) VALUES (?,?,?,?,?,?,?,?)',
+    ).run(me.userId, 'genai', '生成 AI とエージェント', 'LLM、AI エージェント', 0, 1, 1, 1);
 
     await collectFeedsTask.run(t.context(COLLECT_TIME));
     vi.setSystemTime(DIGEST_TIME);
@@ -267,6 +211,6 @@ describe('collectFeedsTask', () => {
     expect(items[0]!.score).toBeCloseTo(1, 3);
     expect(
       t.fixture.sqlite.prepare('SELECT count(*) AS n FROM digest_topics WHERE embedding IS NOT NULL').get(),
-    ).toEqual({ n: 7 });
+    ).toEqual({ n: 1 });
   });
 });

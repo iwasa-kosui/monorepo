@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { XUsername } from '../feedSource/xUsername.ts';
 import {
   buildSummaryDmHtml,
   buildTopicDmHtml,
-  buildXPostsDmHtml,
   type DigestBodyInput,
   type DigestBodyRecommendation,
 } from './digestBody.ts';
@@ -143,31 +141,5 @@ describe('buildSummaryDmHtml', () => {
     expect(html).toContain('<ul><li>生成 AI とエージェント</li><li>セキュリティ &lt;特集&gt;</li></ul>');
     expect(html).not.toContain('/articles/');
     expect(html).not.toMatch(/href="\//);
-  });
-
-  it('X の投稿の節を入れない', () => {
-    expect(buildSummaryDmHtml(summaryInput)).not.toContain('X の投稿');
-  });
-});
-
-describe('buildXPostsDmHtml', () => {
-  const xPosts = [
-    { username: XUsername.orThrow('jack'), title: 'secret <b>post</b>', url: 'https://x.com/jack/status/111' },
-    { username: XUsername.orThrow('sundar'), title: 'another post', url: 'https://x.com/sundar/status/222' },
-  ];
-
-  it('X の投稿の節だけを出し、タイトルをエスケープする', () => {
-    const html = buildXPostsDmHtml(xPosts);
-
-    expect(html).toContain('<h2>X の投稿</h2>');
-    expect(html).toContain('@jack <a href="https://x.com/jack/status/111">secret &lt;b&gt;post&lt;/b&gt;</a>');
-    expect(html).not.toContain('<b>');
-  });
-
-  it('http と https 以外の URL はリンクにしない', () => {
-    const [post] = xPosts;
-
-    expect(buildXPostsDmHtml([{ ...post!, url: 'javascript:alert(1)' }])).toContain('@jack secret &lt;b&gt;');
-    expect(buildXPostsDmHtml([{ ...post!, url: 'javascript:alert(1)' }])).not.toContain('href');
   });
 });

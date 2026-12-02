@@ -109,16 +109,16 @@ describe('buildInstanceV1', () => {
   });
 
   it.each([
-    { registrationMode: 'open' as const, registrations: true },
-    { registrationMode: 'invite' as const, registrations: false },
-    { registrationMode: 'admin_created' as const, registrations: false },
+    { registrationMode: 'open' as const, registrations: true, invitesEnabled: false },
+    { registrationMode: 'invite' as const, registrations: false, invitesEnabled: true },
+    { registrationMode: 'admin_created' as const, registrations: false, invitesEnabled: false },
   ])(
-    '登録方式が $registrationMode のとき、registrations を $registrations にし、招待と承認は常に false にする',
-    ({ registrationMode, registrations }) => {
+    '登録方式が $registrationMode のとき、registrations を $registrations、invites_enabled を $invitesEnabled にし、承認は常に false にする',
+    ({ registrationMode, registrations, invitesEnabled }) => {
       const instance = buildInstanceV1({ ...props, registrationMode });
 
       expect(InstanceV1Schema.safeParse(instance).success).toBe(true);
-      expect(instance).toMatchObject({ registrations, approval_required: false, invites_enabled: false });
+      expect(instance).toMatchObject({ registrations, approval_required: false, invites_enabled: invitesEnabled });
     },
   );
 });

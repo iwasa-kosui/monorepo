@@ -10,21 +10,37 @@ import { createD1FeedEntriesResolverByFetchedBefore } from '../../adaptor/d1/fee
 import { createD1FeedEntryBookmarkCountUpdatedStore } from '../../adaptor/d1/feedEntry/feedEntryBookmarkCountUpdatedStore.ts';
 import { createD1FeedEntryCollectedStore } from '../../adaptor/d1/feedEntry/feedEntryCollectedStore.ts';
 import { createD1FeedEntryExpiredStore } from '../../adaptor/d1/feedEntry/feedEntryExpiredStore.ts';
-import { createD1FeedEntryMaxGuidResolverByFeedSourceId } from '../../adaptor/d1/feedEntry/feedEntryMaxGuidResolverByFeedSourceId.ts';
-import { createD1AllFeedSourcesResolver } from '../../adaptor/d1/feedSource/allFeedSourcesResolver.ts';
 import { createD1FeedSourceCreatedStore } from '../../adaptor/d1/feedSource/feedSourceCreatedStore.ts';
 import { createD1FeedSourceFetchedStore } from '../../adaptor/d1/feedSource/feedSourceFetchedStore.ts';
 import { createD1FeedSourceFetchFailedStore } from '../../adaptor/d1/feedSource/feedSourceFetchFailedStore.ts';
 import { createD1FeedSourcesResolverByEnabled } from '../../adaptor/d1/feedSource/feedSourcesResolverByEnabled.ts';
 import { domainEventsTable, feedEntriesTable, feedSourcesTable } from '../../adaptor/d1/schema.ts';
 import type { SafeFetcher, SafeFetchError, SafeFetchResult } from '../../adaptor/http/safeFetch.ts';
-import { defaultFeedSources } from '../../domain/feedSource/defaultFeedSources.ts';
+import { FeedSource } from '../../domain/feedSource/feedSource.ts';
 import { Instant } from '../../domain/instant/instant.ts';
 import { CollectFeedEntriesUseCase } from '../collectFeedEntries.ts';
-import { EnsureDefaultFeedSourcesUseCase } from '../ensureDefaultFeedSources.ts';
 
 const NOW = Instant.orThrow(Date.UTC(2026, 5, 1));
 const DAY = 24 * 60 * 60 * 1000;
+
+const testFeedSources: ReadonlyArray<Pick<FeedSource, 'kind' | 'url' | 'title'>> = [
+  { kind: 'hatena_hotentry', url: 'https://b.hatena.ne.jp/hotentry/it.rss', title: 'Hatena hotentry' },
+  { kind: 'hatena_entrylist', url: 'https://b.hatena.ne.jp/entrylist/it.rss', title: 'Hatena entrylist' },
+  { kind: 'rss', url: 'https://zenn.dev/feed', title: 'Zenn' },
+  { kind: 'rss', url: 'https://engineering.mercari.com/blog/feed.xml', title: 'Mercari' },
+  { kind: 'thoughtworks_radar', url: 'https://www.thoughtworks.com/radar/archive', title: 'Radar' },
+];
+
+const createSeed = (db: ReturnType<typeof createSerializedDb>, now: () => Instant) => ({
+  run: async () => {
+    const events = testFeedSources.map((source) => {
+      const created = FeedSource.createFeedSource(source, now());
+      if (!created.ok) throw new Error(created.err.message);
+      return created.val;
+    });
+    await createD1FeedSourceCreatedStore(db).store(...events);
+  },
+});
 
 const rss = (items: ReadonlyArray<{ guid: string; title: string; count?: number }>) =>
   `<?xml version="1.0"?><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:hatena="h">`
@@ -57,11 +73,7 @@ const createSerializedDb = () => {
 
 const setup = (fetchText: SafeFetcher['fetchText'], now: () => Instant = () => NOW) => {
   const db = createSerializedDb();
-  const ensure = EnsureDefaultFeedSourcesUseCase.create({
-    allFeedSourcesResolver: createD1AllFeedSourcesResolver(db),
-    feedSourceCreatedStore: createD1FeedSourceCreatedStore(db),
-    now,
-  });
+  const ensure = createSeed(db, now);
   const collect = CollectFeedEntriesUseCase.create({
     feedSourcesResolverByEnabled: createD1FeedSourcesResolverByEnabled(db),
     feedEntriesResolverByFeedSourceIdAndGuids: createD1FeedEntriesResolverByFeedSourceIdAndGuids(db),
@@ -71,26 +83,11 @@ const setup = (fetchText: SafeFetcher['fetchText'], now: () => Instant = () => N
     feedEntryCollectedStore: createD1FeedEntryCollectedStore(db),
     feedEntryBookmarkCountUpdatedStore: createD1FeedEntryBookmarkCountUpdatedStore(db),
     feedEntryExpiredStore: createD1FeedEntryExpiredStore(db),
-    feedEntryMaxGuidResolverByFeedSourceId: createD1FeedEntryMaxGuidResolverByFeedSourceId(db),
     safeFetcher: { fetchText },
     now,
   });
   return { db, ensure, collect };
 };
-
-describe('EnsureDefaultFeedSourcesUseCase', () => {
-  it('creates every default source once and does nothing on the second run', async () => {
-    const { db, ensure } = setup(vi.fn());
-    expect(await ensure.run()).toEqual({ ok: true, val: { created: defaultFeedSources.length } });
-    expect(await ensure.run()).toEqual({ ok: true, val: { created: 0 } });
-    expect(await db.select({ n: count() }).from(feedSourcesTable)).toEqual([{ n: defaultFeedSources.length }]);
-    expect(
-      await db.select({ n: count() }).from(domainEventsTable).where(
-        eq(domainEventsTable.eventName, 'feedSource.created'),
-      ),
-    ).toEqual([{ n: defaultFeedSources.length }]);
-  });
-});
 
 describe('CollectFeedEntriesUseCase', () => {
   it('skips thoughtworks_radar, collects new entries and records the fetch', async () => {
@@ -103,8 +100,8 @@ describe('CollectFeedEntriesUseCase', () => {
     await ensure.run();
     const result = await collect.run();
     expect(result.val).toEqual({
-      sources: defaultFeedSources.length - 1,
-      failed: defaultFeedSources.length - 2,
+      sources: testFeedSources.length - 1,
+      failed: testFeedSources.length - 2,
       collected: 1,
       expired: 0,
     });
@@ -131,7 +128,7 @@ describe('CollectFeedEntriesUseCase', () => {
     const { ensure, collect } = setup(fetchText);
     await ensure.run();
     await collect.run();
-    expect(fetchText).toHaveBeenCalledTimes(defaultFeedSources.length - 1);
+    expect(fetchText).toHaveBeenCalledTimes(testFeedSources.length - 1);
     expect(peak).toBe(4);
   });
 
@@ -193,7 +190,7 @@ describe('CollectFeedEntriesUseCase', () => {
     const { db, ensure, collect } = setup(fetchText);
     await ensure.run();
     const result = await collect.run();
-    expect(result.val).toMatchObject({ failed: 1, collected: defaultFeedSources.length - 2 });
+    expect(result.val).toMatchObject({ failed: 1, collected: testFeedSources.length - 2 });
     const [zenn] = await db.select().from(feedSourcesTable).where(eq(feedSourcesTable.url, 'https://zenn.dev/feed'));
     expect(zenn?.lastError).toContain('Unsupported feed format');
   });
@@ -208,11 +205,7 @@ describe('CollectFeedEntriesUseCase', () => {
           : ok({ body: rss([]) })
       );
       return {
-        ensure: EnsureDefaultFeedSourcesUseCase.create({
-          allFeedSourcesResolver: createD1AllFeedSourcesResolver(db),
-          feedSourceCreatedStore: createD1FeedSourceCreatedStore(db),
-          now: current,
-        }),
+        ensure: createSeed(db, current),
         collect: CollectFeedEntriesUseCase.create({
           feedSourcesResolverByEnabled: createD1FeedSourcesResolverByEnabled(db),
           feedEntriesResolverByFeedSourceIdAndGuids: createD1FeedEntriesResolverByFeedSourceIdAndGuids(db),
@@ -222,7 +215,6 @@ describe('CollectFeedEntriesUseCase', () => {
           feedEntryCollectedStore: createD1FeedEntryCollectedStore(db),
           feedEntryBookmarkCountUpdatedStore: createD1FeedEntryBookmarkCountUpdatedStore(db),
           feedEntryExpiredStore: createD1FeedEntryExpiredStore(db),
-          feedEntryMaxGuidResolverByFeedSourceId: createD1FeedEntryMaxGuidResolverByFeedSourceId(db),
           safeFetcher: { fetchText },
           now: current,
         }),
