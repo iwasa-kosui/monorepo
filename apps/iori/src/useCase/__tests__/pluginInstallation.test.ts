@@ -9,6 +9,7 @@ import {
   createD1PluginActorSettingsResolverByActorId,
 } from '../../adaptor/d1/pluginActorSetting/pluginActorSettingResolver.ts';
 import { createD1PluginInstallationChangedStore } from '../../adaptor/d1/pluginInstallation/pluginInstallationChangedStore.ts';
+import { createD1PluginInstallationHealthsResolver } from '../../adaptor/d1/pluginInstallation/pluginInstallationHealthResolver.ts';
 import {
   createD1PluginInstallationResolver,
   createD1PluginInstallationsResolver,
@@ -49,7 +50,13 @@ const setup = () => {
     fixture,
     admin: UserId.orThrow(admin.userId),
     member: UserId.orThrow(member.userId),
-    list: ListPluginInstallationsUseCase.create({ isInstanceAdmin, pluginRegistry, pluginInstallationsResolver }),
+    list: ListPluginInstallationsUseCase.create({
+      isInstanceAdmin,
+      pluginRegistry,
+      pluginInstallationsResolver,
+      pluginInstallationHealthsResolver: createD1PluginInstallationHealthsResolver(db),
+      now: () => Instant.orThrow(1_000_000),
+    }),
     change: ChangePluginInstallationUseCase.create({
       isInstanceAdmin,
       pluginRegistry,
@@ -100,8 +107,29 @@ describe('ListPluginInstallations と ChangePluginInstallation', () => {
 
     expect(changed).toEqual({ ok: true, val: { id: 'sample-instance', scope: 'instance', enabled: false } });
     expect((await list.run({ actorUserId: admin })).val?.plugins).toEqual([
-      { id: 'sample-actor', scope: 'actor', enabled: true },
-      { id: 'sample-instance', scope: 'instance', enabled: false },
+      { id: 'sample-actor', scope: 'actor', enabled: true, consecutiveFailures: 0, suspendedUntil: null },
+      { id: 'sample-instance', scope: 'instance', enabled: false, consecutiveFailures: 0, suspendedUntil: null },
+    ]);
+  });
+
+  it('連続の失敗の回数を一覧に出し、停止の期限は、まだ先のときだけ ISO 文字列で出す', async () => {
+    const { fixture, admin, list } = setup();
+    fixture.sqlite.prepare(
+      'INSERT INTO plugin_installations(plugin_id, enabled, updated_at, consecutive_failures, suspended_until) VALUES (?, 1, 0, ?, ?)',
+    ).run('sample-actor', 3, 2_000_000);
+    fixture.sqlite.prepare(
+      'INSERT INTO plugin_installations(plugin_id, enabled, updated_at, consecutive_failures, suspended_until) VALUES (?, 1, 0, ?, ?)',
+    ).run('sample-instance', 0, 500_000);
+
+    expect((await list.run({ actorUserId: admin })).val?.plugins).toEqual([
+      {
+        id: 'sample-actor',
+        scope: 'actor',
+        enabled: true,
+        consecutiveFailures: 3,
+        suspendedUntil: new Date(2_000_000).toISOString(),
+      },
+      { id: 'sample-instance', scope: 'instance', enabled: true, consecutiveFailures: 0, suspendedUntil: null },
     ]);
   });
 

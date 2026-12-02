@@ -18,6 +18,9 @@ type Props = Readonly<{
   onToggle: (plugin: InstancePluginBody) => void;
 }>;
 
+const formatSuspendedUntil = (suspendedUntil: string): string =>
+  new Intl.DateTimeFormat('ja-JP', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(suspendedUntil));
+
 export const PluginInstallationsSettingsView = (
   { plugins, rejected, loadFailed, togglingIds, errorText, onToggle }: Props,
 ) => {
@@ -40,7 +43,7 @@ export const PluginInstallationsSettingsView = (
         )}
         <ul class='space-y-2'>
           {(plugins ?? []).map((plugin) => (
-            <li key={plugin.id}>
+            <li key={plugin.id} class='space-y-0.5'>
               <label class='flex items-center gap-2 text-sm text-charcoal dark:text-white cursor-pointer'>
                 <input
                   type='checkbox'
@@ -50,6 +53,11 @@ export const PluginInstallationsSettingsView = (
                 />
                 {plugin.id}
               </label>
+              {plugin.suspendedUntil !== null && (
+                <span class='block text-xs text-terracotta dark:text-terracotta-light'>
+                  連続して失敗したため停止中です（{formatSuspendedUntil(plugin.suspendedUntil)} まで）
+                </span>
+              )}
             </li>
           ))}
         </ul>
@@ -99,7 +107,9 @@ export const PluginInstallationsSettingsSection = () => {
     setErrorText(undefined);
     try {
       const saved = await setInstancePluginEnabled(plugin.id, !plugin.enabled);
-      setPlugins((current) => current?.map((item) => item.id === saved.id ? saved : item));
+      setPlugins((current) =>
+        current?.map((item) => item.id === saved.id ? { ...item, enabled: saved.enabled } : item)
+      );
     } catch (error) {
       if (isUnauthorizedError(error)) {
         window.location.href = '/sign-in';

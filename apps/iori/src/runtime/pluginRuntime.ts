@@ -1,3 +1,4 @@
+import { createD1ActorResolverById } from '../adaptor/d1/actor/actorResolverById.ts';
 import { createD1ActorResolverByUserId } from '../adaptor/d1/actor/actorResolverByUserId.ts';
 import type { IoriD1Db } from '../adaptor/d1/client.ts';
 import { createD1PluginActorSettingChangedStore } from '../adaptor/d1/pluginActorSetting/pluginActorSettingChangedStore.ts';
@@ -5,7 +6,16 @@ import {
   createD1PluginActorSettingResolver,
   createD1PluginActorSettingsResolverByActorId,
 } from '../adaptor/d1/pluginActorSetting/pluginActorSettingResolver.ts';
+import { createD1PluginEnabledActorsResolver } from '../adaptor/d1/pluginActorSetting/pluginEnabledActorsResolver.ts';
 import { createD1PluginInstallationChangedStore } from '../adaptor/d1/pluginInstallation/pluginInstallationChangedStore.ts';
+import {
+  createD1PluginFailureCounter,
+  createD1PluginInstallationSuspendedStore,
+} from '../adaptor/d1/pluginInstallation/pluginInstallationFailureStore.ts';
+import {
+  createD1PluginInstallationHealthResolver,
+  createD1PluginInstallationHealthsResolver,
+} from '../adaptor/d1/pluginInstallation/pluginInstallationHealthResolver.ts';
 import {
   createD1PluginInstallationResolver,
   createD1PluginInstallationsResolver,
@@ -51,6 +61,8 @@ export const createPluginRuntimePorts = (db: IoriD1Db, registry: PluginRegistry)
       isInstanceAdmin,
       pluginRegistry: registry,
       pluginInstallationsResolver,
+      pluginInstallationHealthsResolver: createD1PluginInstallationHealthsResolver(db),
+      now: Instant.now,
     }),
     changePluginInstallationUseCase: ChangePluginInstallationUseCase.create({
       isInstanceAdmin,
@@ -61,3 +73,19 @@ export const createPluginRuntimePorts = (db: IoriD1Db, registry: PluginRegistry)
     }),
   };
 };
+
+export const createPluginScheduledEnqueuePorts = (db: IoriD1Db) => ({
+  installationsResolver: createD1PluginInstallationsResolver(db),
+  healthsResolver: createD1PluginInstallationHealthsResolver(db),
+  enabledActorsResolver: createD1PluginEnabledActorsResolver(db),
+});
+
+export const createPluginScheduledProcessPorts = (db: IoriD1Db) => ({
+  installationResolver: createD1PluginInstallationResolver(db),
+  healthResolver: createD1PluginInstallationHealthResolver(db),
+  actorSettingResolver: createD1PluginActorSettingResolver(db),
+  actorResolverById: createD1ActorResolverById(db),
+  userResolver: createD1UserResolver(db),
+  failureCounter: createD1PluginFailureCounter(db),
+  suspendedStore: createD1PluginInstallationSuspendedStore(db),
+});

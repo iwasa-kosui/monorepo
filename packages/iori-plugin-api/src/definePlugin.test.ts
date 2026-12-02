@@ -3,11 +3,21 @@ import { describe, expect, it } from 'vitest';
 import { checkPluginDeclaration, defineConfig, definePlugin } from './definePlugin.js';
 
 const route = { method: 'GET', path: '/ping', auth: 'public', handle: () => new Response('pong') } as const;
+const task = { name: 'sync-feeds', slot: 'everyMinute', run: () => undefined } as const;
 const valid = { id: 'sample-plugin', apiVersion: '^0.1.0', scope: 'actor', extensions: { routes: [route] } } as const;
 
 describe('definePlugin', () => {
   it('正しい宣言は、そのまま返す', () => {
     expect(definePlugin(valid)).toBe(valid);
+  });
+
+  it('scheduled を宣言した宣言を受け付ける', () => {
+    const declared = {
+      ...valid,
+      extensions: { scheduled: [task, { ...task, name: 'sweep', slot: 'every3Hours', perActor: true }] },
+    } as const;
+
+    expect(() => definePlugin(declared)).not.toThrow();
   });
 
   it('routes を省いた宣言も受け付ける', () => {
@@ -27,7 +37,22 @@ describe('definePlugin', () => {
     ['route の method が未知の値', { ...valid, extensions: { routes: [{ ...route, method: 'TRACE' }] } }],
     ['route の auth が未知の値', { ...valid, extensions: { routes: [{ ...route, auth: 'user' }] } }],
     ['route の handle が関数ではない', { ...valid, extensions: { routes: [{ ...route, handle: 'x' }] } }],
-    ['本体が知らない拡張点のキーを持つ', { ...valid, extensions: { routes: [route], scheduled: [] } }],
+    ['本体が知らない拡張点のキーを持つ', { ...valid, extensions: { routes: [route], unknownExtension: [] } }],
+    ['scheduled の slot が未知の値', { ...valid, extensions: { scheduled: [{ ...task, slot: 'yearly' }] } }],
+    ['scheduled の slot が、まだ入れていない hourly', {
+      ...valid,
+      extensions: { scheduled: [{ ...task, slot: 'hourly' }] },
+    }],
+    ['scheduled の slot が、まだ入れていない daily', {
+      ...valid,
+      extensions: { scheduled: [{ ...task, slot: 'daily' }] },
+    }],
+    ['scheduled の name が大文字を含む', { ...valid, extensions: { scheduled: [{ ...task, name: 'Sync' }] } }],
+    ['scheduled の name にアンダースコアを含む', {
+      ...valid,
+      extensions: { scheduled: [{ ...task, name: 'sync_feeds' }] },
+    }],
+    ['scheduled の name が空', { ...valid, extensions: { scheduled: [{ ...task, name: '' }] } }],
     ['宣言に未知の項目がある', { ...valid, version: '1.0.0' }],
     ['route に未知の項目がある', { ...valid, extensions: { routes: [{ ...route, middleware: [] }] } }],
   ])('不正な宣言を例外にする: %s', (_name, input) => {
@@ -42,10 +67,10 @@ describe('definePlugin', () => {
   });
 
   it('checkPluginDeclaration は、未知の拡張点のキーを理由にして返す', () => {
-    const checked = checkPluginDeclaration({ ...valid, extensions: { scheduled: [] } });
+    const checked = checkPluginDeclaration({ ...valid, extensions: { unknownExtension: [] } });
 
     expect(checked.ok).toBe(false);
-    expect(!checked.ok && checked.issues.join('\n')).toContain('scheduled');
+    expect(!checked.ok && checked.issues.join('\n')).toContain('unknownExtension');
   });
 });
 
