@@ -8,12 +8,14 @@ import {
   createD1PluginActorSettingResolver,
   createD1PluginActorSettingsResolverByActorId,
 } from '../../adaptor/d1/pluginActorSetting/pluginActorSettingResolver.ts';
+import { createD1PluginActorSettingValuesResolverByActorId } from '../../adaptor/d1/pluginActorSetting/pluginActorSettingValuesResolver.ts';
 import { createD1PluginInstallationChangedStore } from '../../adaptor/d1/pluginInstallation/pluginInstallationChangedStore.ts';
 import { createD1PluginInstallationHealthsResolver } from '../../adaptor/d1/pluginInstallation/pluginInstallationHealthResolver.ts';
 import {
   createD1PluginInstallationResolver,
   createD1PluginInstallationsResolver,
 } from '../../adaptor/d1/pluginInstallation/pluginInstallationResolver.ts';
+import { createD1PluginInstallationSettingsValuesListResolver } from '../../adaptor/d1/pluginInstallation/pluginInstallationSettingsValuesResolver.ts';
 import { createD1UserResolver } from '../../adaptor/d1/user/userResolver.ts';
 import { actorScopedPlugin, instanceScopedPlugin } from '../../adaptor/routes/__tests__/helper/samplePlugins.ts';
 import { Instant } from '../../domain/instant/instant.ts';
@@ -55,6 +57,7 @@ const setup = () => {
       pluginRegistry,
       pluginInstallationsResolver,
       pluginInstallationHealthsResolver: createD1PluginInstallationHealthsResolver(db),
+      pluginInstallationSettingsValuesListResolver: createD1PluginInstallationSettingsValuesListResolver(db),
       now: () => Instant.orThrow(1_000_000),
     }),
     change: ChangePluginInstallationUseCase.create({
@@ -69,6 +72,7 @@ const setup = () => {
       actorResolverByUserId,
       pluginActorSettingsResolverByActorId: createD1PluginActorSettingsResolverByActorId(db),
       pluginInstallationsResolver,
+      pluginActorSettingValuesResolverByActorId: createD1PluginActorSettingValuesResolverByActorId(db),
     }),
     changeActorSetting: ChangePluginActorSettingUseCase.create({
       pluginRegistry,
@@ -107,8 +111,30 @@ describe('ListPluginInstallations と ChangePluginInstallation', () => {
 
     expect(changed).toEqual({ ok: true, val: { id: 'sample-instance', scope: 'instance', enabled: false } });
     expect((await list.run({ actorUserId: admin })).val?.plugins).toEqual([
-      { id: 'sample-actor', scope: 'actor', enabled: true, consecutiveFailures: 0, suspendedUntil: null },
-      { id: 'sample-instance', scope: 'instance', enabled: false, consecutiveFailures: 0, suspendedUntil: null },
+      {
+        id: 'sample-actor',
+        scope: 'actor',
+        enabled: true,
+        consecutiveFailures: 0,
+        suspendedUntil: null,
+        hasInstanceSettings: false,
+        instanceSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
+        capabilities: [],
+      },
+      {
+        id: 'sample-instance',
+        scope: 'instance',
+        enabled: false,
+        consecutiveFailures: 0,
+        suspendedUntil: null,
+        hasInstanceSettings: false,
+        instanceSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
+        capabilities: [],
+      },
     ]);
   });
 
@@ -128,8 +154,24 @@ describe('ListPluginInstallations と ChangePluginInstallation', () => {
         enabled: true,
         consecutiveFailures: 3,
         suspendedUntil: new Date(2_000_000).toISOString(),
+        hasInstanceSettings: false,
+        instanceSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
+        capabilities: [],
       },
-      { id: 'sample-instance', scope: 'instance', enabled: true, consecutiveFailures: 0, suspendedUntil: null },
+      {
+        id: 'sample-instance',
+        scope: 'instance',
+        enabled: true,
+        consecutiveFailures: 0,
+        suspendedUntil: null,
+        hasInstanceSettings: false,
+        instanceSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
+        capabilities: [],
+      },
     ]);
   });
 
@@ -190,6 +232,14 @@ describe('インスタンスで無効にしたプラグインとアクターの�
 
     await change.run({ actorUserId: admin, pluginId: 'sample-actor', enabled: true });
 
-    expect((await listActorPlugins.run({ userId: member })).val).toEqual([{ id: 'sample-actor', enabled: true }]);
+    expect((await listActorPlugins.run({ userId: member })).val).toEqual([{
+      id: 'sample-actor',
+      enabled: true,
+      hasActorSettings: false,
+      actorSettingsValid: true,
+      hasInstanceSecrets: false,
+      hasActorSecrets: false,
+      capabilities: [],
+    }]);
   });
 });

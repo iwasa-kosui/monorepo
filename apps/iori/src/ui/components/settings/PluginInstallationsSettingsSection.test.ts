@@ -4,14 +4,39 @@ import { PluginInstallationsSettingsView } from './PluginInstallationsSettingsSe
 
 const baseProps: Parameters<typeof PluginInstallationsSettingsView>[0] = {
   plugins: [
-    { id: 'alpha', scope: 'actor', enabled: true, consecutiveFailures: 0, suspendedUntil: null },
-    { id: 'beta', scope: 'instance', enabled: false, consecutiveFailures: 0, suspendedUntil: null },
+    {
+      id: 'alpha',
+      scope: 'actor',
+      enabled: true,
+      consecutiveFailures: 0,
+      suspendedUntil: null,
+      hasInstanceSettings: false,
+      instanceSettingsValid: true,
+      hasInstanceSecrets: false,
+      hasActorSecrets: false,
+      capabilities: [],
+    },
+    {
+      id: 'beta',
+      scope: 'instance',
+      enabled: false,
+      consecutiveFailures: 0,
+      suspendedUntil: null,
+      hasInstanceSettings: true,
+      instanceSettingsValid: false,
+      hasInstanceSecrets: false,
+      hasActorSecrets: false,
+      capabilities: [],
+    },
   ],
   rejected: [{ id: 'gamma', reasons: ['apiVersion "^9.0.0" does not accept the plugin API version of this iori'] }],
   loadFailed: false,
   togglingIds: [],
+  openSettingsIds: [],
   errorText: undefined,
   onToggle: () => {},
+  onToggleSettings: () => {},
+  onSettingsSaved: () => {},
 };
 
 const collect = (node: unknown, tagName: string): readonly Record<string, unknown>[] => {
@@ -60,6 +85,11 @@ describe('PluginInstallationsSettingsView', () => {
       enabled: false,
       consecutiveFailures: 0,
       suspendedUntil: null,
+      hasInstanceSettings: true,
+      instanceSettingsValid: false,
+      hasInstanceSecrets: false,
+      hasActorSecrets: false,
+      capabilities: [],
     });
   });
 
@@ -67,5 +97,47 @@ describe('PluginInstallationsSettingsView', () => {
     const boxes = collect(PluginInstallationsSettingsView({ ...baseProps, togglingIds: ['alpha'] }), 'input');
 
     expect(boxes.map((box) => box.disabled)).toEqual([true, false]);
+  });
+
+  it('設定を持つプラグインだけに設定ボタンを置き、操作で開閉を依頼する', () => {
+    const onToggleSettings = vi.fn();
+
+    const buttons = collect(PluginInstallationsSettingsView({ ...baseProps, onToggleSettings }), 'button');
+
+    expect(buttons).toHaveLength(1);
+    (buttons[0]!.onClick as () => void)();
+    expect(onToggleSettings).toHaveBeenCalledWith(expect.objectContaining({ id: 'beta' }));
+  });
+
+  it('capabilities を宣言したプラグインについてだけ、その機能を描画する', () => {
+    const [alpha, beta] = baseProps.plugins!;
+    const plugins = [{ ...alpha!, capabilities: ['fetch' as const] }, beta!];
+
+    const text = textOf(PluginInstallationsSettingsView({ ...baseProps, plugins }));
+
+    expect(text.match(/外部への HTTP リクエスト/g)).toHaveLength(1);
+  });
+
+  it('設定が検証に通らないプラグインについてだけ、止まっていることを描画する', () => {
+    const text = textOf(PluginInstallationsSettingsView(baseProps));
+
+    expect(text.match(/止まっています/g)).toHaveLength(1);
+  });
+
+  it('設定の項目がなくても、秘密値を持つプラグインには設定ボタンを置く', () => {
+    const plugins = [{
+      id: 'alpha',
+      scope: 'instance' as const,
+      enabled: true,
+      consecutiveFailures: 0,
+      suspendedUntil: null,
+      hasInstanceSettings: false,
+      instanceSettingsValid: true,
+      hasInstanceSecrets: true,
+      hasActorSecrets: false,
+      capabilities: [],
+    }];
+
+    expect(collect(PluginInstallationsSettingsView({ ...baseProps, plugins }), 'button')).toHaveLength(1);
   });
 });

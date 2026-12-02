@@ -1,3 +1,4 @@
+import type { D1Database } from '@cloudflare/workers-types';
 import {
   definePlugin,
   type PluginScheduledContext,
@@ -5,9 +6,14 @@ import {
   type PluginScheduledTask,
 } from '@iwasa-kosui/iori-plugin-api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import z from 'zod/v4';
 
+import { createAesGcmCipherFactory } from '../adaptor/crypto/aesGcmCipher.ts';
 import { createMastodonSeed } from '../adaptor/d1/__tests__/mastodonSeed.ts';
 import { createSqliteD1Fixture } from '../adaptor/d1/__tests__/sqliteFixture.ts';
+import { createSafeFetcher } from '../adaptor/http/safeFetch.ts';
+import { pluginActorSecretAad } from '../domain/pluginActorSetting/pluginActorSetting.ts';
+import { createPluginContextFactory } from '../plugin/pluginContext.ts';
 import { PluginRegistry } from '../plugin/pluginRegistry.ts';
 import { createPluginScheduledEnqueuePorts, createPluginScheduledProcessPorts } from '../runtime/pluginRuntime.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
@@ -27,6 +33,14 @@ afterEach(() => {
 
 const NOW = Date.UTC(2026, 11, 2, 12, 0, 0);
 const HOUR = 60 * 60 * 1000;
+const ORIGIN = 'https://iori.example';
+
+const contextWith = (fetchImpl: typeof fetch) => () =>
+  createPluginContextFactory({
+    fetcher: createSafeFetcher({ origin: ORIGIN, fetch: fetchImpl }),
+    origin: ORIGIN,
+    db: {} as unknown as D1Database,
+  });
 
 type NonDailyTask = Exclude<PluginScheduledTask, { slot: 'daily' }>;
 
@@ -333,7 +347,8 @@ describe('プラグインの scheduled を処理する consumer', () => {
       bodies.map((body, index) => ({ body, ack: acks[index]! })),
       {
         registry,
-        createPorts: () => createPluginScheduledProcessPorts(s.fixture.db),
+        createPorts: () => createPluginScheduledProcessPorts(s.fixture.db, {} as IoriWorkerEnv),
+        createContext: contextWith(async () => new Response('ok')),
         createLogger: () => logs,
         now: () => NOW,
         timeoutMs: 30_000,
@@ -363,6 +378,59 @@ describe('プラグインの scheduled を処理する consumer', () => {
     expect(run.mock.calls[0]![0].actor).toBeUndefined();
     expect(s.installation('alpha')?.consecutive_failures).toBe(0);
     expect(acks[0]).toHaveBeenCalledOnce();
+  });
+
+  it('fetch を宣言したプラグインのタスクに ctx.fetch を渡し、Queue のメッセージごとに呼び出しの回数を数え直す', async () => {
+    quiet();
+    const s = setup();
+    const fetchImpl = vi.fn(async () => new Response('remote body'));
+    const bodies: string[] = [];
+    const plugin = definePlugin({
+      id: 'alpha',
+      apiVersion: '^0.1.0',
+      scope: 'instance',
+      capabilities: ['fetch'],
+      extensions: {
+        scheduled: [task({
+          name: 'global',
+          run: async (ctx) => {
+            for (let index = 0; index < 50; index++) {
+              bodies.push(await (await ctx.fetch('https://remote.example/a')).text());
+            }
+          },
+        })],
+      },
+    });
+    s.insertInstallation('alpha');
+
+    await process(
+      s,
+      PluginRegistry.build([plugin]),
+      [messageOf('alpha', 'global'), messageOf('alpha', 'global')],
+      { createContext: contextWith(fetchImpl as unknown as typeof fetch) },
+    );
+
+    expect(bodies).toHaveLength(100);
+    expect(bodies[0]).toBe('remote body');
+    expect(s.installation('alpha')?.consecutive_failures).toBe(0);
+  });
+
+  it('fetch を宣言しないプラグインの ctx.fetch は、capability_missing で失敗して、失敗として数える', async () => {
+    quiet();
+    const s = setup();
+    const fetchImpl = vi.fn();
+    const registry = PluginRegistry.build([
+      pluginOf('alpha', [
+        task({ name: 'global', run: (ctx) => ctx.fetch('https://remote.example/a').then(() => undefined) }),
+      ]),
+    ]);
+
+    await process(s, registry, [messageOf('alpha', 'global')], {
+      createContext: contextWith(fetchImpl as unknown as typeof fetch),
+    });
+
+    expect(s.installation('alpha')?.consecutive_failures).toBe(1);
+    expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it('perActor のタスクには、そのアクターの id とユーザー名を渡す', async () => {
@@ -503,6 +571,117 @@ describe('プラグインの scheduled を処理する consumer', () => {
     acks.forEach((ack) => expect(ack).toHaveBeenCalledOnce());
   });
 
+  describe('設定', () => {
+    const settingsPluginOf = (run: (ctx: PluginScheduledContext) => void) =>
+      definePlugin({
+        id: 'alpha',
+        apiVersion: '^0.1.0',
+        scope: 'actor',
+        settings: {
+          instance: z.object({ region: z.enum(['jp', 'us']).default('jp'), limit: z.number().int().min(1).default(3) }),
+          actor: z.object({ nickname: z.string().min(1).default('friend') }),
+        },
+        extensions: {
+          scheduled: [
+            { name: 'global', slot: 'everyMinute', run },
+            { name: 'each', slot: 'everyMinute', perActor: true, run },
+          ],
+        },
+      });
+    const storeSettings = (s: ReturnType<typeof setup>, instance: string, actor?: { id: string; settings: string }) => {
+      s.fixture.sqlite.prepare(
+        'INSERT INTO plugin_installations(plugin_id, enabled, settings, updated_at) VALUES (?, 1, ?, 0)',
+      ).run('alpha', instance);
+      if (actor !== undefined) {
+        s.fixture.sqlite.prepare(
+          'INSERT INTO plugin_actor_settings(plugin_id, actor_id, enabled, settings, updated_at) VALUES (?, ?, 1, ?, 0)',
+        ).run('alpha', actor.id, actor.settings);
+      }
+    };
+
+    it('保存していない設定には、スキーマの既定値を埋めた値を渡し、保存済みの設定にはその値を渡す', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      const bob = s.seed.addLocalActor('bob');
+      const run = vi.fn<(ctx: PluginScheduledContext) => void>();
+      const registry = PluginRegistry.build([settingsPluginOf(run)]);
+      s.enableForActor('alpha', alice.actorId);
+      s.enableForActor('alpha', bob.actorId);
+      s.fixture.sqlite.prepare(
+        'UPDATE plugin_actor_settings SET settings = ? WHERE actor_id = ?',
+      ).run('{"nickname":"bobby"}', bob.actorId);
+
+      await process(s, registry, [
+        messageOf('alpha', 'global'),
+        messageOf('alpha', 'each', { actorId: alice.actorId }),
+        messageOf('alpha', 'each', { actorId: bob.actorId }),
+      ]);
+      storeSettings(s, '{"region":"us","limit":9}');
+      await process(s, registry, [messageOf('alpha', 'global')]);
+
+      expect(run.mock.calls.map(([ctx]) => ctx.settings)).toEqual([
+        { instance: { region: 'jp', limit: 3 } },
+        { instance: { region: 'jp', limit: 3 }, actor: { nickname: 'friend' } },
+        { instance: { region: 'jp', limit: 3 }, actor: { nickname: 'bobby' } },
+        { instance: { region: 'us', limit: 9 } },
+      ]);
+    });
+
+    it('保存済みのインスタンス設定がスキーマに通らないプラグインは、run を呼ばず、失敗にも数えず、ack する', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      s.enableForActor('alpha', alice.actorId);
+      storeSettings(s, '{"limit":0}');
+      const warn = vi.spyOn(console, 'warn');
+      const run = vi.fn();
+      const registry = PluginRegistry.build([settingsPluginOf(run)]);
+
+      const { acks } = await process(s, registry, [
+        messageOf('alpha', 'global'),
+        messageOf('alpha', 'each', { actorId: alice.actorId }),
+      ]);
+
+      expect(run).not.toHaveBeenCalled();
+      expect(s.installation('alpha')?.consecutive_failures).toBe(0);
+      acks.forEach((ack) => expect(ack).toHaveBeenCalledOnce());
+      expect(warn.mock.calls.map(([, fields]) => fields)).toEqual([
+        { pluginId: 'alpha', taskName: 'global', actorId: undefined, kind: 'instance' },
+        { pluginId: 'alpha', taskName: 'each', actorId: alice.actorId, kind: 'instance' },
+      ]);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('limit');
+    });
+
+    it('保存済みのアクター設定がスキーマに通らないアクターだけ、perActor のタスクを呼ばない', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      const bob = s.seed.addLocalActor('bob');
+      s.enableForActor('alpha', alice.actorId);
+      s.enableForActor('alpha', bob.actorId);
+      s.fixture.sqlite.prepare('UPDATE plugin_actor_settings SET settings = ? WHERE actor_id = ?').run(
+        '{"nickname":""}',
+        alice.actorId,
+      );
+      const warn = vi.spyOn(console, 'warn');
+      const run = vi.fn<(ctx: PluginScheduledContext) => void>();
+      const registry = PluginRegistry.build([settingsPluginOf(run)]);
+
+      const { acks } = await process(s, registry, [
+        messageOf('alpha', 'each', { actorId: alice.actorId }),
+        messageOf('alpha', 'each', { actorId: bob.actorId }),
+      ]);
+
+      expect(run.mock.calls.map(([ctx]) => ctx.actor?.username)).toEqual(['bob']);
+      acks.forEach((ack) => expect(ack).toHaveBeenCalledOnce());
+      expect(warn.mock.calls.map(([, fields]) => fields)).toEqual([
+        { pluginId: 'alpha', taskName: 'each', actorId: alice.actorId, kind: 'actor' },
+      ]);
+      expect(JSON.stringify(warn.mock.calls)).not.toContain('nickname');
+    });
+  });
+
   it('perActor の指定と合わないメッセージの run を呼ばずに ack する', async () => {
     quiet();
     const s = setup();
@@ -547,6 +726,62 @@ describe('プラグインの scheduled を処理する consumer', () => {
     expect(acks[0]).toHaveBeenCalledOnce();
   });
 
+  describe('秘密値', () => {
+    const KEY = btoa(String.fromCharCode(...new Uint8Array(32).fill(7)));
+    const secretsPluginOf = (run: (ctx: PluginScheduledContext) => void | Promise<void>) =>
+      definePlugin({
+        id: 'alpha',
+        apiVersion: '^0.1.0',
+        scope: 'actor',
+        secrets: { instance: ['API_KEY'], actor: ['USER_TOKEN'] },
+        extensions: {
+          scheduled: [
+            { name: 'global', slot: 'everyMinute', run },
+            { name: 'each', slot: 'everyMinute', perActor: true, run },
+          ],
+        },
+      });
+    const readAll = async (ctx: PluginScheduledContext) => ({
+      instance: await ctx.secrets.get('API_KEY' as never),
+      actor: await ctx.secrets.get('USER_TOKEN' as never),
+    });
+
+    it('インスタンスの秘密値は全タスクで読め、アクターの秘密値は perActor のタスクでそのアクターの値だけ復号して読める', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      const bob = s.seed.addLocalActor('bob');
+      const factory = createAesGcmCipherFactory({ key: KEY, aadOf: (aad) => aad })!;
+      for (const [actor, value] of [[alice, 'alice-token'], [bob, 'bob-token']] as const) {
+        const sealed = await factory(
+          pluginActorSecretAad({ pluginId: 'alpha', actorId: actor.actorId, name: 'USER_TOKEN' }),
+        ).encrypt(value);
+        s.fixture.sqlite.prepare(
+          'INSERT INTO plugin_actor_settings(plugin_id, actor_id, enabled, secrets, updated_at) VALUES (?, ?, 1, ?, 0)',
+        ).run('alpha', actor.actorId, JSON.stringify({ USER_TOKEN: { ...sealed, keyVersion: 1 } }));
+      }
+      const seen: Array<Awaited<ReturnType<typeof readAll>>> = [];
+      const registry = PluginRegistry.build([
+        secretsPluginOf(async (ctx) => {
+          seen.push(await readAll(ctx));
+        }),
+      ]);
+      const env = { BLUESKY_CREDENTIAL_KEY: KEY, PLUGIN_ALPHA__API_KEY: 'instance-key' } as unknown as IoriWorkerEnv;
+
+      await process(s, registry, [
+        messageOf('alpha', 'global'),
+        messageOf('alpha', 'each', { actorId: alice.actorId }),
+        messageOf('alpha', 'each', { actorId: bob.actorId }),
+      ], { createPorts: () => createPluginScheduledProcessPorts(s.fixture.db, env) });
+
+      expect(seen).toEqual([
+        { instance: 'instance-key', actor: undefined },
+        { instance: 'instance-key', actor: 'alice-token' },
+        { instance: 'instance-key', actor: 'bob-token' },
+      ]);
+    });
+  });
+
   it('形が壊れたメッセージも、DB が失敗しても、必ず ack し、ほかのメッセージの処理を続ける', async () => {
     quiet();
     const s = setup();
@@ -562,7 +797,7 @@ describe('プラグインの scheduled を処理する consumer', () => {
       createPorts: () => {
         calls += 1;
         if (calls === 1) throw new Error('d1 is down');
-        return createPluginScheduledProcessPorts(s.fixture.db);
+        return createPluginScheduledProcessPorts(s.fixture.db, {} as IoriWorkerEnv);
       },
     });
 

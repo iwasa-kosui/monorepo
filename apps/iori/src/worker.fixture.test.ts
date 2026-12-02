@@ -4,10 +4,7 @@ import { Create } from '@fedify/vocab';
 import { getDocumentLoader } from '@fedify/vocab-runtime';
 import { describe, expect, it, vi } from 'vitest';
 
-// @ts-expect-error Node ESM runner has no generated declaration.
-import { DEFAULT_STAGING_SMOKE_CHECKS, runCloudflareSmoke } from '../scripts/run-cloudflare-smoke.mjs';
 import { ImageId } from './domain/image/imageId.ts';
-import { admissionFixture } from './testing/admissionFixture.ts';
 import worker from './worker.ts';
 import type { IoriWorkerEnv } from './workerEnv.ts';
 
@@ -250,7 +247,7 @@ const queueSendResponse: QueueSendResponse = { metadata: { metrics: { backlogCou
 
 const makeEnv = (
   db: FixtureD1,
-  { smokeQueueToken, send = async () => queueSendResponse }: { smokeQueueToken?: string; send?: Queue['send'] } = {},
+  { send = async () => queueSendResponse }: { send?: Queue['send'] } = {},
 ): IoriWorkerEnv => ({
   DB: db as unknown as IoriWorkerEnv['DB'],
   UPLOADS: {
@@ -269,127 +266,13 @@ const makeEnv = (
         ? new Response('{}', { status: 200 })
         : new Response('Not Found', { status: 404 }),
   },
-  ...admissionFixture(new URL(origin).hostname),
+  ORIGIN: origin,
   VAPID_SUBJECT: 'mailto:admin@example.invalid',
   VAPID_PUBLIC_KEY: 'fixture-public',
   VAPID_PRIVATE_KEY: 'fixture-private',
-  SMOKE_QUEUE_TOKEN: smokeQueueToken,
 } as unknown as IoriWorkerEnv);
 
 describe('Worker fixture', () => {
-  it('enqueues a fixture marker only through the staging smoke route with its configured token', async () => {
-    const send = vi.fn(async () => queueSendResponse);
-    const env = makeEnv(new FixtureD1(await makeSeed()), { smokeQueueToken: 'fixture-smoke-token', send });
-    const context = {} as ExecutionContext;
-
-    const [disabled, unauthorized, accepted, acceptedWithZeroLength] = await Promise.all([
-      worker.fetch(
-        new Request(`${origin}/__smoke__/queue-enqueue`, { method: 'POST' }),
-        makeEnv(new FixtureD1(await makeSeed())),
-        context,
-      ),
-      worker.fetch(
-        new Request(`${origin}/__smoke__/queue-enqueue`, {
-          method: 'POST',
-          headers: { 'x-iori-smoke-token': 'wrong-token' },
-        }),
-        env,
-        context,
-      ),
-      worker.fetch(
-        new Request(`${origin}/__smoke__/queue-enqueue`, {
-          method: 'POST',
-          headers: { 'x-iori-smoke-token': 'fixture-smoke-token' },
-        }),
-        env,
-        context,
-      ),
-      worker.fetch(
-        new Request(`${origin}/__smoke__/queue-enqueue`, {
-          method: 'POST',
-          headers: { 'x-iori-smoke-token': 'fixture-smoke-token', 'content-length': '0' },
-          body: new ReadableStream({ start: (controller) => controller.close() }),
-          duplex: 'half',
-        } as RequestInit),
-        env,
-        context,
-      ),
-    ]);
-
-    expect(disabled.status).toBe(503);
-    expect(unauthorized.status).toBe(503);
-    expect(accepted.status).toBe(200);
-    expect(acceptedWithZeroLength.status).toBe(200);
-    await expect(accepted.json()).resolves.toEqual({ accepted: true, queue: { enqueued: 1 } });
-    await expect(acceptedWithZeroLength.json()).resolves.toEqual({ accepted: true, queue: { enqueued: 1 } });
-    expect(send).toHaveBeenCalledTimes(2);
-    expect(send).toHaveBeenCalledWith({
-      type: 'iori-smoke',
-      schema: 1,
-      environment: 'production',
-      generation: 'fixture1',
-      mainSha: 'a'.repeat(40),
-      runId: 'fixture-run',
-    });
-  });
-
-  it('runs the unchanged full smoke checklist through real runtime with read-only capabilities', async () => {
-    const db = new FixtureD1(await makeSeed());
-    const prepared = vi.spyOn(db, 'prepare');
-    const env = makeEnv(db, { smokeQueueToken: 'fixture-smoke-token' });
-    const baseIdentity = JSON.parse(env.IORI_ADMISSION_IDENTITY!);
-    const smokeEnv = {
-      ...env,
-      IORI_ADMISSION_MODE: 'smoke',
-      IORI_ADMISSION_IDENTITY: JSON.stringify({
-        ...baseIdentity,
-        smoke: {
-          username: 'fixture',
-          uploadFilename: `${imageId}.webp`,
-          articleId: smokeArticleId,
-        },
-      }),
-      UPLOADS: {
-        ...env.UPLOADS,
-        get: async (key: string) =>
-          key.startsWith('og/') || key.startsWith('og-images/')
-            ? { body: new TextEncoder().encode('png').buffer, httpMetadata: { contentType: 'image/png' } }
-            : env.UPLOADS.get(key),
-      },
-      ASSETS: { fetch: async () => Response.json({ name: 'iori' }) },
-    } as unknown as IoriWorkerEnv;
-    const checks = DEFAULT_STAGING_SMOKE_CHECKS.map((check: { name: string; path: string }) => ({
-      ...check,
-      ...(check.name === 'WebFinger'
-        ? { path: '/.well-known/webfinger?resource=acct:fixture@worker.example.invalid' }
-        : {}),
-      ...(check.name === 'actor' ? { path: '/users/fixture' } : {}),
-      ...(check.name === 'outbox' ? { path: '/users/fixture/outbox' } : {}),
-      ...(check.name === 'upload retrieval'
-        ? { path: `/uploads/${imageId}.webp`, expectedContentType: 'image/webp' }
-        : {}),
-    }));
-    const before = JSON.stringify(db.rows);
-    const result = await runCloudflareSmoke({
-      baseUrl: origin,
-      expectedOrigin: origin,
-      allowedHostname: new URL(origin).hostname,
-      checks,
-      smokeQueueToken: 'fixture-smoke-token',
-      fetchRequest: (url: URL, init: RequestInit) =>
-        worker.fetch(new Request(url, init), smokeEnv, {} as ExecutionContext),
-    });
-    expect(result.checks).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ name: 'actor', ok: true }),
-        expect.objectContaining({ name: 'outbox', ok: true }),
-      ]),
-    );
-    expect(result.ok, JSON.stringify(result.checks)).toBe(true);
-    expect(JSON.stringify(db.rows)).toBe(before);
-    expect(prepared.mock.calls.length).toBeGreaterThan(3);
-  });
-
   it('serves Worker bindings, ActivityPub and WebFinger without DATABASE_URL', async () => {
     const env = makeEnv(new FixtureD1(await makeSeed()));
     const context = {} as ExecutionContext;
@@ -526,32 +409,4 @@ describe('Worker fixture', () => {
     expect(sendBatch).toHaveBeenCalledOnce();
     expect(waitUntil).toHaveBeenCalledWith(expect.any(Promise));
   }, 30_000);
-});
-
-it('retries near smoke markers before the real Fedify adapter can implicitly acknowledge unknown types', async () => {
-  const env = { ...admissionFixture(), DB: {}, FEDIFY_KV: {}, FEDIFY_QUEUE: {} } as unknown as IoriWorkerEnv;
-  const marker = {
-    type: 'iori-smoke',
-    schema: 1,
-    environment: 'production',
-    generation: 'fixture1',
-    mainSha: 'a'.repeat(40),
-    runId: 'fixture-run',
-  };
-  for (
-    const body of [{ ...marker, runId: 'wrong-run' }, { ...marker, generation: 'wrong123' }, { ...marker, schema: 2 }, {
-      ...marker,
-      extra: true,
-    }]
-  ) {
-    const ack = vi.fn();
-    const retry = vi.fn();
-    await worker.queue(
-      { queue: 'iori-production-fixture1-fedify', messages: [{ body, ack, retry }] } as never,
-      env,
-      {} as ExecutionContext,
-    );
-    expect(retry).toHaveBeenCalledOnce();
-    expect(ack).not.toHaveBeenCalled();
-  }
 });

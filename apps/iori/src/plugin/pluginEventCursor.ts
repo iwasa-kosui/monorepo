@@ -1,0 +1,61 @@
+export const PLUGIN_EVENT_DELIVERY_DELAY_MS = 60 * 1000;
+
+export const PLUGIN_EVENT_IN_FLIGHT_TIMEOUT_MS = 10 * 60 * 1000;
+
+export const PLUGIN_EVENT_MAX_FAILURES = 5;
+
+export type PluginEventPosition = Readonly<{ occurredAt: number; eventId: string }>;
+
+export type PluginEventCursorKey = Readonly<{ pluginId: string; handlerName: string }>;
+
+export type PluginEventCursor =
+  & PluginEventCursorKey
+  & Readonly<{
+    sent: PluginEventPosition;
+    confirmed: PluginEventPosition;
+    generation: number;
+    inFlightSince: number | undefined;
+    consecutiveFailures: number;
+  }>;
+
+export type PluginEventRecord = Readonly<{
+  eventId: string;
+  aggregateId: string;
+  eventName: string;
+  eventPayload: string | null;
+  occurredAt: number;
+}>;
+
+export type PluginEventCursorStore = Readonly<{
+  resolveAll: () => Promise<readonly PluginEventCursor[]>;
+  resolve: (key: PluginEventCursorKey) => Promise<PluginEventCursor | undefined>;
+  create: (cursor: PluginEventCursor, at: number) => Promise<void>;
+  remove: (key: PluginEventCursorKey) => Promise<void>;
+  markSent: (
+    input: Readonly<{ key: PluginEventCursorKey; generation: number; sent: PluginEventPosition; at: number }>,
+  ) => Promise<number | undefined>;
+  skipTo: (
+    input: Readonly<{ key: PluginEventCursorKey; generation: number; position: PluginEventPosition; at: number }>,
+  ) => Promise<boolean>;
+  rewind: (input: Readonly<{ key: PluginEventCursorKey; generation: number; at: number }>) => Promise<boolean>;
+  advance: (
+    input: Readonly<{ key: PluginEventCursorKey; generation: number; confirmed: PluginEventPosition; at: number }>,
+  ) => Promise<boolean>;
+  recordFailure: (
+    input: Readonly<{ key: PluginEventCursorKey; generation: number; at: number }>,
+  ) => Promise<number | undefined>;
+  finish: (input: Readonly<{ key: PluginEventCursorKey; generation: number; at: number }>) => Promise<void>;
+}>;
+
+export type PluginEventSource = Readonly<{
+  latestPosition: () => Promise<PluginEventPosition | undefined>;
+  readAfter: (
+    input: Readonly<{
+      after: PluginEventPosition;
+      occurredBefore: number;
+      eventNames: readonly string[];
+      limit: number;
+    }>,
+  ) => Promise<readonly PluginEventPosition[]>;
+  readByIds: (eventIds: readonly string[]) => Promise<readonly PluginEventRecord[]>;
+}>;

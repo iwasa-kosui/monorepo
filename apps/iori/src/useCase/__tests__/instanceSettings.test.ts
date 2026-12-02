@@ -21,6 +21,7 @@ const settings = InstanceSettings.orThrow({
   aboutText: '本文',
   timeZone: 'Asia/Tokyo',
   locale: 'ja',
+  botPersona: '辛口に書く。',
 });
 
 const setup = () => {
@@ -58,6 +59,7 @@ describe('GetInstanceSettingsUseCase', () => {
       aboutText: '',
       timeZone: 'UTC',
       locale: 'ja',
+      botPersona: '',
     });
   });
 

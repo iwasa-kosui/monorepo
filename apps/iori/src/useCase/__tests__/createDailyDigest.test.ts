@@ -26,6 +26,7 @@ import {
   type DigestTrigger,
 } from '../../domain/digest/digest.ts';
 import { DigestId } from '../../domain/digest/digestId.ts';
+import { DigestSubscription } from '../../domain/digestSubscription/digestSubscription.ts';
 import { TopicAssignmentPolicy } from '../../domain/digestTopic/topicAssignment.ts';
 import { RETIRED_FEED_SOURCE_KIND } from '../../domain/feedSource/feedSource.ts';
 import { Instant } from '../../domain/instant/instant.ts';
@@ -45,7 +46,7 @@ import { EmbedPendingDigestTopicsUseCase } from '../embedPendingDigestTopics.ts'
 import { GetInstanceSettingsUseCase } from '../getInstanceSettings.ts';
 import { getInstanceSettingsWithTimeZone } from './helper/instanceSettingsStub.ts';
 
-const NOW = Instant.orThrow(Date.UTC(2026, 10, 4, 21, 30));
+const NOW = Instant.orThrow(Date.UTC(2026, 10, 4, 21, 0));
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
@@ -1533,6 +1534,32 @@ describe('CreateDailyDigestUseCase: 作る条件', () => {
       },
     });
     expect(t.all('SELECT count(*) AS n FROM digests')).toEqual([{ n: 2 }]);
+    expect(t.dms).toHaveLength(2);
+  });
+
+  it('購読のタイムゾーンの夏時間の切り替えで、インスタンスの同じ日に配信の時刻へ 2 回あたっても、2 回目は skipped を返す', async () => {
+    const subscription = DigestSubscription.orThrow({
+      userId: '00000000-0000-4000-8000-000000000001',
+      enabled: true,
+      deliveryHour: 10,
+      timeZone: 'America/New_York',
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    const firstTick = Date.UTC(2026, 2, 7, 15, 0);
+    const secondTick = Date.UTC(2026, 2, 8, 14, 0);
+    const t = setup();
+    t.addEntries(t.sources.rss, 'One', 3, () => ({ fetchedAt: firstTick - HOUR }));
+
+    t.clock.value = firstTick as typeof NOW;
+    const first = await t.run();
+    t.clock.value = secondTick as typeof NOW;
+    const second = await t.run();
+
+    expect(DigestSubscription.isDeliveryDue(subscription, Instant.orThrow(firstTick), 'Asia/Tokyo')).toBe(true);
+    expect(DigestSubscription.isDeliveryDue(subscription, Instant.orThrow(secondTick), 'Asia/Tokyo')).toBe(true);
+    expect(first).toMatchObject({ status: 'created', digestDate: '2026-03-08' });
+    expect(second).toMatchObject({ status: 'skipped', digestDate: '2026-03-08' });
     expect(t.dms).toHaveLength(2);
   });
 

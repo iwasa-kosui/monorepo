@@ -177,6 +177,86 @@ describe('createSafeFetcher redirects', () => {
   });
 });
 
+describe('createSafeFetcher redirects and credentials', () => {
+  const credentialHeaders = {
+    Authorization: 'Bearer token',
+    cookie: 'session=1',
+    'PROXY-AUTHORIZATION': 'Basic abc',
+    'X-Api-Version': '2',
+  };
+  const sentHeaders = (fetchMock: ReturnType<typeof vi.fn>, call: number) =>
+    new Headers((fetchMock.mock.calls[call]![1] as RequestInit).headers);
+
+  it('drops Authorization, Cookie and Proxy-Authorization on a redirect to another origin and keeps the other headers', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(redirect('https://other.example.net/next'))
+      .mockImplementationOnce(async () => textResponse('ok'));
+
+    await createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchResponse('https://example.com/start', { ...options, headers: credentialHeaders });
+
+    const first = sentHeaders(fetchMock, 0);
+    const second = sentHeaders(fetchMock, 1);
+    expect(first.get('Authorization')).toBe('Bearer token');
+    expect(first.get('Cookie')).toBe('session=1');
+    expect(first.get('Proxy-Authorization')).toBe('Basic abc');
+    expect(second.get('Authorization')).toBeNull();
+    expect(second.get('Cookie')).toBeNull();
+    expect(second.get('Proxy-Authorization')).toBeNull();
+    expect(second.get('X-Api-Version')).toBe('2');
+    expect(second.get('User-Agent')).toBe('iori/1.0 (+https://iori.example.invalid)');
+  });
+
+  it('keeps the credentials on a redirect to the same origin', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(redirect('/next'))
+      .mockImplementationOnce(async () => textResponse('ok'));
+
+    await createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchResponse('https://example.com/start', { ...options, headers: credentialHeaders });
+
+    const second = sentHeaders(fetchMock, 1);
+    expect(second.get('Authorization')).toBe('Bearer token');
+    expect(second.get('Cookie')).toBe('session=1');
+    expect(second.get('Proxy-Authorization')).toBe('Basic abc');
+  });
+
+  it('does not restore the credentials on later hops, even when a hop returns to the first origin', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(redirect('https://other.example.net/b'))
+      .mockResolvedValueOnce(redirect('https://example.com/c'))
+      .mockImplementationOnce(async () => textResponse('ok'));
+
+    await createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchBytes('https://example.com/a', { ...options, headers: credentialHeaders });
+
+    expect(sentHeaders(fetchMock, 2).get('Authorization')).toBeNull();
+    expect(sentHeaders(fetchMock, 2).get('X-Api-Version')).toBe('2');
+  });
+
+  it('returns a redirect without Location as the response from fetchResponse', async () => {
+    const fetchMock = vi.fn(async () => new Response('moved', { status: 302, headers: { 'X-Note': 'n' } }));
+
+    const result = await createSafeFetcher({
+      origin: 'https://iori.example.invalid',
+      fetch: fetchMock as unknown as typeof fetch,
+    }).fetchResponse('https://example.com/a', options);
+
+    expect(result).toMatchObject({ ok: true, val: { status: 302 } });
+    if (result.ok) {
+      expect(new TextDecoder().decode(result.val.bytes)).toBe('moved');
+      expect(result.val.headers.get('X-Note')).toBe('n');
+    }
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+});
+
 describe('createSafeFetcher size limit', () => {
   it('fails when the body exceeds maxBytes and stops reading', async () => {
     let pulls = 0;

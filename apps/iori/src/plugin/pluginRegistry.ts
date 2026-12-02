@@ -1,6 +1,9 @@
 import {
   checkPluginDeclaration,
   type IoriPlugin,
+  type PluginEventHandler,
+  type PluginInboxActivityType,
+  type PluginInboxHandler,
   type PluginScheduledSlot,
   type PluginScheduledTask,
   satisfiesApiVersion,
@@ -54,6 +57,11 @@ const declarationReasons = (plugin: IoriPlugin, rejectedForDuplicateId: boolean)
       reasons.push(`scheduled task "${task.name}" uses perActor but the plugin scope is "${plugin.scope}"`);
     }
   }
+  const inboxHandlerNames = new Set<string>();
+  for (const handler of plugin.extensions.activityPub?.inbox ?? []) {
+    if (inboxHandlerNames.has(handler.name)) reasons.push(`inbox handler "${handler.name}" is declared more than once`);
+    inboxHandlerNames.add(handler.name);
+  }
   return reasons;
 };
 
@@ -92,9 +100,30 @@ const scheduledTasksOf = (registry: PluginRegistry, slot: PluginScheduledSlot): 
     (plugin.extensions.scheduled ?? []).filter((task) => task.slot === slot).map((task) => ({ plugin, task }))
   );
 
+export type RegisteredInboxHandler = Readonly<{ plugin: IoriPlugin; handler: PluginInboxHandler }>;
+
+const inboxHandlersOf = (
+  registry: PluginRegistry,
+  activityType: PluginInboxActivityType,
+): readonly RegisteredInboxHandler[] =>
+  [...registry.plugins.values()].flatMap((plugin) =>
+    (plugin.extensions.activityPub?.inbox ?? []).filter((handler) => handler.types.includes(activityType)).map((
+      handler,
+    ) => ({ plugin, handler }))
+  );
+
+export type RegisteredEventHandler = Readonly<{ plugin: IoriPlugin; handler: PluginEventHandler }>;
+
+const eventHandlersOf = (registry: PluginRegistry): readonly RegisteredEventHandler[] =>
+  [...registry.plugins.values()].flatMap((plugin) =>
+    (plugin.extensions.events ?? []).map((handler) => ({ plugin, handler }))
+  );
+
 export const PluginRegistry = {
   build,
   empty: { plugins: new Map(), rejections: [] } satisfies PluginRegistry,
   actorScoped,
   scheduledTasksOf,
+  inboxHandlersOf,
+  eventHandlersOf,
 } as const;

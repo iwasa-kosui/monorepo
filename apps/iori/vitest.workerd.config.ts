@@ -4,17 +4,31 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
+import ioriConfig from './iori.config.ts';
+import { collectPluginMigrations, splitPluginMigrationStatements } from './scripts/plugin-migrations.mjs';
+
 const migrationsDirectory = fileURLToPath(new URL('./drizzle-d1', import.meta.url));
 const migrationFiles = (await readdir(migrationsDirectory)).filter((file) => file.endsWith('.sql')).sort();
-const migrations = await Promise.all(
+const splitQueries = (sql: string) =>
+  sql
+    .split('--> statement-breakpoint')
+    .map((query) => query.trim())
+    .filter((query) => query.length > 0);
+const coreMigrations = await Promise.all(
   migrationFiles.map(async (file) => ({
     name: file,
-    queries: (await readFile(`${migrationsDirectory}/${file}`, 'utf8'))
-      .split('--> statement-breakpoint')
-      .map((query) => query.trim())
-      .filter((query) => query.length > 0),
+    queries: splitQueries(await readFile(`${migrationsDirectory}/${file}`, 'utf8')),
   })),
 );
+const pluginMigrations = collectPluginMigrations({
+  plugins: ioriConfig.plugins,
+  baseDir: fileURLToPath(new URL('.', import.meta.url)),
+});
+if (!pluginMigrations.ok) throw new Error(`Invalid plugin migrations:\n${pluginMigrations.errors.join('\n')}`);
+const migrations = [
+  ...coreMigrations,
+  ...pluginMigrations.migrations.map(({ name, sql }) => ({ name, queries: splitPluginMigrationStatements(sql) })),
+];
 
 const ogFontBase64 = (
   await readFile(

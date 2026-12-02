@@ -318,6 +318,7 @@ export type IoriMutesRelaysRuntimePorts = Readonly<{
   isInstanceAdmin: IsInstanceAdmin;
 }>;
 export type IoriInstanceSettingsRuntimePorts = Readonly<{
+  isInstanceAdmin: IsInstanceAdmin;
   getInstanceSettingsUseCase: GetInstanceSettingsUseCase;
   updateInstanceSettingsUseCase: UpdateInstanceSettingsUseCase;
   adminUsersResolver: AdminUsersResolver;

@@ -22,6 +22,18 @@ describe('PluginInstallation', () => {
     expect(event.aggregateState.enabled).toBe(false);
   });
 
+  it('設定の変更は、現在の有効状態を状態に入れ、ペイロードに設定の値と更新日時を入れる', () => {
+    const event = PluginInstallation.changeSettings(
+      { pluginId, enabled: false, settings: { greeting: 'hi', limit: 3 } },
+      Instant.orThrow(3_000),
+    );
+
+    expect(event.eventName).toBe('pluginInstallation.settingsChanged');
+    expect(event.aggregateId).toBe(pluginId);
+    expect(event.aggregateState).toEqual({ pluginId, enabled: false, updatedAt: 3_000 });
+    expect(event.eventPayload).toEqual({ pluginId, settings: { greeting: 'hi', limit: 3 }, updatedAt: 3_000 });
+  });
+
   it('行が無いプラグインは、有効として扱う', () => {
     expect(PluginInstallation.isEnabled(undefined)).toBe(true);
   });

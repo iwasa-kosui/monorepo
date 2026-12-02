@@ -1029,6 +1029,7 @@ export const createWorkerRuntimePorts = async (
       isInstanceAdmin,
     },
     instanceSettings: {
+      isInstanceAdmin,
       getInstanceSettingsUseCase,
       updateInstanceSettingsUseCase: UpdateInstanceSettingsUseCase.create({
         isInstanceAdmin,

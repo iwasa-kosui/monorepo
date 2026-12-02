@@ -516,8 +516,43 @@
     {
       "idx": 73,
       "version": "6",
-      "when": 1796218471110,
-      "tag": "0073_domain_events_event_name_idx",
+      "when": 1796219216207,
+      "tag": "0073_plugin_actor_secrets",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "6",
+      "when": 1796233145275,
+      "tag": "0074_instance_settings_bot_persona",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "6",
+      "when": 1796236194063,
+      "tag": "0075_plugin_event_cursors",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "6",
+      "when": 1796254048688,
+      "tag": "0076_digest_subscription_schedule",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "6",
+      "when": 1796254052695,
+      "tag": "0077_digest_subscription_opt_in",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "6",
+      "when": 1796254792864,
+      "tag": "0078_domain_events_event_name_idx",
       "breakpoints": true
     }
   ]

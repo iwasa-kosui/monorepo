@@ -220,7 +220,11 @@ async (
   ]);
 
   // Delete the post via event store
-  const deleteEvent = Post.deletePost(now)(postId);
+  const deleteEvent = Post.deletePost(now)(postId, {
+    type: remotePost.type,
+    actorId: remotePost.actorId,
+    visibility: remotePost.visibility,
+  });
   await deps.postDeletedStore.store(deleteEvent);
 
   logger.info(`Deleted remote post: ${remotePost.postId}`);

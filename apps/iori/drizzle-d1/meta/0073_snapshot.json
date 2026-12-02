@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "7b8748f9-2a05-4a49-a7e1-8b08c823a5b7",
+  "id": "55199af8-6b33-47a4-86e0-8f3020cf6909",
   "prevId": "1f7a6b2f-ea20-41ef-a662-2b85748fe8cf",
   "tables": {
     "actors": {
@@ -2822,13 +2822,6 @@
             "eventId"
           ],
           "isUnique": false
-        },
-        "domain_events_event_name_idx": {
-          "name": "domain_events_event_name_idx",
-          "columns": [
-            "eventName"
-          ],
-          "isUnique": false
         }
       },
       "foreignKeys": {},
@@ -5293,6 +5286,14 @@
         },
         "settings": {
           "name": "settings",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'{}'"
+        },
+        "secrets": {
+          "name": "secrets",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

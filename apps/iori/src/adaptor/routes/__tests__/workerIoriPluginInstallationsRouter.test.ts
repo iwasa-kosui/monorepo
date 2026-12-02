@@ -77,12 +77,65 @@ describe('GET /api/iori/v1/admin/plugins', () => {
 
     expect(response.status).toBe(200);
     expect(body.plugins).toEqual([
-      { id: 'sample-actor', scope: 'actor', enabled: true, consecutiveFailures: 0, suspendedUntil: null },
-      { id: 'sample-instance', scope: 'instance', enabled: true, consecutiveFailures: 0, suspendedUntil: null },
-      { id: 'counted', scope: 'instance', enabled: true, consecutiveFailures: 0, suspendedUntil: null },
+      {
+        id: 'sample-actor',
+        scope: 'actor',
+        enabled: true,
+        consecutiveFailures: 0,
+        suspendedUntil: null,
+        hasInstanceSettings: false,
+        instanceSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
+        capabilities: [],
+      },
+      {
+        id: 'sample-instance',
+        scope: 'instance',
+        enabled: true,
+        consecutiveFailures: 0,
+        suspendedUntil: null,
+        hasInstanceSettings: false,
+        instanceSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
+        capabilities: [],
+      },
+      {
+        id: 'counted',
+        scope: 'instance',
+        enabled: true,
+        consecutiveFailures: 0,
+        suspendedUntil: null,
+        hasInstanceSettings: false,
+        instanceSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
+        capabilities: [],
+      },
     ]);
     expect(body.rejected.map((rejection) => rejection.id)).toEqual(['Bad Id']);
     expect(body.rejected[0]?.reasons.length).toBeGreaterThan(0);
+  });
+
+  it('プラグインが宣言した capabilities を返す', async () => {
+    const declared = definePlugin({
+      id: 'fetcher',
+      apiVersion: '^0.1.0',
+      scope: 'instance',
+      capabilities: ['fetch'],
+      extensions: {},
+    });
+    const t = setupReadApi({ pluginRegistry: PluginRegistry.build([declared, instanceScopedPlugin]) });
+    const admin = await t.signIn('read write');
+
+    const response = await t.request(listPath, { headers: admin.bearer });
+    const body = await response.json() as { plugins: Array<{ id: string; capabilities: string[] }> };
+
+    expect(body.plugins.map((plugin) => [plugin.id, plugin.capabilities])).toEqual([
+      ['fetcher', ['fetch']],
+      ['sample-instance', []],
+    ]);
   });
 
   it('連続の失敗の回数と、停止中なら停止の期限を ISO 文字列で返す', async () => {
@@ -101,6 +154,11 @@ describe('GET /api/iori/v1/admin/plugins', () => {
       enabled: true,
       consecutiveFailures: 4,
       suspendedUntil: new Date(suspendedUntil).toISOString(),
+      hasInstanceSettings: false,
+      instanceSettingsValid: true,
+      hasInstanceSecrets: false,
+      hasActorSecrets: false,
+      capabilities: [],
     });
   });
 });
@@ -239,7 +297,17 @@ describe('インスタンスで無効にしたプラグイン', () => {
       body: 'x',
     });
     const counted = await t.request('/plugins/counted/public');
-    expect(await listed.json()).toEqual({ plugins: [{ id: 'sample-actor', enabled: true }] });
+    expect(await listed.json()).toEqual({
+      plugins: [{
+        id: 'sample-actor',
+        enabled: true,
+        hasActorSettings: false,
+        actorSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
+        capabilities: [],
+      }],
+    });
     expect(echo.status).toBe(200);
     expect(counted.status).toBe(200);
     expect(t.calls).toEqual(['public']);

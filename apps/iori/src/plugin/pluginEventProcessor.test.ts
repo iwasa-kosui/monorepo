@@ -1,0 +1,963 @@
+import type { D1Database } from '@cloudflare/workers-types';
+import {
+  definePlugin,
+  type PluginEvent,
+  type PluginEventContext,
+  type PluginEventName,
+} from '@iwasa-kosui/iori-plugin-api';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import z from 'zod/v4';
+
+import { createMastodonSeed, SEED_ORIGIN } from '../adaptor/d1/__tests__/mastodonSeed.ts';
+import { createPluginEventSeed } from '../adaptor/d1/__tests__/pluginEventSeed.ts';
+import { createSqliteD1Fixture } from '../adaptor/d1/__tests__/sqliteFixture.ts';
+import {
+  createD1PluginEventCursorStore,
+  createD1PluginEventSource,
+} from '../adaptor/d1/pluginEventCursor/pluginEventCursorStore.ts';
+import { createD1PostsWithAuthorResolverByPostIds } from '../adaptor/d1/post/postWithAuthorBatch.ts';
+import { createSafeFetcher } from '../adaptor/http/safeFetch.ts';
+import { createPluginScheduledProcessPorts } from '../runtime/pluginRuntime.ts';
+import type { IoriWorkerEnv } from '../workerEnv.ts';
+import { createPluginContextFactory } from './pluginContext.ts';
+import { PluginEventMessage } from './pluginEventMessage.ts';
+import { type PluginEventDeps, processPluginEventMessages } from './pluginEventProcessor.ts';
+import { PluginRegistry } from './pluginRegistry.ts';
+
+const fixtures: Array<ReturnType<typeof createSqliteD1Fixture>> = [];
+afterEach(() => {
+  for (const fixture of fixtures.splice(0)) fixture.sqlite.close();
+  vi.restoreAllMocks();
+});
+
+const NOW = Date.UTC(2026, 11, 2, 12, 0, 0);
+const MINUTE = 60 * 1000;
+const env = { ORIGIN: SEED_ORIGIN } as IoriWorkerEnv;
+
+type Handle = (event: PluginEvent, ctx: PluginEventContext) => Promise<void>;
+
+const pluginOf = (
+  id: string,
+  handle: Handle,
+  scope: 'actor' | 'instance' = 'instance',
+  events: readonly PluginEventName[] = ['post.created'],
+) =>
+  definePlugin({
+    id,
+    apiVersion: '^0.1.0',
+    scope,
+    extensions: { events: [{ name: 'on-post', events, handle }] },
+  });
+
+const setup = () => {
+  const fixture = createSqliteD1Fixture();
+  fixtures.push(fixture);
+  const seed = createMastodonSeed(fixture);
+  const events = createPluginEventSeed(fixture);
+  const author = seed.addLocalActor('alice');
+  const other = seed.addLocalActor('bob');
+  let counter = 0;
+  const addPostEvent = (
+    postAuthor: typeof author,
+    options: Readonly<
+      { visibility?: string; deletedAt?: number; occurredAt?: number; eventName?: 'post.created' | 'post.updated' }
+    > = {},
+  ) => {
+    counter += 1;
+    const post = seed.addLocalPost(postAuthor, NOW - 20 * MINUTE + counter, {
+      visibility: options.visibility ?? 'public',
+      deletedAt: options.deletedAt ?? null,
+    });
+    const eventId = `e${counter}`;
+    events.addEvent({
+      eventId,
+      aggregateId: post.postId,
+      eventName: options.eventName,
+      occurredAt: options.occurredAt ?? NOW - 10 * MINUTE + counter,
+    });
+    return { eventId, postId: post.postId };
+  };
+  const addDeletedEvent = (
+    payload: Readonly<Record<string, unknown>>,
+    options: Readonly<{ postId?: string; raw?: string }> = {},
+  ) => {
+    counter += 1;
+    const postId = options.postId ?? `00000000-0000-4000-8000-${String(counter).padStart(12, '0')}`;
+    const eventId = `d${counter}`;
+    events.addEvent({
+      eventId,
+      aggregateId: postId,
+      eventName: 'post.deleted',
+      eventPayload: options.raw ?? JSON.stringify({ postId, deletedAt: NOW - 10 * MINUTE, ...payload }),
+      occurredAt: NOW - 10 * MINUTE + counter,
+    });
+    return { eventId, postId };
+  };
+  const addReactionEvent = (
+    name: 'like.localLikeCreated' | 'repost.repostCreated',
+    payload: Readonly<Record<string, unknown>>,
+    options: Readonly<{ raw?: string }> = {},
+  ) => {
+    counter += 1;
+    const eventId = `r${counter}`;
+    const idKey = name === 'like.localLikeCreated' ? 'likeId' : 'repostId';
+    const reactionId = `00000000-0000-4000-8000-${String(counter).padStart(12, '0')}`;
+    events.addEvent({
+      eventId,
+      aggregateId: JSON.stringify({ [idKey]: reactionId }),
+      eventName: name,
+      eventPayload: options.raw ?? JSON.stringify(
+        name === 'like.localLikeCreated'
+          ? { type: 'local', likeId: reactionId, ...payload }
+          : { repostId: reactionId, announceActivityUri: null, ...payload },
+      ),
+      occurredAt: NOW - 10 * MINUTE + counter,
+    });
+    return { eventId };
+  };
+  const addUndoEvent = (
+    name: 'like.localLikeDeleted' | 'repost.repostDeleted',
+    payload: Readonly<Record<string, unknown>>,
+    options: Readonly<{ raw?: string }> = {},
+  ) => {
+    counter += 1;
+    const eventId = `u${counter}`;
+    const idKey = name === 'like.localLikeDeleted' ? 'likeId' : 'repostId';
+    const reactionId = `00000000-0000-4000-8000-${String(counter).padStart(12, '0')}`;
+    events.addEvent({
+      eventId,
+      aggregateId: JSON.stringify({ [idKey]: reactionId }),
+      eventName: name,
+      eventPayload: options.raw ?? JSON.stringify({ [idKey]: reactionId, ...payload }),
+      occurredAt: NOW - 10 * MINUTE + counter,
+    });
+    return { eventId };
+  };
+  const startCursor = (pluginId: string, columns: { generation?: number; failures?: number } = {}) =>
+    events.putCursor(pluginId, 'on-post', {
+      sent: [NOW, 'zzz'],
+      confirmed: [0, ''],
+      generation: columns.generation ?? 1,
+      inFlightSince: NOW - MINUTE,
+      failures: columns.failures,
+    });
+  const enableForActor = (pluginId: string, actorId: string, enabled = true) =>
+    fixture.sqlite.prepare(
+      'INSERT INTO plugin_actor_settings(plugin_id, actor_id, enabled, updated_at) VALUES (?, ?, ?, 0)',
+    ).run(pluginId, actorId, enabled ? 1 : 0);
+  const installation = (pluginId: string) =>
+    fixture.sqlite.prepare('SELECT enabled, consecutive_failures FROM plugin_installations WHERE plugin_id = ?')
+      .get(pluginId) as { enabled: number; consecutive_failures: number } | undefined;
+  return {
+    fixture,
+    seed,
+    events,
+    author,
+    other,
+    addPostEvent,
+    addDeletedEvent,
+    addReactionEvent,
+    addUndoEvent,
+    startCursor,
+    enableForActor,
+    installation,
+  };
+};
+
+const messageOf = (pluginId: string, eventIds: readonly string[], generation = 1) =>
+  PluginEventMessage.create({ pluginId, handlerName: 'on-post', generation, eventIds });
+
+const process = async (
+  s: ReturnType<typeof setup>,
+  registry: PluginRegistry,
+  bodies: readonly unknown[],
+  overrides: Partial<PluginEventDeps> = {},
+) => {
+  const acks = bodies.map(() => vi.fn());
+  const logs = { error: vi.fn(), warn: vi.fn(), info: vi.fn() };
+  await processPluginEventMessages(
+    env,
+    bodies.map((body, index) => ({ body, ack: acks[index]! })),
+    {
+      registry,
+      createPorts: () => createPluginScheduledProcessPorts(s.fixture.db, env),
+      createEventPorts: () => ({
+        cursorStore: createD1PluginEventCursorStore(s.fixture.db),
+        source: createD1PluginEventSource(s.fixture.db),
+        postsResolver: createD1PostsWithAuthorResolverByPostIds(s.fixture.db),
+      }),
+      createContext: () =>
+        createPluginContextFactory({
+          fetcher: createSafeFetcher({ origin: SEED_ORIGIN, fetch: async () => new Response('ok') }),
+          origin: SEED_ORIGIN,
+          db: {} as unknown as D1Database,
+        }),
+      createLogger: () => logs,
+      now: () => NOW,
+      timeoutMs: 30_000,
+      ...overrides,
+    },
+  );
+  return { acks };
+};
+
+const quiet = () => {
+  vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  return vi.spyOn(console, 'error').mockImplementation(() => undefined);
+};
+
+const calledWith = (handle: ReturnType<typeof vi.fn<Handle>>) => handle.mock.calls.map(([event]) => event.id);
+
+describe('プラグインの events を処理するコンシューマー', () => {
+  it('イベントを順にハンドラへ渡し、1件ごとに確定位置を進め、処理を終えたら送信済みの位置を合わせて処理中を解き、ack する', async () => {
+    quiet();
+    const s = setup();
+    s.startCursor('alpha');
+    const first = s.addPostEvent(s.author);
+    const second = s.addPostEvent(s.other);
+    const handle = vi.fn<Handle>(async () => undefined);
+
+    const { acks } = await process(s, PluginRegistry.build([pluginOf('alpha', handle)]), [
+      messageOf('alpha', [first.eventId, second.eventId]),
+    ]);
+
+    expect(calledWith(handle)).toEqual([first.eventId, second.eventId]);
+    const [event, ctx] = handle.mock.calls[0]!;
+    expect(event).toMatchObject({
+      id: first.eventId,
+      name: 'post.created',
+      occurredAt: new Date(NOW - 10 * MINUTE + 1).toISOString(),
+      post: { id: first.postId, author: { actorId: s.author.actorId, username: 'alice' }, visibility: 'public' },
+    });
+    expect(ctx.actor).toBeUndefined();
+    expect(s.events.cursor('alpha', 'on-post')).toMatchObject({
+      confirmed_event_id: second.eventId,
+      sent_event_id: second.eventId,
+      in_flight_since: null,
+      consecutive_failures: 0,
+    });
+    expect(acks[0]).toHaveBeenCalledOnce();
+  });
+
+  it('世代番号がカーソルと違うメッセージは、何もせず ack し、カーソルに触れない', async () => {
+    quiet();
+    const s = setup();
+    s.startCursor('alpha', { generation: 5 });
+    const posted = s.addPostEvent(s.author);
+    const handle = vi.fn<Handle>(async () => undefined);
+    const before = s.events.cursor('alpha', 'on-post');
+
+    const { acks } = await process(s, PluginRegistry.build([pluginOf('alpha', handle)]), [
+      messageOf('alpha', [posted.eventId], 4),
+    ]);
+
+    expect(handle).not.toHaveBeenCalled();
+    expect(s.events.cursor('alpha', 'on-post')).toEqual(before);
+    expect(acks[0]).toHaveBeenCalledOnce();
+  });
+
+  it('失敗したイベントで止まり、確定位置を進めず、連続失敗回数を1増やし、残りのイベントを処理しない', async () => {
+    quiet();
+    const s = setup();
+    s.startCursor('alpha');
+    const first = s.addPostEvent(s.author);
+    const second = s.addPostEvent(s.author);
+    const third = s.addPostEvent(s.author);
+    const handle = vi.fn<Handle>(async (event) => {
+      if (event.id === second.eventId) throw new Error('boom');
+    });
+
+    const { acks } = await process(s, PluginRegistry.build([pluginOf('alpha', handle)]), [
+      messageOf('alpha', [first.eventId, second.eventId, third.eventId]),
+    ]);
+
+    expect(calledWith(handle)).toEqual([first.eventId, second.eventId]);
+    expect(s.events.cursor('alpha', 'on-post')).toMatchObject({
+      confirmed_event_id: first.eventId,
+      sent_event_id: first.eventId,
+      in_flight_since: null,
+      consecutive_failures: 1,
+    });
+    expect(s.installation('alpha')?.consecutive_failures).toBe(1);
+    expect(acks[0]).toHaveBeenCalledOnce();
+  });
+
+  it('同じイベントの失敗が 4 回目までは飛ばさず、5 回目で飛ばして確定位置を進め、連続失敗回数を 0 に戻す', async () => {
+    const error = quiet();
+    const s = setup();
+    s.startCursor('alpha', { failures: 3 });
+    const first = s.addPostEvent(s.author);
+    const second = s.addPostEvent(s.author);
+    const handle = vi.fn<Handle>(async (event) => {
+      if (event.id === first.eventId) throw new Error('boom');
+    });
+    const registry = PluginRegistry.build([pluginOf('alpha', handle)]);
+
+    await process(s, registry, [messageOf('alpha', [first.eventId, second.eventId])]);
+    const fourth = s.events.cursor('alpha', 'on-post');
+    s.fixture.sqlite.prepare(
+      'UPDATE plugin_event_cursors SET in_flight_since = ?, generation = 2 WHERE plugin_id = ?',
+    ).run(NOW, 'alpha');
+    await process(s, registry, [messageOf('alpha', [first.eventId, second.eventId], 2)]);
+
+    expect(fourth).toMatchObject({ confirmed_event_id: '', consecutive_failures: 4 });
+    expect(s.events.cursor('alpha', 'on-post')).toMatchObject({
+      confirmed_event_id: first.eventId,
+      consecutive_failures: 0,
+    });
+    expect(calledWith(handle)).toEqual([first.eventId, first.eventId]);
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining('gave up'),
+      expect.objectContaining({ eventId: first.eventId, failures: 5 }),
+    );
+  });
+
+  it('成功したら、連続失敗回数を 0 に戻す', async () => {
+    quiet();
+    const s = setup();
+    s.startCursor('alpha', { failures: 3 });
+    const posted = s.addPostEvent(s.author);
+
+    await process(s, PluginRegistry.build([pluginOf('alpha', async () => undefined)]), [
+      messageOf('alpha', [posted.eventId]),
+    ]);
+
+    expect(s.events.cursor('alpha', 'on-post')?.consecutive_failures).toBe(0);
+  });
+
+  it('scope が instance のプラグインには、公開と未収載の投稿だけを、アクターなしで1回ずつ渡し、それ以外は届けずに確定位置を進める', async () => {
+    quiet();
+    const s = setup();
+    s.startCursor('alpha');
+    const posted = ['private', 'public', 'direct', 'unlisted'].map((visibility) =>
+      s.addPostEvent(s.author, { visibility })
+    );
+    const handle = vi.fn<Handle>(async () => undefined);
+
+    await process(s, PluginRegistry.build([pluginOf('alpha', handle)]), [
+      messageOf('alpha', posted.map(({ eventId }) => eventId)),
+    ]);
+
+    expect(handle.mock.calls.map(([event]) => event.name === 'post.created' && event.post.visibility)).toEqual([
+      'public',
+      'unlisted',
+    ]);
+    expect(handle.mock.calls.every(([, ctx]) => ctx.actor === undefined)).toBe(true);
+    expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(posted[3]!.eventId);
+  });
+
+  it('scope が actor のプラグインには、投稿者がそのプラグインを有効にしているときだけ、投稿者のアクターの ctx で1回渡す', async () => {
+    quiet();
+    const s = setup();
+    s.startCursor('alpha');
+    s.enableForActor('alpha', s.author.actorId);
+    s.enableForActor('alpha', s.other.actorId, false);
+    const mine = s.addPostEvent(s.author, { visibility: 'private' });
+    const theirs = s.addPostEvent(s.other);
+    const handle = vi.fn<Handle>(async () => undefined);
+
+    await process(s, PluginRegistry.build([pluginOf('alpha', handle, 'actor')]), [
+      messageOf('alpha', [mine.eventId, theirs.eventId]),
+    ]);
+
+    expect(calledWith(handle)).toEqual([mine.eventId]);
+    expect(handle.mock.calls[0]![1].actor).toEqual({ id: s.author.actorId, username: 'alice' });
+    expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(theirs.eventId);
+  });
+
+  it('消えた投稿と、投稿が存在しないイベントは、届けずに確定位置を進める', async () => {
+    quiet();
+    const s = setup();
+    s.startCursor('alpha');
+    const deleted = s.addPostEvent(s.author, { deletedAt: NOW - 5 * MINUTE });
+    const kept = s.addPostEvent(s.author);
+    s.events.addEvent({ eventId: 'e-orphan', aggregateId: '00000000-0000-4000-8000-ffffffffffff', occurredAt: NOW });
+    const handle = vi.fn<Handle>(async () => undefined);
+
+    await process(s, PluginRegistry.build([pluginOf('alpha', handle)]), [
+      messageOf('alpha', [deleted.eventId, kept.eventId, 'e-orphan']),
+    ]);
+
+    expect(calledWith(handle)).toEqual([kept.eventId]);
+    expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe('e-orphan');
+  });
+
+  it('post.updated は、投稿を引いて post.created と同じ形で届け、投稿が消えていれば届けずに確定位置を進める', async () => {
+    quiet();
+    const s = setup();
+    s.startCursor('alpha');
+    const updated = s.addPostEvent(s.author, { eventName: 'post.updated' });
+    const gone = s.addPostEvent(s.author, { eventName: 'post.updated', deletedAt: NOW - 5 * MINUTE });
+    const handle = vi.fn<Handle>(async () => undefined);
+
+    await process(s, PluginRegistry.build([pluginOf('alpha', handle, 'instance', ['post.updated'])]), [
+      messageOf('alpha', [updated.eventId, gone.eventId]),
+    ]);
+
+    expect(calledWith(handle)).toEqual([updated.eventId]);
+    expect(handle.mock.calls[0]![0]).toMatchObject({
+      name: 'post.updated',
+      post: { id: updated.postId, author: { username: 'alice' } },
+    });
+    expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(gone.eventId);
+  });
+
+  it('購読していないイベントの名前は、届けずに確定位置を進める', async () => {
+    quiet();
+    const s = setup();
+    s.startCursor('alpha');
+    const updated = s.addPostEvent(s.author, { eventName: 'post.updated' });
+    const handle = vi.fn<Handle>(async () => undefined);
+
+    await process(s, PluginRegistry.build([pluginOf('alpha', handle)]), [messageOf('alpha', [updated.eventId])]);
+
+    expect(handle).not.toHaveBeenCalled();
+    expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(updated.eventId);
+  });
+
+  describe('post.deleted', () => {
+    const subscribe = (handle: Handle, scope: 'actor' | 'instance' = 'instance') =>
+      PluginRegistry.build([pluginOf('alpha', handle, scope, ['post.deleted'])]);
+
+    it('投稿を引かず、payload の投稿 ID、投稿者、公開範囲だけを渡し、内部の項目を渡さない', async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      const deleted = s.addDeletedEvent({
+        type: 'local',
+        actorId: s.author.actorId,
+        visibility: 'public',
+        userId: 'internal-user',
+        sourceText: 'secret draft',
+      });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [deleted.eventId])]);
+
+      expect(handle).toHaveBeenCalledOnce();
+      const [event, ctx] = handle.mock.calls[0]!;
+      expect(event).toEqual({
+        id: deleted.eventId,
+        name: 'post.deleted',
+        occurredAt: new Date(NOW - 10 * MINUTE + 1).toISOString(),
+        postId: deleted.postId,
+        actorId: s.author.actorId,
+        visibility: 'public',
+      });
+      expect(ctx.actor).toBeUndefined();
+    });
+
+    it('足した項目が無い古い行、壊れた payload、リモートの投稿の削除は、届けずに確定位置を進める', async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      const old = s.addDeletedEvent({});
+      const broken = s.addDeletedEvent({}, { raw: '{' });
+      const remote = s.addDeletedEvent({ type: 'remote', actorId: s.author.actorId, visibility: 'public' });
+      const local = s.addDeletedEvent({ type: 'local', actorId: s.author.actorId, visibility: 'unlisted' });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [
+        messageOf('alpha', [old.eventId, broken.eventId, remote.eventId, local.eventId]),
+      ]);
+
+      expect(calledWith(handle)).toEqual([local.eventId]);
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(local.eventId);
+    });
+
+    it('scope が instance のプラグインには、公開と未収載の削除だけを届ける', async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      const deleted = ['private', 'public', 'direct', 'unlisted', null].map((visibility) =>
+        s.addDeletedEvent({ type: 'local', actorId: s.author.actorId, visibility })
+      );
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', deleted.map(({ eventId }) => eventId))]);
+
+      expect(calledWith(handle)).toEqual([deleted[1]!.eventId, deleted[3]!.eventId]);
+    });
+
+    it('scope が actor のプラグインには、投稿者が有効にしているときだけ、投稿者のアクターの ctx で届ける', async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.enableForActor('alpha', s.other.actorId, false);
+      const mine = s.addDeletedEvent({ type: 'local', actorId: s.author.actorId, visibility: 'direct' });
+      const theirs = s.addDeletedEvent({ type: 'local', actorId: s.other.actorId, visibility: 'public' });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle, 'actor'), [messageOf('alpha', [mine.eventId, theirs.eventId])]);
+
+      expect(calledWith(handle)).toEqual([mine.eventId]);
+      expect(handle.mock.calls[0]![1].actor).toEqual({ id: s.author.actorId, username: 'alice' });
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(theirs.eventId);
+    });
+  });
+
+  describe.each(
+    [
+      ['like.localLikeCreated', 'いいね'],
+      ['repost.repostCreated', 'リポスト'],
+    ] as const,
+  )('%s', (name, label) => {
+    const subscribe = (handle: Handle, scope: 'actor' | 'instance' = 'actor') =>
+      PluginRegistry.build([pluginOf('alpha', handle, scope, [name])]);
+
+    it(`ローカルのアクターの${label}を、本人がそのプラグインを有効にしているときだけ、本人の ctx で、対象の投稿だけを渡して届け、内部の項目を渡さない`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.enableForActor('alpha', s.other.actorId, false);
+      const target = s.addPostEvent(s.other);
+      const mine = s.addReactionEvent(name, { actorId: s.author.actorId, postId: target.postId });
+      const theirs = s.addReactionEvent(name, { actorId: s.other.actorId, postId: target.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [mine.eventId, theirs.eventId])]);
+
+      expect(calledWith(handle)).toEqual([mine.eventId]);
+      const [event, ctx] = handle.mock.calls[0]!;
+      expect(event).toMatchObject({
+        id: mine.eventId,
+        name,
+        occurredAt: expect.any(String),
+        post: { id: target.postId, author: { actorId: s.other.actorId, username: 'bob' } },
+      });
+      expect(Object.keys(event).sort()).toEqual(['id', 'name', 'occurredAt', 'post']);
+      expect(ctx.actor).toEqual({ id: s.author.actorId, username: 'alice' });
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(theirs.eventId);
+    });
+
+    it(`scope が instance のプラグインには、${label}を届けずに確定位置を進める`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      const target = s.addPostEvent(s.other);
+      const reaction = s.addReactionEvent(name, { actorId: s.author.actorId, postId: target.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle, 'instance'), [messageOf('alpha', [reaction.eventId])]);
+
+      expect(handle).not.toHaveBeenCalled();
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(reaction.eventId);
+    });
+
+    it(`リモートのアクターの${label}と、壊れた payload と、投稿が消えている${label}は、届けずに確定位置を進める`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      const remote = s.seed.addRemoteActor('carol');
+      s.enableForActor('alpha', remote.actorId);
+      s.enableForActor('alpha', s.author.actorId);
+      const target = s.addPostEvent(s.other);
+      const gone = s.addPostEvent(s.other, { deletedAt: NOW - 5 * MINUTE });
+      const fromRemote = s.addReactionEvent(name, { actorId: remote.actorId, postId: target.postId });
+      const broken = s.addReactionEvent(name, {}, { raw: '{' });
+      const missingPostId = s.addReactionEvent(name, { actorId: s.author.actorId, postId: undefined });
+      const deleted = s.addReactionEvent(name, { actorId: s.author.actorId, postId: gone.postId });
+      const unknown = s.addReactionEvent(name, {
+        actorId: s.author.actorId,
+        postId: '00000000-0000-4000-8000-ffffffffffff',
+      });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [
+        messageOf('alpha', [fromRemote, broken, missingPostId, deleted, unknown].map(({ eventId }) => eventId)),
+      ]);
+
+      expect(handle).not.toHaveBeenCalled();
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(unknown.eventId);
+    });
+
+    it(`ローカルのアクターのリモートの投稿への${label}は、届けずに確定位置を進める`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      const remote = s.seed.addRemoteActor('carol');
+      const remotePost = s.seed.addRemotePost(remote, NOW - 20 * MINUTE, { visibility: 'public' });
+      const reaction = s.addReactionEvent(name, { actorId: s.author.actorId, postId: remotePost.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [reaction.eventId])]);
+
+      expect(handle).not.toHaveBeenCalled();
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(reaction.eventId);
+    });
+
+    it(`本人が見られない投稿への${label}は届けず、本人が見られる投稿への${label}は、同じメッセージの中でも届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.enableForActor('alpha', s.other.actorId);
+      const publicPost = s.addPostEvent(s.other);
+      const ownPrivate = s.addPostEvent(s.author, { visibility: 'private' });
+      const followedPrivate = s.addPostEvent(s.other, { visibility: 'private' });
+      const strangerPrivate = s.addPostEvent(s.author, { visibility: 'private' });
+      const direct = s.addPostEvent(s.other, { visibility: 'direct' });
+      s.seed.addFollow(s.author.actorId, s.other.actorId);
+      const reactions = [
+        s.addReactionEvent(name, { actorId: s.author.actorId, postId: publicPost.postId }),
+        s.addReactionEvent(name, { actorId: s.author.actorId, postId: ownPrivate.postId }),
+        s.addReactionEvent(name, { actorId: s.author.actorId, postId: followedPrivate.postId }),
+        s.addReactionEvent(name, { actorId: s.author.actorId, postId: direct.postId }),
+        s.addReactionEvent(name, { actorId: s.other.actorId, postId: strangerPrivate.postId }),
+        s.addReactionEvent(name, { actorId: s.other.actorId, postId: publicPost.postId }),
+      ];
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', reactions.map(({ eventId }) => eventId))]);
+
+      expect(calledWith(handle)).toEqual(
+        [reactions[0]!, reactions[1]!, reactions[2]!, reactions[5]!].map((r) => r.eventId),
+      );
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(reactions[5]!.eventId);
+    });
+
+    it(`ブロックしている投稿者の投稿への${label}も届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.seed.addBlock(s.author.userId, s.other.actorId);
+      const target = s.addPostEvent(s.other);
+      const reaction = s.addReactionEvent(name, { actorId: s.author.actorId, postId: target.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [reaction.eventId])]);
+
+      expect(calledWith(handle)).toEqual([reaction.eventId]);
+    });
+
+    it(`ミュートしている投稿者の投稿への${label}も届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.seed.addMute(s.author.userId, s.other.actorId);
+      const target = s.addPostEvent(s.other);
+      const reaction = s.addReactionEvent(name, { actorId: s.author.actorId, postId: target.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [reaction.eventId])]);
+
+      expect(calledWith(handle)).toEqual([reaction.eventId]);
+    });
+
+    it(`本人をブロックしている投稿者の投稿への${label}も届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.seed.addBlock(s.other.userId, s.author.actorId);
+      const target = s.addPostEvent(s.other);
+      const reaction = s.addReactionEvent(name, { actorId: s.author.actorId, postId: target.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [reaction.eventId])]);
+
+      expect(calledWith(handle)).toEqual([reaction.eventId]);
+    });
+
+    it(`本人をミュートしている投稿者の投稿への${label}も届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.seed.addMute(s.other.userId, s.author.actorId);
+      const target = s.addPostEvent(s.other);
+      const reaction = s.addReactionEvent(name, { actorId: s.author.actorId, postId: target.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [reaction.eventId])]);
+
+      expect(calledWith(handle)).toEqual([reaction.eventId]);
+    });
+  });
+
+  describe.each(
+    [
+      ['like.localLikeDeleted', 'いいねの取り消し'],
+      ['repost.repostDeleted', 'リポストの取り消し'],
+    ] as const,
+  )('%s', (name, label) => {
+    const subscribe = (handle: Handle, scope: 'actor' | 'instance' = 'actor') =>
+      PluginRegistry.build([pluginOf('alpha', handle, scope, [name])]);
+
+    it(`ローカルのアクターの${label}を、本人がそのプラグインを有効にしているときだけ、本人の ctx で、投稿の ID だけを渡して届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.enableForActor('alpha', s.other.actorId, false);
+      const target = s.addPostEvent(s.other);
+      const mine = s.addUndoEvent(name, { actorId: s.author.actorId, postId: target.postId });
+      const theirs = s.addUndoEvent(name, { actorId: s.other.actorId, postId: target.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [mine.eventId, theirs.eventId])]);
+
+      expect(calledWith(handle)).toEqual([mine.eventId]);
+      const [event, ctx] = handle.mock.calls[0]!;
+      expect(event).toEqual({
+        id: mine.eventId,
+        name,
+        occurredAt: expect.any(String),
+        postId: target.postId,
+      });
+      expect(ctx.actor).toEqual({ id: s.author.actorId, username: 'alice' });
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(theirs.eventId);
+    });
+
+    it(`本人が見られない投稿への${label}も、本文を渡さないので届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      const strangerPrivate = s.addPostEvent(s.other, { visibility: 'private' });
+      const undo = s.addUndoEvent(name, { actorId: s.author.actorId, postId: strangerPrivate.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [undo.eventId])]);
+
+      expect(calledWith(handle)).toEqual([undo.eventId]);
+    });
+
+    it(`scope が instance のプラグインには、${label}を届けずに確定位置を進める`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      const target = s.addPostEvent(s.other);
+      const undo = s.addUndoEvent(name, { actorId: s.author.actorId, postId: target.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle, 'instance'), [messageOf('alpha', [undo.eventId])]);
+
+      expect(handle).not.toHaveBeenCalled();
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(undo.eventId);
+    });
+
+    it(`リモートのアクターの${label}と、項目が無い古い行と、壊れた payload と、投稿が消えている${label}は、届けずに確定位置を進める`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      const remote = s.seed.addRemoteActor('carol');
+      s.enableForActor('alpha', remote.actorId);
+      s.enableForActor('alpha', s.author.actorId);
+      const target = s.addPostEvent(s.other);
+      const gone = s.addPostEvent(s.other, { deletedAt: NOW - 5 * MINUTE });
+      const fromRemote = s.addUndoEvent(name, { actorId: remote.actorId, postId: target.postId });
+      const oldRow = s.addUndoEvent(name, {});
+      const broken = s.addUndoEvent(name, {}, { raw: '{' });
+      const deleted = s.addUndoEvent(name, { actorId: s.author.actorId, postId: gone.postId });
+      const unknown = s.addUndoEvent(name, {
+        actorId: s.author.actorId,
+        postId: '00000000-0000-4000-8000-ffffffffffff',
+      });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [
+        messageOf('alpha', [fromRemote, oldRow, broken, deleted, unknown].map(({ eventId }) => eventId)),
+      ]);
+
+      expect(handle).not.toHaveBeenCalled();
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(unknown.eventId);
+    });
+
+    it(`ローカルのアクターのリモートの投稿への${label}は、届けずに確定位置を進める`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      const remote = s.seed.addRemoteActor('carol');
+      const remotePost = s.seed.addRemotePost(remote, NOW - 20 * MINUTE, { visibility: 'public' });
+      const undo = s.addUndoEvent(name, { actorId: s.author.actorId, postId: remotePost.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [undo.eventId])]);
+
+      expect(handle).not.toHaveBeenCalled();
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(undo.eventId);
+    });
+
+    it(`ブロックしている投稿者の投稿への${label}も届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.seed.addBlock(s.author.userId, s.other.actorId);
+      const target = s.addPostEvent(s.other);
+      const undo = s.addUndoEvent(name, { actorId: s.author.actorId, postId: target.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [undo.eventId])]);
+
+      expect(calledWith(handle)).toEqual([undo.eventId]);
+    });
+
+    it(`ミュートしている投稿者の投稿への${label}も届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.seed.addMute(s.author.userId, s.other.actorId);
+      const target = s.addPostEvent(s.other);
+      const undo = s.addUndoEvent(name, { actorId: s.author.actorId, postId: target.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [undo.eventId])]);
+
+      expect(calledWith(handle)).toEqual([undo.eventId]);
+    });
+
+    it(`本人をブロックしている投稿者の投稿への${label}も届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.seed.addBlock(s.other.userId, s.author.actorId);
+      const target = s.addPostEvent(s.other);
+      const undo = s.addUndoEvent(name, { actorId: s.author.actorId, postId: target.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [undo.eventId])]);
+
+      expect(calledWith(handle)).toEqual([undo.eventId]);
+    });
+  });
+
+  it('リモートから受け取ったいいね（type が remote）は、アクターがローカルでも届けずに確定位置を進める', async () => {
+    quiet();
+    const s = setup();
+    s.startCursor('alpha');
+    s.enableForActor('alpha', s.author.actorId);
+    const target = s.addPostEvent(s.other);
+    const remoteLike = s.addReactionEvent('like.localLikeCreated', {
+      type: 'remote',
+      actorId: s.author.actorId,
+      postId: target.postId,
+    });
+    const handle = vi.fn<Handle>(async () => undefined);
+    const registry = PluginRegistry.build([pluginOf('alpha', handle, 'actor', ['like.localLikeCreated'])]);
+
+    await process(s, registry, [messageOf('alpha', [remoteLike.eventId])]);
+
+    expect(handle).not.toHaveBeenCalled();
+    expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(remoteLike.eventId);
+  });
+
+  it('プラグインが無効になっていたら、ハンドラを呼ばず、確定位置を進めず、処理中だけを解く', async () => {
+    quiet();
+    const s = setup();
+    s.startCursor('alpha');
+    s.fixture.sqlite.prepare('INSERT INTO plugin_installations(plugin_id, enabled, updated_at) VALUES (?, 0, 0)').run(
+      'alpha',
+    );
+    const posted = s.addPostEvent(s.author);
+    const handle = vi.fn<Handle>(async () => undefined);
+
+    const { acks } = await process(s, PluginRegistry.build([pluginOf('alpha', handle)]), [
+      messageOf('alpha', [posted.eventId]),
+    ]);
+
+    expect(handle).not.toHaveBeenCalled();
+    expect(s.events.cursor('alpha', 'on-post')).toMatchObject({
+      confirmed_event_id: '',
+      sent_event_id: '',
+      in_flight_since: null,
+    });
+    expect(acks[0]).toHaveBeenCalledOnce();
+  });
+
+  it('有効で停止中でないプラグインの呼び出しを用意できないとき、そのイベントを届けずに確定位置を進め、理由を残す', async () => {
+    const error = quiet();
+    const s = setup();
+    s.startCursor('alpha');
+    const first = s.addPostEvent(s.author);
+    const second = s.addPostEvent(s.author);
+    const handle = vi.fn<Handle>(async () => undefined);
+    const plugin = definePlugin({
+      id: 'alpha',
+      apiVersion: '^0.1.0',
+      scope: 'instance',
+      settings: { instance: z.object({ limit: z.number() }) },
+      extensions: { events: [{ name: 'on-post', events: ['post.created'], handle }] },
+    });
+
+    await process(s, PluginRegistry.build([plugin]), [messageOf('alpha', [first.eventId, second.eventId])]);
+
+    expect(handle).not.toHaveBeenCalled();
+    expect(s.events.cursor('alpha', 'on-post')).toMatchObject({
+      confirmed_event_id: second.eventId,
+      in_flight_since: null,
+    });
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining('could not be prepared'),
+      expect.objectContaining({ eventId: first.eventId }),
+    );
+  });
+
+  it('メッセージ全体の上限を超えたら、残りのイベントを呼ばずに止め、確定した位置までを残す', async () => {
+    quiet();
+    const s = setup();
+    s.startCursor('alpha');
+    const first = s.addPostEvent(s.author);
+    const second = s.addPostEvent(s.author);
+    let clock = NOW;
+    const handle = vi.fn<Handle>(async () => {
+      clock += 31_000;
+    });
+
+    await process(s, PluginRegistry.build([pluginOf('alpha', handle)]), [
+      messageOf('alpha', [first.eventId, second.eventId]),
+    ], { now: () => clock });
+
+    expect(calledWith(handle)).toEqual([first.eventId]);
+    expect(s.events.cursor('alpha', 'on-post')).toMatchObject({
+      confirmed_event_id: first.eventId,
+      sent_event_id: first.eventId,
+      in_flight_since: null,
+    });
+  });
+
+  it('メッセージ全体の残り時間が 5 秒を下回ったら、ハンドラを呼ばず、失敗に数えず、確定位置を進めずに処理中を解く', async () => {
+    quiet();
+    const s = setup();
+    s.startCursor('alpha');
+    const first = s.addPostEvent(s.author);
+    const second = s.addPostEvent(s.author);
+    let clock = NOW;
+    const handle = vi.fn<Handle>(async () => {
+      clock += 26_000;
+    });
+
+    await process(s, PluginRegistry.build([pluginOf('alpha', handle)]), [
+      messageOf('alpha', [first.eventId, second.eventId]),
+    ], { now: () => clock });
+
+    expect(calledWith(handle)).toEqual([first.eventId]);
+    expect(s.events.cursor('alpha', 'on-post')).toMatchObject({
+      confirmed_event_id: first.eventId,
+      sent_event_id: first.eventId,
+      in_flight_since: null,
+      consecutive_failures: 0,
+    });
+  });
+
+  it('壊れたメッセージと、登録の無いハンドラ宛てのメッセージは、例外にせず ack する', async () => {
+    quiet();
+    const s = setup();
+    const unknown = messageOf('missing', ['e1']);
+
+    const { acks } = await process(s, PluginRegistry.empty, [{ type: 'iori-plugin-event', pluginId: 1 }, unknown]);
+
+    expect(acks[0]).toHaveBeenCalledOnce();
+    expect(acks[1]).toHaveBeenCalledOnce();
+  });
+});

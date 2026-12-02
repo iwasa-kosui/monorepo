@@ -12,6 +12,7 @@ import { nobleArgon2idDerive } from '../../../../domain/password/argon2idDerive.
 import type { PostVersionsResolverByPostId } from '../../../../domain/post/post.ts';
 import { PostInteractions } from '../../../../domain/postInteraction/postInteractions.ts';
 import { UserId } from '../../../../domain/user/userId.ts';
+import { createPluginContextFactory } from '../../../../plugin/pluginContext.ts';
 import { PluginRegistry } from '../../../../plugin/pluginRegistry.ts';
 import type { BlueskyChat } from '../../../../ports/blueskyChat.ts';
 import type {
@@ -94,6 +95,7 @@ import { UnlikeBlueskyPostUseCase } from '../../../../useCase/unlikeBlueskyPost.
 import { UpdateInstanceSettingsUseCase } from '../../../../useCase/updateInstanceSettings.ts';
 import { UpdatePostUseCase } from '../../../../useCase/updatePost.ts';
 import { VotePollUseCase } from '../../../../useCase/votePoll.ts';
+import type { IoriWorkerEnv } from '../../../../workerEnv.ts';
 import { createMastodonSeed } from '../../../d1/__tests__/mastodonSeed.ts';
 import { createSqliteD1Fixture } from '../../../d1/__tests__/sqliteFixture.ts';
 import { createD1AccountProfilesResolverByActorIds } from '../../../d1/actor/accountProfilesResolverByActorIds.ts';
@@ -249,6 +251,7 @@ import { createD1UserResolver } from '../../../d1/user/userResolver.ts';
 import { createD1UserResolverByUsername } from '../../../d1/user/userResolverByUsername.ts';
 import { createD1UserPreferencesResolverByUserId } from '../../../d1/userPreferences/userPreferencesResolverByUserId.ts';
 import { createD1UserPreferencesSavedStore } from '../../../d1/userPreferences/userPreferencesSavedStore.ts';
+import type { SafeFetcher } from '../../../http/safeFetch.ts';
 import { createStatusAssembler } from '../../../mastodon/statusAssembler.ts';
 import { htmlToPlainText } from '../../../text/htmlToPlainText.ts';
 import { createMastodonAuthn } from '../../mastodonAuthn.ts';
@@ -320,6 +323,8 @@ export const setupReadApi = (
     postVersionsResolver?: PostVersionsResolverByPostId;
     pluginRegistry?: PluginRegistry;
     pluginLogger?: (pluginId: string) => PluginLogger;
+    pluginFetcher?: SafeFetcher;
+    pluginEnv?: Readonly<Record<string, unknown>>;
   }> = {},
 ) => {
   const harness = createOAuthHarness();
@@ -985,6 +990,7 @@ export const setupReadApi = (
         '/api',
         createWorkerIoriInstanceSettingsRouter({
           authn,
+          isInstanceAdmin: IsInstanceAdmin.create({ userResolver: createD1UserResolver(db) }),
           getInstanceSettingsUseCase,
           updateInstanceSettingsUseCase: UpdateInstanceSettingsUseCase.create({
             isInstanceAdmin: IsInstanceAdmin.create({ userResolver: createD1UserResolver(db) }),
@@ -1133,13 +1139,26 @@ export const setupReadApi = (
           createContext,
         }),
       );
-      const plugins = createPluginRuntimePorts(db, options.pluginRegistry ?? PluginRegistry.empty);
+      const plugins = createPluginRuntimePorts(
+        db,
+        options.pluginRegistry ?? PluginRegistry.empty,
+        { ...options.pluginEnv } as IoriWorkerEnv,
+      );
       root.route('/api', createWorkerIoriPluginsRouter({ ...plugins, authn }));
       root.route('/api', createWorkerIoriPluginInstallationsRouter({ ...plugins, authn }));
       root.route(
         '/',
         createWorkerPluginRoutesRouter({
           ...plugins,
+          ...(options.pluginFetcher === undefined
+            ? {}
+            : {
+              createContext: createPluginContextFactory({
+                fetcher: options.pluginFetcher,
+                origin: ORIGIN,
+                db: fixture.binding,
+              }),
+            }),
           authn,
           createLogger: options.pluginLogger ?? (() => ({ info: () => {}, warn: () => {}, error: () => {} })),
         }),

@@ -2,7 +2,6 @@ import type { ExecutionContext } from '@cloudflare/workers-types';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createSqliteD1Fixture } from './adaptor/d1/__tests__/sqliteFixture.ts';
-import { admissionFixture } from './testing/admissionFixture.ts';
 import worker from './worker.ts';
 import type { IoriWorkerEnv } from './workerEnv.ts';
 
@@ -40,7 +39,7 @@ const setup = () => {
     FEDIFY_KV: { get: async () => null },
     FEDIFY_QUEUE: { send: async () => undefined, sendBatch: async () => undefined },
     ASSETS: { fetch: async () => new Response('Not Found', { status: 404 }) },
-    ...admissionFixture(),
+    ORIGIN: 'https://worker.test',
     VAPID_SUBJECT: 'mailto:admin@example.invalid',
     VAPID_PUBLIC_KEY: 'fixture-public',
     VAPID_PRIVATE_KEY: 'fixture-private',

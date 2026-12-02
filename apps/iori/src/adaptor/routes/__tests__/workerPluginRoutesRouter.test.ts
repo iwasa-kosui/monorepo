@@ -1,17 +1,19 @@
 import { definePlugin } from '@iwasa-kosui/iori-plugin-api';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { PluginRegistry } from '../../../plugin/pluginRegistry.ts';
+import { createSafeFetcher, type SafeFetcher } from '../../http/safeFetch.ts';
 import { setupReadApi } from './helper/mastodonReadHarness.ts';
 import { ORIGIN } from './helper/oauthHarness.ts';
 import { samplePluginRegistry } from './helper/samplePlugins.ts';
 
 type LogEntry = Readonly<{ pluginId: string; level: string; message: string; fields: unknown }>;
 
-const setup = (registry: PluginRegistry = samplePluginRegistry()) => {
+const setup = (registry: PluginRegistry = samplePluginRegistry(), pluginFetcher?: SafeFetcher) => {
   const logs: LogEntry[] = [];
   const t = setupReadApi({
     pluginRegistry: registry,
+    ...(pluginFetcher === undefined ? {} : { pluginFetcher }),
     pluginLogger: (pluginId) => {
       const record = (level: string) => (message: string, fields?: unknown) =>
         logs.push({ pluginId, level, message, fields });
@@ -203,6 +205,59 @@ describe('プラグインのルート', () => {
       expect(registry.rejections.map((rejection) => rejection.pluginId)).toEqual(['broken']);
       expect(rejected.status).toBe(404);
       expect(await kept.text()).toBe('ok');
+    });
+  });
+  describe('ctx.fetch', () => {
+    const fetchPlugin = (capabilities: readonly 'fetch'[]) =>
+      definePlugin({
+        id: 'fetcher',
+        apiVersion: '^0.1.0',
+        scope: 'instance',
+        capabilities,
+        extensions: {
+          routes: [{
+            method: 'GET',
+            path: '/fifty',
+            auth: 'public',
+            handle: async (_request, ctx) => {
+              for (let index = 0; index < 50; index++) await ctx.fetch('https://remote.example/a');
+              return new Response('done');
+            },
+          }, {
+            method: 'GET',
+            path: '/fifty-one',
+            auth: 'public',
+            handle: async (_request, ctx) => {
+              for (let index = 0; index < 51; index++) await ctx.fetch('https://remote.example/a');
+              return new Response('done');
+            },
+          }],
+        },
+      });
+    const fetcherOf = (fetchImpl: typeof fetch) => createSafeFetcher({ origin: ORIGIN, fetch: fetchImpl });
+
+    it('リクエストごとに呼び出しの回数を数え直し、51 回目で 500 にする', async () => {
+      const fetchImpl = vi.fn(async () => new Response('remote'));
+      const t = setup(PluginRegistry.build([fetchPlugin(['fetch'])]), fetcherOf(fetchImpl as unknown as typeof fetch));
+
+      const first = await t.request('/plugins/fetcher/fifty');
+      const second = await t.request('/plugins/fetcher/fifty');
+      const over = await t.request('/plugins/fetcher/fifty-one');
+
+      expect(first.status).toBe(200);
+      expect(second.status).toBe(200);
+      expect(over.status).toBe(500);
+      expect(fetchImpl).toHaveBeenCalledTimes(150);
+    });
+
+    it('fetch を宣言しないプラグインの呼び出しを、外へ出さずに 500 にする', async () => {
+      const fetchImpl = vi.fn(async () => new Response('remote'));
+      const t = setup(PluginRegistry.build([fetchPlugin([])]), fetcherOf(fetchImpl as unknown as typeof fetch));
+
+      const response = await t.request('/plugins/fetcher/fifty');
+
+      expect(response.status).toBe(500);
+      expect(fetchImpl).not.toHaveBeenCalled();
     });
   });
 });

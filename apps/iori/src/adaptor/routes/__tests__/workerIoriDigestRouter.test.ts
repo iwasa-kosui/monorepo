@@ -163,14 +163,14 @@ describe('iori のダイジェスト API', () => {
   });
 
   describe('/api/iori/v1/digest/subscription', () => {
-    it('GET は行がなければ enabled: true を返す', async () => {
+    it('GET は行がなければ enabled: false、6 時、タイムゾーンなしを返す', async () => {
       const t = setupReadApi();
       const me = await t.signIn('read:statuses');
 
       const response = await t.request('/api/iori/v1/digest/subscription', { headers: me.bearer });
 
       expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({ subscription: { enabled: true } });
+      expect(await response.json()).toEqual({ subscription: { enabled: false, deliveryHour: 6, timeZone: null } });
     });
 
     it('PUT は保存して、GET に反映する', async () => {
@@ -181,8 +181,8 @@ describe('iori のダイジェスト API', () => {
       const read = await t.request('/api/iori/v1/digest/subscription', { headers: me.bearer });
 
       expect(saved.status).toBe(200);
-      expect(await saved.json()).toEqual({ subscription: { enabled: false } });
-      expect(await read.json()).toEqual({ subscription: { enabled: false } });
+      expect(await saved.json()).toEqual({ subscription: { enabled: false, deliveryHour: 6, timeZone: null } });
+      expect(await read.json()).toEqual({ subscription: { enabled: false, deliveryHour: 6, timeZone: null } });
     });
 
     it('PUT はフォームの値も受け付ける', async () => {
@@ -195,7 +195,61 @@ describe('iori のダイジェスト API', () => {
       );
 
       expect(saved.status).toBe(200);
-      expect(await saved.json()).toEqual({ subscription: { enabled: false } });
+      expect(await saved.json()).toEqual({ subscription: { enabled: false, deliveryHour: 6, timeZone: null } });
+    });
+
+    it('PUT は配信の時刻とタイムゾーンを保存し、省略した PUT では前の値を保つ', async () => {
+      const t = setupReadApi();
+      const me = await t.signIn('read:statuses write:accounts');
+
+      const saved = await t.request(
+        '/api/iori/v1/digest/subscription',
+        putSubscription(me.bearer, { enabled: true, deliveryHour: 21, timeZone: 'Asia/Tokyo' }),
+      );
+      const toggled = await t.request(
+        '/api/iori/v1/digest/subscription',
+        putSubscription(me.bearer, { enabled: false }),
+      );
+      const read = await t.request('/api/iori/v1/digest/subscription', { headers: me.bearer });
+
+      expect(await saved.json()).toEqual({ subscription: { enabled: true, deliveryHour: 21, timeZone: 'Asia/Tokyo' } });
+      expect(await toggled.json()).toEqual({
+        subscription: { enabled: false, deliveryHour: 21, timeZone: 'Asia/Tokyo' },
+      });
+      expect(await read.json()).toEqual({ subscription: { enabled: false, deliveryHour: 21, timeZone: 'Asia/Tokyo' } });
+    });
+
+    it('PUT は timeZone: null で、保存済みのタイムゾーンを外す', async () => {
+      const t = setupReadApi();
+      const me = await t.signIn('read:statuses write:accounts');
+      await t.request(
+        '/api/iori/v1/digest/subscription',
+        putSubscription(me.bearer, { enabled: true, timeZone: 'Asia/Tokyo' }),
+      );
+
+      const cleared = await t.request(
+        '/api/iori/v1/digest/subscription',
+        putSubscription(me.bearer, { enabled: true, timeZone: null }),
+      );
+
+      expect(await cleared.json()).toEqual({ subscription: { enabled: true, deliveryHour: 6, timeZone: null } });
+    });
+
+    it.each([
+      { enabled: true, deliveryHour: 24 },
+      { enabled: true, deliveryHour: -1 },
+      { enabled: true, deliveryHour: 1.5 },
+      { enabled: true, deliveryHour: '6' },
+      { enabled: true, timeZone: 'Mars/Olympus' },
+      { enabled: true, timeZone: 9 },
+    ])('PUT は %j を 400 にし、保存しない', async (body) => {
+      const t = setupReadApi();
+      const me = await t.signIn('write:accounts');
+
+      const response = await t.request('/api/iori/v1/digest/subscription', putSubscription(me.bearer, body));
+
+      expect(response.status).toBe(400);
+      expect(t.sqlite.prepare('SELECT * FROM digest_subscriptions').all()).toEqual([]);
     });
 
     it.each([{}, { enabled: 'yes' }])('PUT は %j を 400 にする', async (body) => {
@@ -224,7 +278,7 @@ describe('iori のダイジェスト API', () => {
 
       expect(withoutOrigin.status).toBe(403);
       expect(withOrigin.status).toBe(200);
-      expect(await withOrigin.json()).toEqual({ subscription: { enabled: false } });
+      expect(await withOrigin.json()).toEqual({ subscription: { enabled: false, deliveryHour: 6, timeZone: null } });
     });
 
     it('他人の設定は読み書きしない', async () => {
@@ -232,14 +286,14 @@ describe('iori のダイジェスト API', () => {
       const me = await t.signIn('read:statuses write:accounts');
       const other = t.seed.addLocalActor('other');
       t.sqlite.prepare('INSERT INTO digest_subscriptions(userId,enabled,createdAt,updatedAt) VALUES (?,?,?,?)')
-        .run(other.userId, 0, 1_000, 1_000);
+        .run(other.userId, 1, 1_000, 1_000);
 
       const read = await t.request('/api/iori/v1/digest/subscription', { headers: me.bearer });
-      await t.request('/api/iori/v1/digest/subscription', putSubscription(me.bearer, { enabled: true }));
+      await t.request('/api/iori/v1/digest/subscription', putSubscription(me.bearer, { enabled: false }));
 
-      expect(await read.json()).toEqual({ subscription: { enabled: true } });
+      expect(await read.json()).toEqual({ subscription: { enabled: false, deliveryHour: 6, timeZone: null } });
       expect(t.sqlite.prepare('SELECT enabled FROM digest_subscriptions WHERE userId = ?').get(other.userId)).toEqual({
-        enabled: 0,
+        enabled: 1,
       });
     });
   });

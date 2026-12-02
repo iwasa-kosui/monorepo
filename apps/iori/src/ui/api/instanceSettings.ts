@@ -7,7 +7,10 @@ export type InstanceSettingsBody = Readonly<{
   aboutText: string;
   timeZone: string;
   locale: 'ja';
+  botPersona: string;
 }>;
+
+export type FetchedInstanceSettings = Readonly<Omit<InstanceSettingsBody, 'botPersona'> & { botPersona?: string }>;
 
 export type SaveInstanceSettingsOutcome =
   | Readonly<{ ok: true; settings: InstanceSettingsBody }>
@@ -15,10 +18,10 @@ export type SaveInstanceSettingsOutcome =
 
 const path = '/api/iori/v1/instance-settings';
 
-export const fetchInstanceSettingsOrThrow = async (): Promise<InstanceSettingsBody> => {
+export const fetchInstanceSettingsOrThrow = async (): Promise<FetchedInstanceSettings> => {
   const response = await fetch(path);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return await response.json() as InstanceSettingsBody;
+  return await response.json() as FetchedInstanceSettings;
 };
 
 const failureMessage = (status: number, t: Translator): string => {

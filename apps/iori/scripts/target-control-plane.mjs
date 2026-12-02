@@ -1,6 +1,6 @@
-import { parseAdmission } from '../src/workerAdmission.ts';
 import { createTargetIdentity } from './fresh-target.mjs';
 import { controlPlaneApi } from './target-preparation-diagnostics.mjs';
+import { parseAdmission } from './workerAdmission.ts';
 
 const fail = (reason, details) => {
   throw Object.assign(new Error('Target readback failed.'), {
@@ -248,6 +248,7 @@ export const createTargetControlPlane = ({ identity: supplied, token, fetchReque
         fail('worker-binding-mismatch');
       }
     }
+    const pluginSecretName = /^PLUGIN_[A-Z0-9]+(?:_[A-Z0-9]+)*__[A-Z0-9]+(?:_[A-Z0-9]+)*$/;
     const extraNames = new Set([
       'VAPID_SUBJECT',
       'DEFAULT_TIME_ZONE',
@@ -270,6 +271,7 @@ export const createTargetControlPlane = ({ identity: supplied, token, fetchReque
     if (
       bindings.some((binding) =>
         !expected.some((item) => item.name === binding.name) && binding.name !== 'AI' && !extraNames.has(binding.name)
+        && !(pluginSecretName.test(binding.name) && binding.type === 'secret_text')
       )
     ) fail('worker-binding-extra');
     for (

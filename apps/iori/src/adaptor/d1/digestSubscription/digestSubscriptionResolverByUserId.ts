@@ -17,6 +17,8 @@ export const createD1DigestSubscriptionResolverByUserId = (
       row === undefined ? undefined : {
         userId,
         enabled: row.enabled,
+        deliveryHour: row.deliveryHour,
+        timeZone: row.timeZone,
         createdAt: Instant.orThrow(row.createdAt.getTime()),
         updatedAt: Instant.orThrow(row.updatedAt.getTime()),
       },

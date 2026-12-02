@@ -1,49 +1,28 @@
-import { mkdtemp, readdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, realpath, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import {
+  baselineSql,
+  decideD1Baseline,
+  migrationCountSql,
+  MIGRATIONS_TABLE,
+  parseD1Rows,
+  presentTablesSql,
+  readInitialMigration,
+} from './d1-baseline.mjs';
 import { runInfrastructureCommand } from './infrastructure-command.mjs';
 import { readPrivateBounded } from './migration-file-stream.mjs';
+import {
+  loadIoriPlugins,
+  PLUGIN_MIGRATIONS_DIRECTORY,
+  PLUGIN_MIGRATIONS_TABLE,
+  preparePluginMigrations,
+} from './plugin-migrations.mjs';
 import { withReason } from './target-preparation-diagnostics.mjs';
 import { createDeploymentWorkerConfig } from './temporary-worker-config.mjs';
-const MIGRATIONS_TABLE = 'd1_migrations';
-const initialMigrationDirectory = new URL('../drizzle-d1/', import.meta.url);
-export const parseInitialMigrationTables = (sql) =>
-  [...sql.matchAll(/CREATE TABLE `([A-Za-z0-9_]+)`/g)].map((match) => match[1]);
-const readInitialMigration = async () => {
-  const names = (await readdir(initialMigrationDirectory)).filter((name) => /^0000.*\.sql$/.test(name));
-  if (names.length !== 1 || !/^[A-Za-z0-9_.-]+$/.test(names[0])) return undefined;
-  const tables = parseInitialMigrationTables(await readFile(new URL(names[0], initialMigrationDirectory), 'utf8'));
-  return tables.length === 0 ? undefined : { name: names[0], tables };
-};
-const quoted = (names) => names.map((name) => `'${name}'`).join(', ');
-const presentTablesSql = (tables) =>
-  `SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (${quoted([MIGRATIONS_TABLE, ...tables])})`;
-const migrationCountSql = `SELECT COUNT(*) AS count FROM ${MIGRATIONS_TABLE}`;
-const baselineSql = (name) =>
-  `CREATE TABLE IF NOT EXISTS ${MIGRATIONS_TABLE}(
-		id         INTEGER PRIMARY KEY AUTOINCREMENT,
-		name       TEXT UNIQUE,
-		applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
-);
-INSERT INTO ${MIGRATIONS_TABLE} (name) VALUES ('${name}');`;
-const parseD1Rows = (stdout) => {
-  let parsed;
-  try {
-    parsed = JSON.parse(stdout);
-  } catch {
-    return undefined;
-  }
-  return Array.isArray(parsed) && parsed.length === 1 && parsed[0]?.success === true && Array.isArray(parsed[0].results)
-    ? parsed[0].results
-    : undefined;
-};
-export const decideD1Baseline = ({ initialTables, presentTables, migrationRows }) => {
-  if (migrationRows !== undefined && migrationRows > 0) return 'apply';
-  const existing = initialTables.filter((table) => presentTables.includes(table)).length;
-  if (existing === 0) return 'apply';
-  return existing === initialTables.length ? 'baseline' : 'mismatch';
-};
+
+export { decideD1Baseline, parseInitialMigrationTables } from './d1-baseline.mjs';
 export const deployReviewedWorkerVersion = async (
   {
     identity,
@@ -53,6 +32,8 @@ export const deployReviewedWorkerVersion = async (
     signal,
     runCommand = runInfrastructureCommand,
     migrateD1 = false,
+    loadPlugins = loadIoriPlugins,
+    pluginMigrationsDirectory = PLUGIN_MIGRATIONS_DIRECTORY,
     onStage = () => {},
   },
 ) => {
@@ -63,6 +44,7 @@ export const deployReviewedWorkerVersion = async (
   const outputPath = join(directory, 'deployment.ndjson');
   await writeFile(outputPath, '', { mode: 0o600 });
   let migrationFailure;
+  let pluginConfig;
   try {
     const rendered = JSON.parse(await readFile(config.path, 'utf8'));
     if (
@@ -117,6 +99,14 @@ export const deployReviewedWorkerVersion = async (
         migrationFailure = withReason(new Error('D1 baseline mismatch; retain current state.'), 'd1-baseline-mismatch');
         return migrationFailure;
       };
+      const prepared = preparePluginMigrations({ plugins: await loadPlugins(), outDir: pluginMigrationsDirectory });
+      if (!prepared.ok) {
+        migrationFailure = withReason(
+          new Error('Plugin migration is invalid; retain current state.'),
+          'config-invalid',
+        );
+        throw migrationFailure;
+      }
       const initial = await readInitialMigration();
       if (initial === undefined) throw baselineMismatch();
       const readRows = async (sql, name) =>
@@ -143,6 +133,14 @@ export const deployReviewedWorkerVersion = async (
         );
       }
       await runD1(['migrations', 'apply', 'DB', '--remote', '--config', config.path], 'd1-migrate');
+      if (prepared.count > 0) {
+        pluginConfig = await createDeploymentWorkerConfig({
+          admissionMode: mode,
+          admissionEnvironment,
+          d1Migrations: { dir: prepared.directory, table: PLUGIN_MIGRATIONS_TABLE },
+        });
+        await runD1(['migrations', 'apply', 'DB', '--remote', '--config', pluginConfig.path], 'd1-plugin-migrate');
+      }
       onStage('deploy-worker-deploy');
     }
     const result = await runCommand('pnpm', ['exec', 'wrangler', 'deploy', '--config', config.path, '--minify'], {
@@ -177,6 +175,7 @@ export const deployReviewedWorkerVersion = async (
     // eslint-disable-next-line preserve-caught-error -- 公開される CI のログに配備の詳細を出さないため、原因を付けない。
     throw new Error('Reviewed Worker deployment failed; retain current state.');
   } finally {
+    await pluginConfig?.cleanup();
     await config.cleanup();
   }
 };
