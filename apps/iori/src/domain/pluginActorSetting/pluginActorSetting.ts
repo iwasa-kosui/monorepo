@@ -12,6 +12,30 @@ const pluginIdSchema = Schema.create<z.output<typeof pluginIdZodType>, string>(p
 export type PluginId = z.output<typeof pluginIdZodType>;
 export const PluginId = { ...pluginIdSchema } as const;
 
+const settingsValuesZodType = z.record(z.string(), z.unknown()).describe('PluginSettingsValues');
+const settingsValuesSchema = Schema.create<
+  z.output<typeof settingsValuesZodType>,
+  z.input<typeof settingsValuesZodType>
+>(settingsValuesZodType);
+export type PluginSettingsValues = z.output<typeof settingsValuesZodType>;
+export const PluginSettingsValues = { ...settingsValuesSchema } as const;
+
+export type PluginSettingsIssue = Readonly<{ path: readonly (string | number)[]; message: string }>;
+
+export type PluginSettingsInvalidError = Readonly<{
+  type: 'PluginSettingsInvalidError';
+  message: string;
+  detail: { pluginId: string; issues: readonly PluginSettingsIssue[] };
+}>;
+
+export const PluginSettingsInvalidError = {
+  create: (pluginId: string, issues: readonly PluginSettingsIssue[]): PluginSettingsInvalidError => ({
+    type: 'PluginSettingsInvalidError',
+    message: `The settings of the plugin "${pluginId}" do not satisfy its schema.`,
+    detail: { pluginId, issues },
+  }),
+} as const;
+
 const zodType = z
   .object({
     pluginId: pluginIdZodType,
@@ -42,6 +66,10 @@ const PluginActorSettingEvent = AggregateEvent.createFactory<PluginActorSettingA
 export type PluginActorSettingEnabled = PluginActorSettingEvent<'pluginActorSetting.enabled', PluginActorSetting>;
 export type PluginActorSettingDisabled = PluginActorSettingEvent<'pluginActorSetting.disabled', PluginActorSetting>;
 export type PluginActorSettingChanged = PluginActorSettingEnabled | PluginActorSettingDisabled;
+export type PluginActorSettingSettingsChanged = PluginActorSettingEvent<
+  'pluginActorSetting.settingsChanged',
+  Readonly<{ pluginId: PluginId; actorId: ActorId; settings: PluginSettingsValues; updatedAt: Instant }>
+>;
 
 const toAggregateId = (setting: Pick<PluginActorSetting, 'pluginId' | 'actorId'>): PluginActorSettingAggregateId => ({
   pluginId: setting.pluginId,
@@ -56,6 +84,26 @@ const change = (
   return setting.enabled
     ? PluginActorSettingEvent.create(toAggregateId(setting), setting, 'pluginActorSetting.enabled', setting, now)
     : PluginActorSettingEvent.create(toAggregateId(setting), setting, 'pluginActorSetting.disabled', setting, now);
+};
+
+const changeSettings = (
+  input: Readonly<{ pluginId: PluginId; actorId: ActorId; enabled: boolean; settings: PluginSettingsValues }>,
+  now: Instant,
+): PluginActorSettingSettingsChanged => {
+  const { settings, ...rest } = input;
+  const setting = schema.orThrow({ ...rest, updatedAt: now });
+  return PluginActorSettingEvent.create(
+    toAggregateId(setting),
+    setting,
+    'pluginActorSetting.settingsChanged',
+    {
+      pluginId: setting.pluginId,
+      actorId: setting.actorId,
+      settings: PluginSettingsValues.orThrow(settings),
+      updatedAt: now,
+    },
+    now,
+  );
 };
 
 const isEnabled = (setting: PluginActorSetting | undefined): boolean => setting?.enabled ?? false;
@@ -75,6 +123,13 @@ export const PluginNotFoundError = {
 } as const;
 
 export type PluginActorSettingChangedStore = Agg.Store<PluginActorSettingChanged>;
+export type PluginActorSettingSettingsChangedStore = Agg.Store<PluginActorSettingSettingsChanged>;
+export type PluginActorSettingValues = Readonly<{ pluginId: PluginId; settings: PluginSettingsValues }>;
+export type PluginActorSettingValuesResolver = Agg.Resolver<
+  Readonly<{ pluginId: PluginId; actorId: ActorId }>,
+  PluginSettingsValues
+>;
+export type PluginActorSettingValuesResolverByActorId = Agg.Resolver<ActorId, readonly PluginActorSettingValues[]>;
 export type PluginActorSettingResolver = Agg.Resolver<
   Readonly<{ pluginId: PluginId; actorId: ActorId }>,
   PluginActorSetting | undefined
@@ -85,6 +140,7 @@ export type PluginEnabledActorsResolver = Agg.Resolver<PluginId, readonly ActorI
 export const PluginActorSetting = {
   ...schema,
   change,
+  changeSettings,
   isEnabled,
   toAggregateId,
 } as const;

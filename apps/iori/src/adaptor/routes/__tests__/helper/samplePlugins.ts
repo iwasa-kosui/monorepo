@@ -1,4 +1,5 @@
 import { definePlugin } from '@iwasa-kosui/iori-plugin-api';
+import z from 'zod/v4';
 
 import { PluginRegistry } from '../../../../plugin/pluginRegistry.ts';
 
@@ -56,6 +57,55 @@ export const instanceScopedPlugin = definePlugin({
       { method: 'GET', path: '/admin', auth: 'admin', handle: () => Response.json({ admin: true }) },
     ],
   },
+});
+
+const settingsRoutes = [
+  {
+    method: 'GET',
+    path: '/show',
+    auth: 'public',
+    handle: (_request: Request, ctx: { settings: unknown }) => Response.json(ctx.settings),
+  },
+  {
+    method: 'GET',
+    path: '/mine',
+    auth: 'actor',
+    handle: (_request: Request, ctx: { settings: unknown }) => Response.json(ctx.settings),
+  },
+  {
+    method: 'GET',
+    path: '/admin-show',
+    auth: 'admin',
+    handle: (_request: Request, ctx: { settings: unknown }) => Response.json(ctx.settings),
+  },
+] as const;
+
+export const settingsPlugin = definePlugin({
+  id: 'sample-settings',
+  apiVersion: '^0.1.0',
+  scope: 'actor',
+  settings: {
+    instance: z.object({
+      greeting: z.string().min(1).max(20).default('hello'),
+      limit: z.number().int().min(1).max(10).default(3),
+    }),
+    actor: z.object({
+      nickname: z.string().max(10).default('friend'),
+      notify: z.boolean().default(false),
+    }),
+  },
+  extensions: { routes: settingsRoutes },
+});
+
+export const requiredSettingsPlugin = definePlugin({
+  id: 'sample-required',
+  apiVersion: '^0.1.0',
+  scope: 'actor',
+  settings: {
+    instance: z.object({ region: z.enum(['jp', 'us']) }),
+    actor: z.object({ handle: z.string().min(1) }),
+  },
+  extensions: { routes: settingsRoutes },
 });
 
 export const samplePluginRegistry = (): PluginRegistry => {

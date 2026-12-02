@@ -5,11 +5,13 @@ import {
   PluginInstallation,
   type PluginInstallationHealth,
   type PluginInstallationHealthsResolver,
+  type PluginInstallationSettingsValuesListResolver,
   type PluginInstallationsResolver,
 } from '../domain/pluginInstallation/pluginInstallation.ts';
 import { NotInstanceAdminError } from '../domain/user/user.ts';
 import type { UserId } from '../domain/user/userId.ts';
 import type { PluginRegistry, PluginRejection } from '../plugin/pluginRegistry.ts';
+import { PluginSettings } from '../plugin/pluginSettings.ts';
 import type { IsInstanceAdmin } from './isInstanceAdmin.ts';
 import type { UseCase } from './useCase.ts';
 
@@ -22,6 +24,8 @@ export type InstancePluginListItem =
   & Readonly<{
     consecutiveFailures: number;
     suspendedUntil: string | null;
+    hasInstanceSettings: boolean;
+    instanceSettingsValid: boolean;
   }>;
 
 export type PluginInstallationList = Readonly<{
@@ -36,12 +40,18 @@ type Deps = Readonly<{
   pluginRegistry: PluginRegistry;
   pluginInstallationsResolver: PluginInstallationsResolver;
   pluginInstallationHealthsResolver: PluginInstallationHealthsResolver;
+  pluginInstallationSettingsValuesListResolver: PluginInstallationSettingsValuesListResolver;
   now: () => Instant;
 }>;
 
-const create = (
-  { isInstanceAdmin, pluginRegistry, pluginInstallationsResolver, pluginInstallationHealthsResolver, now }: Deps,
-): ListPluginInstallationsUseCase => {
+const create = ({
+  isInstanceAdmin,
+  pluginRegistry,
+  pluginInstallationsResolver,
+  pluginInstallationHealthsResolver,
+  pluginInstallationSettingsValuesListResolver,
+  now,
+}: Deps): ListPluginInstallationsUseCase => {
   const run = async ({ actorUserId }: Input) => {
     if (!await isInstanceAdmin(actorUserId)) return RA.err(NotInstanceAdminError.create(actorUserId));
     const installations = (await pluginInstallationsResolver.resolve()).val;
@@ -52,6 +62,8 @@ const create = (
     const healthById = new Map<string, PluginInstallationHealth>(
       healths.map((health) => [health.pluginId, health]),
     );
+    const storedSettings = (await pluginInstallationSettingsValuesListResolver.resolve()).val;
+    const settingsById = new Map(storedSettings.map(({ pluginId, settings }) => [pluginId as string, settings]));
     const at = now();
     return RA.ok(
       {
@@ -65,6 +77,8 @@ const create = (
             suspendedUntil: PluginInstallation.isSuspended(health, at) && health?.suspendedUntil !== undefined
               ? new Date(health.suspendedUntil).toISOString()
               : null,
+            hasInstanceSettings: PluginSettings.isDeclared(plugin, 'instance'),
+            instanceSettingsValid: PluginSettings.parse(plugin, 'instance', settingsById.get(plugin.id) ?? {}).ok,
           };
         }),
         rejections: pluginRegistry.rejections,
