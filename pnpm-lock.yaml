@@ -527,6 +527,9 @@ importers:
       dprint:
         specifier: 0.65.0
         version: 0.65.0
+      drizzle-orm:
+        specifier: 0.45.4
+        version: 0.45.4(@cloudflare/workers-types@5.20261121.1)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(@types/sql.js@1.16.0)(pg@8.23.1)(postgres@3.4.9)(sql.js@1.17.0)
       eslint:
         specifier: ^10.15.0
         version: 10.15.0(jiti@2.7.0)

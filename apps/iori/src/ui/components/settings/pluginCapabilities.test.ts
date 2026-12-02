@@ -10,4 +10,10 @@ describe('describePluginCapabilities', () => {
   it('fetch を、利用者に分かる言葉で表示する', () => {
     expect(describePluginCapabilities(['fetch'])).toContain('外部への HTTP リクエスト');
   });
+
+  it('db を、iori のデータベースの読み書きとして表示し、複数あるときは並べる', () => {
+    expect(describePluginCapabilities(['fetch', 'db'])).toBe(
+      'このプラグインが使う機能: 外部への HTTP リクエスト、iori のデータベースの読み書き',
+    );
+  });
 });

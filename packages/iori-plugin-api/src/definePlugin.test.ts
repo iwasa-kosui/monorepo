@@ -1,10 +1,14 @@
+import { alias, integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import z from 'zod/v4';
 
 import {
   checkPluginDeclaration,
+  chunkInsertRows,
   defineConfig,
   definePlugin,
+  PluginDbError,
+  pluginDbErrorOf,
   PluginFetchError,
   type PluginInboxContext,
   pluginInstanceSecretEnvName,
@@ -378,6 +382,94 @@ describe('ctx.fetch の型', () => {
   });
 });
 
+describe('db の宣言', () => {
+  const notes = sqliteTable('plugin_sample_plugin__notes', { id: integer('id').primaryKey(), body: text('body') });
+  const declared = { ...valid, capabilities: ['db'], schema: { notes } } as const;
+
+  it('接頭辞で始まるテーブルを持つ schema と db の宣言を受け付ける', () => {
+    expect(() => definePlugin(declared)).not.toThrow();
+  });
+
+  it('プラグインの接頭辞で始まらないテーブル名を、本体のテーブルを指さないように拒否する', () => {
+    const users = sqliteTable('users', { id: integer('id').primaryKey() });
+
+    expect(() => definePlugin({ ...declared, schema: { users } })).toThrow('must start with "plugin_sample_plugin__"');
+  });
+
+  it('別のプラグインの接頭辞で始まるテーブル名を拒否する', () => {
+    const other = sqliteTable('plugin_other__notes', { id: integer('id').primaryKey() });
+
+    expect(() => definePlugin({ ...declared, schema: { other } })).toThrow('must start with "plugin_sample_plugin__"');
+  });
+
+  it('接頭辞付きの別名を付けた本体のテーブルを拒否する', () => {
+    const users = sqliteTable('users', { id: integer('id').primaryKey() });
+    const aliased = alias(users, 'plugin_sample_plugin__users');
+
+    expect(() => definePlugin({ ...declared, schema: { aliased } } as never)).toThrow(
+      'schema entries must be drizzle tables, not aliases',
+    );
+  });
+
+  it('db を宣言せずに schema だけを宣言した宣言を拒否する', () => {
+    expect(() => definePlugin({ ...valid, schema: { notes } })).toThrow('must declare the "db" capability');
+  });
+
+  it('テーブルでない値を schema に置いた宣言を拒否する', () => {
+    expect(() => definePlugin({ ...declared, schema: { notes: {} } } as never)).toThrow(
+      'schema entries must be drizzle tables',
+    );
+  });
+
+  it('schema のテーブルを、route の ctx.db から参照できる型にする', () => {
+    definePlugin({
+      ...declared,
+      extensions: {
+        routes: [{
+          method: 'GET',
+          path: '/notes',
+          auth: 'public',
+          handle: (_request, ctx) => {
+            expectTypeOf(ctx.db.query).toHaveProperty('notes');
+            return new Response('ok');
+          },
+        }],
+      },
+    });
+  });
+});
+
+describe('chunkInsertRows', () => {
+  const notes = sqliteTable('plugin_sample_plugin__notes', {
+    id: integer('id').primaryKey(),
+    body: text('body'),
+    createdAt: integer('created_at'),
+  });
+  const rows = (count: number) => Array.from({ length: count }, (_, id) => ({ id, body: `note ${id}` }));
+
+  it('1 文の束縛が 100 個以下になるように、列数で割った行数ごとに分ける', () => {
+    const chunks = chunkInsertRows(notes, rows(70));
+
+    expect(chunks.map((chunk) => chunk.length)).toEqual([33, 33, 4]);
+    expect(chunks.flat()).toEqual(rows(70));
+  });
+
+  it('100 行以下でも列が多ければ分け、行が無ければ空にする', () => {
+    expect(chunkInsertRows(notes, rows(33))).toHaveLength(1);
+    expect(chunkInsertRows(notes, rows(34))).toHaveLength(2);
+    expect(chunkInsertRows(notes, [])).toEqual([]);
+  });
+
+  it('列が 100 を超えるテーブルでも、1 行ずつに分けて終わる', () => {
+    const wide = sqliteTable(
+      'plugin_sample_plugin__wide',
+      Object.fromEntries(Array.from({ length: 101 }, (_, index) => [`c${index}`, integer(`c${index}`)])),
+    );
+
+    expect(chunkInsertRows(wide, [{}, {}, {}]).map((chunk) => chunk.length)).toEqual([1, 1, 1]);
+  });
+});
+
 describe('checkPluginSettingsSchema', () => {
   it('画面に描画できる項目を、既定値を必須にしない JSON Schema に変換する', () => {
     const checked = checkPluginSettingsSchema(z.object({
@@ -433,5 +525,22 @@ describe('defineConfig', () => {
     const plugin = definePlugin(valid);
 
     expect(defineConfig({ plugins: [plugin] }).plugins).toEqual([plugin]);
+  });
+});
+
+describe('pluginDbErrorOf', () => {
+  const dbError = new PluginDbError('limit_exceeded', 'too many statements');
+
+  it('PluginDbError そのものを返す', () => {
+    expect(pluginDbErrorOf(dbError)).toBe(dbError);
+  });
+
+  it('cause が PluginDbError の例外から、その cause を返す', () => {
+    expect(pluginDbErrorOf(new Error('Failed query', { cause: dbError }))).toBe(dbError);
+  });
+
+  it('PluginDbError でも、cause が PluginDbError の例外でもない値は undefined にする', () => {
+    expect(pluginDbErrorOf(new Error('other', { cause: new Error('inner') }))).toBeUndefined();
+    expect(pluginDbErrorOf('text')).toBeUndefined();
   });
 });
