@@ -1,7 +1,10 @@
 import { RA } from '@iwasa-kosui/result';
 
+import type { Instant } from '../domain/instant/instant.ts';
 import {
   PluginInstallation,
+  type PluginInstallationHealth,
+  type PluginInstallationHealthsResolver,
   type PluginInstallationsResolver,
 } from '../domain/pluginInstallation/pluginInstallation.ts';
 import { NotInstanceAdminError } from '../domain/user/user.ts';
@@ -14,8 +17,15 @@ type Input = Readonly<{ actorUserId: UserId }>;
 
 export type InstancePluginState = Readonly<{ id: string; scope: 'actor' | 'instance'; enabled: boolean }>;
 
+export type InstancePluginListItem =
+  & InstancePluginState
+  & Readonly<{
+    consecutiveFailures: number;
+    suspendedUntil: string | null;
+  }>;
+
 export type PluginInstallationList = Readonly<{
-  plugins: readonly InstancePluginState[];
+  plugins: readonly InstancePluginListItem[];
   rejections: readonly PluginRejection[];
 }>;
 
@@ -25,10 +35,12 @@ type Deps = Readonly<{
   isInstanceAdmin: IsInstanceAdmin;
   pluginRegistry: PluginRegistry;
   pluginInstallationsResolver: PluginInstallationsResolver;
+  pluginInstallationHealthsResolver: PluginInstallationHealthsResolver;
+  now: () => Instant;
 }>;
 
 const create = (
-  { isInstanceAdmin, pluginRegistry, pluginInstallationsResolver }: Deps,
+  { isInstanceAdmin, pluginRegistry, pluginInstallationsResolver, pluginInstallationHealthsResolver, now }: Deps,
 ): ListPluginInstallationsUseCase => {
   const run = async ({ actorUserId }: Input) => {
     if (!await isInstanceAdmin(actorUserId)) return RA.err(NotInstanceAdminError.create(actorUserId));
@@ -36,13 +48,25 @@ const create = (
     const byId = new Map<string, PluginInstallation>(
       installations.map((installation) => [installation.pluginId, installation]),
     );
+    const healths = (await pluginInstallationHealthsResolver.resolve()).val;
+    const healthById = new Map<string, PluginInstallationHealth>(
+      healths.map((health) => [health.pluginId, health]),
+    );
+    const at = now();
     return RA.ok(
       {
-        plugins: [...pluginRegistry.plugins.values()].map((plugin): InstancePluginState => ({
-          id: plugin.id,
-          scope: plugin.scope,
-          enabled: PluginInstallation.isEnabled(byId.get(plugin.id)),
-        })),
+        plugins: [...pluginRegistry.plugins.values()].map((plugin): InstancePluginListItem => {
+          const health = healthById.get(plugin.id);
+          return {
+            id: plugin.id,
+            scope: plugin.scope,
+            enabled: PluginInstallation.isEnabled(byId.get(plugin.id)),
+            consecutiveFailures: health?.consecutiveFailures ?? 0,
+            suspendedUntil: PluginInstallation.isSuspended(health, at) && health?.suspendedUntil !== undefined
+              ? new Date(health.suspendedUntil).toISOString()
+              : null,
+          };
+        }),
         rejections: pluginRegistry.rejections,
       } satisfies PluginInstallationList,
     );

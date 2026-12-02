@@ -1,4 +1,4 @@
-import { definePlugin, type PluginRoute } from '@iwasa-kosui/iori-plugin-api';
+import { definePlugin, type PluginRoute, type PluginScheduledTask } from '@iwasa-kosui/iori-plugin-api';
 import { describe, expect, it } from 'vitest';
 
 import { PluginRegistry } from './pluginRegistry.ts';
@@ -11,14 +11,29 @@ const route = (overrides: Partial<PluginRoute> = {}): PluginRoute => ({
   ...overrides,
 });
 
+const task = (overrides: Partial<PluginScheduledTask> = {}): PluginScheduledTask => ({
+  name: 'sync',
+  slot: 'everyMinute',
+  run: () => undefined,
+  ...overrides,
+});
+
 const plugin = (
-  overrides: Readonly<{ id?: string; apiVersion?: string; scope?: 'instance' | 'actor'; routes?: PluginRoute[] }> = {},
+  overrides: Readonly<
+    {
+      id?: string;
+      apiVersion?: string;
+      scope?: 'instance' | 'actor';
+      routes?: PluginRoute[];
+      scheduled?: PluginScheduledTask[];
+    }
+  > = {},
 ) =>
   definePlugin({
     id: overrides.id ?? 'sample',
     apiVersion: overrides.apiVersion ?? '^0.1.0',
     scope: overrides.scope ?? 'actor',
-    extensions: { routes: overrides.routes ?? [route()] },
+    extensions: { routes: overrides.routes ?? [route()], scheduled: overrides.scheduled },
   });
 
 const reasonsOf = (registry: PluginRegistry, pluginId: string): string =>
@@ -107,12 +122,44 @@ describe('PluginRegistry.build', () => {
   });
 
   it('本体が知らない拡張点のキーを持つプラグインを除外して、ほかのプラグインは登録する', () => {
-    const withScheduled = { ...plugin({ id: 'future' }), extensions: { routes: [route()], scheduled: [] } };
+    const withUnknown = { ...plugin({ id: 'future' }), extensions: { routes: [route()], unknownExtension: [] } };
 
-    const registry = PluginRegistry.build([withScheduled, plugin({ id: 'good' })]);
+    const registry = PluginRegistry.build([withUnknown, plugin({ id: 'good' })]);
 
     expect([...registry.plugins.keys()]).toEqual(['good']);
-    expect(reasonsOf(registry, 'future')).toContain('scheduled');
+    expect(reasonsOf(registry, 'future')).toContain('unknownExtension');
+  });
+
+  it('同じプラグインの中で scheduled の name が重複したプラグインを除外し、別のプラグインの同じ name は受け付ける', () => {
+    const registry = PluginRegistry.build([
+      plugin({ id: 'twice', scheduled: [task(), task({ slot: 'every3Hours' })] }),
+      plugin({ id: 'one', scheduled: [task()] }),
+      plugin({ id: 'two', scheduled: [task(), task({ name: 'other' })] }),
+    ]);
+
+    expect([...registry.plugins.keys()]).toEqual(['one', 'two']);
+    expect(reasonsOf(registry, 'twice')).toContain('scheduled task "sync" is declared more than once');
+  });
+
+  it('scope が instance のプラグインの perActor の scheduled を除外し、actor のプラグインは受け付ける', () => {
+    const registry = PluginRegistry.build([
+      plugin({ id: 'sitewide', scope: 'instance', scheduled: [task({ perActor: true })] }),
+      plugin({ id: 'sitewide-ok', scope: 'instance', scheduled: [task({ perActor: false })] }),
+      plugin({ id: 'personal', scope: 'actor', scheduled: [task({ perActor: true })] }),
+    ]);
+
+    expect([...registry.plugins.keys()]).toEqual(['sitewide-ok', 'personal']);
+    expect(reasonsOf(registry, 'sitewide')).toContain('perActor');
+  });
+
+  it('scheduledTasksOf は、指定した枠の scheduled だけをプラグインと組にして返す', () => {
+    const registry = PluginRegistry.build([
+      plugin({ id: 'one', scheduled: [task(), task({ name: 'slow', slot: 'every3Hours' })] }),
+      plugin({ id: 'two' }),
+    ]);
+
+    expect(PluginRegistry.scheduledTasksOf(registry, 'every3Hours').map((item) => [item.plugin.id, item.task.name]))
+      .toEqual([['one', 'slow']]);
   });
 
   it('actorScoped は scope が actor のプラグインだけを返す', () => {

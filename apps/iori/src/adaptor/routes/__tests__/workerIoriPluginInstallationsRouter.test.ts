@@ -77,12 +77,31 @@ describe('GET /api/iori/v1/admin/plugins', () => {
 
     expect(response.status).toBe(200);
     expect(body.plugins).toEqual([
-      { id: 'sample-actor', scope: 'actor', enabled: true },
-      { id: 'sample-instance', scope: 'instance', enabled: true },
-      { id: 'counted', scope: 'instance', enabled: true },
+      { id: 'sample-actor', scope: 'actor', enabled: true, consecutiveFailures: 0, suspendedUntil: null },
+      { id: 'sample-instance', scope: 'instance', enabled: true, consecutiveFailures: 0, suspendedUntil: null },
+      { id: 'counted', scope: 'instance', enabled: true, consecutiveFailures: 0, suspendedUntil: null },
     ]);
     expect(body.rejected.map((rejection) => rejection.id)).toEqual(['Bad Id']);
     expect(body.rejected[0]?.reasons.length).toBeGreaterThan(0);
+  });
+
+  it('連続の失敗の回数と、停止中なら停止の期限を ISO 文字列で返す', async () => {
+    const t = await setup();
+    const suspendedUntil = Date.now() + 60 * 60 * 1000;
+    t.sqlite.prepare(
+      'INSERT INTO plugin_installations(plugin_id, enabled, updated_at, consecutive_failures, suspended_until) VALUES (?, 1, 0, 4, ?)',
+    ).run('counted', suspendedUntil);
+
+    const response = await t.request(listPath, { headers: t.admin.bearer });
+    const body = await response.json() as { plugins: Array<{ id: string }> };
+
+    expect(body.plugins.find((plugin) => plugin.id === 'counted')).toEqual({
+      id: 'counted',
+      scope: 'instance',
+      enabled: true,
+      consecutiveFailures: 4,
+      suspendedUntil: new Date(suspendedUntil).toISOString(),
+    });
   });
 });
 

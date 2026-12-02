@@ -27,8 +27,25 @@ export type PluginRoute = Readonly<{
   handle: (request: Request, ctx: PluginRouteContext) => Response | Promise<Response>;
 }>;
 
+export type PluginScheduledSlot = 'everyMinute' | 'every3Hours';
+
+export type PluginScheduledContext = Readonly<{
+  plugin: Readonly<{ id: string }>;
+  actor?: Readonly<{ id: string; username: string }>;
+  scheduledTime: number;
+  log: PluginLogger;
+}>;
+
+export type PluginScheduledTask = Readonly<{
+  name: string;
+  slot: PluginScheduledSlot;
+  perActor?: boolean;
+  run: (ctx: PluginScheduledContext) => void | Promise<void>;
+}>;
+
 export type PluginExtensions = Readonly<{
   routes?: readonly PluginRoute[];
+  scheduled?: readonly PluginScheduledTask[];
 }>;
 
 export type PluginDefinition = Readonly<{
@@ -49,12 +66,20 @@ const routeSchema = z.strictObject({
   handle: z.custom<PluginRoute['handle']>(isFunction, 'handle must be a function'),
 });
 
+const scheduledTaskSchema = z.strictObject({
+  name: z.string().regex(PLUGIN_ID_PATTERN, 'name must be lowercase letters, digits and single hyphens between them'),
+  slot: z.enum(['everyMinute', 'every3Hours']),
+  perActor: z.boolean().optional(),
+  run: z.custom<PluginScheduledTask['run']>(isFunction, 'run must be a function'),
+});
+
 const pluginSchema = z.strictObject({
   id: z.string().regex(PLUGIN_ID_PATTERN, 'id must be lowercase letters, digits and single hyphens between them'),
   apiVersion: z.string().regex(API_VERSION_RANGE_PATTERN, 'apiVersion must be a caret range such as ^0.1.0'),
   scope: z.enum(['instance', 'actor']),
   extensions: z.strictObject({
     routes: z.array(routeSchema).optional(),
+    scheduled: z.array(scheduledTaskSchema).optional(),
   }),
 });
 

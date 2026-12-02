@@ -80,6 +80,7 @@ export type PluginActorSettingResolver = Agg.Resolver<
   PluginActorSetting | undefined
 >;
 export type PluginActorSettingsResolverByActorId = Agg.Resolver<ActorId, readonly PluginActorSetting[]>;
+export type PluginEnabledActorsResolver = Agg.Resolver<PluginId, readonly ActorId[]>;
 
 export const PluginActorSetting = {
   ...schema,

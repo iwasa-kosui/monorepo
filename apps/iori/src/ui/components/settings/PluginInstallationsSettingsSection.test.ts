@@ -3,7 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { PluginInstallationsSettingsView } from './PluginInstallationsSettingsSection.tsx';
 
 const baseProps: Parameters<typeof PluginInstallationsSettingsView>[0] = {
-  plugins: [{ id: 'alpha', scope: 'actor', enabled: true }, { id: 'beta', scope: 'instance', enabled: false }],
+  plugins: [
+    { id: 'alpha', scope: 'actor', enabled: true, consecutiveFailures: 0, suspendedUntil: null },
+    { id: 'beta', scope: 'instance', enabled: false, consecutiveFailures: 0, suspendedUntil: null },
+  ],
   rejected: [{ id: 'gamma', reasons: ['apiVersion "^9.0.0" does not accept the plugin API version of this iori'] }],
   loadFailed: false,
   togglingIds: [],
@@ -51,7 +54,13 @@ describe('PluginInstallationsSettingsView', () => {
 
     expect(boxes.map((box) => box.checked)).toEqual([true, false]);
     (boxes[1]!.onChange as () => void)();
-    expect(onToggle).toHaveBeenCalledWith({ id: 'beta', scope: 'instance', enabled: false });
+    expect(onToggle).toHaveBeenCalledWith({
+      id: 'beta',
+      scope: 'instance',
+      enabled: false,
+      consecutiveFailures: 0,
+      suspendedUntil: null,
+    });
   });
 
   it('切り替え中のプラグインのチェックボックスだけを無効にする', () => {

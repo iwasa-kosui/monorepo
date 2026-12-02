@@ -7,6 +7,7 @@ import {
   createD1PluginActorSettingResolver,
   createD1PluginActorSettingsResolverByActorId,
 } from '../pluginActorSetting/pluginActorSettingResolver.ts';
+import { createD1PluginEnabledActorsResolver } from '../pluginActorSetting/pluginEnabledActorsResolver.ts';
 import { createMastodonSeed } from './mastodonSeed.ts';
 import { createSqliteD1Fixture } from './sqliteFixture.ts';
 
@@ -123,5 +124,27 @@ describe('プラグインのアクター別設定の Resolver と Store', () => 
       )
         .run('one', alice.actorId)
     ).toThrow();
+  });
+});
+
+describe('プラグインを有効にしたアクターの Resolver', () => {
+  it('指定したプラグインを有効にしたアクターだけを返し、無効のアクターと別のプラグインは含めない', async () => {
+    const fixture = createSqliteD1Fixture();
+    fixtures.push(fixture);
+    const seed = createMastodonSeed(fixture);
+    const alice = seed.addLocalActor('alice');
+    const bob = seed.addLocalActor('bob');
+    const carol = seed.addLocalActor('carol');
+    const store = createD1PluginActorSettingChangedStore(fixture.db);
+    await store.store(
+      change('one', alice.actorId, true, 1_000),
+      change('one', bob.actorId, true, 1_000),
+      change('one', carol.actorId, false, 1_000),
+      change('two', carol.actorId, true, 1_000),
+    );
+
+    const enabled = (await createD1PluginEnabledActorsResolver(fixture.db).resolve(PluginId.orThrow('one'))).val;
+
+    expect([...enabled].sort()).toEqual([alice.actorId, bob.actorId].sort());
   });
 });

@@ -112,6 +112,54 @@ it('does not pass Bluesky sync messages to Fedify, and acknowledges them without
   expect(sync.retry).not.toHaveBeenCalled();
   expect(fedify.ack).not.toHaveBeenCalled();
 });
+it('does not pass plugin scheduled messages to Fedify, and acknowledges them without retry', async () => {
+  vi.clearAllMocks();
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const env = admissionFixture();
+  const plugin = {
+    body: { type: 'iori-plugin-scheduled', pluginId: 'unregistered', taskName: 'sync', scheduledTime: Date.now() },
+    ack: vi.fn(),
+    retry: vi.fn(),
+  };
+  const fedify = { body: { type: 'inbox', id: 'a' }, ack: vi.fn(), retry: vi.fn() };
+  await worker.queue(
+    { queue: 'iori-production-fixture1-fedify', messages: [plugin, fedify, plugin] } as never,
+    env as never,
+    {} as ExecutionContext,
+  );
+  expect(processCloudflareFedifyQueueBatch).toHaveBeenCalledOnce();
+  const passed = vi.mocked(processCloudflareFedifyQueueBatch).mock.calls[0]![0].messages;
+  expect(passed).toEqual([fedify]);
+  expect(plugin.ack).toHaveBeenCalledTimes(2);
+  expect(plugin.retry).not.toHaveBeenCalled();
+  expect(fedify.ack).not.toHaveBeenCalled();
+});
+it('acknowledges plugin scheduled messages even when Fedify fails, without calling Fedify for a plugin-only batch', async () => {
+  vi.clearAllMocks();
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const failure = new Error('fedify boom');
+  vi.mocked(processCloudflareFedifyQueueBatch).mockRejectedValueOnce(failure);
+  const env = admissionFixture();
+  const plugin = { body: { type: 'iori-plugin-scheduled' }, ack: vi.fn(), retry: vi.fn() };
+  const fedify = { body: { type: 'inbox', id: 'a' }, ack: vi.fn(), retry: vi.fn() };
+  await expect(
+    worker.queue(
+      { queue: 'iori-production-fixture1-fedify', messages: [plugin, fedify] } as never,
+      env as never,
+      {} as ExecutionContext,
+    ),
+  ).rejects.toBe(failure);
+  expect(plugin.ack).toHaveBeenCalledOnce();
+  expect(plugin.retry).not.toHaveBeenCalled();
+  vi.clearAllMocks();
+  await worker.queue(
+    { queue: 'iori-production-fixture1-fedify', messages: [plugin] } as never,
+    env as never,
+    {} as ExecutionContext,
+  );
+  expect(processCloudflareFedifyQueueBatch).not.toHaveBeenCalled();
+  expect(plugin.ack).toHaveBeenCalledOnce();
+});
 it('does not call Fedify when a batch holds only Bluesky sync messages', async () => {
   vi.clearAllMocks();
   const env = admissionFixture();
