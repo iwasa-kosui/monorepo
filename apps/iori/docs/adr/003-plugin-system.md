@@ -203,13 +203,13 @@ export default definePlugin({
 - 「アクセスできるデータの範囲」との対応。この小節の「閲覧者」の項目は、後ろの小節「アクセスできるデータの範囲」の最初の2項目にある、`scope` ごとの読み取りの範囲を具体化する。
 - 匿名の絞り込み。コアの読み取りの仕組みは、閲覧者を指定しないと、公開範囲で絞らない。このため、コアは、結果を取得した後に、公開と未収載の投稿だけに絞る。この判定は、Mastodon API の匿名の読み取りと同じである。
 - ホームタイムライン。`getHomeTimeline` は、閲覧者がいる呼び出しだけで使える。閲覧者がいない呼び出しでは、`getHomeTimeline` は `PluginCoreError`（`reason` は `actor_required`）を投げる。対象は、閲覧者自身の投稿と、閲覧者がフォローしているアクターの投稿である。コアは、閲覧者がミュートしたアクターと、閲覧者がブロックしたアクターの投稿を除く。
-- 返す型。`PluginPost` は、`id`、`actorId`、`uri`、`url`、`content`（HTML）、`visibility`、`summary`、`sensitive`、`createdAt`、`editedAt`、`inReplyToUri`、`author`（`actorId` と `username`）、`images`、`likeCount`、`repostCount` を持つ。コアは、内部のユーザーの ID、閲覧者ごとの値（いいね済みかどうか）、リアクション、リンクのプレビューを `PluginPost` に入れない。`getThread` は、`{ post, ancestors, descendants }` を返す。起点の投稿が閲覧者に見えないとき、`post` は `null` になり、`ancestors` と `descendants` は空になる。`PluginTimelineItem` は、2種類ある。`type` が `'post'` の項目は、`cursor` と `post` を持つ。`type` が `'repost'` の項目は、`cursor`、`post`、`repostedBy`（`actorId` と `username`）を持つ。
-- 上限。`ctx.core` は、1回の呼び出しあたり 50 回まで呼べる。50 回を超える呼び出しに対して、`ctx.core` は `PluginCoreError`（`reason` は `limit_exceeded`）を投げる。`getPosts` は、1回に 40 件まで受け付ける。41 件以上を渡すと、`getPosts` は `PluginCoreError`（`reason` は `limit_exceeded`）を投げる。`getHomeTimeline` の `limit` は、既定が 20、最大が 40 である。`limit` に 40 を超える値を渡すと、コアは 40 に丸める。
+- 返す型。`PluginPost` は、`id`、`actorId`、`uri`、`url`、`content`（HTML）、`visibility`、`summary`、`sensitive`、`createdAt`、`editedAt`、`inReplyToUri`、`author`（`actorId` と `username`）、`images`、`likeCount`、`repostCount` を持つ。コアは、内部のユーザーの ID、閲覧者ごとの値（いいね済みかどうか）、リアクション、リンクのプレビューを `PluginPost` に入れない。`getThread` は、`{ post, ancestors, descendants }` を返す。起点の投稿が閲覧者に見えないとき、`post` は `null` になり、`ancestors` と `descendants` は空になる。閲覧者がいるとき、`getThread` は、閲覧者がミュートまたはブロックしたアクターの投稿を `ancestors` と `descendants` から除く。`getThread` は、起点の投稿を除かない。この扱いは、Mastodon API のスレッドの取得と同じである。`getPosts` は、ミュートとブロックで投稿を除かない。`PluginTimelineItem` は、2種類ある。`type` が `'post'` の項目は、`cursor` と `post` を持つ。`type` が `'repost'` の項目は、`cursor`、`post`、`repostedBy`（`actorId` と `username`）を持つ。
+- 上限。`ctx.core` は、1回の呼び出しあたり 50 回まで呼べる。50 回を超える呼び出しに対して、`ctx.core` は `PluginCoreError`（`reason` は `limit_exceeded`）を投げる。`getPosts` は、1回に 40 件まで受け付ける。41 件以上を渡すと、`getPosts` は `PluginCoreError`（`reason` は `limit_exceeded`）を投げる。`getHomeTimeline` の `limit` は、既定が 20、最大が 40 である。`limit` に 40 を超える値を渡すと、コアは 40 に丸める。`limit` が有限の数でないとき、`getHomeTimeline` は既定の 20 件を使う。
 
 #### アクセスできるデータの範囲
 
 - `scope: 'actor'` のプラグインの `ctx.core` は、`ctx.actor` のローカルアクター本人が画面で見られるデータだけを読める。公開範囲の判定は、コアの既存の規則を使う。書き込みは、`ctx.actor` 本人としてだけ行える。ほかのアクターの非公開のデータは読めない。
-- `scope: 'instance'` のプラグインの `ctx.core` は、公開と未収載の投稿と、公開のプロフィールだけを読める。インスタンスのプラグインは、どのローカルアクターとしても書き込めない。書き込みの窓口は、後続の PR で決める。
+- `scope: 'instance'` のプラグインの `ctx.core` は、公開と未収載の投稿だけを読める。プロフィールを読む窓口は、後続の PR で足す。インスタンスのプラグインは、どのローカルアクターとしても書き込めない。書き込みの窓口は、後続の PR で決める。
 - コアは、インスタンスのプラグイン（B27 の Webhook を含む）には、公開範囲が公開の投稿と、公開のプロフィールに関するイベントだけを届ける。フォロワー限定の投稿、DM、アカウントの設定に関するイベントは、コアが、本人が有効にした `scope: 'actor'` のプラグインにだけ届ける。ただし、アクターの削除のイベントは、この規則の例外であり、コアは、有効化の判定によらず、そのイベントを購読するすべてのプラグインに届ける。
 - ローカル同士のフォロー、返信、DM のように、2人以上のローカルアクターに関わるイベントは、関わるローカルアクターの id の一覧を持つ。配送処理は、関わるローカルアクターのうち、プラグインを有効にしたアクターごとに1回ずつイベントを届け、`ctx.actor` をそのアクターにする。プラグインは、そのアクター本人が見られる範囲でイベントを扱う。
 - エージェントの bot のように、プラグインが所有するアカウントの扱いは、B22 で決める。
@@ -792,7 +792,7 @@ B17 を複数の PR に分ける。
 - プラグイン専用の Queue。イベントの発信箱（B18）と一緒に入れ、Terraform の apply と deploy-worker の読み戻しの検査を、2本の Queue に合わせて変える。
 - Create 以外の種類（Update、Delete、Like、Announce、Follow など）の `activityPub.inbox`。
 - `ctx.core` の書き込み（`'core.write'`）。プラグインに開くかどうかと範囲はユーザーの判断を待つ。
-- `ctx.core` の検索と通知の読み取り。
+- `ctx.core` の検索、通知、プロフィールの読み取り。
 - `BLUESKY_CREDENTIAL_KEY` を、Bluesky の資格情報とプラグインの秘密値に共通の鍵の名前へ変える作業。名前を変えるには、新しい名前の secret の登録と、既存の暗号文の扱いが要る。
 - ルートの壁時計の上限。`ctx.fetch` の1回の時間、本文、リダイレクト、回数の上限は、9つ目の PR で入れた。ほかの窓口の上限は、その窓口を入れる PR で決める。
 

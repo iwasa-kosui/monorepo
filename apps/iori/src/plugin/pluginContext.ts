@@ -249,6 +249,10 @@ const createPluginCore = (deps: PluginContextDeps, input: PluginContextInput): P
     : undefined;
   const isVisible = (post: PostWithAuthor): boolean => viewerActorId !== undefined || Post.isVisibleToAnonymous(post);
   const publicPostOf = (post: PostWithAuthor): PluginPost => toPluginPost(deps.origin, post);
+  const mutedActorIdsOf = async (actorId: ActorId): Promise<ReadonlyArray<ActorId>> => {
+    const viewer = (await actorResolver.resolve(actorId)).val;
+    return viewer?.type === 'local' ? (await mutedResolver.resolve(viewer.userId)).val : [];
+  };
   let calls = 0;
   const countCall = (): void => {
     calls += 1;
@@ -287,16 +291,22 @@ const createPluginCore = (deps: PluginContextDeps, input: PluginContextInput): P
       const parsed = PostId.parse(postId);
       const empty = { post: null, ancestors: [], descendants: [] };
       if (!parsed.ok) return empty;
-      const { currentPost, ancestors, descendants } = (await threadResolver.resolve({
-        postId: parsed.val,
-        currentActorId: viewerActorId,
-        onlyVisibleToViewer: viewerActorId !== undefined,
-      })).val;
+      const [thread, mutedActorIds] = await Promise.all([
+        threadResolver.resolve({
+          postId: parsed.val,
+          currentActorId: viewerActorId,
+          onlyVisibleToViewer: viewerActorId !== undefined,
+        }),
+        viewerActorId === undefined ? [] : mutedActorIdsOf(viewerActorId),
+      ]);
+      const { currentPost, ancestors, descendants } = thread.val;
       if (currentPost === null || !isVisible(currentPost)) return empty;
+      const muted = new Set<ActorId>(mutedActorIds);
+      const shown = (post: PostWithAuthor): boolean => isVisible(post) && !muted.has(post.actorId);
       return {
         post: publicPostOf(currentPost),
-        ancestors: ancestors.filter(isVisible).map(publicPostOf),
-        descendants: descendants.filter(isVisible).map(publicPostOf),
+        ancestors: ancestors.filter(shown).map(publicPostOf),
+        descendants: descendants.filter(shown).map(publicPostOf),
       };
     },
     getHomeTimeline: async (options) => {
@@ -304,14 +314,24 @@ const createPluginCore = (deps: PluginContextDeps, input: PluginContextInput): P
       if (viewerActorId === undefined) {
         throw new PluginCoreError('actor_required', 'ctx.core.getHomeTimeline requires an actor.');
       }
+      const requested = options?.limit;
       const limit = Math.min(
-        Math.max(Math.trunc(options?.limit ?? PLUGIN_CORE_LIMITS.defaultTimelineLimit), 1),
+        Math.max(
+          Math.trunc(
+            typeof requested === 'number' && Number.isFinite(requested)
+              ? requested
+              : PLUGIN_CORE_LIMITS.defaultTimelineLimit,
+          ),
+          1,
+        ),
         PLUGIN_CORE_LIMITS.maxTimelineLimit,
       );
-      const viewer = (await actorResolver.resolve(viewerActorId)).val;
-      const mutedActorIds = viewer?.type === 'local' ? (await mutedResolver.resolve(viewer.userId)).val : [];
+      const [mutedActorIds, followingResult] = await Promise.all([
+        mutedActorIdsOf(viewerActorId),
+        followingResolver.resolve(viewerActorId),
+      ]);
       const muted = new Set<ActorId>(mutedActorIds);
-      const following = (await followingResolver.resolve(viewerActorId)).val;
+      const following = followingResult.val;
       const items = (await timelineResolver.resolve({
         actorIds: [viewerActorId, ...following.map((actor) => actor.id)].filter((id) => !muted.has(id)),
         currentActorId: viewerActorId,

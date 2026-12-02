@@ -628,6 +628,39 @@ describe('ctx.core の getPosts と getThread の閲覧者', () => {
     expect(idsOf(viewer.ancestors)).toEqual([root.postId, hiddenReply.postId]);
   });
 
+  it('scope が actor のプラグインは、宛先に含まれない direct 投稿と、フォローしていない相手の private 投稿を getPosts と getThread で読めない', async () => {
+    const t = setup();
+    const ctx = t.contextOf({ actor: t.me });
+    const hidden = [t.directPost, t.strangerPrivate];
+
+    expect(await ctx.core.getPosts(hidden.map((post) => post.postId))).toEqual([]);
+    for (const post of hidden) {
+      expect(await ctx.core.getThread(post.postId)).toEqual({ post: null, ancestors: [], descendants: [] });
+    }
+  });
+
+  it('スレッドの祖先と子孫から、ミュートとブロックをしたアクターの投稿を除き、起点の投稿は除かない', async () => {
+    const t = setup();
+    const mutedAuthor = t.seed.addLocalActor('muted');
+    const blockedAuthor = t.seed.addLocalActor('blocked');
+    t.seed.addMute(t.me.userId, mutedAuthor.actorId);
+    t.seed.addBlock(t.me.userId, blockedAuthor.actorId);
+    const mutedRoot = t.seed.addLocalPost(mutedAuthor, 10_000);
+    const middle = t.seed.addLocalPost(t.alice, 11_000, { inReplyToUri: mutedRoot.uri });
+    const mutedReply = t.seed.addLocalPost(mutedAuthor, 12_000, { inReplyToUri: middle.uri });
+    t.seed.addLocalPost(blockedAuthor, 13_000, { inReplyToUri: middle.uri });
+    const keptReply = t.seed.addLocalPost(t.alice, 14_000, { inReplyToUri: middle.uri });
+
+    const thread = await t.contextOf({ actor: t.me }).core.getThread(middle.postId);
+    const startingFromMuted = await t.contextOf({ actor: t.me }).core.getThread(mutedReply.postId);
+
+    expect(thread.post?.id).toBe(middle.postId);
+    expect(idsOf(thread.ancestors)).toEqual([]);
+    expect(idsOf(thread.descendants)).toEqual([keptReply.postId]);
+    expect(startingFromMuted.post?.id).toBe(mutedReply.postId);
+    expect(idsOf(startingFromMuted.ancestors)).toEqual([middle.postId]);
+  });
+
   it('PluginPost は公開の形だけを持ち、内部の項目を含めない', async () => {
     const t = setup();
     t.seed.addImage(t.publicPost.postId, 'https://iori.test/a.png', 'alt');
@@ -727,5 +760,6 @@ describe('ctx.core の getHomeTimeline', () => {
     expect(await ctx.core.getHomeTimeline({ limit: 1000 })).toHaveLength(PLUGIN_CORE_LIMITS.maxTimelineLimit);
     expect(await ctx.core.getHomeTimeline({ limit: 0 })).toHaveLength(1);
     expect(await ctx.core.getHomeTimeline()).toHaveLength(PLUGIN_CORE_LIMITS.defaultTimelineLimit);
+    expect(await ctx.core.getHomeTimeline({ limit: Number.NaN })).toHaveLength(PLUGIN_CORE_LIMITS.defaultTimelineLimit);
   });
 });
