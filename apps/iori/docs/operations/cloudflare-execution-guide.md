@@ -506,7 +506,7 @@ IORI_NOTICE x-data-stats target=<数える対象> n=<件数>
 - migration の後でも意味を持つ項目は、0 であることをそのまま確かめます。対象は、X の取り込み元（`feed_sources（X）`、`feed_entries（X の取り込み元）`、`digest_items（X の記事）`）、`articles.rootPostId` が X の節の投稿である行（`FK 確認`）、`digest_x_posts（全行）`、`digests.xPostsPostId（NULL にする行）`、`domain_events: feedEntry` と `domain_events: feedSource` の行、`domain_events: digest.xPostsRemoved`、`domain_events: digest の集約で X のキーを取り除く行（UPDATE）` です。
 - operation が D1 の制限時間を超えて失敗したときは、作業者は #1032 の migration を流さず、相談します。migration の `0070` が、`domain_events` に対して operation と同じ走査をするので、operation の失敗は、migration が失敗する危険を示すためです。
 
-最後の行は、D1 がクエリの実行にかかった時間です。D1 の応答の `meta.duration`（ミリ秒）を、次の形式で出します。応答に `meta.duration` がないときは、`不明` と出します。作業者は、migration を流す前に、同じ表を走査する SQL の所要時間を見積もるために、この値を使います。
+最後の行は、D1 がクエリの実行にかかった時間です。文ごとの D1 の応答の `meta.duration`（ミリ秒）を合計して、次の形式で出します。失敗した文の時間は含みません。成功した文の応答に1件でも `meta.duration` がないときは、`不明` と出します。作業者は、migration を流す前に、同じ表を走査する SQL の所要時間を見積もるために、この値を使います。
 
 ```text
 IORI_NOTICE x-data-stats duration_ms=<ミリ秒、または不明>
@@ -514,7 +514,9 @@ IORI_NOTICE x-data-stats duration_ms=<ミリ秒、または不明>
 
 この operation は、結果の全体を JSON（`generatedAt`、`durationMs`、`rows`）にして標準出力へも書きます。`durationMs` は、`meta.duration` がないとき null です。標準出力は、job の非公開ログに残り、job の終了時に消えます。
 
-D1 が 200 以外を返して operation が失敗したとき、operation は、公開ログの `reason=d1-http-<status>` の行の前に、`reason=d1-error-<分類>` の行を1行出します。`<分類>` は、operation が D1 の応答のエラーメッセージを読んで決めた値で、`malformed-json`（JSON として読めない値がある）、`no-such-table`、`no-such-column`、`syntax-error`、`other`（それ以外か、応答の本文が読めない）のどれかです。operation は、エラーメッセージそのものを公開ログに出しません。
+D1 が 200 以外を返して operation が失敗したとき、operation は、公開ログの `reason=d1-http-<status>` の行の前に、`reason=d1-error-<分類>` の行を1行出します。`<分類>` は、operation が D1 の応答のエラーメッセージを読んで決めた値で、`malformed-json`（JSON として読めない値がある）、`no-such-table`、`no-such-column`、`syntax-error`、`compound-select-limit`（1つの文の複合 SELECT の項数が、D1 の上限の5を超えた）、`other`（それ以外か、応答の本文が読めない）のどれかです。operation は、エラーメッセージそのものを公開ログに出しません。
+
+operation は、D1 の上限を超えないように、数える対象ごとに独立した SELECT の文を作り、D1 に1件ずつ順に送ります。ある文が失敗しても、operation は残りの文を送り続け、成功した文の `IORI_NOTICE` の行を出して、最後に失敗で終わります。operation は、失敗した文を、分類の行（`reason=d1-error-<分類>`）の直後の `reason=statement-<番号>` の行で示します。`<番号>` は、上に並べた出力の順序での1始まりの位置で、公開ログの形式の制約により、対象の名前の代わりに番号を出します。
 
 #### IORI_BLOCK_AI_CRAWLERS を切り替える
 

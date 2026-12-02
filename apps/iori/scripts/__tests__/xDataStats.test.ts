@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { createSqliteD1Fixture } from '../../src/adaptor/d1/__tests__/sqliteFixture.ts';
 import { publishChildDiagnostics } from '../hosted-workflow.mjs';
 import {
-  buildRows,
+  buildRow,
   durationOf,
   noticeLines,
-  xDataSql,
+  xDataStatements,
   xDataStats,
   xDataStatsFailureLines,
   xDataTargets,
@@ -33,9 +33,16 @@ const json = (result: unknown, status = 200) =>
 
 type Fixture = ReturnType<typeof createSqliteD1Fixture>;
 type Call = { method: string; path: string; sql?: string };
-type FakeOptions = { names?: string[]; meta?: Record<string, unknown>; queryResponse?: () => Response };
+type FakeOptions = {
+  names?: string[];
+  meta?: Record<string, unknown>;
+  queryResponse?: (index: number) => Response | undefined;
+};
 const fakeFetch = (fixture: Fixture, options: FakeOptions = {}) => {
   const calls: Call[] = [];
+  let queryCount = 0;
+  let active = 0;
+  const concurrency = { max: 0 };
   const fetchRequest = async (url: URL, init: RequestInit) => {
     const path = url.pathname.replace('/client/v4', '');
     const method = String(init.method);
@@ -46,25 +53,29 @@ const fakeFetch = (fixture: Fixture, options: FakeOptions = {}) => {
     }
     if (method === 'GET' && path === databasePath) return json({ name: databaseName, uuid: databaseUuid });
     if (method === 'POST' && path === `${databasePath}/query`) {
-      if (options.queryResponse) return options.queryResponse();
-      return json(
-        sql!.split(';\n').map((statement) => ({
-          results: fixture.sqlite.prepare(statement).all(),
-          success: true,
-          meta: options.meta ?? {},
-        })),
-      );
+      const index = queryCount;
+      queryCount += 1;
+      active += 1;
+      concurrency.max = Math.max(concurrency.max, active);
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const response = options.queryResponse?.(index);
+        if (response) return response;
+        return json([{ results: fixture.sqlite.prepare(sql!).all(), success: true, meta: options.meta ?? {} }]);
+      } finally {
+        active -= 1;
+      }
     }
     return json(null, 404);
   };
-  return { calls, fetchRequest: fetchRequest as unknown as typeof fetch };
+  return { calls, concurrency, fetchRequest: fetchRequest as unknown as typeof fetch };
 };
 const run = async (
   fixture: Fixture,
   overrides: Record<string, string | undefined> = {},
   options: FakeOptions = {},
 ) => {
-  const { calls, fetchRequest } = fakeFetch(fixture, options);
+  const { calls, concurrency, fetchRequest } = fakeFetch(fixture, options);
   const notices: string[] = [];
   const outputs: string[] = [];
   let error: unknown;
@@ -80,27 +91,78 @@ const run = async (
     error = caught;
   }
   const queries = calls.filter((call) => call.method === 'POST').map((call) => call.sql!);
-  return { calls, queries, notices, outputs, error };
+  return { calls, queries, notices, outputs, error, concurrency };
 };
 
+const D1_MAX_COMPOUND_TERMS = 5;
+const D1_MAX_LIKE_PATTERN_BYTES = 50;
+const D1_MAX_STATEMENT_BYTES = 100_000;
+const withoutLiterals = (sql: string) => sql.replace(/'[^']*'/g, '\'\'');
+// SQLite counts terms per SELECT chain, so each parenthesized subquery is a separate chain.
+const longestCompoundChain = (sql: string) => {
+  const stack = [0];
+  let longest = 1;
+  for (const token of withoutLiterals(sql).matchAll(/\(|\)|\b(?:UNION|INTERSECT|EXCEPT)\b/g)) {
+    if (token[0] === '(') stack.push(0);
+    else if (token[0] === ')') longest = Math.max(longest, (stack.pop() ?? 0) + 1);
+    else stack[stack.length - 1] += 1;
+  }
+  return Math.max(longest, stack[0] + 1);
+};
+const likePatterns = (sql: string) => [...sql.matchAll(/\b(?:LIKE|GLOB)\s+'([^']*)'/g)].map((match) => match[1]);
+
 describe('x-data-stats SQL', () => {
-  it('is a single SELECT statement that starts with WITH and has no write statement', () => {
-    expect(xDataSql).toMatch(/^WITH /);
-    const withoutLiterals = xDataSql.replace(/'[^']*'/g, '\'\'');
-    expect(withoutLiterals).not.toMatch(/\b(?:INSERT|UPDATE|DELETE|REPLACE|DROP|ALTER|CREATE|PRAGMA|ATTACH|VACUUM)\b/i);
-    expect(xDataSql).not.toContain(';');
+  it('has one statement per target and each is a single SELECT that counts that target', () => {
+    expect(xDataStatements).toHaveLength(xDataTargets.length);
+    expect(xDataTargets).toHaveLength(54);
+    for (const [index, statement] of xDataStatements.entries()) {
+      expect(statement).toMatch(/^(?:WITH xp\(postId\) AS \(.+?\) )?SELECT '[^']+' AS target, count\(\*\) AS n FROM /);
+      expect(statement).toContain(`SELECT '${xDataTargets[index]}' AS target, count(*) AS n FROM `);
+      expect(withoutLiterals(statement)).not.toMatch(
+        /\b(?:INSERT|UPDATE|DELETE|REPLACE|DROP|ALTER|CREATE|PRAGMA|ATTACH|VACUUM)\b/i,
+      );
+      expect(statement).not.toContain(';');
+    }
   });
-  it('sends only that SELECT statement to D1 and changes nothing', async () => {
+  it('keeps every compound SELECT chain within the 5 terms that D1 allows', () => {
+    for (const statement of xDataStatements) {
+      expect(longestCompoundChain(statement)).toBeLessThanOrEqual(D1_MAX_COMPOUND_TERMS);
+    }
+  });
+  it('counts the terms of a chain per SELECT, with a subquery as its own chain', () => {
+    expect(longestCompoundChain('SELECT 1')).toBe(1);
+    expect(longestCompoundChain('SELECT 1 UNION ALL SELECT 2 UNION SELECT 3')).toBe(3);
+    expect(longestCompoundChain('SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION SELECT 4 UNION SELECT 5 UNION SELECT 6'))
+      .toBe(6);
+    expect(
+      longestCompoundChain('SELECT n FROM (SELECT 1 UNION SELECT 2) UNION SELECT n FROM (SELECT 3 UNION SELECT 4)'),
+    )
+      .toBe(2);
+    expect(longestCompoundChain('SELECT 1 WHERE x IN (SELECT 1 UNION SELECT 2 UNION SELECT 3 UNION ALL SELECT 4)'))
+      .toBe(4);
+  });
+  it('keeps every LIKE and GLOB pattern within 50 bytes and every statement within 100000 bytes', () => {
+    const patterns = xDataStatements.flatMap(likePatterns);
+    expect(patterns.length).toBeGreaterThan(0);
+    for (const pattern of patterns) expect(Buffer.byteLength(pattern)).toBeLessThanOrEqual(D1_MAX_LIKE_PATTERN_BYTES);
+    for (const statement of xDataStatements) {
+      expect(Buffer.byteLength(statement)).toBeLessThanOrEqual(D1_MAX_STATEMENT_BYTES);
+    }
+  });
+  it('sends the statements one at a time in order and changes nothing', async () => {
     const fixture = createSqliteD1Fixture();
     const before = fixture.sqlite.prepare('SELECT total_changes() AS n').get();
-    const { queries, error } = await run(fixture);
+    const { queries, error, concurrency } = await run(fixture);
     expect(error).toBeUndefined();
-    expect(queries).toEqual([xDataSql]);
+    expect(queries).toEqual([...xDataStatements]);
+    expect(concurrency.max).toBe(1);
     expect(fixture.sqlite.prepare('SELECT total_changes() AS n').get()).toEqual(before);
   });
-  it('runs on an empty database migrated from 0000 to the latest and counts 0 in every row', async () => {
+  it('runs on an empty database migrated from 0000 to the latest and counts 0 in every row', () => {
     const fixture = createSqliteD1Fixture();
-    const rows = fixture.sqlite.prepare(xDataSql).all() as Array<{ target: string; n: number }>;
+    const rows = xDataStatements.flatMap((statement) =>
+      fixture.sqlite.prepare(statement).all() as Array<{ target: string; n: number }>
+    );
     expect(rows.map((row) => row.target)).toEqual([...xDataTargets]);
     expect(rows).toHaveLength(54);
     expect(rows.filter((row) => row.n !== 0)).toEqual([]);
@@ -149,8 +211,9 @@ describe('x-data-stats with digest.created rows that are not JSON', () => {
     expect(countOf(outputs, 'JSON 確認')).toEqual([0, 0]);
   });
   it('guards every json_extract in the SQL with json_valid', () => {
-    const extracts = xDataSql.match(/json_extract\((\w+),/g) ?? [];
-    const guarded = xDataSql.match(/CASE WHEN json_valid\((\w+)\) THEN json_extract\(\1,/g) ?? [];
+    const sql = xDataStatements.join('\n');
+    const extracts = sql.match(/json_extract\((\w+),/g) ?? [];
+    const guarded = sql.match(/CASE WHEN json_valid\((\w+)\) THEN json_extract\(\1,/g) ?? [];
     expect(extracts.length).toBeGreaterThan(0);
     expect(guarded).toHaveLength(extracts.length);
   });
@@ -170,11 +233,36 @@ describe('x-data-stats result', () => {
     ]);
     expect(result.durationMs).toBeNull();
   });
-  it('prints the duration that D1 reports in meta.duration', async () => {
+  it('rounds the duration that D1 reports in meta.duration to 3 decimals for each statement', async () => {
     const { outputs, notices, error } = await run(createSqliteD1Fixture(), {}, { meta: { duration: 12.3456 } });
     expect(error).toBeUndefined();
-    expect(JSON.parse(outputs[0]).durationMs).toBe(12.346);
-    expect(notices.at(-1)).toBe('IORI_NOTICE x-data-stats duration_ms=12.346');
+    expect(JSON.parse(outputs[0]).durationMs).toBe(666.684);
+    expect(notices.at(-1)).toBe('IORI_NOTICE x-data-stats duration_ms=666.684');
+  });
+  it('prints the duration as unknown when only one statement lacks meta.duration', async () => {
+    const fixture = createSqliteD1Fixture();
+    const { fetchRequest } = fakeFetch(fixture, { meta: { duration: 1 } });
+    let count = 0;
+    const lacking = (async (url: URL, init: RequestInit) => {
+      const response = await (fetchRequest as unknown as (url: URL, init: RequestInit) => Promise<Response>)(url, init);
+      if (init.method !== 'POST') return response;
+      count += 1;
+      if (count !== 7) return response;
+      const body = await response.json() as { result: Array<{ meta: object }> };
+      body.result[0].meta = {};
+      return new Response(JSON.stringify(body));
+    }) as unknown as typeof fetch;
+    const notices: string[] = [];
+    const outputs: string[] = [];
+    await xDataStats({
+      env: env(),
+      fetchRequest: lacking,
+      notice: (line) => notices.push(line),
+      output: (text) => outputs.push(text),
+      now,
+    });
+    expect(JSON.parse(outputs[0]).durationMs).toBeNull();
+    expect(notices.at(-1)).toBe('IORI_NOTICE x-data-stats duration_ms=不明');
   });
   it.each([
     ['a text', 'slow'],
@@ -196,7 +284,7 @@ describe('x-data-stats result', () => {
     }) as typeof process.stderr.write;
     try {
       await publishChildDiagnostics(
-        noticeLines(buildRows([{ results: xDataTargets.map((target) => ({ target, n: 123456 })) }]), 12.346).concat(
+        noticeLines(xDataTargets.map((target) => ({ target, n: 123456 })), 12.346).concat(
           'IORI_NOTICE x-data-stats duration_ms=不明',
         ).join('\n'),
       );
@@ -209,15 +297,26 @@ describe('x-data-stats result', () => {
       'IORI_NOTICE x-data-stats duration_ms=不明\n',
     ]);
   });
+  it('adds up the durations that D1 reports for the statements', async () => {
+    const { outputs, notices, error } = await run(createSqliteD1Fixture(), {}, { meta: { duration: 0.5 } });
+    expect(error).toBeUndefined();
+    expect(JSON.parse(outputs[0]).durationMs).toBe(27);
+    expect(notices.at(-1)).toBe('IORI_NOTICE x-data-stats duration_ms=27');
+  });
+  const target = xDataTargets[0];
+  it('accepts a result that holds the one expected row', () => {
+    expect(buildRow([{ results: [{ target, n: 3 }] }], target)).toEqual({ target, n: 3 });
+  });
   it.each([
     ['no result', []],
-    ['two results', [{ results: [] }, { results: [] }]],
-    ['a missing row', [{ results: xDataTargets.slice(1).map((target) => ({ target, n: 0 })) }]],
-    ['an unexpected target', [{ results: xDataTargets.map((_target, index) => ({ target: `body ${index}`, n: 0 })) }]],
-    ['a negative count', [{ results: xDataTargets.map((target) => ({ target, n: -1 })) }]],
-    ['a text count', [{ results: xDataTargets.map((target) => ({ target, n: 'many' })) }]],
+    ['two results', [{ results: [{ target, n: 0 }] }, { results: [{ target, n: 0 }] }]],
+    ['no row', [{ results: [] }]],
+    ['two rows', [{ results: [{ target, n: 0 }, { target, n: 0 }] }]],
+    ['an unexpected target', [{ results: [{ target: 'body', n: 0 }] }]],
+    ['a negative count', [{ results: [{ target, n: -1 }] }]],
+    ['a text count', [{ results: [{ target, n: 'many' }] }]],
   ])('rejects %s', (_label, results) => {
-    expect(() => buildRows(results)).toThrow('D1 query result is invalid.');
+    expect(() => buildRow(results, target)).toThrow('D1 query result is invalid.');
   });
 });
 
@@ -253,17 +352,23 @@ describe('x-data-stats input and database checks', () => {
 });
 
 describe('x-data-stats D1 error classification', () => {
-  const rejected = (body: string, status = 400) => () => new Response(body, { status });
   const errorBody = (message: string) => JSON.stringify({ success: false, errors: [{ code: 7500, message }] });
+  const failAt = (indexes: Record<number, Response>) => (index: number) => indexes[index];
   const failure = async (body: string, status = 400) => {
-    const { error, outputs } = await run(createSqliteD1Fixture(), {}, { queryResponse: rejected(body, status) });
+    const { error, outputs, calls } = await run(
+      createSqliteD1Fixture(),
+      {},
+      { queryResponse: failAt({ 0: new Response(body, { status }) }) },
+    );
     expect(outputs).toEqual([]);
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(xDataStatements.length);
     return xDataStatsFailureLines(error);
   };
   it('prints the malformed-json class and keeps the message out of the lines', async () => {
     const lines = await failure(errorBody('D1_ERROR: malformed JSON: secret-fixture-text'));
     expect(lines).toEqual([
       diag('x-data-stats-query', 'd1-error-malformed-json'),
+      diag('x-data-stats-query', 'statement-1'),
       diag('x-data-stats-query', 'd1-http-400'),
     ]);
     for (const line of lines) {
@@ -290,10 +395,13 @@ describe('x-data-stats D1 error classification', () => {
     ['no such table: posts', 'd1-error-no-such-table'],
     ['no such column: xPostsPostId', 'd1-error-no-such-column'],
     ['near "FROM": syntax error at offset 12', 'd1-error-syntax-error'],
+    ['too many terms in compound SELECT', 'd1-error-compound-select-limit'],
+    ['D1_ERROR: too many terms in compound SELECT at offset 4: SQLITE_ERROR', 'd1-error-compound-select-limit'],
     ['something else failed', 'd1-error-other'],
   ])('classifies the message %j as %s', async (message, reason) => {
     expect(await failure(errorBody(message))).toEqual([
       diag('x-data-stats-query', reason),
+      diag('x-data-stats-query', 'statement-1'),
       diag('x-data-stats-query', 'd1-http-400'),
     ]);
   });
@@ -306,13 +414,130 @@ describe('x-data-stats D1 error classification', () => {
     ['a body longer than 4096 bytes', errorBody(`${'x'.repeat(5000)} malformed JSON`)],
   ])('classifies %s as other', async (_label, body) => {
     const lines = await failure(body);
-    expect(lines).toEqual([diag('x-data-stats-query', 'd1-error-other'), diag('x-data-stats-query', 'd1-http-400')]);
+    expect(lines).toEqual([
+      diag('x-data-stats-query', 'd1-error-other'),
+      diag('x-data-stats-query', 'statement-1'),
+      diag('x-data-stats-query', 'd1-http-400'),
+    ]);
     for (const line of lines) expect(line).not.toContain('secret-fixture-text');
   });
   it('keeps the api-forbidden reason and adds the class for a 403', async () => {
     expect(await failure(errorBody('malformed JSON'), 403)).toEqual([
       diag('x-data-stats-query', 'd1-error-malformed-json'),
+      diag('x-data-stats-query', 'statement-1'),
       diag('x-data-stats-query', 'api-forbidden'),
     ]);
+  });
+});
+
+describe('x-data-stats when one statement fails', () => {
+  const compoundSelectLimit = () =>
+    new Response('{"errors":[{"message":"too many terms in compound SELECT"}]}', { status: 400 });
+  const rowCount = xDataTargets.length;
+  it('prints the notices of the other statements and names the failed statement without the message', async () => {
+    const failedIndex = 29;
+    const { notices, outputs, error, calls } = await run(
+      createSqliteD1Fixture(),
+      {},
+      { queryResponse: (index) => (index === failedIndex ? compoundSelectLimit() : undefined) },
+    );
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(rowCount);
+    expect(notices).toEqual([
+      ...xDataTargets.filter((_target, index) => index !== failedIndex).map((target) =>
+        `IORI_NOTICE x-data-stats target=${target} n=0`
+      ),
+      'IORI_NOTICE x-data-stats duration_ms=不明',
+    ]);
+    expect(notices.join('\n')).not.toContain(xDataTargets[failedIndex]);
+    expect(outputs).toEqual([]);
+    expect(error).toBeInstanceOf(Error);
+    const lines = xDataStatsFailureLines(error);
+    expect(lines).toEqual([
+      diag('x-data-stats-query', 'd1-error-compound-select-limit'),
+      diag('x-data-stats-query', 'statement-30'),
+      diag('x-data-stats-query', 'd1-http-400'),
+    ]);
+    for (const line of lines) expect(line.toLowerCase()).not.toContain('too many terms');
+    expect(xDataStatements[failedIndex]).toContain(xDataTargets[failedIndex]);
+  });
+  it('lets the failure lines and the notice lines through the public log filter', async () => {
+    const { notices, error } = await run(
+      createSqliteD1Fixture(),
+      {},
+      { queryResponse: (index) => (index === 29 ? compoundSelectLimit() : undefined) },
+    );
+    const lines = xDataStatsFailureLines(error);
+    const written: string[] = [];
+    const original = process.stderr.write.bind(process.stderr);
+    process.stderr.write = ((chunk: string) => {
+      written.push(String(chunk));
+      return true;
+    }) as typeof process.stderr.write;
+    try {
+      await publishChildDiagnostics([...notices, ...lines].join('\n'));
+    } finally {
+      process.stderr.write = original;
+    }
+    expect(written).toEqual([...notices, ...lines].map((line) => `${line}\n`));
+  });
+  it('groups the failed statements under the class of each failure', async () => {
+    const { error } = await run(
+      createSqliteD1Fixture(),
+      {},
+      {
+        queryResponse: (index) =>
+          index === 2 || index === 9
+            ? compoundSelectLimit()
+            : index === 5
+            ? new Response('{"errors":[{"message":"no such table: posts"}]}', { status: 400 })
+            : undefined,
+      },
+    );
+    expect(xDataStatsFailureLines(error)).toEqual([
+      diag('x-data-stats-query', 'd1-error-compound-select-limit'),
+      diag('x-data-stats-query', 'statement-3'),
+      diag('x-data-stats-query', 'statement-10'),
+      diag('x-data-stats-query', 'd1-error-no-such-table'),
+      diag('x-data-stats-query', 'statement-6'),
+      diag('x-data-stats-query', 'd1-http-400'),
+    ]);
+  });
+  it('names a statement whose result is invalid', async () => {
+    const { notices, error } = await run(
+      createSqliteD1Fixture(),
+      {},
+      { queryResponse: (index) => (index === 0 ? json([{ results: [], success: true }]) : undefined) },
+    );
+    expect(notices).toHaveLength(rowCount);
+    expect(xDataStatsFailureLines(error)).toEqual([
+      diag('x-data-stats-query', 'statement-1'),
+      diag('x-data-stats-query', 'result-invalid'),
+    ]);
+  });
+  it('stops sending statements once the request is aborted', async () => {
+    const controller = new AbortController();
+    const { calls, fetchRequest } = fakeFetch(createSqliteD1Fixture(), {
+      queryResponse: (index) => {
+        if (index === 3) controller.abort();
+        return undefined;
+      },
+    });
+    const notices: string[] = [];
+    let error: unknown;
+    try {
+      await xDataStats({
+        env: env(),
+        signal: controller.signal,
+        fetchRequest,
+        notice: (line) => notices.push(line),
+        output: () => {},
+        now,
+      });
+    } catch (caught) {
+      error = caught;
+    }
+    expect(calls.filter((call) => call.method === 'POST').length).toBeLessThan(rowCount);
+    expect(xDataStatsFailureLines(error).at(-1)).toBe(diag('x-data-stats-query', 'aborted'));
+    expect(notices.length).toBeGreaterThan(1);
   });
 });
