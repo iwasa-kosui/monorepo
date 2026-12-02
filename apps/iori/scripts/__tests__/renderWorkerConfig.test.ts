@@ -5,8 +5,8 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 
-import { admissionFixture } from '../../src/testing/admissionFixture.ts';
 import { renderWorkerConfig } from '../render-worker-config.mjs';
+import { admissionFixture } from './admissionFixture.ts';
 
 const execFileAsync = promisify(execFile);
 
