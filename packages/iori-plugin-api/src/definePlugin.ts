@@ -264,6 +264,33 @@ export type PluginInboxHandler<
   ) => void | Promise<void>;
 }>;
 
+const pluginEventNames = ['post.created'] as const;
+
+export type PluginEventName = typeof pluginEventNames[number];
+
+export type PluginEvent = Readonly<{
+  id: string;
+  name: 'post.created';
+  occurredAt: string;
+  post: PluginPost;
+}>;
+
+export type PluginEventContext<
+  TSettings = PluginSettings,
+  TSecretName extends string = string,
+  TSchema extends Record<string, unknown> = PluginSchemaDeclaration,
+> = PluginContextBase<TSettings, TSecretName, TSchema>;
+
+export type PluginEventHandler<
+  TSettings = PluginSettings,
+  TSecretName extends string = string,
+  TSchema extends Record<string, unknown> = PluginSchemaDeclaration,
+> = Readonly<{
+  name: string;
+  events: readonly PluginEventName[];
+  handle: (event: PluginEvent, ctx: PluginEventContext<TSettings, TSecretName, TSchema>) => Promise<void>;
+}>;
+
 export type PluginActivityPubExtensions<
   TSettings = PluginSettings,
   TSecretName extends string = string,
@@ -280,6 +307,7 @@ export type PluginExtensions<
   routes?: readonly PluginRoute<TSettings, TSecretName, TSchema>[];
   scheduled?: readonly PluginScheduledTask<TSettings, TSecretName, TSchema>[];
   activityPub?: PluginActivityPubExtensions<TSettings, TSecretName, TSchema>;
+  events?: readonly PluginEventHandler<TSettings, TSecretName, TSchema>[];
 }>;
 
 type PluginDefinitionOf<
@@ -343,6 +371,15 @@ const inboxHandlerSchema = z.strictObject({
   observe: z.custom<PluginInboxHandler['observe']>(isFunction, 'observe must be a function'),
 });
 
+const eventHandlerSchema = z.strictObject({
+  name: z.string().regex(PLUGIN_ID_PATTERN, 'name must be lowercase letters, digits and single hyphens between them'),
+  events: z.array(z.enum(pluginEventNames)).min(1, 'events must not be empty').refine(
+    (events) => new Set(events).size === events.length,
+    'events must not contain the same event more than once',
+  ),
+  handle: z.custom<PluginEventHandler['handle']>(isFunction, 'handle must be a function'),
+});
+
 const settingsObjectSchema = z.unknown().superRefine((value, ctx) => {
   const checked = checkPluginSettingsSchema(value);
   if (checked.ok) return;
@@ -378,6 +415,7 @@ const pluginSchema = z.strictObject({
     activityPub: z.strictObject({
       inbox: z.array(inboxHandlerSchema).optional(),
     }).optional(),
+    events: z.array(eventHandlerSchema).optional(),
   }),
 }).superRefine((plugin, ctx) => {
   if (plugin.scope !== 'actor' && plugin.settings?.actor !== undefined) {
@@ -422,6 +460,17 @@ const pluginSchema = z.strictObject({
         message: `table name "${tableName}" must start with "${tablePrefix}"`,
       });
     }
+  }
+  const eventHandlerNames = new Set<string>();
+  for (const [index, handler] of (plugin.extensions.events ?? []).entries()) {
+    if (eventHandlerNames.has(handler.name)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['extensions', 'events', index, 'name'],
+        message: `event handler name "${handler.name}" is declared more than once`,
+      });
+    }
+    eventHandlerNames.add(handler.name);
   }
   const seen = new Set<string>();
   for (const kind of ['instance', 'actor'] as const) {

@@ -25,6 +25,10 @@ import {
 } from '../adaptor/d1/pluginActorSetting/pluginActorSettingValuesResolver.ts';
 import { createD1PluginEnabledActorsResolver } from '../adaptor/d1/pluginActorSetting/pluginEnabledActorsResolver.ts';
 import { createD1PluginEnabledLocalActorsResolver } from '../adaptor/d1/pluginActorSetting/pluginEnabledLocalActorsResolver.ts';
+import {
+  createD1PluginEventCursorStore,
+  createD1PluginEventSource,
+} from '../adaptor/d1/pluginEventCursor/pluginEventCursorStore.ts';
 import { createD1PluginInstallationChangedStore } from '../adaptor/d1/pluginInstallation/pluginInstallationChangedStore.ts';
 import {
   createD1PluginFailureCounter,
@@ -230,6 +234,12 @@ export const createPluginScheduledEnqueuePorts = (db: IoriD1Db, defaultTimeZone?
     },
   };
 };
+
+export const createPluginEventEnqueuePorts = (db: IoriD1Db) => ({
+  statesResolver: createD1PluginInstallationStatesResolver(db),
+  cursorStore: createD1PluginEventCursorStore(db),
+  source: createD1PluginEventSource(db),
+});
 
 export const createPluginInboxDeliveryPorts = (db: IoriD1Db) => ({
   statesResolver: createD1PluginInstallationStatesResolver(db),

@@ -519,6 +519,13 @@
       "when": 1796219216207,
       "tag": "0073_plugin_actor_secrets",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "6",
+      "when": 1796228946551,
+      "tag": "0074_plugin_event_cursors",
+      "breakpoints": true
     }
   ]
 }

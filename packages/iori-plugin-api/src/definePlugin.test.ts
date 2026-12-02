@@ -163,6 +163,62 @@ describe('activityPub.inbox の宣言', () => {
   });
 });
 
+describe('events の宣言', () => {
+  const eventHandler = { name: 'on-post', events: ['post.created'], handle: async () => undefined } as const;
+  const declaredWith = (events: unknown) => ({ ...valid, extensions: { events } });
+
+  it('post.created を購読するハンドラを宣言した宣言を受け付ける', () => {
+    expect(() => definePlugin(declaredWith([eventHandler, { ...eventHandler, name: 'second' }]) as never)).not
+      .toThrow();
+  });
+
+  it.each([
+    ['events が空', [{ ...eventHandler, events: [] }]],
+    ['カタログに無いイベント名', [{ ...eventHandler, events: ['post.deleted'] }]],
+    ['カタログに無いイベント名が混じる', [{ ...eventHandler, events: ['post.created', 'follow.followAccepted'] }]],
+    ['同じイベント名が重複する', [{ ...eventHandler, events: ['post.created', 'post.created'] }]],
+    ['events が無い', [{ name: 'on-post', handle: async () => undefined }]],
+    ['handle が関数ではない', [{ ...eventHandler, handle: 'x' }]],
+    ['handle が無い', [{ name: 'on-post', events: ['post.created'] }]],
+    ['name が大文字を含む', [{ ...eventHandler, name: 'OnPost' }]],
+    ['name が空', [{ ...eventHandler, name: '' }]],
+    ['ハンドラに未知の項目がある', [{ ...eventHandler, filter: () => true }]],
+    ['ハンドラ名が重複する', [eventHandler, eventHandler]],
+    ['events が配列ではない', eventHandler],
+  ])('不正な events の宣言を例外にする: %s', (_name, events) => {
+    expect(() => definePlugin(declaredWith(events) as never)).toThrow('Invalid plugin declaration');
+  });
+
+  it('ハンドラ名の重複を、重複した名前と位置を示して返す', () => {
+    const checked = checkPluginDeclaration(declaredWith([eventHandler, eventHandler]));
+
+    expect(!checked.ok && checked.issues).toEqual([
+      'extensions.events.1.name: event handler name "on-post" is declared more than once',
+    ]);
+  });
+
+  it('handle の event と ctx の型は、宣言から導かれる', () => {
+    definePlugin({
+      ...valid,
+      secrets: { actor: ['API_KEY'] },
+      settings: { actor: z.object({ limit: z.number() }) },
+      extensions: {
+        events: [{
+          ...eventHandler,
+          handle: async (event, ctx) => {
+            expectTypeOf(event.name).toEqualTypeOf<'post.created'>();
+            expectTypeOf(event.occurredAt).toEqualTypeOf<string>();
+            expectTypeOf(event.post.content).toEqualTypeOf<string>();
+            expectTypeOf(ctx.settings.actor?.limit).toEqualTypeOf<number | undefined>();
+            expectTypeOf(ctx.secrets.get).parameter(0).toEqualTypeOf<'API_KEY'>();
+            await ctx.secrets.get('API_KEY');
+          },
+        }],
+      },
+    });
+  });
+});
+
 describe('設定の宣言', () => {
   const instance = z.object({
     title: z.string().min(1).max(20).default('hello').describe('表示名'),

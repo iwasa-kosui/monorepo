@@ -1,6 +1,7 @@
 import {
   checkPluginDeclaration,
   type IoriPlugin,
+  type PluginEventHandler,
   type PluginInboxActivityType,
   type PluginInboxHandler,
   type PluginScheduledSlot,
@@ -111,10 +112,18 @@ const inboxHandlersOf = (
     ) => ({ plugin, handler }))
   );
 
+export type RegisteredEventHandler = Readonly<{ plugin: IoriPlugin; handler: PluginEventHandler }>;
+
+const eventHandlersOf = (registry: PluginRegistry): readonly RegisteredEventHandler[] =>
+  [...registry.plugins.values()].flatMap((plugin) =>
+    (plugin.extensions.events ?? []).map((handler) => ({ plugin, handler }))
+  );
+
 export const PluginRegistry = {
   build,
   empty: { plugins: new Map(), rejections: [] } satisfies PluginRegistry,
   actorScoped,
   scheduledTasksOf,
   inboxHandlersOf,
+  eventHandlersOf,
 } as const;

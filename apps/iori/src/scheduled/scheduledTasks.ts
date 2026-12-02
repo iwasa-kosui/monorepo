@@ -21,6 +21,7 @@ import {
   syncKosuiInterestSourcesTask,
   syncOwnInterestSourcesTask,
 } from './interestTasks.ts';
+import { enqueuePluginEventsTask } from './pluginEventTasks.ts';
 import {
   enqueuePluginScheduledDailyTask,
   enqueuePluginScheduledEvery3HoursTask,
@@ -65,6 +66,7 @@ export const scheduledTasks: ScheduledTaskTable = {
     { ...runAiAgentFollowupsTask, after: respondToAiAgentMentionsTask.name },
     followBackAiAgentFollowersTask,
     enqueuePluginScheduledEveryMinuteTask,
+    enqueuePluginEventsTask,
   ],
   '0 * * * *': [enqueuePluginScheduledHourlyTask, enqueuePluginScheduledDailyTask],
   '0 21 * * *': [syncKosuiInterestSourcesTask],
