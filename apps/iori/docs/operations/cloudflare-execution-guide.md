@@ -94,7 +94,7 @@ operation が使う参照名は、次のとおりです。
 - `put-worker-secrets`: `CLOUDFLARE_ACCOUNT_ID`、`IORI_ADMISSION_IDENTITY`、`IORI_CLOUDFLARE_DEPLOY_API_TOKEN`、`VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`、`SMOKE_QUEUE_TOKEN`。任意の secret として `BLUESKY_IDENTIFIER` と `BLUESKY_APP_PASSWORD` も受け取ります
 - `put-bluesky-secrets`: `CLOUDFLARE_ACCOUNT_ID`、`IORI_ADMISSION_IDENTITY`、`IORI_CLOUDFLARE_DEPLOY_API_TOKEN`、`BLUESKY_IDENTIFIER`、`BLUESKY_APP_PASSWORD`。任意の secret として `BLUESKY_CREDENTIAL_KEY` も受け取ります
 - `delete-rehearsal-d1`: `CLOUDFLARE_ACCOUNT_ID`、`IORI_CLOUDFLARE_DEPLOY_API_TOKEN`
-- `move-unfollowed-reposts-dry-run`、`move-unfollowed-reposts`、`delete-unfollowed-posts-dry-run`、`delete-unfollowed-posts`、`prune-federated-posts-dry-run`、`ensure-event-archive-bucket`: `CLOUDFLARE_ACCOUNT_ID`、`IORI_CLOUDFLARE_DEPLOY_API_TOKEN`
+- `move-unfollowed-reposts-dry-run`、`move-unfollowed-reposts`、`delete-unfollowed-posts-dry-run`、`delete-unfollowed-posts`、`prune-federated-posts-dry-run`、`ensure-event-archive-bucket`、`x-data-stats`: `CLOUDFLARE_ACCOUNT_ID`、`IORI_CLOUDFLARE_DEPLOY_API_TOKEN`
 - `delete-blocked-domain-posts-dry-run`、`delete-blocked-domain-posts`: `CLOUDFLARE_ACCOUNT_ID`、`IORI_CLOUDFLARE_DEPLOY_API_TOKEN`
 
 既存の `IORI_VAPID_*` と汎用 `CLOUDFLARE_API_TOKEN` は、新しい名前への自動マッピングではありません。VAPID については、下の「[VAPID 値の確認](#vapid-値の確認)」にユーザーの回答と自動の検査を書いています。GitHub API から secret 値を取り出すこともできません。既存の安全な保管元から適合する値を用意します。
@@ -461,6 +461,41 @@ IORI_NOTICE prune-federated-posts mode=dry-run candidates=<n> local_likes=<n> lo
 | `cutoff_ms`    | 実行時刻の7日前を示すミリ秒の epoch                                                                 |
 
 `local_likes` から `article` までは、除外理由ごとの件数です。1件の投稿が複数の除外理由に当たる場合、operation はその投稿を当たる理由すべてで数えます。このため、除外理由の件数の合計は、`candidates` から `to_delete` を引いた値より大きくなることがあります。
+
+#### x-data-stats で本番の D1 に残る X 連携のデータの件数を数える
+
+`x-data-stats` は、本番の D1 に SELECT だけを送り、X 連携のデータの件数を数える operation です。この operation は、行を書き換えません。X のデータを削除する migration の前と後に実行し、対象の行が残っていないことを確かめるために使います。
+
+作業者は、`Deploy iori Worker` を次の入力で dispatch します。
+
+- `operation`: `x-data-stats`
+- `environment`: `production`
+- `main_sha`: 最新の main の SHA
+- `generation`: 対象の D1 の世代
+- `migration_run_id`、`migration_main_sha`、`repost_created_before_ms`: 空（`migration_main_sha` は `main_sha` と同じ値でもかまいません）
+
+この operation は、公開ログに次の形式の行を、1つの数え方につき1行ずつ出します。
+
+```text
+IORI_NOTICE x-data-stats target=<数える対象> n=<件数>
+```
+
+行の値は、対象の名前と件数だけです。投稿の本文は出しません。数える対象は、次の4つに分かれます。
+
+- X の節の投稿 ID（重複なし）の件数。ダイジェストが持つ X の節の投稿 ID を、`digests`、`digest.created` のイベントの状態、`digest.created` のイベントの内容から集めて、重複を除いた件数です。
+- その投稿 ID に紐づく行の件数。投稿、いいね、通知、タイムラインの項目など、表ごとに1行です。
+- `domain_events` の行の件数。post の集約、X の取り込み元の feedEntry と feedSource の集約、`digest.xPostsRemoved` のイベント、digest の集約で X のキーを持つ行などです。
+- X の取り込み元の件数。`digest_items`、`feed_entries`、`feed_sources` の、種類が `x_user` の行と、`digest_x_posts` の全行、`digests.xPostsPostId` が NULL でない行です。
+
+`FK 確認` と `参考` で始まる行は、削除の対象ではありません。`FK 確認` の行は 0 であることを確かめるための行です。`参考` の行は、消さずに残す返信の件数です。
+
+最後の行は、D1 がクエリの実行にかかった時間です。D1 の応答の `meta.duration`（ミリ秒）を、次の形式で出します。応答に `meta.duration` がないときは、`不明` と出します。作業者は、migration を流す前に、同じ表を走査する SQL の所要時間を見積もるために、この値を使います。
+
+```text
+IORI_NOTICE x-data-stats duration_ms=<ミリ秒、または不明>
+```
+
+この operation は、結果の全体を JSON（`generatedAt`、`durationMs`、`rows`）にして標準出力へも書きます。`durationMs` は、`meta.duration` がないとき null です。標準出力は、job の非公開ログに残り、job の終了時に消えます。
 
 #### IORI_BLOCK_AI_CRAWLERS を切り替える
 

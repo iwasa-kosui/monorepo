@@ -19,6 +19,7 @@ const operations = Object.freeze({
   'delete-unfollowed-posts-dry-run': 'delete-unfollowed-posts.mjs',
   'delete-unfollowed-posts': 'delete-unfollowed-posts.mjs',
   'domain-events-stats': 'domain-events-stats.mjs',
+  'x-data-stats': 'x-data-stats.mjs',
   'digest-quality-sample': 'digest-quality-sample.mjs',
   'delete-blocked-domain-posts-dry-run': 'delete-blocked-domain-posts.mjs',
   'delete-blocked-domain-posts': 'delete-blocked-domain-posts.mjs',
@@ -78,6 +79,8 @@ const deleteNoticeLine =
   /^IORI_NOTICE delete-unfollowed-posts (?:mode=dry-run targets=\d{1,9} federated=\d{1,9}|mode=apply deleted=\d{1,9})$/;
 const statsNoticeLine =
   /^IORI_NOTICE domain-events-stats (?:summary total=\d{1,12} oldest=(?:none|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z) newest=(?:none|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z) older_than_7d=\d{1,12} avg_bytes=\d{1,12} max_bytes=\d{1,12} created_at_skew_actors=\d{1,12}|day=\d{4}-\d{2}-\d{2} count=\d{1,12}|event=[A-Za-z][A-Za-z0-9.]{0,63} count=\d{1,12})$/;
+const xDataNoticeLine =
+  /^IORI_NOTICE x-data-stats (?:target=[^\r\n=]{1,80} n=\d{1,12}|duration_ms=(?:\d{1,9}(?:\.\d{1,3})?|不明))$/;
 const digestQualityNoticeLine =
   /^IORI_NOTICE digest-quality-sample (?:overview users=\d{1,3}|user=\d{1,3} (?:summary topics=\d{1,9} enabled=\d{1,9} embedded=\d{1,9} items=\d{1,9} scored=\d{1,9} matched=\d{1,9} match_rate=(?:none|[01]\.\d{3})|hist=(?:item_top1|item_gap)(?: (?:lt|ge|b)\d\.\d{2}=\d{1,9}){1,20}|candidates total=\d{1,9}(?: ge\d\.\d{2}=\d{1,9}){5}|material kind=[a-z][a-z0-9_]{0,31} total=\d{1,9} ge0\.40=\d{1,9} ge0\.50=\d{1,9}))$/;
 const deleteBlockedDomainNoticeLine =
@@ -114,7 +117,7 @@ const writeDiagnosticLine = async line => {
     if (
       !diagnosticLine.test(line)
       && !rehearsalNoticeLine.test(line) && !moveNoticeLine.test(line) && !deleteNoticeLine.test(line)
-      && !statsNoticeLine.test(line) && !digestQualityNoticeLine.test(line)
+      && !statsNoticeLine.test(line) && !xDataNoticeLine.test(line) && !digestQualityNoticeLine.test(line)
       && !pruneNoticeLine.test(line) && !bucketNoticeLine.test(line) && !deleteBlockedDomainNoticeLine.test(line)
     ) return;
     const { assertWorkflowOutput } = await import('./assert-workflow-output.mjs');

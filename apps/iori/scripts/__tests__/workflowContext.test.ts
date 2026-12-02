@@ -32,6 +32,30 @@ it.each(['put-bluesky-secrets'])('accepts %s only for production', operation => 
     );
   }
 });
+it('accepts x-data-stats only for production with a generation and without a run ID', () => {
+  const invocation = {
+    ...env,
+    IORI_OPERATION: 'x-data-stats',
+    IORI_ENVIRONMENT: 'production',
+    IORI_MIGRATION_RUN_ID: '',
+  };
+  expect(parseWorkflowInvocation(invocation)).toMatchObject({ operation: 'x-data-stats', environment: 'production' });
+  expect(() => parseWorkflowInvocation({ ...invocation, IORI_ENVIRONMENT: 'staging' })).toThrow(
+    'Protected workflow invocation is invalid.',
+  );
+  expect(() => parseWorkflowInvocation({ ...invocation, IORI_GENERATION: '' })).toThrow(
+    'Protected workflow invocation is invalid.',
+  );
+  expect(() => parseWorkflowInvocation({ ...invocation, IORI_MIGRATION_RUN_ID: 'fixture' })).toThrow(
+    'Protected workflow invocation is invalid.',
+  );
+  expect(() => parseWorkflowInvocation({ ...invocation, IORI_MIGRATION_MAIN_SHA: 'b'.repeat(40) })).toThrow(
+    'Protected workflow invocation is invalid.',
+  );
+  expect(() => parseWorkflowInvocation({ ...invocation, GITHUB_SHA: 'b'.repeat(40) })).toThrow(
+    'Protected workflow invocation is invalid.',
+  );
+});
 it('binds protected invocation to reviewed main and separates maintenance code from immutable migration SHA', () => {
   expect(parseWorkflowInvocation(env)).toMatchObject({ codeSha: env.MAIN_SHA, migrationSha: env.MAIN_SHA });
   expect(() => parseWorkflowInvocation({ ...env, GITHUB_REF: 'refs/heads/feature' })).toThrow();
