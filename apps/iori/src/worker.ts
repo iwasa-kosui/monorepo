@@ -26,6 +26,8 @@ import { createWorkerIoriBlueskyRouter } from './adaptor/routes/workerIoriBluesk
 import { createWorkerIoriDigestRouter } from './adaptor/routes/workerIoriDigestRouter.ts';
 import { createWorkerIoriFediverseConversationsRouter } from './adaptor/routes/workerIoriFediverseConversationsRouter.ts';
 import { createWorkerIoriInstanceSettingsRouter } from './adaptor/routes/workerIoriInstanceSettingsRouter.ts';
+import { createWorkerIoriPluginInstallationsRouter } from './adaptor/routes/workerIoriPluginInstallationsRouter.ts';
+import { createWorkerIoriPluginsRouter } from './adaptor/routes/workerIoriPluginsRouter.ts';
 import { createWorkerIoriPreferencesRouter } from './adaptor/routes/workerIoriPreferencesRouter.ts';
 import { createWorkerIoriSearchRouter } from './adaptor/routes/workerIoriSearchRouter.ts';
 import { createWorkerIoriSummaryRouter } from './adaptor/routes/workerIoriSummaryRouter.ts';
@@ -44,6 +46,7 @@ import { createWorkerMastodonViewerListsRouter } from './adaptor/routes/workerMa
 import { createWorkerOAuthRouter } from './adaptor/routes/workerOAuthRouter.ts';
 import { createWorkerRemoteFollowRedirectRouter } from './adaptor/routes/workerPageActionsRouter.ts';
 import { createWorkerPasskeyRouter } from './adaptor/routes/workerPasskeyRouter.ts';
+import { createWorkerPluginRoutesRouter } from './adaptor/routes/workerPluginRoutesRouter.ts';
 import { createWorkerTimelinePostingApiRouter } from './adaptor/routes/workerTimelinePostingApiRouter.ts';
 import { createIoriApp } from './appFactory.tsx';
 import { ArticleId } from './domain/article/articleId.ts';
@@ -51,9 +54,18 @@ import { Instant } from './domain/instant/instant.ts';
 import { Session } from './domain/session/session.ts';
 import { SessionId } from './domain/session/sessionId.ts';
 import { processCloudflareFedifyQueueBatch } from './federation.cloudflare.ts';
+import { installedPluginRegistry as pluginRegistry } from './plugin/installedPluginRegistry.ts';
+import { PluginInboxMessage } from './plugin/pluginInboxMessage.ts';
+import { type PluginInboxQueueMessage, processPluginInboxMessages } from './plugin/pluginInboxProcessor.ts';
+import { createConsolePluginLogger } from './plugin/pluginLogger.ts';
 import { withD1ReadRetry } from './runtime/d1ReadRetry.ts';
 import { createD1TimingCollector, instrumentEnvD1, logD1Timing } from './runtime/d1Timing.ts';
+import { createPluginRuntimePorts } from './runtime/pluginRuntime.ts';
 import { createWorkerRuntimePorts } from './runtime/workerRuntime.ts';
+import { BlueskySyncMessage } from './scheduled/blueskySyncMessage.ts';
+import { type BlueskySyncQueueMessage, processBlueskySyncMessages } from './scheduled/blueskySyncTasks.ts';
+import { PluginScheduledMessage } from './scheduled/pluginScheduledMessage.ts';
+import { type PluginScheduledQueueMessage, processPluginScheduledMessages } from './scheduled/pluginScheduledTasks.ts';
 import { dispatchScheduled, scheduledTasks } from './scheduled/scheduledTasks.ts';
 import { readOnlySmokeEnvironment } from './smokeCapabilities.ts';
 import {
@@ -351,6 +363,10 @@ export default {
             createContext,
           }),
         );
+        const plugins = createPluginRuntimePorts(runtime.db, pluginRegistry, env);
+        app.route('/api', createWorkerIoriPluginsRouter({ ...plugins, authn }));
+        app.route('/api', createWorkerIoriPluginInstallationsRouter({ ...plugins, authn }));
+        app.route('/', createWorkerPluginRoutesRouter({ ...plugins, authn, createLogger: createConsolePluginLogger }));
         app.route('/api', createWorkerMastodonNotificationsRouter({ ...runtime.mastodon, authn }));
         app.route('/api', createWorkerMastodonMarkersRouter({ ...runtime.mastodon, authn }));
         app.route('/api', createWorkerMastodonMediaRouter({ ...runtime.mastodon, authn }));
@@ -447,7 +463,22 @@ export default {
       batch.retryAll();
       return;
     }
+    const blueskySyncMessages: BlueskySyncQueueMessage[] = [];
+    const pluginScheduledMessages: PluginScheduledQueueMessage[] = [];
+    const pluginInboxMessages: PluginInboxQueueMessage[] = [];
     const messages = batch.messages.filter((message) => {
+      if (PluginScheduledMessage.isType(message.body)) {
+        pluginScheduledMessages.push(message);
+        return false;
+      }
+      if (PluginInboxMessage.isType(message.body)) {
+        pluginInboxMessages.push(message);
+        return false;
+      }
+      if (BlueskySyncMessage.isType(message.body)) {
+        blueskySyncMessages.push(message);
+        return false;
+      }
       if (isSmokeMarker(message.body, identity)) {
         message.ack();
         return false;
@@ -461,12 +492,19 @@ export default {
       }
       return true;
     });
-    if (messages.length > 0) {
-      await processCloudflareFedifyQueueBatch(
-        { ...batch, messages },
-        withReadRetryEnv(env),
-        (promise) => executionCtx.waitUntil(promise),
-      );
+    const blueskySync = processBlueskySyncMessages(withReadRetryEnv(env), blueskySyncMessages);
+    const pluginScheduled = processPluginScheduledMessages(withReadRetryEnv(env), pluginScheduledMessages);
+    const pluginInbox = processPluginInboxMessages(withReadRetryEnv(env), pluginInboxMessages);
+    try {
+      if (messages.length > 0) {
+        await processCloudflareFedifyQueueBatch(
+          { ...batch, messages },
+          withReadRetryEnv(env),
+          (promise) => executionCtx.waitUntil(promise),
+        );
+      }
+    } finally {
+      await Promise.all([blueskySync, pluginScheduled, pluginInbox]);
     }
   },
   scheduled: async (

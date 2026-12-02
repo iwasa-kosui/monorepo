@@ -4,10 +4,8 @@ import { createSqliteD1Fixture } from '../../adaptor/d1/__tests__/sqliteFixture.
 import { createD1AllFeedSourcesResolver } from '../../adaptor/d1/feedSource/allFeedSourcesResolver.ts';
 import { createD1FeedSourceCreatedStore } from '../../adaptor/d1/feedSource/feedSourceCreatedStore.ts';
 import { createD1FeedSourcesResolverByEnabled } from '../../adaptor/d1/feedSource/feedSourcesResolverByEnabled.ts';
-import { defaultFeedSources } from '../../domain/feedSource/defaultFeedSources.ts';
 import { Instant } from '../../domain/instant/instant.ts';
 import { AddFeedSourceUseCase } from '../addFeedSource.ts';
-import { EnsureDefaultFeedSourcesUseCase } from '../ensureDefaultFeedSources.ts';
 
 const NOW = Instant.orThrow(Date.UTC(2026, 10, 5, 12));
 
@@ -16,16 +14,11 @@ const setup = () => {
   const allFeedSourcesResolver = createD1AllFeedSourcesResolver(db);
   const feedSourceCreatedStore = createD1FeedSourceCreatedStore(db);
   const add = AddFeedSourceUseCase.create({ allFeedSourcesResolver, feedSourceCreatedStore, now: () => NOW });
-  const ensure = EnsureDefaultFeedSourcesUseCase.create({
-    allFeedSourcesResolver,
-    feedSourceCreatedStore,
-    now: () => NOW,
-  });
   const count = () => (sqlite.prepare('SELECT count(*) AS n FROM feed_sources').get() as { n: number }).n;
   const eventNames = () =>
     (sqlite.prepare('SELECT eventName FROM domain_events WHERE aggregateName = \'feedSource\' ORDER BY rowid')
       .all() as Array<{ eventName: string }>).map((row) => row.eventName);
-  return { sqlite, add, ensure, count, eventNames, enabledResolver: createD1FeedSourcesResolverByEnabled(db) };
+  return { sqlite, add, count, eventNames, enabledResolver: createD1FeedSourcesResolverByEnabled(db) };
 };
 
 describe('AddFeedSource', () => {
@@ -64,18 +57,6 @@ describe('AddFeedSource', () => {
     });
     expect(count()).toBe(1);
     expect(eventNames()).toEqual(['feedSource.created']);
-  });
-
-  it('既定の情報源と同じ URL も FeedSourceAlreadyExistsError にする', async () => {
-    const { add, ensure, count } = setup();
-    await ensure.run();
-    const zenn = defaultFeedSources.find((source) => source.kind === 'rss');
-    if (zenn === undefined) throw new Error('unexpected');
-
-    const result = await add.run({ kind: 'rss', url: zenn.url, title: zenn.title });
-
-    expect(result).toMatchObject({ ok: false, err: { type: 'FeedSourceAlreadyExistsError' } });
-    expect(count()).toBe(defaultFeedSources.length);
   });
 
   it.each([

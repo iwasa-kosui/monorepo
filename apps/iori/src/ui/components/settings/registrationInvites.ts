@@ -1,3 +1,4 @@
+import type { Translator } from '../../../i18n/translator.ts';
 import { isMastodonApiError, type RegistrationInviteStatus, type RegistrationMode } from '../../api/mastodonClient.ts';
 
 export type InviteFailure = 'used' | 'notFound' | 'forbidden' | 'failed';
@@ -10,16 +11,22 @@ export const classifyInviteFailure = (error: unknown): InviteFailure => {
   return 'failed';
 };
 
-export const inviteStatusLabel = (status: RegistrationInviteStatus, usedByUsername: string | null): string => {
+export const inviteStatusLabel = (
+  t: Translator,
+  status: RegistrationInviteStatus,
+  usedByUsername: string | null,
+): string => {
   switch (status) {
     case 'active':
-      return '有効';
+      return t('registrationSettings.statusActive');
     case 'used':
-      return usedByUsername === null ? '使用済み' : `使用済み（@${usedByUsername}）`;
+      return usedByUsername === null
+        ? t('registrationSettings.statusUsed')
+        : t('registrationSettings.statusUsedBy', { username: usedByUsername });
     case 'expired':
-      return '期限切れ';
+      return t('registrationSettings.statusExpired');
     case 'revoked':
-      return '取り消し済み';
+      return t('registrationSettings.statusRevoked');
   }
 };
 

@@ -24,6 +24,12 @@ export const decodeAesGcmKey = (base64: string | undefined): Uint8Array | undefi
   return bytes?.length === KEY_BYTES ? bytes : undefined;
 };
 
+export const checkAesGcmKey = (rawKey: string | undefined, onInvalid: () => void): string | undefined => {
+  if (rawKey !== undefined && decodeAesGcmKey(rawKey) !== undefined) return rawKey;
+  if ((rawKey?.trim() ?? '') !== '') onInvalid();
+  return undefined;
+};
+
 const buildCipher = (keyBytes: Uint8Array, aad: string): SecretCipher => {
   const additionalData = encoder.encode(aad);
   let cryptoKey: Promise<CryptoKey> | undefined;

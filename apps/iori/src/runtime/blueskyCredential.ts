@@ -1,7 +1,7 @@
 import { RA } from '@iwasa-kosui/result';
 
 import { createBlueskyCredentialVerifier } from '../adaptor/bluesky/blueskyClient.ts';
-import { createAesGcmCipherFactory, decodeAesGcmKey } from '../adaptor/crypto/aesGcmCipher.ts';
+import { checkAesGcmKey, createAesGcmCipherFactory } from '../adaptor/crypto/aesGcmCipher.ts';
 import { blueskyAccountSwitchAbsent } from '../adaptor/d1/blueskyAccountSwitch/blueskyAccountSwitchGuard.ts';
 import { createD1BlueskyAccountSwitchPreviewResolver } from '../adaptor/d1/blueskyAccountSwitch/blueskyAccountSwitchPreviewResolver.ts';
 import { createD1BlueskyAccountSwitchResolver } from '../adaptor/d1/blueskyAccountSwitch/blueskyAccountSwitchResolver.ts';
@@ -53,12 +53,10 @@ export type BlueskyRuntimeConfig = Readonly<{
 export const resolveBlueskyRuntimeConfig = (
   env: Pick<IoriWorkerEnv, 'BLUESKY_CREDENTIAL_KEY'>,
 ): BlueskyRuntimeConfig | undefined => {
-  const rawKey = env.BLUESKY_CREDENTIAL_KEY;
-  if (rawKey !== undefined && decodeAesGcmKey(rawKey) !== undefined) return { credentialKey: rawKey };
-  if ((rawKey?.trim() ?? '') !== '') {
+  const credentialKey = checkAesGcmKey(env.BLUESKY_CREDENTIAL_KEY, () => {
     console.warn(JSON.stringify({ event: 'bluesky_credential_key_invalid' }));
-  }
-  return undefined;
+  });
+  return credentialKey === undefined ? undefined : { credentialKey };
 };
 
 const createCipherFor = (credentialKey: string | undefined) =>

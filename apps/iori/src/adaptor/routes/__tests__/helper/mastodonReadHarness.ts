@@ -1,5 +1,6 @@
 import type { ExecutionContext } from '@cloudflare/workers-types';
 import { Note } from '@fedify/vocab';
+import type { PluginLogger } from '@iwasa-kosui/iori-plugin-api';
 import { RA } from '@iwasa-kosui/result';
 import { afterEach, vi } from 'vitest';
 
@@ -11,6 +12,8 @@ import { nobleArgon2idDerive } from '../../../../domain/password/argon2idDerive.
 import type { PostVersionsResolverByPostId } from '../../../../domain/post/post.ts';
 import { PostInteractions } from '../../../../domain/postInteraction/postInteractions.ts';
 import { UserId } from '../../../../domain/user/userId.ts';
+import { createPluginContextFactory } from '../../../../plugin/pluginContext.ts';
+import { PluginRegistry } from '../../../../plugin/pluginRegistry.ts';
 import type { BlueskyChat } from '../../../../ports/blueskyChat.ts';
 import type {
   BlueskyChatClient,
@@ -25,6 +28,7 @@ import type { PostImageObjectStore } from '../../../../ports/postImageObjectStor
 import type { TextEmbedder } from '../../../../ports/textEmbedder.ts';
 import type { TextGenerator } from '../../../../ports/textGenerator.ts';
 import type { TopicRelevanceJudge } from '../../../../ports/topicRelevanceJudge.ts';
+import { createPluginRuntimePorts } from '../../../../runtime/pluginRuntime.ts';
 import { createWorkerBlockActions, createWorkerFollowActions } from '../../../../runtime/workerCoreUseCases.ts';
 import { createWorkerReportAction } from '../../../../runtime/workerReportActions.ts';
 import { AcceptFollowRequestUseCase } from '../../../../useCase/acceptFollowRequest.ts';
@@ -91,6 +95,7 @@ import { UnlikeBlueskyPostUseCase } from '../../../../useCase/unlikeBlueskyPost.
 import { UpdateInstanceSettingsUseCase } from '../../../../useCase/updateInstanceSettings.ts';
 import { UpdatePostUseCase } from '../../../../useCase/updatePost.ts';
 import { VotePollUseCase } from '../../../../useCase/votePoll.ts';
+import type { IoriWorkerEnv } from '../../../../workerEnv.ts';
 import { createMastodonSeed } from '../../../d1/__tests__/mastodonSeed.ts';
 import { createSqliteD1Fixture } from '../../../d1/__tests__/sqliteFixture.ts';
 import { createD1AccountProfilesResolverByActorIds } from '../../../d1/actor/accountProfilesResolverByActorIds.ts';
@@ -246,6 +251,7 @@ import { createD1UserResolver } from '../../../d1/user/userResolver.ts';
 import { createD1UserResolverByUsername } from '../../../d1/user/userResolverByUsername.ts';
 import { createD1UserPreferencesResolverByUserId } from '../../../d1/userPreferences/userPreferencesResolverByUserId.ts';
 import { createD1UserPreferencesSavedStore } from '../../../d1/userPreferences/userPreferencesSavedStore.ts';
+import type { SafeFetcher } from '../../../http/safeFetch.ts';
 import { createStatusAssembler } from '../../../mastodon/statusAssembler.ts';
 import { htmlToPlainText } from '../../../text/htmlToPlainText.ts';
 import { createMastodonAuthn } from '../../mastodonAuthn.ts';
@@ -255,6 +261,8 @@ import { createWorkerIoriBlueskyRouter } from '../../workerIoriBlueskyRouter.ts'
 import { createWorkerIoriDigestRouter } from '../../workerIoriDigestRouter.ts';
 import { createWorkerIoriFediverseConversationsRouter } from '../../workerIoriFediverseConversationsRouter.ts';
 import { createWorkerIoriInstanceSettingsRouter } from '../../workerIoriInstanceSettingsRouter.ts';
+import { createWorkerIoriPluginInstallationsRouter } from '../../workerIoriPluginInstallationsRouter.ts';
+import { createWorkerIoriPluginsRouter } from '../../workerIoriPluginsRouter.ts';
 import { createWorkerIoriPreferencesRouter } from '../../workerIoriPreferencesRouter.ts';
 import { createWorkerIoriSearchRouter } from '../../workerIoriSearchRouter.ts';
 import { createWorkerIoriSummaryRouter } from '../../workerIoriSummaryRouter.ts';
@@ -267,6 +275,7 @@ import { createWorkerMastodonStatusesRouter } from '../../workerMastodonStatuses
 import { createWorkerMastodonTimelinesRouter } from '../../workerMastodonTimelinesRouter.ts';
 import { createWorkerMastodonTranslateRouter } from '../../workerMastodonTranslateRouter.ts';
 import { createWorkerMastodonViewerListsRouter } from '../../workerMastodonViewerListsRouter.ts';
+import { createWorkerPluginRoutesRouter } from '../../workerPluginRoutesRouter.ts';
 import { createOAuthHarness, ORIGIN } from './oauthHarness.ts';
 
 const fixtures: ReturnType<typeof createSqliteD1Fixture>[] = [];
@@ -312,6 +321,10 @@ export const setupReadApi = (
     blueskyLinked?: (userId: UserId) => boolean;
     scheduleBlueskyCrosspost?: ScheduleBlueskyCrosspostUseCase;
     postVersionsResolver?: PostVersionsResolverByPostId;
+    pluginRegistry?: PluginRegistry;
+    pluginLogger?: (pluginId: string) => PluginLogger;
+    pluginFetcher?: SafeFetcher;
+    pluginEnv?: Readonly<Record<string, unknown>>;
   }> = {},
 ) => {
   const harness = createOAuthHarness();
@@ -1124,6 +1137,30 @@ export const setupReadApi = (
           }),
           allRelaysResolver: createD1AllRelaysResolver(db),
           createContext,
+        }),
+      );
+      const plugins = createPluginRuntimePorts(
+        db,
+        options.pluginRegistry ?? PluginRegistry.empty,
+        { ...options.pluginEnv } as IoriWorkerEnv,
+      );
+      root.route('/api', createWorkerIoriPluginsRouter({ ...plugins, authn }));
+      root.route('/api', createWorkerIoriPluginInstallationsRouter({ ...plugins, authn }));
+      root.route(
+        '/',
+        createWorkerPluginRoutesRouter({
+          ...plugins,
+          ...(options.pluginFetcher === undefined
+            ? {}
+            : {
+              createContext: createPluginContextFactory({
+                fetcher: options.pluginFetcher,
+                origin: ORIGIN,
+                db: fixture.binding,
+              }),
+            }),
+          authn,
+          createLogger: options.pluginLogger ?? (() => ({ info: () => {}, warn: () => {}, error: () => {} })),
         }),
       );
       root.route('/api', createWorkerMastodonFallbackRouter());

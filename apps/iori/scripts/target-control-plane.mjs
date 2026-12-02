@@ -248,6 +248,7 @@ export const createTargetControlPlane = ({ identity: supplied, token, fetchReque
         fail('worker-binding-mismatch');
       }
     }
+    const pluginSecretName = /^PLUGIN_[A-Z0-9]+(?:_[A-Z0-9]+)*__[A-Z0-9]+(?:_[A-Z0-9]+)*$/;
     const extraNames = new Set([
       'VAPID_SUBJECT',
       'DEFAULT_TIME_ZONE',
@@ -256,6 +257,7 @@ export const createTargetControlPlane = ({ identity: supplied, token, fetchReque
       'IORI_BLUESKY_CROSSPOST',
       'IORI_BLUESKY_TIMELINE',
       'IORI_AI_AGENT_BOT',
+      'IORI_BLOCK_AI_CRAWLERS',
       'BLUESKY_IDENTIFIER',
       'BLUESKY_APP_PASSWORD',
       'BLUESKY_CREDENTIAL_KEY',
@@ -269,6 +271,7 @@ export const createTargetControlPlane = ({ identity: supplied, token, fetchReque
     if (
       bindings.some((binding) =>
         !expected.some((item) => item.name === binding.name) && binding.name !== 'AI' && !extraNames.has(binding.name)
+        && !(pluginSecretName.test(binding.name) && binding.type === 'secret_text')
       )
     ) fail('worker-binding-extra');
     for (

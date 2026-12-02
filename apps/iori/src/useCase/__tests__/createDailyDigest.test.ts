@@ -10,7 +10,6 @@ import { createD1DigestHeadersResolverByUserIdAndDigestDate } from '../../adapto
 import { createD1DigestItemUrlsResolverByUserId } from '../../adaptor/d1/digest/digestItemUrlsResolverByUserId.ts';
 import { createD1LatestDigestHeaderResolverByUserId } from '../../adaptor/d1/digest/latestDigestHeaderResolverByUserId.ts';
 import { createD1DigestSubscriptionResolverByUserId } from '../../adaptor/d1/digestSubscription/digestSubscriptionResolverByUserId.ts';
-import { createD1DigestTopicCreatedStore } from '../../adaptor/d1/digestTopic/digestTopicCreatedStore.ts';
 import { createD1DigestTopicEmbeddedStore } from '../../adaptor/d1/digestTopic/digestTopicEmbeddedStore.ts';
 import { createD1DigestTopicsResolverByUserId } from '../../adaptor/d1/digestTopic/digestTopicsResolverByUserId.ts';
 import { createD1HatenaTrendsResolverByFetchedSince } from '../../adaptor/d1/feedEntry/hatenaTrendsResolverByFetchedSince.ts';
@@ -27,7 +26,6 @@ import {
   type DigestTrigger,
 } from '../../domain/digest/digest.ts';
 import { DigestId } from '../../domain/digest/digestId.ts';
-import { defaultDigestTopics } from '../../domain/digestTopic/defaultDigestTopics.ts';
 import { TopicAssignmentPolicy } from '../../domain/digestTopic/topicAssignment.ts';
 import { RETIRED_FEED_SOURCE_KIND } from '../../domain/feedSource/feedSource.ts';
 import { Instant } from '../../domain/instant/instant.ts';
@@ -43,7 +41,7 @@ import {
   limitSummary,
   stripThinkBlocks,
 } from '../createDailyDigest.ts';
-import { EnsureDefaultDigestTopicsUseCase } from '../ensureDefaultDigestTopics.ts';
+import { EmbedPendingDigestTopicsUseCase } from '../embedPendingDigestTopics.ts';
 import { GetInstanceSettingsUseCase } from '../getInstanceSettings.ts';
 import { getInstanceSettingsWithTimeZone } from './helper/instanceSettingsStub.ts';
 
@@ -78,7 +76,15 @@ const basis = (index: number) => Float32Array.from({ length: EMBEDDING_DIMENSION
 const vec = (components: Readonly<Record<number, number>>) =>
   Float32Array.from({ length: EMBEDDING_DIMENSIONS }, (_, i) => components[i] ?? 0);
 
-const topicName = (topicKey: string): string => defaultDigestTopics.find((topic) => topic.topicKey === topicKey)!.name;
+const testTopics = [
+  { topicKey: 'genai', name: '生成 AI とエージェント', description: 'LLM、AI エージェント、AI を使った開発と評価' },
+  { topicKey: 'platform', name: 'プラットフォームとインフラ', description: '開発者向けの基盤、CI/CD、クラウド、運用' },
+  { topicKey: 'server', name: 'サーバアプリケーション開発', description: 'バックエンドの実装、API、データベース' },
+  { topicKey: 'design', name: '設計と開発プロセス', description: 'ソフトウェア設計、テスト、コードレビュー' },
+  { topicKey: 'ciam', name: '認証と ID 管理', description: 'OAuth と OpenID Connect、パスキー、認可' },
+] as const;
+
+const topicName = (topicKey: string): string => testTopics.find((topic) => topic.topicKey === topicKey)!.name;
 
 const setup = (
   options: {
@@ -130,9 +136,8 @@ const setup = (
     digestHeadersResolverByUserIdAndDigestDate: createD1DigestHeadersResolverByUserIdAndDigestDate(db),
     latestDigestHeaderResolverByUserId: createD1LatestDigestHeaderResolverByUserId(db),
     digestItemUrlsResolverByUserId: createD1DigestItemUrlsResolverByUserId(db),
-    ensureDefaultDigestTopicsUseCase: EnsureDefaultDigestTopicsUseCase.create({
+    embedPendingDigestTopicsUseCase: EmbedPendingDigestTopicsUseCase.create({
       digestTopicsResolverByUserId,
-      digestTopicCreatedStore: createD1DigestTopicCreatedStore(db),
       digestTopicEmbeddedStore: createD1DigestTopicEmbeddedStore(db),
       textEmbedder: undefined,
       now: currentNow,
@@ -207,8 +212,8 @@ const setup = (
     embedding: Float32Array | null,
     topicOptions: { enabled?: boolean; materialWindowHours?: number } = {},
   ) => {
-    const sortOrder = defaultDigestTopics.findIndex((topic) => topic.topicKey === topicKey);
-    const definition = defaultDigestTopics[sortOrder]!;
+    const sortOrder = testTopics.findIndex((topic) => topic.topicKey === topicKey);
+    const definition = testTopics[sortOrder]!;
     sqlite.prepare(
       'INSERT OR REPLACE INTO digest_topics(userId,topicKey,name,description,embedding,embeddedAt,sortOrder,enabled,materialWindowHours,createdAt,updatedAt) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
     ).run(

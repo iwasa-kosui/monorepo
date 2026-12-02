@@ -7,6 +7,8 @@ import {
 } from '../runtime/blueskyCredential.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
 
+export type BlueskyAccountSync = (env: IoriWorkerEnv, account: BlueskyAccountConfig) => Promise<void>;
+
 export type BlueskyAccountsLister = (env: IoriWorkerEnv) => Promise<readonly BlueskyAccountConfig[]>;
 
 /**
@@ -26,19 +28,4 @@ export const listActiveBlueskyAccounts: BlueskyAccountsLister = async (env) => {
     console.info(JSON.stringify({ event: 'bluesky_account_switch_users_skipped', count: switchingUserIds.size }));
   }
   return accounts.filter((account) => !switchingUserIds.has(account.userId));
-};
-
-/** ユーザーごとに順に動かす。1 人の失敗で、ほかの人の同期を止めない */
-export const forEachBlueskyAccount = async (
-  accounts: readonly BlueskyAccountConfig[],
-  label: string,
-  run: (account: BlueskyAccountConfig) => Promise<void>,
-): Promise<void> => {
-  for (const account of accounts) {
-    try {
-      await run(account);
-    } catch (error) {
-      console.error(`iori ${label}: failed for a user.`, { userId: account.userId, error });
-    }
-  }
 };

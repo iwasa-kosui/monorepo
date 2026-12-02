@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { createTranslator } from '../../../i18n/translator.ts';
 import { InstanceSettingsView } from './InstanceSettingsSection.tsx';
 
 const baseProps: Parameters<typeof InstanceSettingsView>[0] = {
+  t: createTranslator('ja'),
   settings: {
     siteName: 'My Site',
     siteDescription: '説明',

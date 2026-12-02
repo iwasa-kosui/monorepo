@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "7a55346b-f611-440e-acf7-02675cabfa79",
+  "id": "8eab318a-ba46-4aed-883d-38febe7e0f16",
   "prevId": "f16a1675-3cb0-48a0-ad77-9c6438b7c797",
   "tables": {
     "actors": {
@@ -3420,14 +3420,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "bot_persona": {
-          "name": "bot_persona",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "''"
-        },
         "updated_at": {
           "name": "updated_at",
           "type": "integer",
@@ -5265,6 +5257,68 @@
       },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "plugin_actor_settings": {
+      "name": "plugin_actor_settings",
+      "columns": {
+        "plugin_id": {
+          "name": "plugin_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "settings": {
+          "name": "settings",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'{}'"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "plugin_actor_settings_actor_id_idx": {
+          "name": "plugin_actor_settings_actor_id_idx",
+          "columns": [
+            "actor_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "plugin_actor_settings_plugin_id_actor_id_pk": {
+          "columns": [
+            "plugin_id",
+            "actor_id"
+          ],
+          "name": "plugin_actor_settings_plugin_id_actor_id_pk"
+        }
+      },
       "uniqueConstraints": {},
       "checkConstraints": {}
     },

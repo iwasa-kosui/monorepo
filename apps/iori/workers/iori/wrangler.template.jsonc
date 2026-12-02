@@ -33,6 +33,7 @@
     "IORI_BLUESKY_CROSSPOST": "enabled",
     "IORI_BLUESKY_TIMELINE": "enabled",
     "IORI_AI_AGENT_BOT": "enabled",
+    "IORI_BLOCK_AI_CRAWLERS": "images",
   },
   "d1_databases": [
     {
@@ -70,6 +71,14 @@
     "binding": "AI",
   },
   "triggers": {
-    "crons": ["* * * * *", "0 0,3,6,9,12,15,18,21 * * *", "15 20 * * 1", "30 21 * * *", "0 21 * * *", "0 19 * * *"],
+    "crons": [
+      "* * * * *",
+      "0 0,3,6,9,12,15,18,21 * * *",
+      "0 * * * *",
+      "15 20 * * 1",
+      "30 21 * * *",
+      "0 21 * * *",
+      "0 19 * * *",
+    ],
   },
 }
