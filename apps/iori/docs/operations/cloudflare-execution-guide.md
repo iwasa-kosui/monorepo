@@ -462,6 +462,10 @@ IORI_NOTICE prune-federated-posts mode=dry-run candidates=<n> local_likes=<n> lo
 
 `local_likes` から `article` までは、除外理由ごとの件数です。1件の投稿が複数の除外理由に当たる場合、operation はその投稿を当たる理由すべてで数えます。このため、除外理由の件数の合計は、`candidates` から `to_delete` を引いた値より大きくなることがあります。
 
+#### IORI_BLOCK_AI_CRAWLERS を切り替える
+
+Worker の環境変数 `IORI_BLOCK_AI_CRAWLERS` は、AI クローラーを拒否する方針を決めます。値は `images` と `off` の2つです。`images` は初期値で、AI クローラーによる画像の取得だけを、robots.txt の Disallow と 403 の応答で拒否します。`off` は、AI クローラーを拒否せず、robots.txt に AI クローラーの記述を出しません。Worker は、未設定の場合と、この2つ以外の値の場合を、`images` として扱います。運用者は、`workers/iori/wrangler.template.jsonc` の `vars` で値を変えます。
+
 #### IORI_BLUESKY_CROSSPOST と IORI_BLUESKY_TIMELINE を切り替える
 
 `IORI_BLUESKY_CROSSPOST` は iori の投稿を Bluesky に送る機能を、`IORI_BLUESKY_TIMELINE` は Bluesky の home タイムラインを取り込む機能を切り替えます。どちらも Worker の環境変数で、template の値は `enabled` です。production と staging は同じ template を使います。値は `workers/iori/wrangler.template.jsonc` の `vars` にあります。2つの機能は独立しているので、作業者は片方だけを有効にできます。
