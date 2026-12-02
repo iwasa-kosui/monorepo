@@ -7,6 +7,11 @@ import {
   createD1PluginActorSettingResolver,
   createD1PluginActorSettingsResolverByActorId,
 } from '../pluginActorSetting/pluginActorSettingResolver.ts';
+import { createD1PluginActorSettingSettingsChangedStore } from '../pluginActorSetting/pluginActorSettingSettingsChangedStore.ts';
+import {
+  createD1PluginActorSettingValuesResolver,
+  createD1PluginActorSettingValuesResolverByActorId,
+} from '../pluginActorSetting/pluginActorSettingValuesResolver.ts';
 import { createD1PluginEnabledActorsResolver } from '../pluginActorSetting/pluginEnabledActorsResolver.ts';
 import { createMastodonSeed } from './mastodonSeed.ts';
 import { createSqliteD1Fixture } from './sqliteFixture.ts';
@@ -146,5 +151,84 @@ describe('プラグインを有効にしたアクターの Resolver', () => {
     const enabled = (await createD1PluginEnabledActorsResolver(fixture.db).resolve(PluginId.orThrow('one'))).val;
 
     expect([...enabled].sort()).toEqual([alice.actorId, bob.actorId].sort());
+  });
+});
+
+describe('プラグインのアクター別設定の値の Resolver と Store', () => {
+  const setupSettings = () => {
+    const base = setup();
+    return {
+      ...base,
+      settingsStore: createD1PluginActorSettingSettingsChangedStore(base.fixture.db),
+      valuesResolver: createD1PluginActorSettingValuesResolver(base.fixture.db),
+      valuesResolverByActorId: createD1PluginActorSettingValuesResolverByActorId(base.fixture.db),
+    };
+  };
+  const changeSettings = (
+    pluginId: string,
+    actorId: string,
+    enabled: boolean,
+    settings: Record<string, unknown>,
+    at: number,
+  ) =>
+    PluginActorSetting.changeSettings(
+      { pluginId: PluginId.orThrow(pluginId), actorId: actorId as never, enabled, settings },
+      Instant.orThrow(at),
+    );
+  const key = (pluginId: string, actorId: string) => ({
+    pluginId: PluginId.orThrow(pluginId),
+    actorId: actorId as never,
+  });
+
+  it('保存していないアクターの設定は、空のオブジェクトとして読み、一覧は空になる', async () => {
+    const { alice, valuesResolver, valuesResolverByActorId } = setupSettings();
+
+    expect((await valuesResolver.resolve(key('one', alice.actorId))).val).toEqual({});
+    expect((await valuesResolverByActorId.resolve(alice.actorId as never)).val).toEqual([]);
+  });
+
+  it('行が無いアクターに保存すると、イベントの有効状態（既定は無効）で行を作り、設定を JSON で往復させる', async () => {
+    const { alice, bob, settingsStore, valuesResolver, resolver } = setupSettings();
+
+    await settingsStore.store(changeSettings('one', alice.actorId, false, { nickname: 'a', notify: true }, 1_000));
+
+    expect((await valuesResolver.resolve(key('one', alice.actorId))).val).toEqual({ nickname: 'a', notify: true });
+    expect((await valuesResolver.resolve(key('one', bob.actorId))).val).toEqual({});
+    expect((await resolver.resolve(key('one', alice.actorId))).val).toMatchObject({ enabled: false, updatedAt: 1_000 });
+  });
+
+  it('設定の保存は、有効状態を上書きせず、有効状態の保存は、設定を消さない', async () => {
+    const { alice, settingsStore, store, valuesResolver, resolver } = setupSettings();
+    await store.store(change('one', alice.actorId, true, 1_000));
+
+    await settingsStore.store(changeSettings('one', alice.actorId, false, { nickname: 'a' }, 2_000));
+    expect((await resolver.resolve(key('one', alice.actorId))).val).toMatchObject({ enabled: true, updatedAt: 2_000 });
+
+    await store.store(change('one', alice.actorId, false, 3_000));
+    expect((await valuesResolver.resolve(key('one', alice.actorId))).val).toEqual({ nickname: 'a' });
+  });
+
+  it('アクターごとの一覧は、そのアクターの行だけを plugin_id の順に返す', async () => {
+    const { alice, bob, settingsStore, valuesResolverByActorId } = setupSettings();
+    await settingsStore.store(
+      changeSettings('two', alice.actorId, false, { n: 2 }, 1_000),
+      changeSettings('one', alice.actorId, false, { n: 1 }, 1_000),
+      changeSettings('one', bob.actorId, false, { n: 9 }, 1_000),
+    );
+
+    expect((await valuesResolverByActorId.resolve(alice.actorId as never)).val).toEqual([
+      { pluginId: 'one', settings: { n: 1 } },
+      { pluginId: 'two', settings: { n: 2 } },
+    ]);
+  });
+
+  it('保存のたびに、設定の変更のドメインイベントを残す', async () => {
+    const { fixture, alice, settingsStore } = setupSettings();
+
+    await settingsStore.store(changeSettings('one', alice.actorId, false, { nickname: 'a' }, 1_000));
+
+    expect(fixture.sqlite.prepare('SELECT eventName FROM domain_events').all()).toEqual([
+      { eventName: 'pluginActorSetting.settingsChanged' },
+    ]);
   });
 });

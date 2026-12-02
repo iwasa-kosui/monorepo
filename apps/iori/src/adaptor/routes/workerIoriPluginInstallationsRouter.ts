@@ -2,7 +2,11 @@ import { Hono } from 'hono';
 import z from 'zod/v4';
 
 import { Scope } from '../../domain/oauth/scope.ts';
+import type { PluginSettingsIssue } from '../../domain/pluginActorSetting/pluginActorSetting.ts';
+import type { PluginSettingsView } from '../../plugin/pluginSettings.ts';
 import type { ChangePluginInstallationUseCase } from '../../useCase/changePluginInstallation.ts';
+import type { ChangePluginInstallationSettingsUseCase } from '../../useCase/changePluginInstallationSettings.ts';
+import type { GetPluginInstallationSettingsUseCase } from '../../useCase/getPluginInstallationSettings.ts';
 import type { IsInstanceAdmin } from '../../useCase/isInstanceAdmin.ts';
 import type {
   InstancePluginListItem,
@@ -18,6 +22,8 @@ export type WorkerIoriPluginInstallationsRouterDeps = Readonly<{
   isInstanceAdmin: IsInstanceAdmin;
   listPluginInstallationsUseCase: ListPluginInstallationsUseCase;
   changePluginInstallationUseCase: ChangePluginInstallationUseCase;
+  getPluginInstallationSettingsUseCase: GetPluginInstallationSettingsUseCase;
+  changePluginInstallationSettingsUseCase: ChangePluginInstallationSettingsUseCase;
 }>;
 
 export type IoriAdminPluginsResponse = Readonly<{
@@ -25,6 +31,8 @@ export type IoriAdminPluginsResponse = Readonly<{
   rejected: ReadonlyArray<Readonly<{ id: string; reasons: readonly string[] }>>;
 }>;
 export type IoriAdminPluginInstallationResponse = InstancePluginState;
+export type IoriAdminPluginSettingsResponse = PluginSettingsView;
+export type IoriAdminPluginSettingsInvalidResponse = Readonly<{ issues: readonly PluginSettingsIssue[] }>;
 
 const read = Scope.orThrow('read');
 const write = Scope.orThrow('write');
@@ -33,12 +41,15 @@ const forbidden = { error: 'Forbidden' } as const;
 const pluginNotFound = { error: 'Plugin not found' } as const;
 
 const putBodySchema = z.object({ enabled: z.boolean() });
+const putSettingsBodySchema = z.object({ values: z.record(z.string(), z.unknown()) });
 
 export const createWorkerIoriPluginInstallationsRouter = ({
   authn,
   isInstanceAdmin,
   listPluginInstallationsUseCase,
   changePluginInstallationUseCase,
+  getPluginInstallationSettingsUseCase,
+  changePluginInstallationSettingsUseCase,
 }: WorkerIoriPluginInstallationsRouterDeps): Hono<MastodonAuthEnv> =>
   new Hono<MastodonAuthEnv>()
     .onError(handleInternalError)
@@ -70,4 +81,35 @@ export const createWorkerIoriPluginInstallationsRouter = ({
       });
       if (changed.ok) return c.json(changed.val satisfies IoriAdminPluginInstallationResponse);
       return changed.err.type === 'PluginNotRegisteredError' ? c.json(pluginNotFound, 404) : c.json(forbidden, 403);
+    })
+    .get('/iori/v1/admin/plugins/:pluginId/settings', authn.requireUser(read), async (c) => {
+      const actorUserId = getMastodonPrincipal(c)?.userId ?? undefined;
+      if (actorUserId === undefined) return c.json(invalidToken, 401);
+      const fetched = await getPluginInstallationSettingsUseCase.run({
+        actorUserId,
+        pluginId: c.req.param('pluginId'),
+      });
+      if (fetched.ok) return c.json(fetched.val satisfies IoriAdminPluginSettingsResponse);
+      return fetched.err.type === 'PluginNotRegisteredError' ? c.json(pluginNotFound, 404) : c.json(forbidden, 403);
+    })
+    .put('/iori/v1/admin/plugins/:pluginId/settings', authn.requireUser(write), async (c) => {
+      const actorUserId = getMastodonPrincipal(c)?.userId ?? undefined;
+      if (actorUserId === undefined) return c.json(invalidToken, 401);
+      if (!await isInstanceAdmin(actorUserId)) return c.json(forbidden, 403);
+      const body = putSettingsBodySchema.safeParse(await readRequestBody(c));
+      if (!body.success) return c.json({ error: 'Validation failed: values' }, 422);
+      const changed = await changePluginInstallationSettingsUseCase.run({
+        actorUserId,
+        pluginId: c.req.param('pluginId'),
+        values: body.data.values,
+      });
+      if (changed.ok) return c.json(changed.val satisfies IoriAdminPluginSettingsResponse);
+      switch (changed.err.type) {
+        case 'PluginNotRegisteredError':
+          return c.json(pluginNotFound, 404);
+        case 'PluginSettingsInvalidError':
+          return c.json({ issues: changed.err.detail.issues } satisfies IoriAdminPluginSettingsInvalidResponse, 400);
+        default:
+          return c.json(forbidden, 403);
+      }
     });

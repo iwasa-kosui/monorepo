@@ -8,8 +8,10 @@ import { Instant } from '../domain/instant/instant.ts';
 import {
   PluginActorSetting,
   type PluginActorSettingResolver,
+  type PluginActorSettingValuesResolver,
   type PluginEnabledActorsResolver,
   PluginId,
+  type PluginSettingsValues,
 } from '../domain/pluginActorSetting/pluginActorSetting.ts';
 import {
   PLUGIN_FAILURE_SUSPEND_THRESHOLD,
@@ -18,6 +20,7 @@ import {
   type PluginInstallationHealth,
   type PluginInstallationHealthResolver,
   type PluginInstallationResolver,
+  type PluginInstallationSettingsValuesResolver,
   type PluginInstallationStatesResolver,
   type PluginInstallationSuspendedStore,
 } from '../domain/pluginInstallation/pluginInstallation.ts';
@@ -25,6 +28,7 @@ import type { UserResolver } from '../domain/user/user.ts';
 import { installedPluginRegistry } from '../plugin/installedPluginRegistry.ts';
 import { createConsolePluginLogger } from '../plugin/pluginLogger.ts';
 import { PluginRegistry, type RegisteredScheduledTask } from '../plugin/pluginRegistry.ts';
+import { PluginSettings } from '../plugin/pluginSettings.ts';
 import { createPluginScheduledEnqueuePorts, createPluginScheduledProcessPorts } from '../runtime/pluginRuntime.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
 import { PluginScheduledMessage } from './pluginScheduledMessage.ts';
@@ -51,6 +55,8 @@ export type PluginScheduledProcessPorts = Readonly<{
   installationResolver: PluginInstallationResolver;
   healthResolver: PluginInstallationHealthResolver;
   actorSettingResolver: PluginActorSettingResolver;
+  installationSettingsValuesResolver: PluginInstallationSettingsValuesResolver;
+  actorSettingValuesResolver: PluginActorSettingValuesResolver;
   actorResolverById: ActorResolverById;
   userResolver: UserResolver;
   failureCounter: PluginFailureCounter;
@@ -221,12 +227,29 @@ const processMessage = async (env: IoriWorkerEnv, body: unknown, deps: PluginSch
   if (!PluginInstallation.isEnabled((await ports.installationResolver.resolve(pluginId)).val)) return;
   const health: PluginInstallationHealth | undefined = (await ports.healthResolver.resolve(pluginId)).val;
   if (PluginInstallation.isSuspended(health, Instant.orThrow(deps.now()))) return;
+  const instanceSettings = PluginSettings.parse(
+    plugin,
+    'instance',
+    (await ports.installationSettingsValuesResolver.resolve(pluginId)).val,
+  );
+  if (!instanceSettings.ok) return;
   const actor = message.actorId === undefined ? undefined : await resolveActor(ports, pluginId, message.actorId);
   if (message.actorId !== undefined && actor === undefined) return;
+  let actorSettings: PluginSettingsValues | undefined;
+  if (actor !== undefined && message.actorId !== undefined) {
+    const parsed = PluginSettings.parse(
+      plugin,
+      'actor',
+      (await ports.actorSettingValuesResolver.resolve({ pluginId, actorId: message.actorId })).val,
+    );
+    if (!parsed.ok) return;
+    actorSettings = parsed.values;
+  }
 
   const ctx: PluginScheduledContext = {
     plugin: { id: plugin.id },
     ...(actor === undefined ? {} : { actor }),
+    settings: { instance: instanceSettings.values, ...(actorSettings === undefined ? {} : { actor: actorSettings }) },
     scheduledTime: message.scheduledTime,
     log: deps.createLogger(plugin.id),
   };

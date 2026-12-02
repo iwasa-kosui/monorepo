@@ -5,6 +5,7 @@ import {
   type PluginScheduledTask,
 } from '@iwasa-kosui/iori-plugin-api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import z from 'zod/v4';
 
 import { createMastodonSeed } from '../adaptor/d1/__tests__/mastodonSeed.ts';
 import { createSqliteD1Fixture } from '../adaptor/d1/__tests__/sqliteFixture.ts';
@@ -501,6 +502,106 @@ describe('プラグインの scheduled を処理する consumer', () => {
 
     expect(run).not.toHaveBeenCalled();
     acks.forEach((ack) => expect(ack).toHaveBeenCalledOnce());
+  });
+
+  describe('設定', () => {
+    const settingsPluginOf = (run: (ctx: PluginScheduledContext) => void) =>
+      definePlugin({
+        id: 'alpha',
+        apiVersion: '^0.1.0',
+        scope: 'actor',
+        settings: {
+          instance: z.object({ region: z.enum(['jp', 'us']).default('jp'), limit: z.number().int().min(1).default(3) }),
+          actor: z.object({ nickname: z.string().min(1).default('friend') }),
+        },
+        extensions: {
+          scheduled: [
+            { name: 'global', slot: 'everyMinute', run },
+            { name: 'each', slot: 'everyMinute', perActor: true, run },
+          ],
+        },
+      });
+    const storeSettings = (s: ReturnType<typeof setup>, instance: string, actor?: { id: string; settings: string }) => {
+      s.fixture.sqlite.prepare(
+        'INSERT INTO plugin_installations(plugin_id, enabled, settings, updated_at) VALUES (?, 1, ?, 0)',
+      ).run('alpha', instance);
+      if (actor !== undefined) {
+        s.fixture.sqlite.prepare(
+          'INSERT INTO plugin_actor_settings(plugin_id, actor_id, enabled, settings, updated_at) VALUES (?, ?, 1, ?, 0)',
+        ).run('alpha', actor.id, actor.settings);
+      }
+    };
+
+    it('保存していない設定には、スキーマの既定値を埋めた値を渡し、保存済みの設定にはその値を渡す', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      const bob = s.seed.addLocalActor('bob');
+      const run = vi.fn<(ctx: PluginScheduledContext) => void>();
+      const registry = PluginRegistry.build([settingsPluginOf(run)]);
+      s.enableForActor('alpha', alice.actorId);
+      s.enableForActor('alpha', bob.actorId);
+      s.fixture.sqlite.prepare(
+        'UPDATE plugin_actor_settings SET settings = ? WHERE actor_id = ?',
+      ).run('{"nickname":"bobby"}', bob.actorId);
+
+      await process(s, registry, [
+        messageOf('alpha', 'global'),
+        messageOf('alpha', 'each', { actorId: alice.actorId }),
+        messageOf('alpha', 'each', { actorId: bob.actorId }),
+      ]);
+      storeSettings(s, '{"region":"us","limit":9}');
+      await process(s, registry, [messageOf('alpha', 'global')]);
+
+      expect(run.mock.calls.map(([ctx]) => ctx.settings)).toEqual([
+        { instance: { region: 'jp', limit: 3 } },
+        { instance: { region: 'jp', limit: 3 }, actor: { nickname: 'friend' } },
+        { instance: { region: 'jp', limit: 3 }, actor: { nickname: 'bobby' } },
+        { instance: { region: 'us', limit: 9 } },
+      ]);
+    });
+
+    it('保存済みのインスタンス設定がスキーマに通らないプラグインは、run を呼ばず、失敗にも数えず、ack する', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      s.enableForActor('alpha', alice.actorId);
+      storeSettings(s, '{"limit":0}');
+      const run = vi.fn();
+      const registry = PluginRegistry.build([settingsPluginOf(run)]);
+
+      const { acks } = await process(s, registry, [
+        messageOf('alpha', 'global'),
+        messageOf('alpha', 'each', { actorId: alice.actorId }),
+      ]);
+
+      expect(run).not.toHaveBeenCalled();
+      expect(s.installation('alpha')?.consecutive_failures).toBe(0);
+      acks.forEach((ack) => expect(ack).toHaveBeenCalledOnce());
+    });
+
+    it('保存済みのアクター設定がスキーマに通らないアクターだけ、perActor のタスクを呼ばない', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      const bob = s.seed.addLocalActor('bob');
+      s.enableForActor('alpha', alice.actorId);
+      s.enableForActor('alpha', bob.actorId);
+      s.fixture.sqlite.prepare('UPDATE plugin_actor_settings SET settings = ? WHERE actor_id = ?').run(
+        '{"nickname":""}',
+        alice.actorId,
+      );
+      const run = vi.fn<(ctx: PluginScheduledContext) => void>();
+      const registry = PluginRegistry.build([settingsPluginOf(run)]);
+
+      const { acks } = await process(s, registry, [
+        messageOf('alpha', 'each', { actorId: alice.actorId }),
+        messageOf('alpha', 'each', { actorId: bob.actorId }),
+      ]);
+
+      expect(run.mock.calls.map(([ctx]) => ctx.actor?.username)).toEqual(['bob']);
+      acks.forEach((ack) => expect(ack).toHaveBeenCalledOnce());
+    });
   });
 
   it('perActor の指定と合わないメッセージの run を呼ばずに ack する', async () => {

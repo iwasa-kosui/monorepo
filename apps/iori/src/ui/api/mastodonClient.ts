@@ -37,10 +37,13 @@ import type {
 } from '../../adaptor/routes/workerIoriBlueskyRouter.ts';
 import type {
   IoriAdminPluginInstallationResponse,
+  IoriAdminPluginSettingsInvalidResponse,
+  IoriAdminPluginSettingsResponse,
   IoriAdminPluginsResponse,
 } from '../../adaptor/routes/workerIoriPluginInstallationsRouter.ts';
 import type {
   IoriPluginActorSettingResponse,
+  IoriPluginActorSettingsResponse,
   IoriPluginsResponse,
 } from '../../adaptor/routes/workerIoriPluginsRouter.ts';
 import type { IoriPreferencesResponse } from '../../adaptor/routes/workerIoriPreferencesRouter.ts';
@@ -654,7 +657,10 @@ export type ActorPluginBody = IoriPluginsResponse['plugins'][number];
 export const fetchActorPlugins = async (): Promise<readonly ActorPluginBody[]> =>
   (await request<IoriPluginsResponse>('/api/iori/v1/plugins')).body.plugins;
 
-export const setActorPluginEnabled = async (pluginId: string, enabled: boolean): Promise<ActorPluginBody> => {
+export const setActorPluginEnabled = async (
+  pluginId: string,
+  enabled: boolean,
+): Promise<IoriPluginActorSettingResponse> => {
   const res = await fetch(`/api/iori/v1/plugins/${encodeURIComponent(pluginId)}/actor-setting`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -684,6 +690,58 @@ export const setInstancePluginEnabled = async (
   if (!res.ok) throw await toApiError(res);
   return await res.json() as IoriAdminPluginInstallationResponse;
 };
+
+export type PluginSettingsBody = IoriAdminPluginSettingsResponse & IoriPluginActorSettingsResponse;
+export type PluginSettingsIssueBody = IoriAdminPluginSettingsInvalidResponse['issues'][number];
+
+export type SavePluginSettingsOutcome =
+  | Readonly<{ ok: true; settings: PluginSettingsBody }>
+  | Readonly<{ ok: false; issues: readonly PluginSettingsIssueBody[] }>;
+
+const fetchPluginSettings = async (path: string): Promise<PluginSettingsBody> =>
+  (await request<PluginSettingsBody>(path)).body;
+
+const savePluginSettings = async (
+  path: string,
+  values: Readonly<Record<string, unknown>>,
+): Promise<SavePluginSettingsOutcome> => {
+  const res = await fetch(path, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({ values }),
+  });
+  if (res.status === 400) {
+    const body: unknown = await res.clone().json().catch(() => undefined);
+    if (typeof body === 'object' && body !== null && 'issues' in body && Array.isArray(body.issues)) {
+      return { ok: false, issues: body.issues as readonly PluginSettingsIssueBody[] };
+    }
+  }
+  if (!res.ok) throw await toApiError(res);
+  return { ok: true, settings: await res.json() as PluginSettingsBody };
+};
+
+const instanceSettingsPath = (pluginId: string): string =>
+  `/api/iori/v1/admin/plugins/${encodeURIComponent(pluginId)}/settings`;
+
+const actorSettingsPath = (pluginId: string): string =>
+  `/api/iori/v1/plugins/${encodeURIComponent(pluginId)}/actor-settings`;
+
+export const fetchInstancePluginSettings = (pluginId: string): Promise<PluginSettingsBody> =>
+  fetchPluginSettings(instanceSettingsPath(pluginId));
+
+export const saveInstancePluginSettings = (
+  pluginId: string,
+  values: Readonly<Record<string, unknown>>,
+): Promise<SavePluginSettingsOutcome> => savePluginSettings(instanceSettingsPath(pluginId), values);
+
+export const fetchActorPluginSettings = (pluginId: string): Promise<PluginSettingsBody> =>
+  fetchPluginSettings(actorSettingsPath(pluginId));
+
+export const saveActorPluginSettings = (
+  pluginId: string,
+  values: Readonly<Record<string, unknown>>,
+): Promise<SavePluginSettingsOutcome> => savePluginSettings(actorSettingsPath(pluginId), values);
 
 export type SummarizeTimelineBody = Readonly<{ q?: string; since?: string; until?: string }>;
 

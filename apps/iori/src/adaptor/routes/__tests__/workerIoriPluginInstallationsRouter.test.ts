@@ -77,9 +77,33 @@ describe('GET /api/iori/v1/admin/plugins', () => {
 
     expect(response.status).toBe(200);
     expect(body.plugins).toEqual([
-      { id: 'sample-actor', scope: 'actor', enabled: true, consecutiveFailures: 0, suspendedUntil: null },
-      { id: 'sample-instance', scope: 'instance', enabled: true, consecutiveFailures: 0, suspendedUntil: null },
-      { id: 'counted', scope: 'instance', enabled: true, consecutiveFailures: 0, suspendedUntil: null },
+      {
+        id: 'sample-actor',
+        scope: 'actor',
+        enabled: true,
+        consecutiveFailures: 0,
+        suspendedUntil: null,
+        hasInstanceSettings: false,
+        instanceSettingsValid: true,
+      },
+      {
+        id: 'sample-instance',
+        scope: 'instance',
+        enabled: true,
+        consecutiveFailures: 0,
+        suspendedUntil: null,
+        hasInstanceSettings: false,
+        instanceSettingsValid: true,
+      },
+      {
+        id: 'counted',
+        scope: 'instance',
+        enabled: true,
+        consecutiveFailures: 0,
+        suspendedUntil: null,
+        hasInstanceSettings: false,
+        instanceSettingsValid: true,
+      },
     ]);
     expect(body.rejected.map((rejection) => rejection.id)).toEqual(['Bad Id']);
     expect(body.rejected[0]?.reasons.length).toBeGreaterThan(0);
@@ -101,6 +125,8 @@ describe('GET /api/iori/v1/admin/plugins', () => {
       enabled: true,
       consecutiveFailures: 4,
       suspendedUntil: new Date(suspendedUntil).toISOString(),
+      hasInstanceSettings: false,
+      instanceSettingsValid: true,
     });
   });
 });
@@ -239,7 +265,9 @@ describe('インスタンスで無効にしたプラグイン', () => {
       body: 'x',
     });
     const counted = await t.request('/plugins/counted/public');
-    expect(await listed.json()).toEqual({ plugins: [{ id: 'sample-actor', enabled: true }] });
+    expect(await listed.json()).toEqual({
+      plugins: [{ id: 'sample-actor', enabled: true, hasActorSettings: false, actorSettingsValid: true }],
+    });
     expect(echo.status).toBe(200);
     expect(counted.status).toBe(200);
     expect(t.calls).toEqual(['public']);

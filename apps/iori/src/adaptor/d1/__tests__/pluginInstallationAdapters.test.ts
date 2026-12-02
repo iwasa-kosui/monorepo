@@ -19,6 +19,11 @@ import {
   createD1PluginInstallationResolver,
   createD1PluginInstallationsResolver,
 } from '../pluginInstallation/pluginInstallationResolver.ts';
+import { createD1PluginInstallationSettingsChangedStore } from '../pluginInstallation/pluginInstallationSettingsChangedStore.ts';
+import {
+  createD1PluginInstallationSettingsValuesListResolver,
+  createD1PluginInstallationSettingsValuesResolver,
+} from '../pluginInstallation/pluginInstallationSettingsValuesResolver.ts';
 import { createSqliteD1Fixture } from './sqliteFixture.ts';
 
 const fixtures: Array<ReturnType<typeof createSqliteD1Fixture>> = [];
@@ -278,5 +283,86 @@ describe('プラグインの連続の失敗の数え方', () => {
       fixture.sqlite.prepare('SELECT enabled, consecutive_failures, suspended_until FROM plugin_installations').all(),
     )
       .toEqual([{ enabled: 0, consecutive_failures: 1, suspended_until: 3_610_000 }]);
+  });
+});
+
+describe('プラグインのインスタンス設定の Resolver と Store', () => {
+  const setupSettings = () => {
+    const base = setup();
+    return {
+      ...base,
+      settingsStore: createD1PluginInstallationSettingsChangedStore(base.fixture.db),
+      valuesResolver: createD1PluginInstallationSettingsValuesResolver(base.fixture.db),
+      valuesListResolver: createD1PluginInstallationSettingsValuesListResolver(base.fixture.db),
+    };
+  };
+  const one = PluginId.orThrow('one');
+  const changeSettings = (enabled: boolean, settings: Record<string, unknown>, at: number) =>
+    PluginInstallation.changeSettings({ pluginId: one, enabled, settings }, Instant.orThrow(at));
+
+  it('保存していないプラグインの設定は、空のオブジェクトとして読む', async () => {
+    const { valuesResolver, valuesListResolver } = setupSettings();
+
+    expect((await valuesResolver.resolve(one)).val).toEqual({});
+    expect((await valuesListResolver.resolve()).val).toEqual([]);
+  });
+
+  it('行が無いプラグインに保存すると、イベントの有効状態で行を作り、設定を JSON で往復させる', async () => {
+    const { fixture, settingsStore, valuesResolver, resolver } = setupSettings();
+
+    await settingsStore.store(changeSettings(true, { greeting: 'hi', tags: ['a', 'b'], limit: 3 }, 1_000));
+
+    expect((await valuesResolver.resolve(one)).val).toEqual({ greeting: 'hi', tags: ['a', 'b'], limit: 3 });
+    expect((await resolver.resolve(one)).val).toEqual({ pluginId: 'one', enabled: true, updatedAt: 1_000 });
+    expect(fixture.sqlite.prepare('SELECT consecutive_failures, suspended_until FROM plugin_installations').all())
+      .toEqual([{ consecutive_failures: 0, suspended_until: null }]);
+  });
+
+  it('設定の保存は、有効状態を上書きせず、設定と更新日時だけを書き換える', async () => {
+    const { settingsStore, store, valuesResolver, resolver } = setupSettings();
+    await store.store(change('one', false, 1_000));
+
+    await settingsStore.store(changeSettings(true, { greeting: 'hi' }, 5_000));
+
+    expect((await resolver.resolve(one)).val).toEqual({ pluginId: 'one', enabled: false, updatedAt: 5_000 });
+    expect((await valuesResolver.resolve(one)).val).toEqual({ greeting: 'hi' });
+  });
+
+  it('有効状態の保存は、保存済みの設定を消さない', async () => {
+    const { settingsStore, store, valuesResolver } = setupSettings();
+    await settingsStore.store(changeSettings(true, { greeting: 'hi' }, 1_000));
+
+    await store.store(change('one', false, 5_000));
+
+    expect((await valuesResolver.resolve(one)).val).toEqual({ greeting: 'hi' });
+  });
+
+  it('一覧は plugin_id の順に、全部の行の設定を返す', async () => {
+    const { settingsStore, valuesListResolver } = setupSettings();
+    await settingsStore.store(
+      PluginInstallation.changeSettings(
+        { pluginId: PluginId.orThrow('two'), enabled: true, settings: { b: 2 } },
+        Instant.orThrow(1_000),
+      ),
+      changeSettings(true, { a: 1 }, 2_000),
+    );
+
+    expect((await valuesListResolver.resolve()).val).toEqual([
+      { pluginId: 'one', settings: { a: 1 } },
+      { pluginId: 'two', settings: { b: 2 } },
+    ]);
+  });
+
+  it('保存のたびに、設定の変更のドメインイベントを残す', async () => {
+    const { fixture, settingsStore } = setupSettings();
+
+    await settingsStore.store(changeSettings(true, { greeting: 'hi' }, 1_000));
+
+    expect(fixture.sqlite.prepare('SELECT eventName, eventPayload FROM domain_events').all()).toEqual([
+      {
+        eventName: 'pluginInstallation.settingsChanged',
+        eventPayload: JSON.stringify({ pluginId: 'one', settings: { greeting: 'hi' }, updatedAt: 1_000 }),
+      },
+    ]);
   });
 });

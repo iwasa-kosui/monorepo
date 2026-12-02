@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
+import z from 'zod/v4';
 
 import { checkPluginDeclaration, defineConfig, definePlugin } from './definePlugin.js';
+import { checkPluginSettingsSchema } from './settingsSchema.js';
 
 const route = { method: 'GET', path: '/ping', auth: 'public', handle: () => new Response('pong') } as const;
 const task = { name: 'sync-feeds', slot: 'everyMinute', run: () => undefined } as const;
@@ -85,6 +87,119 @@ describe('definePlugin', () => {
 
     expect(checked.ok).toBe(false);
     expect(!checked.ok && checked.issues.join('\n')).toContain('unknownExtension');
+  });
+});
+
+describe('設定の宣言', () => {
+  const instance = z.object({
+    title: z.string().min(1).max(20).default('hello').describe('表示名'),
+    limit: z.number().int().min(1).max(10),
+    enabled: z.boolean().default(false),
+    tags: z.array(z.string()).max(3).optional(),
+    mode: z.enum(['fast', 'slow']),
+    contact: z.string().email().optional(),
+  });
+  const actor = z.object({ nickname: z.string().optional() });
+
+  it('インスタンスの設定とアクターの設定を宣言した宣言を受け付ける', () => {
+    expect(() => definePlugin({ ...valid, settings: { instance, actor } })).not.toThrow();
+  });
+
+  it('scope が instance のプラグインも、インスタンスの設定だけなら宣言できる', () => {
+    expect(() => definePlugin({ ...valid, scope: 'instance', settings: { instance } })).not.toThrow();
+  });
+
+  it.each([
+    ['scope が instance で、アクターの設定を宣言する', { ...valid, scope: 'instance', settings: { actor } }],
+    ['入れ子の object', { ...valid, settings: { instance: z.object({ nested: z.object({ a: z.string() }) }) } }],
+    ['union', { ...valid, settings: { instance: z.object({ value: z.union([z.string(), z.number()]) }) } }],
+    ['nullable', { ...valid, settings: { instance: z.object({ value: z.string().nullable() }) } }],
+    ['record', { ...valid, settings: { instance: z.object({ value: z.record(z.string(), z.string()) }) } }],
+    ['数値の配列', { ...valid, settings: { instance: z.object({ value: z.array(z.number()) }) } }],
+    ['配列の配列', { ...valid, settings: { instance: z.object({ value: z.array(z.array(z.string())) }) } }],
+    ['transform', { ...valid, settings: { instance: z.object({ value: z.string().transform((v) => v.length) }) } }],
+    ['日付', { ...valid, settings: { instance: z.object({ value: z.date() }) } }],
+    ['リテラル', { ...valid, settings: { instance: z.object({ value: z.literal('x') }) } }],
+    ['object ではないスキーマ', { ...valid, settings: { instance: z.string() } }],
+    ['zod のスキーマではない値', { ...valid, settings: { instance: { type: 'object', properties: {} } } }],
+    ['未知のキー', { ...valid, settings: { instance, secrets: instance } }],
+  ])('不正な設定の宣言を例外にする: %s', (_name, input) => {
+    expect(() => definePlugin(input as never)).toThrow('Invalid plugin declaration');
+  });
+
+  it('checkPluginDeclaration は、アクターの設定を宣言できない理由を返す', () => {
+    const checked = checkPluginDeclaration({ ...valid, scope: 'instance', settings: { actor } });
+
+    expect(!checked.ok && checked.issues.join('\n')).toContain('settings.actor');
+  });
+
+  it('ctx.settings の型は、宣言したスキーマから導かれる', () => {
+    definePlugin({
+      ...valid,
+      settings: { instance, actor },
+      extensions: {
+        routes: [{
+          ...route,
+          handle: (_request, ctx) => {
+            expectTypeOf(ctx.settings.instance.title).toEqualTypeOf<string>();
+            expectTypeOf(ctx.settings.instance.tags).toEqualTypeOf<string[] | undefined>();
+            expectTypeOf(ctx.settings.instance.mode).toEqualTypeOf<'fast' | 'slow'>();
+            expectTypeOf(ctx.settings.actor?.nickname).toEqualTypeOf<string | undefined>();
+            return new Response('ok');
+          },
+        }],
+        scheduled: [{
+          ...task,
+          run: (ctx) => {
+            expectTypeOf(ctx.settings.instance.limit).toEqualTypeOf<number>();
+          },
+        }],
+      },
+    });
+  });
+});
+
+describe('checkPluginSettingsSchema', () => {
+  it('画面に描画できる項目を、既定値を必須にしない JSON Schema に変換する', () => {
+    const checked = checkPluginSettingsSchema(z.object({
+      title: z.string().min(1).max(20).default('hello').describe('表示名'),
+      limit: z.number().int().min(1).max(10),
+      enabled: z.boolean().default(false),
+      tags: z.array(z.string()).max(3).optional(),
+      mode: z.enum(['fast', 'slow']),
+    }));
+
+    expect(checked).toEqual({
+      ok: true,
+      jsonSchema: {
+        $schema: 'https://json-schema.org/draft/2020-12/schema',
+        type: 'object',
+        properties: {
+          title: { default: 'hello', description: '表示名', type: 'string', minLength: 1, maxLength: 20 },
+          limit: { type: 'integer', minimum: 1, maximum: 10 },
+          enabled: { default: false, type: 'boolean' },
+          tags: { maxItems: 3, type: 'array', items: { type: 'string' } },
+          mode: { type: 'string', enum: ['fast', 'slow'] },
+        },
+        required: ['limit', 'mode'],
+      },
+    });
+  });
+
+  it('format と pattern を持つ文字列を受け付ける', () => {
+    const checked = checkPluginSettingsSchema(z.object({ url: z.string().url(), code: z.string().regex(/^a/) }));
+
+    expect(checked.ok).toBe(true);
+  });
+
+  it('拒否するときは、項目名つきの理由を返す', () => {
+    const checked = checkPluginSettingsSchema(z.object({ nested: z.object({ a: z.string() }) }));
+
+    expect(!checked.ok && checked.issues.join('\n')).toContain('nested');
+  });
+
+  it('上限を決めない object を拒否する', () => {
+    expect(checkPluginSettingsSchema(z.looseObject({ a: z.string() })).ok).toBe(false);
   });
 });
 

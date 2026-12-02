@@ -5,7 +5,7 @@ import { Schema } from '../../helper/schema.ts';
 import { AggregateEvent, type DomainEvent } from '../aggregate/event.ts';
 import type { Agg } from '../aggregate/index.ts';
 import { Instant } from '../instant/instant.ts';
-import { PluginId } from '../pluginActorSetting/pluginActorSetting.ts';
+import { PluginId, PluginSettingsValues } from '../pluginActorSetting/pluginActorSetting.ts';
 
 const zodType = z
   .object({
@@ -28,6 +28,10 @@ const PluginInstallationEvent = AggregateEvent.createFactory<PluginInstallationA
 export type PluginInstallationEnabled = PluginInstallationEvent<'pluginInstallation.enabled', PluginInstallation>;
 export type PluginInstallationDisabled = PluginInstallationEvent<'pluginInstallation.disabled', PluginInstallation>;
 export type PluginInstallationChanged = PluginInstallationEnabled | PluginInstallationDisabled;
+export type PluginInstallationSettingsChanged = PluginInstallationEvent<
+  'pluginInstallation.settingsChanged',
+  Readonly<{ pluginId: PluginId; settings: PluginSettingsValues; updatedAt: Instant }>
+>;
 
 export const PLUGIN_FAILURE_SUSPEND_THRESHOLD = 10;
 export const PLUGIN_SUSPENSION_MS = 60 * 60 * 1000;
@@ -64,6 +68,20 @@ const change = (
       installation,
       now,
     );
+};
+
+const changeSettings = (
+  input: Readonly<{ pluginId: PluginId; enabled: boolean; settings: PluginSettingsValues }>,
+  now: Instant,
+): PluginInstallationSettingsChanged => {
+  const installation = schema.orThrow({ pluginId: input.pluginId, enabled: input.enabled, updatedAt: now });
+  return PluginInstallationEvent.create(
+    installation.pluginId,
+    installation,
+    'pluginInstallation.settingsChanged',
+    { pluginId: installation.pluginId, settings: PluginSettingsValues.orThrow(input.settings), updatedAt: now },
+    now,
+  );
 };
 
 const suspend = (
@@ -103,6 +121,13 @@ export const PluginNotRegisteredError = {
 } as const;
 
 export type PluginInstallationChangedStore = Agg.Store<PluginInstallationChanged>;
+export type PluginInstallationSettingsChangedStore = Agg.Store<PluginInstallationSettingsChanged>;
+export type PluginInstallationSettingsValues = Readonly<{ pluginId: PluginId; settings: PluginSettingsValues }>;
+export type PluginInstallationSettingsValuesResolver = Agg.Resolver<PluginId, PluginSettingsValues>;
+export type PluginInstallationSettingsValuesListResolver = Agg.Resolver<
+  void,
+  readonly PluginInstallationSettingsValues[]
+>;
 export type PluginInstallationResolver = Agg.Resolver<PluginId, PluginInstallation | undefined>;
 export type PluginInstallationsResolver = Agg.Resolver<void, readonly PluginInstallation[]>;
 export type PluginInstallationState = Readonly<{ installation: PluginInstallation; health: PluginInstallationHealth }>;
@@ -118,6 +143,7 @@ export type PluginFailureCounter = Readonly<{
 export const PluginInstallation = {
   ...schema,
   change,
+  changeSettings,
   suspend,
   isEnabled,
   isSuspended,
