@@ -125,7 +125,7 @@ importers:
       '@hono/standard-validator':
         specifier: 0.4.1
         version: 0.4.1(@standard-schema/spec@1.1.0)(hono@4.13.19)
-      '@iori/plugin-api':
+      '@iwasa-kosui/iori-plugin-api':
         specifier: workspace:*
         version: link:../../packages/iori-plugin-api
       '@iwasa-kosui/result':

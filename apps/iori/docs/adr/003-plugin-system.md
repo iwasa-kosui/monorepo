@@ -42,7 +42,7 @@
 ### 方針
 
 1. プラグインは npm パッケージとして配布する。運用者が `iori.config.ts` に列挙し、ビルド時に静的 import で本体へ取り込む。
-2. プラグイン API は本体と別のパッケージにし、semver で版を管理する。パッケージ名は未決であり、この ADR は仮の名前 `@iori/plugin-api` を使う。
+2. プラグイン API は本体と別のパッケージにし、semver で版を管理する。npm の名前空間は `@iwasa-kosui` に決まり、パッケージ名は `@iwasa-kosui/iori-plugin-api` とする。
 3. プラグインは、`domain_events` を発信箱として、プラグインのハンドラごとのカーソルでイベントを読む。
 4. 外部への出口は、同梱プラグインの1つとして Webhook で提供する。Webhook の同梱プラグインは B27 である。
 5. ローカルアクターごとに、プラグインの有効と無効と設定を持つ。
@@ -52,7 +52,7 @@
 プラグインは `definePlugin` で宣言を書く。
 
 ```ts
-import { definePlugin, z } from '@iori/plugin-api'; // パッケージ名は未決
+import { definePlugin, z } from '@iwasa-kosui/iori-plugin-api';
 
 export default definePlugin({
   id: 'rss-interest-source',
@@ -166,10 +166,10 @@ export default definePlugin({
 運用者は `iori.config.ts` にプラグインを列挙する。
 
 ```ts
-import { defineConfig } from '@iori/plugin-api'; // パッケージ名は未決
-import rssInterestSource from '@iori/plugin-rss-interest-source';
-import bluesky from '@iori/plugin-bluesky';
-import webhook from '@iori/plugin-webhook';
+import { defineConfig } from '@iwasa-kosui/iori-plugin-api';
+import rssInterestSource from '@iwasa-kosui/iori-plugin-rss-interest-source';
+import bluesky from '@iwasa-kosui/iori-plugin-bluesky';
+import webhook from '@iwasa-kosui/iori-plugin-webhook';
 
 export default defineConfig({
   plugins: [rssInterestSource(), bluesky(), webhook()],
@@ -217,7 +217,7 @@ export default defineConfig({
 `id` と秘密値の名前は、次の規則に従う。
 
 - `id` は、英小文字・数字・ハイフンだけで作り、ハイフンを連続させない。
-- `@iori/plugin-api` が、`id` の規則を Zod のスキーマとして持つ。正規表現は `^[a-z0-9]+(?:-[a-z0-9]+)*$` である。`definePlugin` と登録表の検証は、同じスキーマを使う。
+- `@iwasa-kosui/iori-plugin-api` が、`id` の規則を Zod のスキーマとして持つ。正規表現は `^[a-z0-9]+(?:-[a-z0-9]+)*$` である。`definePlugin` と登録表の検証は、同じスキーマを使う。
 - 秘密値の名前は、英大文字・数字・アンダースコアだけで作り、アンダースコアを連続させない。
 - `id` の先頭と末尾にハイフンを置かない。
 - 秘密値の名前の先頭と末尾にアンダースコアを置かない。
@@ -382,7 +382,7 @@ B17 を複数の PR に分ける。
 
 #### 最初の PR に入れるもの
 
-- プラグイン API のパッケージ。`packages/iori-plugin-api` に置く。パッケージ名は、仮に `@iori/plugin-api` とする。中身は、`definePlugin`、`defineConfig`、`PLUGIN_API_VERSION = '0.1.0'`、caret 形式（`^X.Y.Z`）だけを受け付ける版の互換判定である。
+- プラグイン API のパッケージ。`packages/iori-plugin-api` に置く。パッケージ名は `@iwasa-kosui/iori-plugin-api` とする。中身は、`definePlugin`、`defineConfig`、`PLUGIN_API_VERSION = '0.1.0'`、caret 形式（`^X.Y.Z`）だけを受け付ける版の互換判定である。
 - `iori.config.ts`。
 - 宣言の検証と登録表。
 - 拡張点 `routes`。
@@ -461,7 +461,6 @@ B17 を複数の PR に分ける。
 
 ## 未決事項
 
-- npm のパッケージ名と名前空間。この ADR は、仮の名前 `@iori/plugin-api` と `@iori/plugin-<名前>` を使う。npm の `@iori` の名前空間を取得できるかは確認していない。ユーザーの判断を待っている。
 - Workers Paid を前提にするか。この ADR は Workers Paid を仮の前提にしている。Queues は Workers Free でも使える。しかし現在の iori は cron 式を 6 つ使っており、Workers Free のアカウントあたりの上限 5 を超えている。ただし、移行後の cron 式は毎分、毎時、3時間ごとの3つになり、Workers Free の上限 5 に収まる。cron 式の数は移行前だけの理由であり、移行後に Workers Paid が要る理由は、Workers Free の1日 10,000 operations と CPU 時間 10 ms である。また iori はすでに Fedify の配送に Queue を使っている。Workers Free の1日 10,000 operations と CPU 時間 10 ms は、プラグインの処理に不足するおそれがある。ユーザーの判断を待っている。
 - Worker Loader の正式提供と、Workers Free での Queue consumer の CPU 時間。Worker Loader は、2026-12-01 の時点で、正式提供を告げる公式の発表が見つからなかった。正式提供になったら、案1を再検討する。Workers Free での Queue consumer の CPU 時間は、未確認である。
 

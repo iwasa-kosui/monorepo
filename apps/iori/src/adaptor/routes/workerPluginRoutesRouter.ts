@@ -1,4 +1,4 @@
-import type { IoriPlugin, PluginLogger, PluginRoute, PluginRouteContext } from '@iori/plugin-api';
+import type { IoriPlugin, PluginLogger, PluginRoute, PluginRouteContext } from '@iwasa-kosui/iori-plugin-api';
 import { type Context, Hono } from 'hono';
 
 import type { ActorResolverByUserId } from '../../domain/actor/actor.ts';

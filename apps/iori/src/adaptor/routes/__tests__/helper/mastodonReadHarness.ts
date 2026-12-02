@@ -1,6 +1,6 @@
 import type { ExecutionContext } from '@cloudflare/workers-types';
 import { Note } from '@fedify/vocab';
-import type { PluginLogger } from '@iori/plugin-api';
+import type { PluginLogger } from '@iwasa-kosui/iori-plugin-api';
 import { RA } from '@iwasa-kosui/result';
 import { afterEach, vi } from 'vitest';
 

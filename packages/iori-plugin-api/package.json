@@ -1,5 +1,5 @@
 {
-  "name": "@iori/plugin-api",
+  "name": "@iwasa-kosui/iori-plugin-api",
   "version": "0.1.0",
   "private": true,
   "type": "module",

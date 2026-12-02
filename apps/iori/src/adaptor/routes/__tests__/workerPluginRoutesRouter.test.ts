@@ -1,4 +1,4 @@
-import { definePlugin } from '@iori/plugin-api';
+import { definePlugin } from '@iwasa-kosui/iori-plugin-api';
 import { describe, expect, it } from 'vitest';
 
 import { PluginRegistry } from '../../../plugin/pluginRegistry.ts';

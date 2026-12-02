@@ -1,4 +1,4 @@
-import { definePlugin, type PluginRoute } from '@iori/plugin-api';
+import { definePlugin, type PluginRoute } from '@iwasa-kosui/iori-plugin-api';
 import { describe, expect, it } from 'vitest';
 
 import { PluginRegistry } from './pluginRegistry.ts';

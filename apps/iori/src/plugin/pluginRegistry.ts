@@ -1,4 +1,4 @@
-import { checkPluginDeclaration, type IoriPlugin, satisfiesApiVersion } from '@iori/plugin-api';
+import { checkPluginDeclaration, type IoriPlugin, satisfiesApiVersion } from '@iwasa-kosui/iori-plugin-api';
 
 export type PluginRejection = Readonly<{
   pluginId: string;
