@@ -1,6 +1,5 @@
 import type { ExecutionContext, MessageBatch, ScheduledController } from '@cloudflare/workers-types';
 
-import ioriConfig from '../iori.config.ts';
 import { createD1ArticleResolver } from './adaptor/d1/article/articleResolver.ts';
 import { createD1SessionResolver } from './adaptor/d1/session/sessionResolver.ts';
 import { federationWithObjectNotFound } from './adaptor/fedify/activityPubObjectNotFound.ts';
@@ -55,14 +54,16 @@ import { Instant } from './domain/instant/instant.ts';
 import { Session } from './domain/session/session.ts';
 import { SessionId } from './domain/session/sessionId.ts';
 import { processCloudflareFedifyQueueBatch } from './federation.cloudflare.ts';
+import { installedPluginRegistry as pluginRegistry } from './plugin/installedPluginRegistry.ts';
 import { createConsolePluginLogger } from './plugin/pluginLogger.ts';
-import { PluginRegistry } from './plugin/pluginRegistry.ts';
 import { withD1ReadRetry } from './runtime/d1ReadRetry.ts';
 import { createD1TimingCollector, instrumentEnvD1, logD1Timing } from './runtime/d1Timing.ts';
 import { createPluginRuntimePorts } from './runtime/pluginRuntime.ts';
 import { createWorkerRuntimePorts } from './runtime/workerRuntime.ts';
 import { BlueskySyncMessage } from './scheduled/blueskySyncMessage.ts';
 import { type BlueskySyncQueueMessage, processBlueskySyncMessages } from './scheduled/blueskySyncTasks.ts';
+import { PluginScheduledMessage } from './scheduled/pluginScheduledMessage.ts';
+import { type PluginScheduledQueueMessage, processPluginScheduledMessages } from './scheduled/pluginScheduledTasks.ts';
 import { dispatchScheduled, scheduledTasks } from './scheduled/scheduledTasks.ts';
 import { readOnlySmokeEnvironment } from './smokeCapabilities.ts';
 import {
@@ -115,9 +116,6 @@ const withReadRetryEnv = (env: IoriWorkerEnv): IoriWorkerEnv =>
   env.DB === undefined || env.DB === null ? env : { ...env, DB: withD1ReadRetry(env.DB) };
 
 const ogImageFailures: OgImageFailureLog = new Map();
-
-const pluginRegistry = PluginRegistry.build(ioriConfig.plugins);
-for (const rejection of pluginRegistry.rejections) console.error('iori plugin rejected.', rejection);
 
 type IoriWorkerHandler = Readonly<{
   fetch: (
@@ -464,7 +462,12 @@ export default {
       return;
     }
     const blueskySyncMessages: BlueskySyncQueueMessage[] = [];
+    const pluginScheduledMessages: PluginScheduledQueueMessage[] = [];
     const messages = batch.messages.filter((message) => {
+      if (PluginScheduledMessage.isType(message.body)) {
+        pluginScheduledMessages.push(message);
+        return false;
+      }
       if (BlueskySyncMessage.isType(message.body)) {
         blueskySyncMessages.push(message);
         return false;
@@ -483,6 +486,7 @@ export default {
       return true;
     });
     const blueskySync = processBlueskySyncMessages(withReadRetryEnv(env), blueskySyncMessages);
+    const pluginScheduled = processPluginScheduledMessages(withReadRetryEnv(env), pluginScheduledMessages);
     try {
       if (messages.length > 0) {
         await processCloudflareFedifyQueueBatch(
@@ -492,7 +496,7 @@ export default {
         );
       }
     } finally {
-      await blueskySync;
+      await Promise.all([blueskySync, pluginScheduled]);
     }
   },
   scheduled: async (

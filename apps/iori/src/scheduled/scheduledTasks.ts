@@ -21,6 +21,10 @@ import {
   syncKosuiInterestSourcesTask,
   syncOwnInterestSourcesTask,
 } from './interestTasks.ts';
+import {
+  enqueuePluginScheduledEvery3HoursTask,
+  enqueuePluginScheduledEveryMinuteTask,
+} from './pluginScheduledTasks.ts';
 
 export type ScheduledTaskContext = Readonly<{
   env: IoriWorkerEnv;
@@ -47,6 +51,7 @@ export const scheduledTasks: ScheduledTaskTable = {
     expireBlueskyNotificationReceiptsTask,
     postAiAgentMusingTask,
     retireAiAgentBotAccountsTask,
+    enqueuePluginScheduledEvery3HoursTask,
   ],
   '* * * * *': [
     // アカウントを切り替えている途中のユーザーは、送るときと処理するときに飛ばす
@@ -57,6 +62,7 @@ export const scheduledTasks: ScheduledTaskTable = {
     // メンションへの返信と同じ上限（24 時間の返信数）を数えるので、返信を終えてから動かす
     { ...runAiAgentFollowupsTask, after: respondToAiAgentMentionsTask.name },
     followBackAiAgentFollowersTask,
+    enqueuePluginScheduledEveryMinuteTask,
   ],
   '0 21 * * *': [syncKosuiInterestSourcesTask, expireDigestsTask, removeExpiredDigestXPostsTask],
   '15 20 * * 1': [detectRadarVolumeTask],

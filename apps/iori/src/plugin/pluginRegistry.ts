@@ -1,4 +1,10 @@
-import { checkPluginDeclaration, type IoriPlugin, satisfiesApiVersion } from '@iwasa-kosui/iori-plugin-api';
+import {
+  checkPluginDeclaration,
+  type IoriPlugin,
+  type PluginScheduledSlot,
+  type PluginScheduledTask,
+  satisfiesApiVersion,
+} from '@iwasa-kosui/iori-plugin-api';
 
 export type PluginRejection = Readonly<{
   pluginId: string;
@@ -40,6 +46,14 @@ const declarationReasons = (plugin: IoriPlugin, rejectedForDuplicateId: boolean)
       reasons.push(`route ${key} uses auth "actor" but the plugin scope is "instance"`);
     }
   }
+  const taskNames = new Set<string>();
+  for (const task of plugin.extensions.scheduled ?? []) {
+    if (taskNames.has(task.name)) reasons.push(`scheduled task "${task.name}" is declared more than once`);
+    taskNames.add(task.name);
+    if (task.perActor === true && plugin.scope !== 'actor') {
+      reasons.push(`scheduled task "${task.name}" uses perActor but the plugin scope is "${plugin.scope}"`);
+    }
+  }
   return reasons;
 };
 
@@ -71,8 +85,16 @@ const build = (plugins: readonly unknown[]): PluginRegistry => {
 const actorScoped = (registry: PluginRegistry): readonly IoriPlugin[] =>
   [...registry.plugins.values()].filter((plugin) => plugin.scope === 'actor');
 
+export type RegisteredScheduledTask = Readonly<{ plugin: IoriPlugin; task: PluginScheduledTask }>;
+
+const scheduledTasksOf = (registry: PluginRegistry, slot: PluginScheduledSlot): readonly RegisteredScheduledTask[] =>
+  [...registry.plugins.values()].flatMap((plugin) =>
+    (plugin.extensions.scheduled ?? []).filter((task) => task.slot === slot).map((task) => ({ plugin, task }))
+  );
+
 export const PluginRegistry = {
   build,
   empty: { plugins: new Map(), rejections: [] } satisfies PluginRegistry,
   actorScoped,
+  scheduledTasksOf,
 } as const;

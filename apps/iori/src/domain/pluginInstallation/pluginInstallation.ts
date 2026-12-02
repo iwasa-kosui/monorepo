@@ -1,3 +1,4 @@
+import type { RA } from '@iwasa-kosui/result';
 import z from 'zod/v4';
 
 import { Schema } from '../../helper/schema.ts';
@@ -28,6 +29,21 @@ export type PluginInstallationEnabled = PluginInstallationEvent<'pluginInstallat
 export type PluginInstallationDisabled = PluginInstallationEvent<'pluginInstallation.disabled', PluginInstallation>;
 export type PluginInstallationChanged = PluginInstallationEnabled | PluginInstallationDisabled;
 
+export const PLUGIN_FAILURE_SUSPEND_THRESHOLD = 10;
+export const PLUGIN_SUSPENSION_MS = 60 * 60 * 1000;
+const LAST_ERROR_MAX_LENGTH = 300;
+
+export type PluginInstallationSuspended = PluginInstallationEvent<
+  'pluginInstallation.suspended',
+  Readonly<{ suspendedUntil: Instant; lastError: string }>
+>;
+
+export type PluginInstallationHealth = Readonly<{
+  pluginId: PluginId;
+  consecutiveFailures: number;
+  suspendedUntil: Instant | undefined;
+}>;
+
 const change = (
   input: Readonly<{ pluginId: PluginId; enabled: boolean }>,
   now: Instant,
@@ -50,6 +66,26 @@ const change = (
     );
 };
 
+const suspend = (
+  input: Readonly<{ pluginId: PluginId; lastError: string }>,
+  now: Instant,
+): PluginInstallationSuspended => {
+  const installation = schema.orThrow({ pluginId: input.pluginId, enabled: true, updatedAt: now });
+  return PluginInstallationEvent.create(
+    installation.pluginId,
+    installation,
+    'pluginInstallation.suspended',
+    {
+      suspendedUntil: Instant.addDuration(now, PLUGIN_SUSPENSION_MS),
+      lastError: input.lastError.slice(0, LAST_ERROR_MAX_LENGTH),
+    },
+    now,
+  );
+};
+
+const isSuspended = (health: PluginInstallationHealth | undefined, now: Instant): boolean =>
+  health?.suspendedUntil !== undefined && health.suspendedUntil > now;
+
 const isEnabled = (installation: PluginInstallation | undefined): boolean => installation?.enabled ?? true;
 
 export type PluginNotRegisteredError = Readonly<{
@@ -69,9 +105,20 @@ export const PluginNotRegisteredError = {
 export type PluginInstallationChangedStore = Agg.Store<PluginInstallationChanged>;
 export type PluginInstallationResolver = Agg.Resolver<PluginId, PluginInstallation | undefined>;
 export type PluginInstallationsResolver = Agg.Resolver<void, readonly PluginInstallation[]>;
+export type PluginInstallationState = Readonly<{ installation: PluginInstallation; health: PluginInstallationHealth }>;
+export type PluginInstallationStatesResolver = Agg.Resolver<void, readonly PluginInstallationState[]>;
+export type PluginInstallationHealthResolver = Agg.Resolver<PluginId, PluginInstallationHealth | undefined>;
+export type PluginInstallationHealthsResolver = Agg.Resolver<void, readonly PluginInstallationHealth[]>;
+export type PluginInstallationSuspendedStore = Agg.Store<PluginInstallationSuspended>;
+export type PluginFailureCounter = Readonly<{
+  recordSuccess: (pluginId: PluginId) => RA<void, never>;
+  recordFailure: (pluginId: PluginId, now: Instant) => RA<number, never>;
+}>;
 
 export const PluginInstallation = {
   ...schema,
   change,
+  suspend,
   isEnabled,
+  isSuspended,
 } as const;

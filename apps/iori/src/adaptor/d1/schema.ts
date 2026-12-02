@@ -1000,6 +1000,8 @@ export const pluginInstallationsTable = sqliteTable('plugin_installations', {
   enabled: integer('enabled', { mode: 'boolean' }).notNull(),
   settings: text('settings').notNull().default('{}'),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  consecutiveFailures: integer('consecutive_failures').notNull().default(0),
+  suspendedUntil: integer('suspended_until', { mode: 'timestamp_ms' }),
 });
 
 export const pluginActorSettingsTable = sqliteTable('plugin_actor_settings', {

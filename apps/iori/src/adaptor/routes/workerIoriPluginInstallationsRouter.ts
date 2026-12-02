@@ -4,7 +4,11 @@ import z from 'zod/v4';
 import { Scope } from '../../domain/oauth/scope.ts';
 import type { ChangePluginInstallationUseCase } from '../../useCase/changePluginInstallation.ts';
 import type { IsInstanceAdmin } from '../../useCase/isInstanceAdmin.ts';
-import type { InstancePluginState, ListPluginInstallationsUseCase } from '../../useCase/listPluginInstallations.ts';
+import type {
+  InstancePluginListItem,
+  InstancePluginState,
+  ListPluginInstallationsUseCase,
+} from '../../useCase/listPluginInstallations.ts';
 import { handleInternalError } from './helper/mastodonErrors.ts';
 import { readRequestBody } from './helper/requestBody.ts';
 import { getMastodonPrincipal, type MastodonAuthEnv, type MastodonAuthn } from './mastodonAuthn.ts';
@@ -17,7 +21,7 @@ export type WorkerIoriPluginInstallationsRouterDeps = Readonly<{
 }>;
 
 export type IoriAdminPluginsResponse = Readonly<{
-  plugins: readonly InstancePluginState[];
+  plugins: readonly InstancePluginListItem[];
   rejected: ReadonlyArray<Readonly<{ id: string; reasons: readonly string[] }>>;
 }>;
 export type IoriAdminPluginInstallationResponse = InstancePluginState;

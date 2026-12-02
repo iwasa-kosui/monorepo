@@ -671,7 +671,10 @@ export type RejectedPluginBody = IoriAdminPluginsResponse['rejected'][number];
 export const fetchInstancePlugins = async (): Promise<IoriAdminPluginsResponse> =>
   (await request<IoriAdminPluginsResponse>('/api/iori/v1/admin/plugins')).body;
 
-export const setInstancePluginEnabled = async (pluginId: string, enabled: boolean): Promise<InstancePluginBody> => {
+export const setInstancePluginEnabled = async (
+  pluginId: string,
+  enabled: boolean,
+): Promise<IoriAdminPluginInstallationResponse> => {
   const res = await fetch(`/api/iori/v1/admin/plugins/${encodeURIComponent(pluginId)}/installation`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },

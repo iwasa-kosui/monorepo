@@ -1,0 +1,436 @@
+import { definePlugin, type PluginScheduledContext, type PluginScheduledTask } from '@iwasa-kosui/iori-plugin-api';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { createMastodonSeed } from '../adaptor/d1/__tests__/mastodonSeed.ts';
+import { createSqliteD1Fixture } from '../adaptor/d1/__tests__/sqliteFixture.ts';
+import { PluginRegistry } from '../plugin/pluginRegistry.ts';
+import { createPluginScheduledEnqueuePorts, createPluginScheduledProcessPorts } from '../runtime/pluginRuntime.ts';
+import type { IoriWorkerEnv } from '../workerEnv.ts';
+import { PluginScheduledMessage } from './pluginScheduledMessage.ts';
+import {
+  createEnqueuePluginScheduledTask,
+  type PluginScheduledDeps,
+  processPluginScheduledMessages,
+} from './pluginScheduledTasks.ts';
+import type { ScheduledTaskContext } from './scheduledTasks.ts';
+
+const fixtures: Array<ReturnType<typeof createSqliteD1Fixture>> = [];
+afterEach(() => {
+  for (const fixture of fixtures.splice(0)) fixture.sqlite.close();
+  vi.restoreAllMocks();
+});
+
+const NOW = Date.UTC(2026, 11, 2, 12, 0, 0);
+const HOUR = 60 * 60 * 1000;
+
+const task = (overrides: Partial<PluginScheduledTask> & Pick<PluginScheduledTask, 'name'>): PluginScheduledTask => ({
+  slot: 'everyMinute',
+  run: () => undefined,
+  ...overrides,
+});
+
+const pluginOf = (
+  id: string,
+  scheduled: PluginScheduledTask[],
+  scope: 'actor' | 'instance' = 'actor',
+) => definePlugin({ id, apiVersion: '^0.1.0', scope, extensions: { scheduled } });
+
+const setup = () => {
+  const fixture = createSqliteD1Fixture();
+  fixtures.push(fixture);
+  const seed = createMastodonSeed(fixture);
+  const insertInstallation = (
+    pluginId: string,
+    columns: Readonly<{ enabled?: boolean; failures?: number; suspendedUntil?: number }> = {},
+  ) =>
+    fixture.sqlite.prepare(
+      'INSERT INTO plugin_installations(plugin_id, enabled, updated_at, consecutive_failures, suspended_until) VALUES (?, ?, 0, ?, ?)',
+    ).run(pluginId, columns.enabled === false ? 0 : 1, columns.failures ?? 0, columns.suspendedUntil ?? null);
+  const enableForActor = (pluginId: string, actorId: string, enabled = true) =>
+    fixture.sqlite.prepare(
+      'INSERT INTO plugin_actor_settings(plugin_id, actor_id, enabled, updated_at) VALUES (?, ?, ?, 0)',
+    ).run(pluginId, actorId, enabled ? 1 : 0);
+  const installation = (pluginId: string) =>
+    fixture.sqlite.prepare(
+      'SELECT enabled, consecutive_failures, suspended_until FROM plugin_installations WHERE plugin_id = ?',
+    ).get(pluginId) as { enabled: number; consecutive_failures: number; suspended_until: number | null } | undefined;
+  const suspendedEvents = () =>
+    fixture.sqlite.prepare('SELECT aggregateId, eventPayload FROM domain_events WHERE eventName = ?')
+      .all('pluginInstallation.suspended');
+  return { fixture, seed, insertInstallation, enableForActor, installation, suspendedEvents };
+};
+
+describe('プラグインの scheduled を配送するタスク', () => {
+  const run = async (
+    registry: PluginRegistry,
+    s: ReturnType<typeof setup>,
+    slot: 'everyMinute' | 'every3Hours' = 'everyMinute',
+  ) => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const sendBatch = vi.fn(async (_messages: Iterable<{ body: unknown; contentType?: string }>) => undefined);
+    const context: ScheduledTaskContext = {
+      env: { FEDIFY_QUEUE: { sendBatch } } as never,
+      scheduledTime: new Date(NOW),
+      waitUntil: () => undefined,
+    };
+    await createEnqueuePluginScheduledTask(
+      slot,
+      registry,
+      () => createPluginScheduledEnqueuePorts(s.fixture.db),
+      () => NOW,
+    ).run(context);
+    return sendBatch.mock.calls.map(([messages]) => [...messages].map((message) => message.body as never));
+  };
+
+  const registryOf = () =>
+    PluginRegistry.build([
+      pluginOf('alpha', [
+        task({ name: 'global' }),
+        task({ name: 'each', perActor: true }),
+        task({ name: 'slow', slot: 'every3Hours' }),
+      ]),
+      pluginOf('beta', [task({ name: 'sitewide' })], 'instance'),
+    ]);
+
+  it('指定した枠の scheduled だけを、perActor ではないタスクは 1 通、perActor のタスクは有効にしたアクターごとに 1 通送る', async () => {
+    const s = setup();
+    const alice = s.seed.addLocalActor('alice');
+    const bob = s.seed.addLocalActor('bob');
+    const carol = s.seed.addLocalActor('carol');
+    s.enableForActor('alpha', alice.actorId);
+    s.enableForActor('alpha', bob.actorId);
+    s.enableForActor('alpha', carol.actorId, false);
+    s.enableForActor('beta', carol.actorId);
+
+    const batches = await run(registryOf(), s);
+
+    expect(batches).toHaveLength(1);
+    const bodies = batches[0]!.map((body: PluginScheduledMessage) => ({ ...body }));
+    expect(bodies.filter((body) => body.taskName === 'each').map((body) => body.actorId).sort())
+      .toEqual([alice.actorId, bob.actorId].sort());
+    expect(
+      bodies.filter((body) => body.taskName !== 'each').map((body) => [body.pluginId, body.taskName, body.actorId]),
+    )
+      .toEqual([['alpha', 'global', undefined], ['beta', 'sitewide', undefined]]);
+    expect(bodies.every((body) => body.type === 'iori-plugin-scheduled' && body.scheduledTime === NOW)).toBe(true);
+    expect(bodies).toHaveLength(4);
+  });
+
+  it('every3Hours の枠では、every3Hours のタスクだけを送る', async () => {
+    const s = setup();
+
+    const batches = await run(registryOf(), s, 'every3Hours');
+
+    expect(batches.flat().map((body: PluginScheduledMessage) => [body.pluginId, body.taskName]))
+      .toEqual([['alpha', 'slow']]);
+  });
+
+  it('インスタンスで無効にしたプラグインと、停止中のプラグインには送らず、停止の期限が過ぎたプラグインには送る', async () => {
+    const s = setup();
+    const registry = PluginRegistry.build([
+      pluginOf('disabled', [task({ name: 'a' })]),
+      pluginOf('suspended', [task({ name: 'a' })]),
+      pluginOf('resumed', [task({ name: 'a' })]),
+      pluginOf('fresh', [task({ name: 'a' })]),
+    ]);
+    s.insertInstallation('disabled', { enabled: false });
+    s.insertInstallation('suspended', { suspendedUntil: NOW + 1 });
+    s.insertInstallation('resumed', { suspendedUntil: NOW });
+
+    const batches = await run(registry, s);
+
+    expect(batches.flat().map((body: PluginScheduledMessage) => body.pluginId)).toEqual(['resumed', 'fresh']);
+  });
+
+  it('perActor のタスクは、有効にしたアクターがいなければ何も送らない', async () => {
+    const s = setup();
+    const registry = PluginRegistry.build([pluginOf('alpha', [task({ name: 'each', perActor: true })])]);
+    s.seed.addLocalActor('alice');
+
+    expect(await run(registry, s)).toEqual([]);
+  });
+
+  it('メッセージは 100 件ずつの sendBatch に分ける', async () => {
+    const s = setup();
+    const registry = PluginRegistry.build([pluginOf('alpha', [task({ name: 'each', perActor: true })])]);
+    for (let index = 0; index < 205; index++) s.enableForActor('alpha', crypto.randomUUID());
+
+    const batches = await run(registry, s);
+
+    expect(batches.map((batch) => batch.length)).toEqual([100, 100, 5]);
+  });
+
+  it('その枠の scheduled を持つプラグインが無いときは、DB にも Queue にも触れない', async () => {
+    const createPorts = vi.fn();
+    const sendBatch = vi.fn();
+
+    await createEnqueuePluginScheduledTask(
+      'everyMinute',
+      PluginRegistry.build([pluginOf('alpha', [task({ name: 'slow', slot: 'every3Hours' })])]),
+      createPorts,
+    ).run({ env: { FEDIFY_QUEUE: { sendBatch } } as never, scheduledTime: new Date(NOW), waitUntil: () => undefined });
+
+    expect(createPorts).not.toHaveBeenCalled();
+    expect(sendBatch).not.toHaveBeenCalled();
+  });
+});
+
+describe('プラグインの scheduled を処理する consumer', () => {
+  const messageOf = (
+    pluginId: string,
+    taskName: string,
+    options: Readonly<{ actorId?: string; scheduledTime?: number }> = {},
+  ) =>
+    PluginScheduledMessage.create({
+      pluginId,
+      taskName,
+      actorId: options.actorId as never,
+      scheduledTime: options.scheduledTime ?? NOW,
+    });
+
+  const process = async (
+    s: ReturnType<typeof setup>,
+    registry: PluginRegistry,
+    bodies: readonly unknown[],
+    overrides: Partial<PluginScheduledDeps> = {},
+  ) => {
+    const acks = bodies.map(() => vi.fn());
+    const logs = { error: vi.fn(), warn: vi.fn(), info: vi.fn() };
+    await processPluginScheduledMessages(
+      {} as IoriWorkerEnv,
+      bodies.map((body, index) => ({ body, ack: acks[index]! })),
+      {
+        registry,
+        createPorts: () => createPluginScheduledProcessPorts(s.fixture.db),
+        createLogger: () => logs,
+        now: () => NOW,
+        timeoutMs: 30_000,
+        ...overrides,
+      },
+    );
+    return { acks };
+  };
+
+  const quiet = () => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    return vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  };
+
+  it('成功したら run に、プラグイン id・scheduledTime・ログを渡し、連続の失敗の回数を 0 に戻す', async () => {
+    quiet();
+    const s = setup();
+    s.insertInstallation('alpha', { failures: 4 });
+    const run = vi.fn<(ctx: PluginScheduledContext) => void>();
+    const registry = PluginRegistry.build([pluginOf('alpha', [task({ name: 'global', run })])]);
+
+    const { acks } = await process(s, registry, [messageOf('alpha', 'global', { scheduledTime: NOW - 30_000 })]);
+
+    expect(run).toHaveBeenCalledOnce();
+    expect(run.mock.calls[0]![0]).toMatchObject({ plugin: { id: 'alpha' }, scheduledTime: NOW - 30_000 });
+    expect(run.mock.calls[0]![0].actor).toBeUndefined();
+    expect(s.installation('alpha')?.consecutive_failures).toBe(0);
+    expect(acks[0]).toHaveBeenCalledOnce();
+  });
+
+  it('perActor のタスクには、そのアクターの id とユーザー名を渡す', async () => {
+    quiet();
+    const s = setup();
+    const alice = s.seed.addLocalActor('alice');
+    s.enableForActor('alpha', alice.actorId);
+    const run = vi.fn<(ctx: PluginScheduledContext) => void>();
+    const registry = PluginRegistry.build([pluginOf('alpha', [task({ name: 'each', perActor: true, run })])]);
+
+    await process(s, registry, [messageOf('alpha', 'each', { actorId: alice.actorId })]);
+
+    expect(run.mock.calls[0]![0].actor).toEqual({ id: alice.actorId, username: 'alice' });
+  });
+
+  it('失敗したら回数を 1 増やし、行が無いプラグインには有効な行を作り、プラグイン id とタスク名つきでログに出す', async () => {
+    const error = quiet();
+    const s = setup();
+    const registry = PluginRegistry.build([
+      pluginOf('alpha', [task({ name: 'global', run: () => Promise.reject(new Error('boom')) })]),
+    ]);
+
+    const { acks } = await process(s, registry, [messageOf('alpha', 'global'), messageOf('alpha', 'global')]);
+
+    expect(s.installation('alpha')).toEqual({ enabled: 1, consecutive_failures: 2, suspended_until: null });
+    expect(error).toHaveBeenCalledWith(
+      'iori plugin scheduled task failed.',
+      expect.objectContaining({ pluginId: 'alpha', taskName: 'global', error: 'boom' }),
+    );
+    expect(acks[0]).toHaveBeenCalledOnce();
+    expect(acks[1]).toHaveBeenCalledOnce();
+  });
+
+  it('既存の行の有効状態と設定を上書きしない', async () => {
+    quiet();
+    const s = setup();
+    s.insertInstallation('alpha');
+    s.fixture.sqlite.prepare('UPDATE plugin_installations SET settings = ?').run('{"region":"jp"}');
+    const registry = PluginRegistry.build([pluginOf('alpha', [task({
+      name: 'global',
+      run: () => {
+        throw new Error('x');
+      },
+    })])]);
+
+    await process(s, registry, [messageOf('alpha', 'global')]);
+
+    expect(s.fixture.sqlite.prepare('SELECT enabled, settings, consecutive_failures FROM plugin_installations').all())
+      .toEqual([{ enabled: 1, settings: '{"region":"jp"}', consecutive_failures: 1 }]);
+  });
+
+  it('10 回目の失敗で停止の期限を 1 時間後にし、回数を 0 に戻し、停止のイベントを 1 件だけ残す', async () => {
+    quiet();
+    const s = setup();
+    s.insertInstallation('alpha', { failures: 9 });
+    const registry = PluginRegistry.build([
+      pluginOf('alpha', [task({ name: 'global', run: () => Promise.reject(new Error('last words')) })]),
+    ]);
+
+    await process(s, registry, [messageOf('alpha', 'global')]);
+
+    expect(s.installation('alpha')).toEqual({ enabled: 1, consecutive_failures: 0, suspended_until: NOW + HOUR });
+    expect(s.suspendedEvents()).toEqual([
+      {
+        aggregateId: JSON.stringify('alpha'),
+        eventPayload: JSON.stringify({ suspendedUntil: NOW + HOUR, lastError: 'last words' }),
+      },
+    ]);
+  });
+
+  it('9 回目までの失敗では停止せず、失敗のたびのカウンタの更新をドメインイベントにしない', async () => {
+    quiet();
+    const s = setup();
+    s.insertInstallation('alpha', { failures: 7 });
+    const registry = PluginRegistry.build([
+      pluginOf('alpha', [task({ name: 'global', run: () => Promise.reject(new Error('x')) })]),
+    ]);
+
+    await process(s, registry, [messageOf('alpha', 'global'), messageOf('alpha', 'global')]);
+
+    expect(s.installation('alpha')).toEqual({ enabled: 1, consecutive_failures: 9, suspended_until: null });
+    expect(s.fixture.sqlite.prepare('SELECT * FROM domain_events').all()).toEqual([]);
+  });
+
+  it('壁時計の上限を超えた run を、失敗として数える', async () => {
+    const error = quiet();
+    const s = setup();
+    const registry = PluginRegistry.build([
+      pluginOf('alpha', [task({ name: 'global', run: () => new Promise<void>(() => undefined) })]),
+    ]);
+
+    const { acks } = await process(s, registry, [messageOf('alpha', 'global')], { timeoutMs: 10 });
+
+    expect(s.installation('alpha')?.consecutive_failures).toBe(1);
+    expect(error).toHaveBeenCalledWith(
+      'iori plugin scheduled task failed.',
+      expect.objectContaining({ error: 'timed out after 10 ms' }),
+    );
+    expect(acks[0]).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [
+      'インスタンスで無効にしたプラグイン',
+      (s: ReturnType<typeof setup>) => s.insertInstallation('alpha', { enabled: false }),
+    ],
+    ['停止中のプラグイン', (s: ReturnType<typeof setup>) => s.insertInstallation('alpha', { suspendedUntil: NOW + 1 })],
+  ])('%s の run を呼ばずに ack する', async (_name, prepare) => {
+    quiet();
+    const s = setup();
+    prepare(s);
+    const run = vi.fn();
+    const registry = PluginRegistry.build([pluginOf('alpha', [task({ name: 'global', run })])]);
+
+    const { acks } = await process(s, registry, [messageOf('alpha', 'global')]);
+
+    expect(run).not.toHaveBeenCalled();
+    expect(acks[0]).toHaveBeenCalledOnce();
+  });
+
+  it('アクターが有効にしていない perActor のタスクと、登録表に無いタスクの run を呼ばずに ack する', async () => {
+    quiet();
+    const s = setup();
+    const alice = s.seed.addLocalActor('alice');
+    const bob = s.seed.addLocalActor('bob');
+    s.enableForActor('alpha', bob.actorId, false);
+    const run = vi.fn();
+    const registry = PluginRegistry.build([pluginOf('alpha', [task({ name: 'each', perActor: true, run })])]);
+
+    const { acks } = await process(s, registry, [
+      messageOf('alpha', 'each', { actorId: alice.actorId }),
+      messageOf('alpha', 'each', { actorId: bob.actorId }),
+      messageOf('alpha', 'removed'),
+      messageOf('gone', 'each', { actorId: alice.actorId }),
+    ]);
+
+    expect(run).not.toHaveBeenCalled();
+    acks.forEach((ack) => expect(ack).toHaveBeenCalledOnce());
+  });
+
+  it('perActor の指定と合わないメッセージの run を呼ばずに ack する', async () => {
+    quiet();
+    const s = setup();
+    const alice = s.seed.addLocalActor('alice');
+    s.enableForActor('alpha', alice.actorId);
+    const run = vi.fn();
+    const registry = PluginRegistry.build([
+      pluginOf('alpha', [task({ name: 'each', perActor: true, run }), task({ name: 'global', run })]),
+    ]);
+
+    const { acks } = await process(s, registry, [
+      messageOf('alpha', 'each'),
+      messageOf('alpha', 'global', { actorId: alice.actorId }),
+    ]);
+
+    expect(run).not.toHaveBeenCalled();
+    acks.forEach((ack) => expect(ack).toHaveBeenCalledOnce());
+  });
+
+  it.each(
+    [
+      ['everyMinute', 60_000, true],
+      ['everyMinute', 60_001, false],
+      ['every3Hours', HOUR, true],
+      ['every3Hours', HOUR + 1, false],
+    ] as const,
+  )('%s のメッセージは、scheduledTime から %i ミリ秒たつと、処理するのは %s', async (slot, age, processed) => {
+    quiet();
+    const s = setup();
+    const run = vi.fn();
+    const registry = PluginRegistry.build([pluginOf('alpha', [task({ name: 'global', slot, run })])]);
+
+    const { acks } = await process(s, registry, [messageOf('alpha', 'global', { scheduledTime: NOW - age })]);
+
+    expect(run).toHaveBeenCalledTimes(processed ? 1 : 0);
+    expect(acks[0]).toHaveBeenCalledOnce();
+  });
+
+  it('形が壊れたメッセージも、DB が失敗しても、必ず ack し、ほかのメッセージの処理を続ける', async () => {
+    quiet();
+    const s = setup();
+    const run = vi.fn();
+    const registry = PluginRegistry.build([pluginOf('alpha', [task({ name: 'global', run })])]);
+    let calls = 0;
+
+    const { acks } = await process(s, registry, [
+      { type: 'iori-plugin-scheduled' },
+      messageOf('alpha', 'global'),
+      messageOf('alpha', 'global'),
+    ], {
+      createPorts: () => {
+        calls += 1;
+        if (calls === 1) throw new Error('d1 is down');
+        return createPluginScheduledProcessPorts(s.fixture.db);
+      },
+    });
+
+    expect(acks[0]).toHaveBeenCalledOnce();
+    expect(acks[1]).toHaveBeenCalledOnce();
+    expect(acks[2]).toHaveBeenCalledOnce();
+    expect(run).toHaveBeenCalledOnce();
+  });
+});
