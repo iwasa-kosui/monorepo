@@ -19,8 +19,8 @@ on:
         type: choice
         options: [production]
       generation:
-        description: Reviewed fresh generation (8-20 lowercase alphanumeric characters)
-        required: false
+        description: Generation of the production D1 to read (8-20 lowercase alphanumeric characters)
+        required: true
         type: string
 
 concurrency:
