@@ -514,9 +514,11 @@ IORI_NOTICE x-data-stats duration_ms=<ミリ秒、または不明>
 
 この operation は、結果の全体を JSON（`generatedAt`、`durationMs`、`rows`）にして標準出力へも書きます。`durationMs` は、`meta.duration` がないとき null です。標準出力は、job の非公開ログに残り、job の終了時に消えます。
 
-D1 が 200 以外を返して operation が失敗したとき、operation は、公開ログの `reason=d1-http-<status>` の行の前に、`reason=d1-error-<分類>` の行を1行出します。`<分類>` は、operation が D1 の応答のエラーメッセージを読んで決めた値で、`malformed-json`（JSON として読めない値がある）、`no-such-table`、`no-such-column`、`syntax-error`、`compound-select-limit`（1つの文の複合 SELECT の項数が、D1 の上限の5を超えた）、`other`（それ以外か、応答の本文が読めない）のどれかです。operation は、エラーメッセージそのものを公開ログに出しません。
+D1 が 200 以外を返して operation が失敗したとき、operation は、公開ログの `reason=d1-http-<status>` の行の前に、`reason=d1-error-<分類>` の行を1行出します。`<分類>` は、operation が D1 の応答のエラーメッセージを読んで決めた値で、`malformed-json`（JSON として読めない値がある）、`no-such-table`、`no-such-column`、`syntax-error`、`compound-select-limit`（1つの文の複合 SELECT の項数が、D1 の上限の5を超えた）、`overloaded`（D1 が、10秒の間に使える資源を超えたと答えた。HTTP の状態は 429）、`other`（それ以外か、応答の本文が読めない）のどれかです。operation は、エラーメッセージそのものを公開ログに出しません。
 
-operation は、D1 の上限を超えないように、数える対象ごとに独立した SELECT の文を作り、D1 に1件ずつ順に送ります。ある文が失敗しても、operation は残りの文を送り続け、成功した文の `IORI_NOTICE` の行を出して、最後に失敗で終わります。operation は、失敗した文を、分類の行（`reason=d1-error-<分類>`）の直後の `reason=statement-<番号>` の行で示します。`<番号>` は、上に並べた出力の順序での1始まりの位置で、公開ログの形式の制約により、対象の名前の代わりに番号を出します。
+operation は、D1 の上限を超えないように、数える対象ごとに独立した SELECT の文を作り、D1 に1件ずつ順に送ります。ある文が失敗しても、operation は残りの文を送り続け、成功した文の `IORI_NOTICE` の行を出して、最後に失敗で終わります。ただし、`api-forbidden` と、やり直しても続く過負荷のときは、本番のサイトへの影響を避けるために、operation は残りの文を送らずに打ち切ります。operation は、失敗した文を、分類の行（`reason=d1-error-<分類>`）の直後の `reason=statement-<番号>` の行で示します。`<番号>` は、上に並べた出力の順序での1始まりの位置で、公開ログの形式の制約により、対象の名前の代わりに番号を出します。
+
+operation は、D1 を過負荷にしないために、文と文の間に待ち時間を置きます。待ち時間は、10秒に直前の文の `meta.duration`（ミリ秒）を足した時間で、上限は30秒です。D1 が 429 を返したとき、operation は、15秒、30秒、60秒と待って、同じ文を最大3回までやり直します。3回やり直しても 429 のとき、operation は、その文を失敗として扱い、残りの文を送らずに、`reason=d1-error-overloaded` の行を出して終わります。この場合、作業者は、数分待ってから operation を実行し直します。
 
 `IORI_DIAG` に出る失敗の行は最大8行です。operation は、先頭に各分類の行とその分類で最初に失敗した文の番号を並べ、残りの番号をその後に並べるので、残りの番号は切り捨てられることがあります。
 

@@ -512,6 +512,13 @@
       "when": 1796215111561,
       "tag": "0072_plugin_installation_failures",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "6",
+      "when": 1796218471110,
+      "tag": "0073_domain_events_event_name_idx",
+      "breakpoints": true
     }
   ]
 }

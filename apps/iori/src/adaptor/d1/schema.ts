@@ -37,6 +37,7 @@ export const domainEventsTable = sqliteTable('domain_events', {
 }, (table) => [
   index('domain_events_aggregate_id_idx').on(table.aggregateId),
   index('domain_events_occurred_at_idx').on(table.occurredAt, table.eventId),
+  index('domain_events_event_name_idx').on(table.eventName),
 ]);
 
 export const actorsTable = sqliteTable('actors', {

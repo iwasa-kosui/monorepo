@@ -32,6 +32,7 @@ const D1_ERROR_CLASSES = Object.freeze([
   ['no such column', 'd1-error-no-such-column'],
   ['syntax error', 'd1-error-syntax-error'],
   ['too many terms in compound select', 'd1-error-compound-select-limit'],
+  ['overloaded', 'd1-error-overloaded'],
 ]);
 export const classifyD1ErrorBody = async (response) => {
   try {
