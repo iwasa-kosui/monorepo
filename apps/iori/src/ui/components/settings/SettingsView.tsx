@@ -2,6 +2,7 @@ import { useState } from 'hono/jsx';
 
 import { BlueskyProfileSettingsSection } from './BlueskyProfileSettingsSection.tsx';
 import { BlueskySettingsSection } from './BlueskySettingsSection.tsx';
+import { DigestSettingsSection } from './DigestSettingsSection.tsx';
 import { InstanceSettingsSection } from './InstanceSettingsSection.tsx';
 import { NotificationsSettingsSection } from './NotificationsSettingsSection.tsx';
 import { PostingSettingsSection } from './PostingSettingsSection.tsx';
@@ -26,6 +27,7 @@ export const SettingsView = ({ isAdmin, onProfileLoaded }: Props) => {
       />
       <NotificationsSettingsSection />
       <PostingSettingsSection />
+      <DigestSettingsSection />
       <BlueskySettingsSection />
       <BlueskyProfileSettingsSection revision={blueskyProfileRevision} />
       {isAdmin && <InstanceSettingsSection />}

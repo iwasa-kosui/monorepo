@@ -60,9 +60,9 @@ export const scheduledTasks: ScheduledTaskTable = {
     { ...runAiAgentFollowupsTask, after: respondToAiAgentMentionsTask.name },
     followBackAiAgentFollowersTask,
   ],
-  '0 21 * * *': [syncKosuiInterestSourcesTask],
+  '0 21 * * *': [syncKosuiInterestSourcesTask, expireDigestsTask, removeExpiredDigestXPostsTask],
   '15 20 * * 1': [detectRadarVolumeTask],
-  '30 21 * * *': [createDailyDigestTask, expireDigestsTask, removeExpiredDigestXPostsTask],
+  '30 * * * *': [createDailyDigestTask],
   '0 19 * * *': [archiveDomainEventsTask],
 };
 

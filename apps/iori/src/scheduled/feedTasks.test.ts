@@ -184,6 +184,9 @@ describe('collectFeedsTask', () => {
     const seed = createMastodonSeed(t.fixture);
     const me = seed.addLocalActor('kosui', undefined, 'admin');
     t.fixture.sqlite.prepare(
+      'INSERT INTO digest_subscriptions(userId,enabled,deliveryHour,timeZone,createdAt,updatedAt) VALUES (?,?,?,?,?,?)',
+    ).run(me.userId, 1, 6, 'Asia/Tokyo', 1, 1);
+    t.fixture.sqlite.prepare(
       'INSERT INTO interest_sources(interestSourceId,userId,kind,ref,contentHash,weight,occurredAt,embedding,embeddedAt,deletedAt,createdAt,updatedAt) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
     ).run(
       seed.uuid(),

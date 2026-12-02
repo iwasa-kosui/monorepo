@@ -585,6 +585,8 @@ export const feedEntriesTable = sqliteTable('feed_entries', {
 export const digestSubscriptionsTable = sqliteTable('digest_subscriptions', {
   userId: text('userId').primaryKey().references(() => usersTable.userId),
   enabled: integer('enabled', { mode: 'boolean' }).notNull(),
+  deliveryHour: integer('deliveryHour').notNull().default(6),
+  timeZone: text('timeZone'),
   createdAt: timestamp().notNull(),
   updatedAt: timestamp().notNull(),
 });

@@ -149,3 +149,22 @@ describe('Instant.fromLocalDateTime', () => {
     },
   );
 });
+
+describe('Instant.toHourInTimeZone', () => {
+  it('同じ瞬間を、タイムゾーンごとの時（0 から 23）にする', () => {
+    const instant = Instant.orThrow(Date.UTC(2026, 10, 4, 21, 30));
+
+    expect(Instant.toHourInTimeZone(instant, 'Asia/Tokyo')).toBe(6);
+    expect(Instant.toHourInTimeZone(instant, 'UTC')).toBe(21);
+    expect(Instant.toHourInTimeZone(instant, 'America/New_York')).toBe(16);
+  });
+
+  it('現地の 0 時は 24 ではなく 0 にする', () => {
+    expect(Instant.toHourInTimeZone(Instant.orThrow(Date.UTC(2026, 10, 4, 15, 0)), 'Asia/Tokyo')).toBe(0);
+  });
+
+  it('夏時間の切り替えの前後で、現地の時を返す', () => {
+    expect(Instant.toHourInTimeZone(Instant.orThrow(Date.UTC(2026, 0, 15, 12, 0)), 'America/New_York')).toBe(7);
+    expect(Instant.toHourInTimeZone(Instant.orThrow(Date.UTC(2026, 6, 15, 12, 0)), 'America/New_York')).toBe(8);
+  });
+});

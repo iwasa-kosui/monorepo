@@ -11,6 +11,7 @@ import { createD1DigestXPostsRemovedStore } from '../adaptor/d1/digest/digestXPo
 import { createD1LatestDigestHeaderResolverByUserId } from '../adaptor/d1/digest/latestDigestHeaderResolverByUserId.ts';
 import { createD1DigestRequestUsageRecorder } from '../adaptor/d1/digestRequest/digestRequestUsageRecorder.ts';
 import { createD1DigestSubscriptionResolverByUserId } from '../adaptor/d1/digestSubscription/digestSubscriptionResolverByUserId.ts';
+import { createD1DigestSubscriptionsResolverByEnabled } from '../adaptor/d1/digestSubscription/digestSubscriptionsResolverByEnabled.ts';
 import { createD1DigestTopicCreatedStore } from '../adaptor/d1/digestTopic/digestTopicCreatedStore.ts';
 import { createD1DigestTopicEmbeddedStore } from '../adaptor/d1/digestTopic/digestTopicEmbeddedStore.ts';
 import { createD1DigestTopicsResolverByUserId } from '../adaptor/d1/digestTopic/digestTopicsResolverByUserId.ts';
@@ -20,13 +21,13 @@ import { createD1InstanceSettingsResolver } from '../adaptor/d1/instanceSettings
 import { createD1TimelineLinkTrendsResolverByUserId } from '../adaptor/d1/linkPreview/timelineLinkTrendsResolverByUserId.ts';
 import { createD1InterestVectorsResolverByUserId } from '../adaptor/d1/recommendation/interestVectorsResolverByUserId.ts';
 import { createD1RecommendableArticlesResolverByFetchedSince } from '../adaptor/d1/recommendation/recommendableArticlesResolverByFetchedSince.ts';
-import { createD1AdminUsersResolver } from '../adaptor/d1/user/adminUsersResolver.ts';
 import { createSafeFetcher } from '../adaptor/http/safeFetch.ts';
 import { createWorkersAiEmbedder } from '../adaptor/workersAi/workersAiEmbedder.ts';
 import type { WorkersAiRunner } from '../adaptor/workersAi/workersAiRunner.ts';
 import { createWorkersAiTextGenerator } from '../adaptor/workersAi/workersAiTextGenerator.ts';
 import { AI_AGENT_BOT_USERNAME } from '../domain/aiAgentBot/aiAgentBot.ts';
 import type { DigestDmSender } from '../domain/digest/digest.ts';
+import { DigestSubscription } from '../domain/digestSubscription/digestSubscription.ts';
 import { Instant } from '../domain/instant/instant.ts';
 import type { PostId } from '../domain/post/postId.ts';
 import { Username } from '../domain/user/username.ts';
@@ -40,6 +41,7 @@ import { GetInstanceSettingsUseCase } from '../useCase/getInstanceSettings.ts';
 import { RemoveExpiredDigestXPostsUseCase } from '../useCase/removeExpiredDigestXPosts.ts';
 import { RequestDigestUseCase } from '../useCase/requestDigest.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
+import { runIsolatedPerUser } from './runIsolatedPerUser.ts';
 import type { ScheduledTask, ScheduledTaskContext } from './scheduledTasks.ts';
 
 const createGetInstanceSettings = (env: IoriWorkerEnv, db: IoriD1Db) =>
@@ -52,7 +54,8 @@ const createGetInstanceSettings = (env: IoriWorkerEnv, db: IoriD1Db) =>
 export const createDigestUseCases = (env: IoriWorkerEnv) => {
   const db = createD1Db(env.DB);
   return {
-    adminUsersResolver: createD1AdminUsersResolver(db),
+    digestSubscriptionsResolverByEnabled: createD1DigestSubscriptionsResolverByEnabled(db),
+    getInstanceSettings: createGetInstanceSettings(env, db),
     expireDigests: ExpireDigestsUseCase.create({
       digestHeadersResolverByDigestDateBefore: createD1DigestHeadersResolverByDigestDateBefore(db),
       digestExpiredStore: createD1DigestExpiredStore(db),
@@ -146,19 +149,25 @@ const resolveBotDigestSending: ResolveDigestSending = async (env, waitUntil) => 
 
 export const createDailyDigestTaskFrom = (resolveSending: ResolveDigestSending): ScheduledTask => ({
   name: 'createDailyDigest',
-  run: async ({ env, waitUntil }) => {
-    const admins = await createDigestUseCases(env).adminUsersResolver.resolve();
-    if (admins.val.length === 0) {
-      console.warn('iori digest: the instance admin was not found.');
-      return;
-    }
+  run: async ({ env, scheduledTime, waitUntil }) => {
+    const useCases = createDigestUseCases(env);
+    const subscriptions = await useCases.digestSubscriptionsResolverByEnabled.resolve();
+    const instanceSettings = await useCases.getInstanceSettings.run();
+    const now = Instant.orThrow(scheduledTime.getTime());
+    const due = subscriptions.val.filter((subscription) =>
+      DigestSubscription.isDeliveryDue(subscription, now, instanceSettings.val.timeZone)
+    );
+    if (due.length === 0) return;
     const sending = await resolveSending(env, waitUntil);
     if (sending === undefined) return;
     const { createDailyDigest } = createDigestSendingUseCases(env, sending);
-    for (const admin of admins.val) {
-      const result = await createDailyDigest.run({ userId: admin.id, trigger: 'scheduled' });
-      if (!result.ok) throw new Error(result.err.message);
-      console.info('iori digest created.', result.val);
+    for (const subscription of due) {
+      const created = await runIsolatedPerUser(
+        'iori digest',
+        subscription.userId,
+        () => createDailyDigest.run({ userId: subscription.userId, trigger: 'scheduled' }),
+      );
+      if (created !== undefined) console.info('iori digest created.', created);
     }
   },
 });
