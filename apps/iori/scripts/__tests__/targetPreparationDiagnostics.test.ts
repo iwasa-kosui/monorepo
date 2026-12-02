@@ -30,3 +30,12 @@ it('attaches a reason once without replacing an existing diagnostic', () => {
   expect(withReason(first, 'unclassified').diagnostic).toEqual({ reason: 'vapid-rejected' });
   expect(withReason('text', 'mismatch').diagnostic).toEqual({ reason: 'mismatch' });
 });
+it.each(['statement-1', 'statement-54', 'd1-error-compound-select-limit'])('accepts the reason %j', (reason) => {
+  expect(isPreparationReason(reason)).toBe(true);
+});
+it.each(['statement-', 'statement-0', 'statement-100', 'statement-1\n', 'Statement-1', 'statement-1-extra'])(
+  'rejects the statement reason %j',
+  (reason) => {
+    expect(isPreparationReason(reason)).toBe(false);
+  },
+);
