@@ -1,4 +1,9 @@
-import { definePlugin, type PluginScheduledContext, type PluginScheduledTask } from '@iwasa-kosui/iori-plugin-api';
+import {
+  definePlugin,
+  type PluginScheduledContext,
+  type PluginScheduledSlot,
+  type PluginScheduledTask,
+} from '@iwasa-kosui/iori-plugin-api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createMastodonSeed } from '../adaptor/d1/__tests__/mastodonSeed.ts';
@@ -23,10 +28,20 @@ afterEach(() => {
 const NOW = Date.UTC(2026, 11, 2, 12, 0, 0);
 const HOUR = 60 * 60 * 1000;
 
-const task = (overrides: Partial<PluginScheduledTask> & Pick<PluginScheduledTask, 'name'>): PluginScheduledTask => ({
+type NonDailyTask = Exclude<PluginScheduledTask, { slot: 'daily' }>;
+
+const task = (overrides: Partial<NonDailyTask> & Pick<NonDailyTask, 'name'>): PluginScheduledTask => ({
   slot: 'everyMinute',
   run: () => undefined,
   ...overrides,
+});
+
+const dailyTask = (name: string, hour: number, perActor?: boolean): PluginScheduledTask => ({
+  name,
+  slot: 'daily',
+  hour,
+  ...(perActor === undefined ? {} : { perActor }),
+  run: () => undefined,
 });
 
 const pluginOf = (
@@ -64,19 +79,20 @@ describe('プラグインの scheduled を配送するタスク', () => {
   const run = async (
     registry: PluginRegistry,
     s: ReturnType<typeof setup>,
-    slot: 'everyMinute' | 'every3Hours' = 'everyMinute',
+    slot: PluginScheduledSlot = 'everyMinute',
+    options: Readonly<{ scheduledTime?: number; defaultTimeZone?: string }> = {},
   ) => {
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
     const sendBatch = vi.fn(async (_messages: Iterable<{ body: unknown; contentType?: string }>) => undefined);
     const context: ScheduledTaskContext = {
       env: { FEDIFY_QUEUE: { sendBatch } } as never,
-      scheduledTime: new Date(NOW),
+      scheduledTime: new Date(options.scheduledTime ?? NOW),
       waitUntil: () => undefined,
     };
     await createEnqueuePluginScheduledTask(
       slot,
       registry,
-      () => createPluginScheduledEnqueuePorts(s.fixture.db),
+      () => createPluginScheduledEnqueuePorts(s.fixture.db, options.defaultTimeZone),
       () => NOW,
     ).run(context);
     return sendBatch.mock.calls.map(([messages]) => [...messages].map((message) => message.body as never));
@@ -88,6 +104,8 @@ describe('プラグインの scheduled を配送するタスク', () => {
         task({ name: 'global' }),
         task({ name: 'each', perActor: true }),
         task({ name: 'slow', slot: 'every3Hours' }),
+        task({ name: 'hourly-sync', slot: 'hourly' }),
+        dailyTask('morning', 21),
       ]),
       pluginOf('beta', [task({ name: 'sitewide' })], 'instance'),
     ]);
@@ -123,6 +141,83 @@ describe('プラグインの scheduled を配送するタスク', () => {
 
     expect(batches.flat().map((body: PluginScheduledMessage) => [body.pluginId, body.taskName]))
       .toEqual([['alpha', 'slow']]);
+  });
+
+  it('hourly の枠では hourly のタスクだけを送り、ほかの枠では hourly のタスクを送らない', async () => {
+    const s = setup();
+
+    const hourly = await run(registryOf(), s, 'hourly');
+    const everyMinute = await run(registryOf(), s, 'everyMinute');
+    const every3Hours = await run(registryOf(), s, 'every3Hours');
+
+    expect(hourly.flat().map((body: PluginScheduledMessage) => body.taskName)).toEqual(['hourly-sync']);
+    expect(everyMinute.flat().map((body: PluginScheduledMessage) => body.taskName)).not.toContain('hourly-sync');
+    expect(every3Hours.flat().map((body: PluginScheduledMessage) => body.taskName)).not.toContain('hourly-sync');
+  });
+
+  describe('daily', () => {
+    const names = (batches: readonly (readonly PluginScheduledMessage[])[]) =>
+      batches.flat().map((body) => body.taskName);
+
+    it.each([
+      ['UTC', ['at-12']],
+      ['Asia/Tokyo', ['at-21']],
+    ])(
+      'インスタンスのタイムゾーンが %s のとき、UTC の 12 時の配送で、現地の時が一致する daily だけを送る',
+      async (timeZone, expected) => {
+        const s = setup();
+        const registry = PluginRegistry.build([
+          pluginOf('alpha', [dailyTask('at-12', 12), dailyTask('at-21', 21), dailyTask('at-0', 0)]),
+        ]);
+
+        const batches = await run(registry, s, 'daily', { defaultTimeZone: timeZone });
+
+        expect(names(batches)).toEqual(expected);
+      },
+    );
+
+    it('保存したインスタンス設定のタイムゾーンを、既定のタイムゾーンより優先する', async () => {
+      const s = setup();
+      s.fixture.sqlite.prepare(
+        'INSERT INTO instance_settings(id, site_name, site_description, about_text, time_zone, locale, updated_at) VALUES (1, \'iori\', \'\', \'\', \'Asia/Tokyo\', \'ja\', 0)',
+      ).run();
+      const registry = PluginRegistry.build([pluginOf('alpha', [dailyTask('at-12', 12), dailyTask('at-21', 21)])]);
+
+      const batches = await run(registry, s, 'daily', { defaultTimeZone: 'UTC' });
+
+      expect(names(batches)).toEqual(['at-21']);
+    });
+
+    it('現地の日付が UTC と違う時刻でも、現地の時で判定する', async () => {
+      const s = setup();
+      const registry = PluginRegistry.build([pluginOf('alpha', [dailyTask('at-3', 3), dailyTask('at-18', 18)])]);
+
+      const batches = await run(registry, s, 'daily', {
+        defaultTimeZone: 'Asia/Tokyo',
+        scheduledTime: Date.UTC(2026, 11, 2, 18, 0, 0),
+      });
+
+      expect(names(batches)).toEqual(['at-3']);
+    });
+
+    it('perActor の daily は、判定した時に有効にしたアクターごとに送る', async () => {
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      const bob = s.seed.addLocalActor('bob');
+      const carol = s.seed.addLocalActor('carol');
+      s.enableForActor('alpha', alice.actorId);
+      s.enableForActor('alpha', bob.actorId);
+      s.enableForActor('alpha', carol.actorId, false);
+      const registry = PluginRegistry.build([
+        pluginOf('alpha', [dailyTask('each-21', 21, true), dailyTask('each-9', 9, true)]),
+      ]);
+
+      const batches = await run(registry, s, 'daily', { defaultTimeZone: 'Asia/Tokyo' });
+
+      const bodies = batches.flat().map((body: PluginScheduledMessage) => ({ ...body }));
+      expect(bodies.map((body) => body.taskName)).toEqual(['each-21', 'each-21']);
+      expect(bodies.map((body) => body.actorId).sort()).toEqual([alice.actorId, bob.actorId].sort());
+    });
   });
 
   it('インスタンスで無効にしたプラグインと、停止中のプラグインには送らず、停止の期限が過ぎたプラグインには送る', async () => {
@@ -396,12 +491,18 @@ describe('プラグインの scheduled を処理する consumer', () => {
       ['everyMinute', 60_001, false],
       ['every3Hours', HOUR, true],
       ['every3Hours', HOUR + 1, false],
+      ['hourly', 30 * 60 * 1000, true],
+      ['hourly', 30 * 60 * 1000 + 1, false],
+      ['daily', HOUR, true],
+      ['daily', HOUR + 1, false],
     ] as const,
   )('%s のメッセージは、scheduledTime から %i ミリ秒たつと、処理するのは %s', async (slot, age, processed) => {
     quiet();
     const s = setup();
     const run = vi.fn();
-    const registry = PluginRegistry.build([pluginOf('alpha', [task({ name: 'global', slot, run })])]);
+    const registry = PluginRegistry.build([
+      pluginOf('alpha', [slot === 'daily' ? { ...dailyTask('global', 0), run } : task({ name: 'global', slot, run })]),
+    ]);
 
     const { acks } = await process(s, registry, [messageOf('alpha', 'global', { scheduledTime: NOW - age })]);
 
