@@ -502,15 +502,22 @@
     {
       "idx": 71,
       "version": "6",
-      "when": 1796213769265,
-      "tag": "0071_digest_subscription_schedule",
+      "when": 1796213835692,
+      "tag": "0071_plugin_installations",
       "breakpoints": true
     },
     {
       "idx": 72,
       "version": "6",
-      "when": 1796213772746,
-      "tag": "0072_digest_subscription_opt_in",
+      "when": 1796214761283,
+      "tag": "0072_digest_subscription_schedule",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "6",
+      "when": 1796214765893,
+      "tag": "0073_digest_subscription_opt_in",
       "breakpoints": true
     }
   ]

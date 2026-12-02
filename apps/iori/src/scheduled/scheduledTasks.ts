@@ -7,11 +7,11 @@ import {
   runAiAgentFollowupsTask,
 } from './aiAgentBotTasks.ts';
 import { purgeBlueskyAccountSwitchTask } from './blueskyAccountSwitchTasks.ts';
-import { collectBlueskyChatPushTask } from './blueskyChatPushTasks.ts';
 import { importBlueskyCredentialFromEnvTask } from './blueskyCredentialImportTasks.ts';
 import { retryBlueskyCrosspostsTask } from './blueskyCrosspostTasks.ts';
-import { collectBlueskyNotificationsTask, expireBlueskyNotificationReceiptsTask } from './blueskyNotificationTasks.ts';
-import { collectBlueskyTimelineTask, expireBlueskyTimelineTask } from './blueskyTimelineTasks.ts';
+import { expireBlueskyNotificationReceiptsTask } from './blueskyNotificationTasks.ts';
+import { enqueueBlueskySyncTask } from './blueskySyncTasks.ts';
+import { expireBlueskyTimelineTask } from './blueskyTimelineTasks.ts';
 import { createDailyDigestTask, expireDigestsTask, removeExpiredDigestXPostsTask } from './digestTasks.ts';
 import { archiveDomainEventsTask } from './eventArchiveTasks.ts';
 import { pruneFederatedPostsTask } from './federatedPostTasks.ts';
@@ -49,11 +49,9 @@ export const scheduledTasks: ScheduledTaskTable = {
     retireAiAgentBotAccountsTask,
   ],
   '* * * * *': [
-    // アカウントを切り替えている途中のユーザーは、それぞれのタスクの中で飛ばす
+    // アカウントを切り替えている途中のユーザーは、送るときと処理するときに飛ばす
     importBlueskyCredentialFromEnvTask,
-    { ...collectBlueskyTimelineTask, after: importBlueskyCredentialFromEnvTask.name },
-    { ...collectBlueskyNotificationsTask, after: collectBlueskyTimelineTask.name },
-    { ...collectBlueskyChatPushTask, after: collectBlueskyNotificationsTask.name },
+    { ...enqueueBlueskySyncTask, after: importBlueskyCredentialFromEnvTask.name },
     purgeBlueskyAccountSwitchTask,
     respondToAiAgentMentionsTask,
     // メンションへの返信と同じ上限（24 時間の返信数）を数えるので、返信を終えてから動かす

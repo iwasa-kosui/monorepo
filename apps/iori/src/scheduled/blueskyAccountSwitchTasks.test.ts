@@ -44,13 +44,17 @@ const linkBlueskyAccount = (fixture: ReturnType<typeof newFixture>, userId: stri
 };
 
 describe('毎分の cron', () => {
-  const enabledEnv = (fixture: ReturnType<typeof newFixture>): Partial<IoriWorkerEnv> => ({
+  const enabledEnv = (
+    fixture: ReturnType<typeof newFixture>,
+    sendBatch: ReturnType<typeof vi.fn> = vi.fn(),
+  ): Partial<IoriWorkerEnv> => ({
     DB: fixture.binding,
+    FEDIFY_QUEUE: { sendBatch } as never,
     IORI_BLUESKY_TIMELINE: 'enabled',
     BLUESKY_CREDENTIAL_KEY: VALID_KEY,
   });
 
-  it('切り替えの印があるあいだは、タイムラインと通知の取り込みで Bluesky を呼ばない', async () => {
+  it('切り替えの印があるあいだは、そのユーザーを Bluesky の同期のメッセージに入れない', async () => {
     const fixture = newFixture();
     linkBlueskyAccount(fixture, OWNER_ID);
     insertBlueskyAccountSwitch(fixture.sqlite, OWNER_ID, { startedAt: Date.now() });
@@ -59,21 +63,27 @@ describe('毎分の cron', () => {
       throw new Error('fetch must not be called');
     });
 
-    await dispatchScheduled('* * * * *', scheduledTasks, contextFor(enabledEnv(fixture)));
+    const sendBatch = vi.fn();
 
+    await dispatchScheduled('* * * * *', scheduledTasks, contextFor(enabledEnv(fixture, sendBatch)));
+
+    expect(sendBatch).not.toHaveBeenCalled();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('印が無ければ、取り込みは Bluesky を呼ぶ', async () => {
+  it('印が無ければ、そのユーザーを Bluesky の同期のメッセージに入れる', async () => {
     const fixture = newFixture();
     linkBlueskyAccount(fixture, OWNER_ID);
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 401 }));
+    const sendBatch = vi.fn();
 
-    await dispatchScheduled('* * * * *', scheduledTasks, contextFor(enabledEnv(fixture)));
+    await dispatchScheduled('* * * * *', scheduledTasks, contextFor(enabledEnv(fixture, sendBatch)));
 
-    expect(fetchSpy).toHaveBeenCalled();
+    expect(sendBatch).toHaveBeenCalledOnce();
+    const [messages] = sendBatch.mock.calls[0]!;
+    expect(messages.map((message: { body: unknown }) => message.body)).toEqual([
+      { type: 'iori-bluesky-sync', userIds: [OWNER_ID], scheduledTime: Date.UTC(2026, 0, 1) },
+    ]);
   });
 
   it('開始から 90 秒に満たないあいだは、削除のタスクが何も削除しない', async () => {

@@ -27,6 +27,7 @@ import { createWorkerIoriBlueskyRouter } from './adaptor/routes/workerIoriBluesk
 import { createWorkerIoriDigestRouter } from './adaptor/routes/workerIoriDigestRouter.ts';
 import { createWorkerIoriFediverseConversationsRouter } from './adaptor/routes/workerIoriFediverseConversationsRouter.ts';
 import { createWorkerIoriInstanceSettingsRouter } from './adaptor/routes/workerIoriInstanceSettingsRouter.ts';
+import { createWorkerIoriPluginInstallationsRouter } from './adaptor/routes/workerIoriPluginInstallationsRouter.ts';
 import { createWorkerIoriPluginsRouter } from './adaptor/routes/workerIoriPluginsRouter.ts';
 import { createWorkerIoriPreferencesRouter } from './adaptor/routes/workerIoriPreferencesRouter.ts';
 import { createWorkerIoriSearchRouter } from './adaptor/routes/workerIoriSearchRouter.ts';
@@ -60,6 +61,8 @@ import { withD1ReadRetry } from './runtime/d1ReadRetry.ts';
 import { createD1TimingCollector, instrumentEnvD1, logD1Timing } from './runtime/d1Timing.ts';
 import { createPluginRuntimePorts } from './runtime/pluginRuntime.ts';
 import { createWorkerRuntimePorts } from './runtime/workerRuntime.ts';
+import { BlueskySyncMessage } from './scheduled/blueskySyncMessage.ts';
+import { type BlueskySyncQueueMessage, processBlueskySyncMessages } from './scheduled/blueskySyncTasks.ts';
 import { dispatchScheduled, scheduledTasks } from './scheduled/scheduledTasks.ts';
 import { readOnlySmokeEnvironment } from './smokeCapabilities.ts';
 import {
@@ -362,6 +365,7 @@ export default {
         );
         const plugins = createPluginRuntimePorts(runtime.db, pluginRegistry);
         app.route('/api', createWorkerIoriPluginsRouter({ ...plugins, authn }));
+        app.route('/api', createWorkerIoriPluginInstallationsRouter({ ...plugins, authn }));
         app.route('/', createWorkerPluginRoutesRouter({ ...plugins, authn, createLogger: createConsolePluginLogger }));
         app.route('/api', createWorkerMastodonNotificationsRouter({ ...runtime.mastodon, authn }));
         app.route('/api', createWorkerMastodonMarkersRouter({ ...runtime.mastodon, authn }));
@@ -459,7 +463,12 @@ export default {
       batch.retryAll();
       return;
     }
+    const blueskySyncMessages: BlueskySyncQueueMessage[] = [];
     const messages = batch.messages.filter((message) => {
+      if (BlueskySyncMessage.isType(message.body)) {
+        blueskySyncMessages.push(message);
+        return false;
+      }
       if (isSmokeMarker(message.body, identity)) {
         message.ack();
         return false;
@@ -473,12 +482,17 @@ export default {
       }
       return true;
     });
-    if (messages.length > 0) {
-      await processCloudflareFedifyQueueBatch(
-        { ...batch, messages },
-        withReadRetryEnv(env),
-        (promise) => executionCtx.waitUntil(promise),
-      );
+    const blueskySync = processBlueskySyncMessages(withReadRetryEnv(env), blueskySyncMessages);
+    try {
+      if (messages.length > 0) {
+        await processCloudflareFedifyQueueBatch(
+          { ...batch, messages },
+          withReadRetryEnv(env),
+          (promise) => executionCtx.waitUntil(promise),
+        );
+      }
+    } finally {
+      await blueskySync;
     }
   },
   scheduled: async (

@@ -6,6 +6,7 @@ import { BlueskySettingsSection } from './BlueskySettingsSection.tsx';
 import { DigestSettingsSection } from './DigestSettingsSection.tsx';
 import { InstanceSettingsSection } from './InstanceSettingsSection.tsx';
 import { NotificationsSettingsSection } from './NotificationsSettingsSection.tsx';
+import { PluginInstallationsSettingsSection } from './PluginInstallationsSettingsSection.tsx';
 import { PluginsSettingsSection } from './PluginsSettingsSection.tsx';
 import { PostingSettingsSection } from './PostingSettingsSection.tsx';
 import { ProfileSettingsSection } from './ProfileSettingsSection.tsx';
@@ -37,6 +38,7 @@ export const SettingsView = ({ isAdmin, onProfileLoaded }: Props) => {
       {isAdmin && <InstanceSettingsSection />}
       {isAdmin && <RelaysSettingsSection />}
       {isAdmin && <RegistrationSettingsSection />}
+      {isAdmin && <PluginInstallationsSettingsSection />}
       <SecuritySettingsSection />
     </div>
   );

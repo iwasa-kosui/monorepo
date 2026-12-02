@@ -1,5 +1,5 @@
 import type { IoriPlugin, PluginLogger, PluginRoute, PluginRouteContext } from '@iwasa-kosui/iori-plugin-api';
-import { type Context, Hono } from 'hono';
+import { type Context, Hono, type MiddlewareHandler } from 'hono';
 
 import type { ActorResolverByUserId } from '../../domain/actor/actor.ts';
 import {
@@ -7,6 +7,10 @@ import {
   type PluginActorSettingResolver,
   PluginId,
 } from '../../domain/pluginActorSetting/pluginActorSetting.ts';
+import {
+  PluginInstallation,
+  type PluginInstallationResolver,
+} from '../../domain/pluginInstallation/pluginInstallation.ts';
 import type { UserResolver } from '../../domain/user/user.ts';
 import type { PluginRegistry } from '../../plugin/pluginRegistry.ts';
 import type { IsInstanceAdmin } from '../../useCase/isInstanceAdmin.ts';
@@ -19,6 +23,7 @@ export type WorkerPluginRoutesRouterDeps = Readonly<{
   userResolver: UserResolver;
   actorResolverByUserId: ActorResolverByUserId;
   pluginActorSettingResolver: PluginActorSettingResolver;
+  pluginInstallationResolver: PluginInstallationResolver;
   isInstanceAdmin: IsInstanceAdmin;
   createLogger: (pluginId: string) => PluginLogger;
 }>;
@@ -33,9 +38,16 @@ export const createWorkerPluginRoutesRouter = ({
   userResolver,
   actorResolverByUserId,
   pluginActorSettingResolver,
+  pluginInstallationResolver,
   isInstanceAdmin,
   createLogger,
 }: WorkerPluginRoutesRouterDeps): Hono<MastodonAuthEnv> => {
+  const installedOf = (plugin: IoriPlugin): MiddlewareHandler<MastodonAuthEnv> => async (c, next) => {
+    const installation = (await pluginInstallationResolver.resolve(PluginId.orThrow(plugin.id))).val;
+    if (!PluginInstallation.isEnabled(installation)) return c.json(notFound, 404);
+    await next();
+  };
+
   const handlerOf = (plugin: IoriPlugin, route: PluginRoute) => async (c: Context<MastodonAuthEnv>) => {
     const log = createLogger(plugin.id);
     const baseContext = { plugin: { id: plugin.id }, log } satisfies PluginRouteContext;
@@ -80,8 +92,9 @@ export const createWorkerPluginRoutesRouter = ({
   for (const plugin of registry.plugins.values()) {
     for (const route of plugin.extensions.routes ?? []) {
       const path = route.path === '/' ? `/plugins/${plugin.id}` : `/plugins/${plugin.id}${route.path}`;
-      if (route.auth === 'public') router.on(route.method, path, handlerOf(plugin, route));
-      else router.on(route.method, path, authn.optionalAuth, handlerOf(plugin, route));
+      const installed = installedOf(plugin);
+      if (route.auth === 'public') router.on(route.method, path, installed, handlerOf(plugin, route));
+      else router.on(route.method, path, installed, authn.optionalAuth, handlerOf(plugin, route));
     }
   }
   return router.all('/plugins/*', (c) => c.json(notFound, 404));
