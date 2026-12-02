@@ -2,21 +2,33 @@ import { useEffect, useState } from 'hono/jsx';
 
 import {
   type ActorPluginBody,
+  deleteActorPluginSecret,
   fetchActorPlugins,
+  fetchActorPluginSecrets,
+  fetchActorPluginSettings,
   isUnauthorizedError,
+  saveActorPluginSecret,
+  saveActorPluginSettings,
   setActorPluginEnabled,
 } from '../../api/mastodonClient.ts';
+import { PluginActorSecretsEditor } from './PluginCredentials.tsx';
+import { PluginSettingsEditor } from './PluginSettingsForm.tsx';
 import { SettingsSection } from './SettingsSection.tsx';
 
 type Props = Readonly<{
   plugins: readonly ActorPluginBody[] | undefined;
   loadFailed: boolean;
   togglingIds: readonly string[];
+  openSettingsIds: readonly string[];
   errorText: string | undefined;
   onToggle: (plugin: ActorPluginBody) => void;
+  onToggleSettings: (plugin: ActorPluginBody) => void;
+  onSettingsSaved: () => void;
 }>;
 
-export const PluginsSettingsView = ({ plugins, loadFailed, togglingIds, errorText, onToggle }: Props) => {
+export const PluginsSettingsView = (
+  { plugins, loadFailed, togglingIds, openSettingsIds, errorText, onToggle, onToggleSettings, onSettingsSaved }: Props,
+) => {
   if (plugins === undefined && !loadFailed) return null;
   if (plugins !== undefined && plugins.length === 0) return null;
   return (
@@ -33,7 +45,7 @@ export const PluginsSettingsView = ({ plugins, loadFailed, togglingIds, errorTex
         )}
         <ul class='space-y-2'>
           {(plugins ?? []).map((plugin) => (
-            <li key={plugin.id}>
+            <li key={plugin.id} class='space-y-0.5'>
               <label class='flex items-center gap-2 text-sm text-charcoal dark:text-white cursor-pointer'>
                 <input
                   type='checkbox'
@@ -43,6 +55,41 @@ export const PluginsSettingsView = ({ plugins, loadFailed, togglingIds, errorTex
                 />
                 {plugin.id}
               </label>
+              {plugin.hasActorSettings && !plugin.actorSettingsValid && (
+                <span class='block text-xs text-terracotta dark:text-terracotta-light'>
+                  設定が検証に通らないため、このアカウントではプラグインが止まっています
+                </span>
+              )}
+              {(plugin.hasActorSettings || plugin.hasActorSecrets) && (
+                <button
+                  type='button'
+                  aria-expanded={openSettingsIds.includes(plugin.id)}
+                  onClick={() => onToggleSettings(plugin)}
+                  class='text-xs text-terracotta hover:text-terracotta-dark dark:text-terracotta-light underline'
+                >
+                  設定
+                </button>
+              )}
+              {plugin.hasActorSettings && openSettingsIds.includes(plugin.id) && (
+                <div class='pt-2'>
+                  <PluginSettingsEditor
+                    idPrefix={`plugin-actor-${plugin.id}`}
+                    load={() => fetchActorPluginSettings(plugin.id)}
+                    save={(values) => saveActorPluginSettings(plugin.id, values)}
+                    onSaved={onSettingsSaved}
+                  />
+                </div>
+              )}
+              {plugin.hasActorSecrets && openSettingsIds.includes(plugin.id) && (
+                <div class='pt-3'>
+                  <PluginActorSecretsEditor
+                    idPrefix={`plugin-actor-secret-${plugin.id}`}
+                    load={() => fetchActorPluginSecrets(plugin.id)}
+                    save={(name, value) => saveActorPluginSecret(plugin.id, name, value)}
+                    remove={(name) => deleteActorPluginSecret(plugin.id, name)}
+                  />
+                </div>
+              )}
             </li>
           ))}
         </ul>
@@ -55,6 +102,7 @@ export const PluginsSettingsSection = () => {
   const [plugins, setPlugins] = useState<readonly ActorPluginBody[] | undefined>(undefined);
   const [loadFailed, setLoadFailed] = useState(false);
   const [togglingIds, setTogglingIds] = useState<readonly string[]>([]);
+  const [openSettingsIds, setOpenSettingsIds] = useState<readonly string[]>([]);
   const [errorText, setErrorText] = useState<string | undefined>(undefined);
 
   useEffect(() => {
@@ -67,13 +115,28 @@ export const PluginsSettingsSection = () => {
     });
   }, []);
 
+  const handleToggleSettings = (plugin: ActorPluginBody) =>
+    setOpenSettingsIds((ids) => ids.includes(plugin.id) ? ids.filter((id) => id !== plugin.id) : [...ids, plugin.id]);
+
+  const handleSettingsSaved = () => {
+    fetchActorPlugins().then(setPlugins, (error) => {
+      if (isUnauthorizedError(error)) {
+        window.location.href = '/sign-in';
+        return;
+      }
+      setErrorText(error instanceof Error ? error.message : String(error));
+    });
+  };
+
   const handleToggle = async (plugin: ActorPluginBody) => {
     if (togglingIds.includes(plugin.id)) return;
     setTogglingIds((ids) => [...ids, plugin.id]);
     setErrorText(undefined);
     try {
       const saved = await setActorPluginEnabled(plugin.id, !plugin.enabled);
-      setPlugins((current) => current?.map((item) => item.id === saved.id ? saved : item));
+      setPlugins((current) =>
+        current?.map((item) => item.id === saved.id ? { ...item, enabled: saved.enabled } : item)
+      );
     } catch (error) {
       if (isUnauthorizedError(error)) {
         window.location.href = '/sign-in';
@@ -90,8 +153,11 @@ export const PluginsSettingsSection = () => {
       plugins={plugins}
       loadFailed={loadFailed}
       togglingIds={togglingIds}
+      openSettingsIds={openSettingsIds}
       errorText={errorText}
       onToggle={handleToggle}
+      onToggleSettings={handleToggleSettings}
+      onSettingsSaved={handleSettingsSaved}
     />
   );
 };

@@ -8,6 +8,7 @@ import {
   createD1PluginActorSettingResolver,
   createD1PluginActorSettingsResolverByActorId,
 } from '../../adaptor/d1/pluginActorSetting/pluginActorSettingResolver.ts';
+import { createD1PluginActorSettingValuesResolverByActorId } from '../../adaptor/d1/pluginActorSetting/pluginActorSettingValuesResolver.ts';
 import {
   createD1PluginInstallationResolver,
   createD1PluginInstallationsResolver,
@@ -38,6 +39,7 @@ const setup = () => {
     actorResolverByUserId,
     pluginActorSettingsResolverByActorId: createD1PluginActorSettingsResolverByActorId(db),
     pluginInstallationsResolver: createD1PluginInstallationsResolver(db),
+    pluginActorSettingValuesResolverByActorId: createD1PluginActorSettingValuesResolverByActorId(db),
   });
   const change = ChangePluginActorSettingUseCase.create({
     pluginRegistry,
@@ -66,7 +68,17 @@ describe('ChangePluginActorSetting と ListActorPlugins', () => {
 
     const listed = await list.run({ userId: alice.userId });
 
-    expect(listed).toEqual({ ok: true, val: [{ id: 'sample-actor', enabled: false }] });
+    expect(listed).toEqual({
+      ok: true,
+      val: [{
+        id: 'sample-actor',
+        enabled: false,
+        hasActorSettings: false,
+        actorSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
+      }],
+    });
   });
 
   it('有効にすると、そのアクターの一覧にだけ反映する', async () => {
@@ -75,8 +87,22 @@ describe('ChangePluginActorSetting と ListActorPlugins', () => {
     const changed = await change.run({ userId: alice.userId, pluginId: 'sample-actor', enabled: true });
 
     expect(changed).toEqual({ ok: true, val: { id: 'sample-actor', enabled: true } });
-    expect((await list.run({ userId: alice.userId })).val).toEqual([{ id: 'sample-actor', enabled: true }]);
-    expect((await list.run({ userId: bob.userId })).val).toEqual([{ id: 'sample-actor', enabled: false }]);
+    expect((await list.run({ userId: alice.userId })).val).toEqual([{
+      id: 'sample-actor',
+      enabled: true,
+      hasActorSettings: false,
+      actorSettingsValid: true,
+      hasInstanceSecrets: false,
+      hasActorSecrets: false,
+    }]);
+    expect((await list.run({ userId: bob.userId })).val).toEqual([{
+      id: 'sample-actor',
+      enabled: false,
+      hasActorSettings: false,
+      actorSettingsValid: true,
+      hasInstanceSecrets: false,
+      hasActorSecrets: false,
+    }]);
   });
 
   it('無効に戻すと、一覧も無効に戻る', async () => {
@@ -85,7 +111,14 @@ describe('ChangePluginActorSetting と ListActorPlugins', () => {
 
     await change.run({ userId: alice.userId, pluginId: 'sample-actor', enabled: false });
 
-    expect((await list.run({ userId: alice.userId })).val).toEqual([{ id: 'sample-actor', enabled: false }]);
+    expect((await list.run({ userId: alice.userId })).val).toEqual([{
+      id: 'sample-actor',
+      enabled: false,
+      hasActorSettings: false,
+      actorSettingsValid: true,
+      hasInstanceSecrets: false,
+      hasActorSecrets: false,
+    }]);
   });
 
   it('状態が変わらない操作は、イベントを残さない（冪等）', async () => {

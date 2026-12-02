@@ -1,4 +1,5 @@
 import { definePlugin } from '@iwasa-kosui/iori-plugin-api';
+import z from 'zod/v4';
 
 import { PluginRegistry } from '../../../../plugin/pluginRegistry.ts';
 
@@ -56,6 +57,90 @@ export const instanceScopedPlugin = definePlugin({
       { method: 'GET', path: '/admin', auth: 'admin', handle: () => Response.json({ admin: true }) },
     ],
   },
+});
+
+const settingsRoutes = [
+  {
+    method: 'GET',
+    path: '/show',
+    auth: 'public',
+    handle: (_request: Request, ctx: { settings: unknown }) => Response.json(ctx.settings),
+  },
+  {
+    method: 'GET',
+    path: '/mine',
+    auth: 'actor',
+    handle: (_request: Request, ctx: { settings: unknown }) => Response.json(ctx.settings),
+  },
+  {
+    method: 'GET',
+    path: '/admin-show',
+    auth: 'admin',
+    handle: (_request: Request, ctx: { settings: unknown }) => Response.json(ctx.settings),
+  },
+] as const;
+
+export const settingsPlugin = definePlugin({
+  id: 'sample-settings',
+  apiVersion: '^0.1.0',
+  scope: 'actor',
+  settings: {
+    instance: z.object({
+      greeting: z.string().min(1).max(20).default('hello'),
+      limit: z.number().int().min(1).max(10).default(3),
+    }),
+    actor: z.object({
+      nickname: z.string().max(10).default('friend'),
+      notify: z.boolean().default(false),
+    }),
+  },
+  extensions: { routes: settingsRoutes },
+});
+
+export const requiredSettingsPlugin = definePlugin({
+  id: 'sample-required',
+  apiVersion: '^0.1.0',
+  scope: 'actor',
+  settings: {
+    instance: z.object({ region: z.enum(['jp', 'us']) }),
+    actor: z.object({ handle: z.string().min(1) }),
+  },
+  extensions: { routes: settingsRoutes },
+});
+
+const readsAllSecrets = async (
+  _request: Request,
+  ctx: { secrets: { get: (name: never) => Promise<string | undefined> } },
+) => {
+  const get = ctx.secrets.get as (name: string) => Promise<string | undefined>;
+  return Response.json({
+    instance: (await get('API_KEY')) ?? null,
+    unsetInstance: (await get('SPARE_KEY')) ?? null,
+    actor: (await get('USER_TOKEN')) ?? null,
+    undeclared: (await get('NOT_DECLARED')) ?? null,
+  });
+};
+
+export const secretsPlugin = definePlugin({
+  id: 'sample-secrets',
+  apiVersion: '^0.1.0',
+  scope: 'actor',
+  secrets: { instance: ['API_KEY', 'SPARE_KEY'], actor: ['USER_TOKEN', 'SECOND_TOKEN'] },
+  extensions: {
+    routes: [
+      { method: 'GET', path: '/read', auth: 'public', handle: readsAllSecrets },
+      { method: 'GET', path: '/mine', auth: 'actor', handle: readsAllSecrets },
+      { method: 'GET', path: '/admin-read', auth: 'admin', handle: readsAllSecrets },
+    ],
+  },
+});
+
+export const instanceSecretsPlugin = definePlugin({
+  id: 'sample-instance-secrets',
+  apiVersion: '^0.1.0',
+  scope: 'instance',
+  secrets: { instance: ['ONLY_KEY'] },
+  extensions: { routes: [] },
 });
 
 export const samplePluginRegistry = (): PluginRegistry => {

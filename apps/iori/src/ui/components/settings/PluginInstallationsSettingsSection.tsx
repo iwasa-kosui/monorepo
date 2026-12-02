@@ -2,11 +2,16 @@ import { useEffect, useState } from 'hono/jsx';
 
 import {
   fetchInstancePlugins,
+  fetchInstancePluginSecrets,
+  fetchInstancePluginSettings,
   type InstancePluginBody,
   isUnauthorizedError,
   type RejectedPluginBody,
+  saveInstancePluginSettings,
   setInstancePluginEnabled,
 } from '../../api/mastodonClient.ts';
+import { PluginInstanceSecretsPanel } from './PluginCredentials.tsx';
+import { PluginSettingsEditor } from './PluginSettingsForm.tsx';
 import { SettingsSection } from './SettingsSection.tsx';
 
 type Props = Readonly<{
@@ -14,15 +19,28 @@ type Props = Readonly<{
   rejected: readonly RejectedPluginBody[];
   loadFailed: boolean;
   togglingIds: readonly string[];
+  openSettingsIds: readonly string[];
   errorText: string | undefined;
   onToggle: (plugin: InstancePluginBody) => void;
+  onToggleSettings: (plugin: InstancePluginBody) => void;
+  onSettingsSaved: () => void;
 }>;
 
 const formatSuspendedUntil = (suspendedUntil: string): string =>
   new Intl.DateTimeFormat('ja-JP', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(suspendedUntil));
 
 export const PluginInstallationsSettingsView = (
-  { plugins, rejected, loadFailed, togglingIds, errorText, onToggle }: Props,
+  {
+    plugins,
+    rejected,
+    loadFailed,
+    togglingIds,
+    openSettingsIds,
+    errorText,
+    onToggle,
+    onToggleSettings,
+    onSettingsSaved,
+  }: Props,
 ) => {
   if (plugins === undefined && !loadFailed) return null;
   if (plugins !== undefined && plugins.length === 0 && rejected.length === 0) return null;
@@ -58,6 +76,36 @@ export const PluginInstallationsSettingsView = (
                   連続して失敗したため停止中です（{formatSuspendedUntil(plugin.suspendedUntil)} まで）
                 </span>
               )}
+              {plugin.hasInstanceSettings && !plugin.instanceSettingsValid && (
+                <span class='block text-xs text-terracotta dark:text-terracotta-light'>
+                  設定が検証に通らないため、このプラグインは止まっています
+                </span>
+              )}
+              {(plugin.hasInstanceSettings || plugin.hasInstanceSecrets) && (
+                <button
+                  type='button'
+                  aria-expanded={openSettingsIds.includes(plugin.id)}
+                  onClick={() => onToggleSettings(plugin)}
+                  class='text-xs text-terracotta hover:text-terracotta-dark dark:text-terracotta-light underline'
+                >
+                  設定
+                </button>
+              )}
+              {plugin.hasInstanceSettings && openSettingsIds.includes(plugin.id) && (
+                <div class='pt-2'>
+                  <PluginSettingsEditor
+                    idPrefix={`plugin-installation-${plugin.id}`}
+                    load={() => fetchInstancePluginSettings(plugin.id)}
+                    save={(values) => saveInstancePluginSettings(plugin.id, values)}
+                    onSaved={onSettingsSaved}
+                  />
+                </div>
+              )}
+              {plugin.hasInstanceSecrets && openSettingsIds.includes(plugin.id) && (
+                <div class='pt-3'>
+                  <PluginInstanceSecretsPanel load={() => fetchInstancePluginSecrets(plugin.id)} />
+                </div>
+              )}
             </li>
           ))}
         </ul>
@@ -86,6 +134,7 @@ export const PluginInstallationsSettingsSection = () => {
   const [rejected, setRejected] = useState<readonly RejectedPluginBody[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [togglingIds, setTogglingIds] = useState<readonly string[]>([]);
+  const [openSettingsIds, setOpenSettingsIds] = useState<readonly string[]>([]);
   const [errorText, setErrorText] = useState<string | undefined>(undefined);
 
   useEffect(() => {
@@ -100,6 +149,22 @@ export const PluginInstallationsSettingsSection = () => {
       setLoadFailed(true);
     });
   }, []);
+
+  const handleToggleSettings = (plugin: InstancePluginBody) =>
+    setOpenSettingsIds((ids) => ids.includes(plugin.id) ? ids.filter((id) => id !== plugin.id) : [...ids, plugin.id]);
+
+  const handleSettingsSaved = () => {
+    fetchInstancePlugins().then((loaded) => {
+      setPlugins(loaded.plugins);
+      setRejected(loaded.rejected);
+    }, (error) => {
+      if (isUnauthorizedError(error)) {
+        window.location.href = '/sign-in';
+        return;
+      }
+      setErrorText(error instanceof Error ? error.message : String(error));
+    });
+  };
 
   const handleToggle = async (plugin: InstancePluginBody) => {
     if (togglingIds.includes(plugin.id)) return;
@@ -127,8 +192,11 @@ export const PluginInstallationsSettingsSection = () => {
       rejected={rejected}
       loadFailed={loadFailed}
       togglingIds={togglingIds}
+      openSettingsIds={openSettingsIds}
       errorText={errorText}
       onToggle={handleToggle}
+      onToggleSettings={handleToggleSettings}
+      onSettingsSaved={handleSettingsSaved}
     />
   );
 };

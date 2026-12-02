@@ -28,7 +28,16 @@ describe('iori のプラグイン API', () => {
     const response = await t.request(path, { headers: me.bearer });
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ plugins: [{ id: 'sample-actor', enabled: false }] });
+    expect(await response.json()).toEqual({
+      plugins: [{
+        id: 'sample-actor',
+        enabled: false,
+        hasActorSettings: false,
+        actorSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
+      }],
+    });
   });
 
   it('GET はローカルのアクターを持たないユーザーを 422 にする', async () => {
@@ -52,8 +61,26 @@ describe('iori のプラグイン API', () => {
 
     expect(saved.status).toBe(200);
     expect(await saved.json()).toEqual({ id: 'sample-actor', enabled: true });
-    expect(await mine.json()).toEqual({ plugins: [{ id: 'sample-actor', enabled: true }] });
-    expect(await theirs.json()).toEqual({ plugins: [{ id: 'sample-actor', enabled: false }] });
+    expect(await mine.json()).toEqual({
+      plugins: [{
+        id: 'sample-actor',
+        enabled: true,
+        hasActorSettings: false,
+        actorSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
+      }],
+    });
+    expect(await theirs.json()).toEqual({
+      plugins: [{
+        id: 'sample-actor',
+        enabled: false,
+        hasActorSettings: false,
+        actorSettingsValid: true,
+        hasInstanceSecrets: false,
+        hasActorSecrets: false,
+      }],
+    });
   });
 
   it('PUT は認証なしを 401 にして、read だけの scope を 403 にする。どちらも保存しない', async () => {

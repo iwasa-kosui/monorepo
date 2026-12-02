@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "291af31f-e010-4b77-a13d-d7ba3b34d9d2",
+  "id": "55199af8-6b33-47a4-86e0-8f3020cf6909",
   "prevId": "1f7a6b2f-ea20-41ef-a662-2b85748fe8cf",
   "tables": {
     "actors": {
@@ -2283,21 +2283,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false
-        },
-        "deliveryHour": {
-          "name": "deliveryHour",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 6
-        },
-        "timeZone": {
-          "name": "timeZone",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
           "autoincrement": false
         },
         "createdAt": {
@@ -5301,6 +5286,14 @@
         },
         "settings": {
           "name": "settings",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'{}'"
+        },
+        "secrets": {
+          "name": "secrets",
           "type": "text",
           "primaryKey": false,
           "notNull": true,

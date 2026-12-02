@@ -516,15 +516,22 @@
     {
       "idx": 73,
       "version": "6",
-      "when": 1796216566220,
-      "tag": "0073_digest_subscription_schedule",
+      "when": 1796219216207,
+      "tag": "0073_plugin_actor_secrets",
       "breakpoints": true
     },
     {
       "idx": 74,
       "version": "6",
-      "when": 1796216570373,
-      "tag": "0074_digest_subscription_opt_in",
+      "when": 1796221392204,
+      "tag": "0074_digest_subscription_schedule",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "6",
+      "when": 1796221397620,
+      "tag": "0075_digest_subscription_opt_in",
       "breakpoints": true
     }
   ]

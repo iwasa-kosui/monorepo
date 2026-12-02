@@ -1,7 +1,7 @@
-export const xDataSql: string;
+export const xDataStatements: readonly string[];
 export const xDataTargets: readonly string[];
 export type XDataRow = { target: string; n: number };
-export function buildRows(results: unknown): XDataRow[];
+export function buildRow(results: unknown, target: string): XDataRow;
 export function durationOf(results: unknown): number | null;
 export function noticeLines(rows: XDataRow[], durationMs?: number | null): string[];
 export function xDataStats(options: {

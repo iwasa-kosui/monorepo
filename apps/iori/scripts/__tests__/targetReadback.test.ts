@@ -647,6 +647,24 @@ describe('a state close to a production wrangler deployment', () => {
     const { api, input } = await wranglerFixture('production', [{ name: 'AI', type: 'secret_text' }]);
     await expect(api.readActiveWorker(input)).rejects.toMatchObject(readbackFailure('worker-binding-mismatch'));
   });
+  it('accepts a plugin secret binding that is a secret_text', async () => {
+    const { api, input } = await wranglerFixture('production', [
+      { name: 'PLUGIN_WEATHER_BOT__API_KEY', type: 'secret_text' },
+    ]);
+    await expect(api.readActiveWorker(input)).resolves.toMatchObject({ mode: 'active', bindingCount: 15 });
+  });
+  it('rejects a plugin secret binding that is a plain_text', async () => {
+    const { api, input } = await wranglerFixture('production', [
+      { name: 'PLUGIN_WEATHER_BOT__API_KEY', type: 'plain_text', text: 'x' },
+    ]);
+    await expect(api.readActiveWorker(input)).rejects.toMatchObject(readbackFailure('worker-binding-extra'));
+  });
+  it('rejects a secret_text binding whose plugin name is separated by a single underscore', async () => {
+    const { api, input } = await wranglerFixture('production', [
+      { name: 'PLUGIN_WEATHER_BOT_API_KEY', type: 'secret_text' },
+    ]);
+    await expect(api.readActiveWorker(input)).rejects.toMatchObject(readbackFailure('worker-binding-extra'));
+  });
 });
 
 it.each(['/queues/queue-id', '/queues/dlq-id'])(
