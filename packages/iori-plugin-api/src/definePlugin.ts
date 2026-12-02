@@ -55,7 +55,7 @@ export const pluginInstanceSecretEnvName = (pluginId: string, name: string): str
 
 export const pluginTablePrefix = (id: string): string => `plugin_${id.replaceAll('-', '_')}__`;
 
-const pluginCapabilities = ['fetch', 'db'] as const;
+const pluginCapabilities = ['fetch', 'db', 'core.read'] as const;
 
 export type PluginCapability = typeof pluginCapabilities[number];
 
@@ -113,6 +113,55 @@ export const pluginDbErrorOf = (error: unknown): PluginDbError | undefined => {
   return cause instanceof PluginDbError ? cause : undefined;
 };
 
+export type PluginPostVisibility = 'public' | 'unlisted' | 'private' | 'direct';
+
+export type PluginPost = Readonly<{
+  id: string;
+  actorId: string;
+  uri: string;
+  url: string | null;
+  content: string;
+  visibility: PluginPostVisibility | null;
+  summary: string | null;
+  sensitive: boolean;
+  createdAt: string;
+  editedAt: string | null;
+  inReplyToUri: string | null;
+  author: Readonly<{ actorId: string; username: string }>;
+  images: readonly Readonly<{ url: string; altText: string | null; mediaType: string | null }>[];
+  likeCount: number;
+  repostCount: number;
+}>;
+
+export type PluginTimelineItem =
+  | Readonly<{ type: 'post'; cursor: string; post: PluginPost }>
+  | Readonly<{
+    type: 'repost';
+    cursor: string;
+    post: PluginPost;
+    repostedBy: Readonly<{ actorId: string; username: string | null }>;
+  }>;
+
+export type PluginCore = Readonly<{
+  getPosts: (postIds: readonly string[]) => Promise<PluginPost[]>;
+  getThread: (
+    postId: string,
+  ) => Promise<{ post: PluginPost | null; ancestors: PluginPost[]; descendants: PluginPost[] }>;
+  getHomeTimeline: (options?: { limit?: number; olderThan?: string }) => Promise<PluginTimelineItem[]>;
+}>;
+
+export type PluginCoreErrorReason = 'capability_missing' | 'limit_exceeded' | 'actor_required';
+
+export class PluginCoreError extends Error {
+  override readonly name = 'PluginCoreError';
+  readonly reason: PluginCoreErrorReason;
+
+  constructor(reason: PluginCoreErrorReason, message: string) {
+    super(message);
+    this.reason = reason;
+  }
+}
+
 const drizzleTableNameSymbol = Symbol.for('drizzle:Name');
 const drizzleIsAliasSymbol = Symbol.for('drizzle:IsAlias');
 const drizzleTableColumnsSymbol = Symbol.for('drizzle:Columns');
@@ -139,6 +188,7 @@ type PluginContextBase<TSettings, TSecretName extends string, TSchema extends Re
   log: PluginLogger;
   fetch: PluginFetch;
   db: PluginDb<TSchema>;
+  core: PluginCore;
 }>;
 
 export type PluginRouteContext<

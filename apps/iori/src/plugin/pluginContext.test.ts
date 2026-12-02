@@ -1,6 +1,7 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import {
   definePlugin,
+  PluginCoreError,
   PluginDbError,
   pluginDbErrorOf,
   type PluginFetch,
@@ -9,9 +10,15 @@ import {
 import { integer, sqliteTable } from 'drizzle-orm/sqlite-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { createMastodonSeed, SEED_ORIGIN } from '../adaptor/d1/__tests__/mastodonSeed.ts';
 import { createSqliteD1Fixture } from '../adaptor/d1/__tests__/sqliteFixture.ts';
 import { createSafeFetcher } from '../adaptor/http/safeFetch.ts';
-import { createPluginContextFactory, PLUGIN_DB_LIMITS, PLUGIN_FETCH_LIMITS } from './pluginContext.ts';
+import {
+  createPluginContextFactory,
+  PLUGIN_CORE_LIMITS,
+  PLUGIN_DB_LIMITS,
+  PLUGIN_FETCH_LIMITS,
+} from './pluginContext.ts';
 
 const ORIGIN = 'https://iori.example';
 
@@ -475,5 +482,284 @@ describe('ctx.db の capability と文の上限', () => {
 
     expect(error).toBeInstanceOf(PluginDbError);
     expect((error as PluginDbError).reason).toBe('unsupported_operation');
+  });
+});
+
+const coreFixture = () => {
+  const fixture = createSqliteD1Fixture();
+  fixtures.push(fixture);
+  const seed = createMastodonSeed(fixture);
+  const contextOf = (
+    options: Readonly<{
+      scope?: 'instance' | 'actor';
+      declared?: boolean;
+      actor?: Readonly<{ actorId: string; username: string }>;
+    }> = {},
+  ) =>
+    createPluginContextFactory({
+      fetcher: createSafeFetcher({ origin: SEED_ORIGIN, fetch: stub() }),
+      origin: SEED_ORIGIN,
+      db: fixture.binding,
+    })({
+      plugin: definePlugin({
+        id: 'alpha',
+        apiVersion: '^0.1.0',
+        scope: options.scope ?? 'actor',
+        capabilities: options.declared === false ? [] : ['core.read'],
+        extensions: {},
+      }),
+      ...(options.actor === undefined
+        ? {}
+        : { actor: { id: options.actor.actorId, username: options.actor.username } }),
+      settings: { instance: {} },
+      secrets: { get: async () => undefined },
+      log: { info: () => undefined, warn: () => undefined, error: () => undefined },
+    });
+  return { seed, contextOf };
+};
+
+const coreRejectsWith = async (call: Promise<unknown>, reason: string) => {
+  const error = await call.then(() => undefined, (caught: unknown) => caught);
+  expect(error).toBeInstanceOf(PluginCoreError);
+  expect((error as PluginCoreError).reason).toBe(reason);
+};
+
+const idsOf = (posts: ReadonlyArray<{ id: string }>) => posts.map((post) => post.id);
+
+describe('ctx.core の capability と呼び出しの上限', () => {
+  it('core.read を宣言しないプラグインは、どのプロパティを読んでも capability_missing になる', () => {
+    const { contextOf } = coreFixture();
+    const ctx = contextOf({ declared: false });
+
+    for (const read of [() => ctx.core.getPosts, () => ctx.core.getThread, () => ctx.core.getHomeTimeline]) {
+      const error = (() => {
+        try {
+          read();
+        } catch (caught) {
+          return caught;
+        }
+      })();
+      expect(error).toBeInstanceOf(PluginCoreError);
+      expect((error as PluginCoreError).reason).toBe('capability_missing');
+    }
+  });
+
+  it('50 回目までを通し、51 回目を limit_exceeded にする。別の ctx には影響しない', async () => {
+    const { contextOf } = coreFixture();
+    const ctx = contextOf();
+
+    for (let index = 0; index < PLUGIN_CORE_LIMITS.maxCalls; index++) await ctx.core.getPosts([]);
+    await coreRejectsWith(ctx.core.getPosts([]), 'limit_exceeded');
+
+    await expect(contextOf().core.getPosts([])).resolves.toEqual([]);
+  });
+
+  it('getPosts は 40 件までの postIds を通し、41 件を limit_exceeded にする', async () => {
+    const { seed, contextOf } = coreFixture();
+    const ctx = contextOf();
+    const ids = Array.from({ length: PLUGIN_CORE_LIMITS.maxPostIds + 1 }, () => seed.uuid());
+
+    await expect(ctx.core.getPosts(ids.slice(0, PLUGIN_CORE_LIMITS.maxPostIds))).resolves.toEqual([]);
+    await coreRejectsWith(ctx.core.getPosts(ids), 'limit_exceeded');
+  });
+});
+
+describe('ctx.core の getPosts と getThread の閲覧者', () => {
+  const setup = () => {
+    const t = coreFixture();
+    const me = t.seed.addLocalActor('me');
+    const alice = t.seed.addLocalActor('alice');
+    const stranger = t.seed.addLocalActor('stranger');
+    t.seed.addFollow(me.actorId, alice.actorId);
+    const publicPost = t.seed.addLocalPost(alice, 1_000, { visibility: 'public' });
+    const unlistedPost = t.seed.addLocalPost(alice, 2_000, { visibility: 'unlisted' });
+    const privatePost = t.seed.addLocalPost(alice, 3_000, { visibility: 'private' });
+    const directPost = t.seed.addLocalPost(alice, 4_000, { visibility: 'direct' });
+    const strangerPrivate = t.seed.addLocalPost(stranger, 5_000, { visibility: 'private' });
+    const all = [publicPost, unlistedPost, privatePost, directPost, strangerPrivate].map((post) => post.postId);
+    return { ...t, me, alice, publicPost, unlistedPost, privatePost, directPost, strangerPrivate, all };
+  };
+
+  it('scope が actor のプラグインは、ctx.actor がフォローするアクターの private 投稿を読める', async () => {
+    const t = setup();
+    const ctx = t.contextOf({ actor: t.me });
+
+    const posts = await ctx.core.getPosts(t.all);
+
+    expect(idsOf(posts)).toEqual([t.publicPost, t.unlistedPost, t.privatePost].map((post) => post.postId));
+    const thread = await ctx.core.getThread(t.privatePost.postId);
+    expect(thread.post?.id).toBe(t.privatePost.postId);
+  });
+
+  it('scope が instance のプラグインは、ctx.actor があっても匿名として読み、private と direct を返さない', async () => {
+    const t = setup();
+    const ctx = t.contextOf({ scope: 'instance', actor: t.me });
+
+    const posts = await ctx.core.getPosts(t.all);
+
+    expect(idsOf(posts)).toEqual([t.publicPost.postId, t.unlistedPost.postId]);
+    expect(await ctx.core.getThread(t.privatePost.postId)).toEqual({ post: null, ancestors: [], descendants: [] });
+    expect(await ctx.core.getThread(t.directPost.postId)).toEqual({ post: null, ancestors: [], descendants: [] });
+  });
+
+  it('actor を持たない呼び出しは、scope が actor でも匿名として読む', async () => {
+    const t = setup();
+    const ctx = t.contextOf({ scope: 'actor' });
+
+    const posts = await ctx.core.getPosts(t.all);
+
+    expect(idsOf(posts)).toEqual([t.publicPost.postId, t.unlistedPost.postId]);
+  });
+
+  it('匿名のスレッドは、祖先と子孫からも private と direct を除く', async () => {
+    const t = setup();
+    const root = t.seed.addLocalPost(t.alice, 10_000, { visibility: 'public' });
+    const hiddenReply = t.seed.addLocalPost(t.alice, 11_000, { visibility: 'private', inReplyToUri: root.uri });
+    const visibleReply = t.seed.addLocalPost(t.alice, 12_000, { visibility: 'public', inReplyToUri: hiddenReply.uri });
+    t.seed.addLocalPost(t.alice, 13_000, { visibility: 'direct', inReplyToUri: root.uri });
+
+    const anonymous = await t.contextOf({ scope: 'instance' }).core.getThread(visibleReply.postId);
+    const rootThread = await t.contextOf({ scope: 'instance' }).core.getThread(root.postId);
+    const viewer = await t.contextOf({ actor: t.me }).core.getThread(visibleReply.postId);
+
+    expect(anonymous.post?.id).toBe(visibleReply.postId);
+    expect(idsOf(anonymous.ancestors)).toEqual([root.postId]);
+    expect(idsOf(rootThread.descendants)).toEqual([visibleReply.postId]);
+    expect(idsOf(viewer.ancestors)).toEqual([root.postId, hiddenReply.postId]);
+  });
+
+  it('scope が actor のプラグインは、宛先に含まれない direct 投稿と、フォローしていない相手の private 投稿を getPosts と getThread で読めない', async () => {
+    const t = setup();
+    const ctx = t.contextOf({ actor: t.me });
+    const hidden = [t.directPost, t.strangerPrivate];
+
+    expect(await ctx.core.getPosts(hidden.map((post) => post.postId))).toEqual([]);
+    for (const post of hidden) {
+      expect(await ctx.core.getThread(post.postId)).toEqual({ post: null, ancestors: [], descendants: [] });
+    }
+  });
+
+  it('スレッドの祖先と子孫から、ミュートとブロックをしたアクターの投稿を除き、起点の投稿は除かない', async () => {
+    const t = setup();
+    const mutedAuthor = t.seed.addLocalActor('muted');
+    const blockedAuthor = t.seed.addLocalActor('blocked');
+    t.seed.addMute(t.me.userId, mutedAuthor.actorId);
+    t.seed.addBlock(t.me.userId, blockedAuthor.actorId);
+    const mutedRoot = t.seed.addLocalPost(mutedAuthor, 10_000);
+    const middle = t.seed.addLocalPost(t.alice, 11_000, { inReplyToUri: mutedRoot.uri });
+    const mutedReply = t.seed.addLocalPost(mutedAuthor, 12_000, { inReplyToUri: middle.uri });
+    t.seed.addLocalPost(blockedAuthor, 13_000, { inReplyToUri: middle.uri });
+    const keptReply = t.seed.addLocalPost(t.alice, 14_000, { inReplyToUri: middle.uri });
+
+    const thread = await t.contextOf({ actor: t.me }).core.getThread(middle.postId);
+    const startingFromMuted = await t.contextOf({ actor: t.me }).core.getThread(mutedReply.postId);
+
+    expect(thread.post?.id).toBe(middle.postId);
+    expect(idsOf(thread.ancestors)).toEqual([]);
+    expect(idsOf(thread.descendants)).toEqual([keptReply.postId]);
+    expect(startingFromMuted.post?.id).toBe(mutedReply.postId);
+    expect(idsOf(startingFromMuted.ancestors)).toEqual([middle.postId]);
+  });
+
+  it('PluginPost は公開の形だけを持ち、内部の項目を含めない', async () => {
+    const t = setup();
+    t.seed.addImage(t.publicPost.postId, 'https://iori.test/a.png', 'alt');
+    t.seed.addLike(t.me.actorId, t.publicPost.postId);
+
+    const [post] = await t.contextOf({ actor: t.me }).core.getPosts([t.publicPost.postId]);
+
+    expect(post).toEqual({
+      id: t.publicPost.postId,
+      actorId: t.alice.actorId,
+      uri: t.publicPost.uri,
+      url: null,
+      content: `post ${t.publicPost.postId}`,
+      visibility: 'public',
+      summary: null,
+      sensitive: false,
+      createdAt: new Date(1_000).toISOString(),
+      editedAt: null,
+      inReplyToUri: null,
+      author: { actorId: t.alice.actorId, username: 'alice' },
+      images: [{ url: 'https://iori.test/a.png', altText: 'alt', mediaType: null }],
+      likeCount: 1,
+      repostCount: 0,
+    });
+  });
+});
+
+describe('ctx.core の getHomeTimeline', () => {
+  const setup = () => {
+    const t = coreFixture();
+    const me = t.seed.addLocalActor('me');
+    const alice = t.seed.addLocalActor('alice');
+    const bob = t.seed.addRemoteActor('bob');
+    const stranger = t.seed.addLocalActor('stranger');
+    t.seed.addFollow(me.actorId, alice.actorId);
+    t.seed.addFollow(me.actorId, bob.actorId);
+    return { ...t, me, alice, bob, stranger };
+  };
+
+  it('actor が無いと actor_required にする。scope が instance のプラグインは、ctx.actor があっても同じ', async () => {
+    const t = setup();
+
+    await coreRejectsWith(t.contextOf({ scope: 'actor' }).core.getHomeTimeline(), 'actor_required');
+    await coreRejectsWith(t.contextOf({ scope: 'instance', actor: t.me }).core.getHomeTimeline(), 'actor_required');
+  });
+
+  it('自分とフォロー中のアクターの投稿を新しい順に返し、cursor を olderThan に渡して次のページを読める', async () => {
+    const t = setup();
+    const mine = t.seed.addLocalPost(t.me, 1_000);
+    const followedPrivate = t.seed.addLocalPost(t.alice, 2_000, { visibility: 'private' });
+    const remote = t.seed.addRemotePost(t.bob, 3_000, { timeline: true });
+    const reposted = t.seed.addLocalPost(t.stranger, 500);
+    const repost = t.seed.addRepost(t.bob.actorId, reposted.postId, 4_000);
+    t.seed.addLocalPost(t.stranger, 5_000);
+    const ctx = t.contextOf({ actor: t.me });
+
+    const first = await ctx.core.getHomeTimeline({ limit: 2 });
+    const second = await ctx.core.getHomeTimeline({ limit: 2, olderThan: first[1]!.cursor });
+    const third = await ctx.core.getHomeTimeline({ limit: 2, olderThan: second[1]!.cursor });
+
+    expect(first.map((item) => [item.type, item.post.id])).toEqual([
+      ['repost', reposted.postId],
+      ['post', remote.postId],
+    ]);
+    expect(first[0]).toMatchObject({
+      cursor: repost.repostId,
+      repostedBy: { actorId: t.bob.actorId, username: 'bob' },
+    });
+    expect(second.map((item) => item.post.id)).toEqual([followedPrivate.postId, mine.postId]);
+    expect(third).toEqual([]);
+  });
+
+  it('ミュートとブロックをしたアクターの投稿を除く', async () => {
+    const t = setup();
+    const mutedAuthor = t.seed.addLocalActor('muted');
+    const blockedAuthor = t.seed.addLocalActor('blocked');
+    t.seed.addFollow(t.me.actorId, mutedAuthor.actorId);
+    t.seed.addFollow(t.me.actorId, blockedAuthor.actorId);
+    t.seed.addMute(t.me.userId, mutedAuthor.actorId);
+    t.seed.addBlock(t.me.userId, blockedAuthor.actorId);
+    t.seed.addLocalPost(mutedAuthor, 1_000);
+    t.seed.addLocalPost(blockedAuthor, 2_000);
+    const kept = t.seed.addLocalPost(t.alice, 3_000);
+
+    const items = await t.contextOf({ actor: t.me }).core.getHomeTimeline();
+
+    expect(idsOf(items.map((item) => item.post))).toEqual([kept.postId]);
+  });
+
+  it('limit を 1 から 40 に丸め、超過を例外にしない', async () => {
+    const t = setup();
+    for (let index = 0; index < PLUGIN_CORE_LIMITS.maxTimelineLimit + 5; index++) {
+      t.seed.addLocalPost(t.alice, 1_000 + index);
+    }
+    const ctx = t.contextOf({ actor: t.me });
+
+    expect(await ctx.core.getHomeTimeline({ limit: 1000 })).toHaveLength(PLUGIN_CORE_LIMITS.maxTimelineLimit);
+    expect(await ctx.core.getHomeTimeline({ limit: 0 })).toHaveLength(1);
+    expect(await ctx.core.getHomeTimeline()).toHaveLength(PLUGIN_CORE_LIMITS.defaultTimelineLimit);
+    expect(await ctx.core.getHomeTimeline({ limit: Number.NaN })).toHaveLength(PLUGIN_CORE_LIMITS.defaultTimelineLimit);
   });
 });

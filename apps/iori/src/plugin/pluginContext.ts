@@ -1,19 +1,33 @@
 import type { D1Database, D1PreparedStatement } from '@cloudflare/workers-types';
 import {
   type IoriPlugin,
+  type PluginCore,
+  PluginCoreError,
   type PluginDb,
   PluginDbError,
   type PluginFetch,
   PluginFetchError,
   type PluginFetchErrorReason,
   type PluginLogger,
+  type PluginPost,
   type PluginRouteContext,
   type PluginSecrets,
   type PluginSettings,
+  type PluginTimelineItem,
 } from '@iwasa-kosui/iori-plugin-api';
 import { drizzle } from 'drizzle-orm/d1';
 
+import { createD1ActorResolverById } from '../adaptor/d1/actor/actorResolverById.ts';
+import { createD1ActorsResolverByFollowerId } from '../adaptor/d1/actor/actorsResolverByFollowerId.ts';
+import { createD1MutedOrBlockedActorIdsResolverByUserId } from '../adaptor/d1/block/mutedOrBlockedActorIdsResolverByUserId.ts';
+import { createD1Db } from '../adaptor/d1/client.ts';
+import { createD1PostsWithAuthorResolverByPostIds } from '../adaptor/d1/post/postWithAuthorBatch.ts';
+import { createD1ThreadResolver } from '../adaptor/d1/post/threadResolver.ts';
+import { createD1TimelineItemsResolverByActorIds } from '../adaptor/d1/timeline/timelineItemsResolverByActorIds.ts';
 import { type SafeFetcher, type SafeFetchErrorReason, safeFetchUserAgent } from '../adaptor/http/safeFetch.ts';
+import { ActorId } from '../domain/actor/actorId.ts';
+import { Post, type PostWithAuthor } from '../domain/post/post.ts';
+import { PostId } from '../domain/post/postId.ts';
 
 export const PLUGIN_FETCH_LIMITS = {
   timeoutMs: 10 * 1000,
@@ -24,6 +38,13 @@ export const PLUGIN_FETCH_LIMITS = {
 
 export const PLUGIN_DB_LIMITS = {
   maxStatements: 200,
+} as const;
+
+export const PLUGIN_CORE_LIMITS = {
+  maxCalls: 50,
+  maxPostIds: 40,
+  maxTimelineLimit: 40,
+  defaultTimelineLimit: 20,
 } as const;
 
 const NULL_BODY_STATUSES: ReadonlySet<number> = new Set([101, 204, 205, 304]);
@@ -184,6 +205,155 @@ const createPluginDb = (deps: PluginContextDeps, plugin: IoriPlugin): PluginDb =
   return drizzle(createPluginD1Client(deps.db), { schema: plugin.schema ?? {} }) as unknown as PluginDb;
 };
 
+const isoOf = (instant: number | null | undefined): string | null =>
+  instant === null || instant === undefined ? null : new Date(instant).toISOString();
+
+const toPluginPost = (origin: string, post: PostWithAuthor): PluginPost => ({
+  id: post.postId,
+  actorId: post.actorId,
+  uri: post.type === 'remote' ? post.uri : `${origin}/users/${post.username}/posts/${post.postId}`,
+  url: post.type === 'remote' ? post.url ?? null : null,
+  content: post.content,
+  visibility: post.visibility,
+  summary: post.summary,
+  sensitive: post.sensitive,
+  createdAt: new Date(post.createdAt).toISOString(),
+  editedAt: isoOf(post.editedAt),
+  inReplyToUri: post.inReplyToUri,
+  author: { actorId: post.actorId, username: post.username },
+  images: post.images.map(({ url, altText, mediaType }) => ({ url, altText, mediaType: mediaType ?? null })),
+  likeCount: post.likeCount,
+  repostCount: post.repostCount,
+});
+
+const createPluginCore = (deps: PluginContextDeps, input: PluginContextInput): PluginCore => {
+  if (input.plugin.capabilities?.includes('core.read') !== true) {
+    return new Proxy({}, {
+      get: () => {
+        throw new PluginCoreError(
+          'capability_missing',
+          'The plugin must declare the "core.read" capability to use ctx.core.',
+        );
+      },
+    }) as PluginCore;
+  }
+  const db = createD1Db(deps.db);
+  const postsResolver = createD1PostsWithAuthorResolverByPostIds(db);
+  const threadResolver = createD1ThreadResolver(db, deps.origin);
+  const timelineResolver = createD1TimelineItemsResolverByActorIds(db);
+  const followingResolver = createD1ActorsResolverByFollowerId(db);
+  const actorResolver = createD1ActorResolverById(db);
+  const mutedResolver = createD1MutedOrBlockedActorIdsResolverByUserId(db);
+  const viewerActorId = input.plugin.scope === 'actor' && input.actor !== undefined
+    ? ActorId.orThrow(input.actor.id)
+    : undefined;
+  const isVisible = (post: PostWithAuthor): boolean => viewerActorId !== undefined || Post.isVisibleToAnonymous(post);
+  const publicPostOf = (post: PostWithAuthor): PluginPost => toPluginPost(deps.origin, post);
+  const mutedActorIdsOf = async (actorId: ActorId): Promise<ReadonlyArray<ActorId>> => {
+    const viewer = (await actorResolver.resolve(actorId)).val;
+    return viewer?.type === 'local' ? (await mutedResolver.resolve(viewer.userId)).val : [];
+  };
+  let calls = 0;
+  const countCall = (): void => {
+    calls += 1;
+    if (calls > PLUGIN_CORE_LIMITS.maxCalls) {
+      throw new PluginCoreError(
+        'limit_exceeded',
+        `ctx.core can be called up to ${PLUGIN_CORE_LIMITS.maxCalls} times per invocation.`,
+      );
+    }
+  };
+  return {
+    getPosts: async (postIds) => {
+      countCall();
+      if (postIds.length > PLUGIN_CORE_LIMITS.maxPostIds) {
+        throw new PluginCoreError(
+          'limit_exceeded',
+          `ctx.core.getPosts accepts up to ${PLUGIN_CORE_LIMITS.maxPostIds} post IDs.`,
+        );
+      }
+      const parsedIds = postIds.flatMap((postId) => {
+        const parsed = PostId.parse(postId);
+        return parsed.ok ? [parsed.val] : [];
+      });
+      const resolved = await postsResolver.resolve({
+        postIds: parsedIds,
+        currentActorId: viewerActorId,
+        onlyVisibleToViewer: viewerActorId !== undefined,
+      });
+      return parsedIds.flatMap((postId) => {
+        const post = resolved.val.get(postId);
+        return post !== undefined && isVisible(post) ? [publicPostOf(post)] : [];
+      });
+    },
+    getThread: async (postId) => {
+      countCall();
+      const parsed = PostId.parse(postId);
+      const empty = { post: null, ancestors: [], descendants: [] };
+      if (!parsed.ok) return empty;
+      const [thread, mutedActorIds] = await Promise.all([
+        threadResolver.resolve({
+          postId: parsed.val,
+          currentActorId: viewerActorId,
+          onlyVisibleToViewer: viewerActorId !== undefined,
+        }),
+        viewerActorId === undefined ? [] : mutedActorIdsOf(viewerActorId),
+      ]);
+      const { currentPost, ancestors, descendants } = thread.val;
+      if (currentPost === null || !isVisible(currentPost)) return empty;
+      const muted = new Set<ActorId>(mutedActorIds);
+      const shown = (post: PostWithAuthor): boolean => isVisible(post) && !muted.has(post.actorId);
+      return {
+        post: publicPostOf(currentPost),
+        ancestors: ancestors.filter(shown).map(publicPostOf),
+        descendants: descendants.filter(shown).map(publicPostOf),
+      };
+    },
+    getHomeTimeline: async (options) => {
+      countCall();
+      if (viewerActorId === undefined) {
+        throw new PluginCoreError('actor_required', 'ctx.core.getHomeTimeline requires an actor.');
+      }
+      const requested = options?.limit;
+      const limit = Math.min(
+        Math.max(
+          Math.trunc(
+            typeof requested === 'number' && Number.isFinite(requested)
+              ? requested
+              : PLUGIN_CORE_LIMITS.defaultTimelineLimit,
+          ),
+          1,
+        ),
+        PLUGIN_CORE_LIMITS.maxTimelineLimit,
+      );
+      const [mutedActorIds, followingResult] = await Promise.all([
+        mutedActorIdsOf(viewerActorId),
+        followingResolver.resolve(viewerActorId),
+      ]);
+      const muted = new Set<ActorId>(mutedActorIds);
+      const following = followingResult.val;
+      const items = (await timelineResolver.resolve({
+        actorIds: [viewerActorId, ...following.map((actor) => actor.id)].filter((id) => !muted.has(id)),
+        currentActorId: viewerActorId,
+        createdAt: undefined,
+        mutedActorIds,
+        page: { limit, olderThanId: options?.olderThan, newerThanId: undefined, order: 'newestFirst' },
+        onlyVisibleToViewer: true,
+      })).val;
+      return items.map((item): PluginTimelineItem =>
+        item.type === 'repost'
+          ? {
+            type: 'repost',
+            cursor: item.repostId,
+            post: publicPostOf(item.post),
+            repostedBy: { actorId: item.repostedBy.actorId, username: item.repostedBy.username ?? null },
+          }
+          : { type: 'post', cursor: item.post.postId, post: publicPostOf(item.post) }
+      );
+    },
+  };
+};
+
 export const createPluginContextFactory = (deps: PluginContextDeps): PluginContextFactory => (input) => ({
   plugin: { id: input.plugin.id },
   ...(input.actor === undefined ? {} : { actor: input.actor }),
@@ -192,4 +362,5 @@ export const createPluginContextFactory = (deps: PluginContextDeps): PluginConte
   log: input.log,
   fetch: createPluginFetch(deps, input.plugin),
   db: createPluginDb(deps, input.plugin),
+  core: createPluginCore(deps, input),
 });
