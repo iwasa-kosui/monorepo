@@ -11,7 +11,6 @@ import {
   StatusSchema,
 } from './adaptor/mastodon/entities.ts';
 import { tinyPng } from './domain/image/__tests__/helper/tinyImage.ts';
-import { admissionFixture } from './testing/admissionFixture.ts';
 import worker from './worker.ts';
 import type { IoriWorkerEnv } from './workerEnv.ts';
 
@@ -77,7 +76,7 @@ const setup = () => {
           ? new Response('{}', { status: 200 })
           : new Response('Not Found', { status: 404 }),
     },
-    ...admissionFixture(),
+    ORIGIN: 'https://worker.test',
     DEFAULT_TIME_ZONE: 'Asia/Tokyo',
     VAPID_SUBJECT: 'mailto:admin@example.invalid',
     VAPID_PUBLIC_KEY: 'fixture-public',
