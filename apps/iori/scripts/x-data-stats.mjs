@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { withCliSignal } from './cli-lifetime.mjs';
 import { fail, GENERATION, openD1Query } from './move-unfollowed-reposts.mjs';
 import { operationFailureLines } from './operation-diagnostics.mjs';
+import { isPreparationReason } from './target-preparation-diagnostics.mjs';
 import { parseWorkflowInvocation, workflowTimeBudget } from './workflow-context.mjs';
 
 const xpCte =
@@ -152,10 +153,17 @@ export const noticeLines = (rows, durationMs = null) => [
 const failedStatements = (failures) => {
   const groups = new Map();
   for (const { index, error } of failures) {
-    const detail = error?.diagnostic?.details?.[0] ?? '';
-    groups.set(detail, [...(groups.get(detail) ?? []), `statement-${index + 1}`]);
+    const key = error?.diagnostic?.details?.[0] || error?.diagnostic?.reason || '';
+    groups.set(key, [...(groups.get(key) ?? []), `statement-${index + 1}`]);
   }
-  return [...groups].flatMap(([detail, statements]) => [...(detail === '' ? [] : [detail]), ...statements]);
+  const entries = [...groups].map(([key, statements]) => ({
+    heading: isPreparationReason(key) ? [key] : [],
+    statements,
+  }));
+  return [
+    ...entries.flatMap(({ heading, statements }) => [...heading, statements[0]]),
+    ...entries.flatMap(({ statements }) => statements.slice(1)),
+  ];
 };
 
 export const xDataStats = async ({
@@ -191,6 +199,7 @@ export const xDataStats = async ({
         break;
       }
       failures.push({ index, error });
+      if (error?.diagnostic?.reason === 'api-forbidden') break;
     }
   }
   const durationMs = durations.length === 0 || durations.includes(null)

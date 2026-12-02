@@ -518,6 +518,8 @@ D1 が 200 以外を返して operation が失敗したとき、operation は、
 
 operation は、D1 の上限を超えないように、数える対象ごとに独立した SELECT の文を作り、D1 に1件ずつ順に送ります。ある文が失敗しても、operation は残りの文を送り続け、成功した文の `IORI_NOTICE` の行を出して、最後に失敗で終わります。operation は、失敗した文を、分類の行（`reason=d1-error-<分類>`）の直後の `reason=statement-<番号>` の行で示します。`<番号>` は、上に並べた出力の順序での1始まりの位置で、公開ログの形式の制約により、対象の名前の代わりに番号を出します。
 
+`IORI_DIAG` に出る失敗の行は最大8行です。operation は、先頭に各分類の行とその分類で最初に失敗した文の番号を並べ、残りの番号をその後に並べるので、残りの番号は切り捨てられることがあります。
+
 #### IORI_BLOCK_AI_CRAWLERS を切り替える
 
 Worker の環境変数 `IORI_BLOCK_AI_CRAWLERS` は、AI クローラーを拒否する方針を決めます。値は `images` と `off` の2つです。`images` は初期値で、AI クローラーによる画像の取得だけを、robots.txt の Disallow と 403 の応答で拒否します。`off` は、AI クローラーを拒否せず、robots.txt に AI クローラーの記述を出しません。Worker は、未設定の場合と、この2つ以外の値の場合を、`images` として扱います。運用者は、`workers/iori/wrangler.template.jsonc` の `vars` で値を変えます。

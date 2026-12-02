@@ -354,14 +354,14 @@ describe('x-data-stats input and database checks', () => {
 describe('x-data-stats D1 error classification', () => {
   const errorBody = (message: string) => JSON.stringify({ success: false, errors: [{ code: 7500, message }] });
   const failAt = (indexes: Record<number, Response>) => (index: number) => indexes[index];
-  const failure = async (body: string, status = 400) => {
+  const failure = async (body: string, status = 400, sent = xDataStatements.length) => {
     const { error, outputs, calls } = await run(
       createSqliteD1Fixture(),
       {},
       { queryResponse: failAt({ 0: new Response(body, { status }) }) },
     );
     expect(outputs).toEqual([]);
-    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(xDataStatements.length);
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(sent);
     return xDataStatsFailureLines(error);
   };
   it('prints the malformed-json class and keeps the message out of the lines', async () => {
@@ -422,7 +422,7 @@ describe('x-data-stats D1 error classification', () => {
     for (const line of lines) expect(line).not.toContain('secret-fixture-text');
   });
   it('keeps the api-forbidden reason and adds the class for a 403', async () => {
-    expect(await failure(errorBody('malformed JSON'), 403)).toEqual([
+    expect(await failure(errorBody('malformed JSON'), 403, 1)).toEqual([
       diag('x-data-stats-query', 'd1-error-malformed-json'),
       diag('x-data-stats-query', 'statement-1'),
       diag('x-data-stats-query', 'api-forbidden'),
@@ -496,11 +496,68 @@ describe('x-data-stats when one statement fails', () => {
     expect(xDataStatsFailureLines(error)).toEqual([
       diag('x-data-stats-query', 'd1-error-compound-select-limit'),
       diag('x-data-stats-query', 'statement-3'),
-      diag('x-data-stats-query', 'statement-10'),
       diag('x-data-stats-query', 'd1-error-no-such-table'),
       diag('x-data-stats-query', 'statement-6'),
+      diag('x-data-stats-query', 'statement-10'),
       diag('x-data-stats-query', 'd1-http-400'),
     ]);
+  });
+  it('keeps the first statement of every class within the 8 lines that the public log keeps', async () => {
+    const noSuchTable = () => new Response('{"errors":[{"message":"no such table: posts"}]}', { status: 400 });
+    const { error } = await run(
+      createSqliteD1Fixture(),
+      {},
+      { queryResponse: (index) => (index < 25 ? compoundSelectLimit() : index < 50 ? noSuchTable() : undefined) },
+    );
+    expect(xDataStatsFailureLines(error)).toEqual([
+      diag('x-data-stats-query', 'd1-error-compound-select-limit'),
+      diag('x-data-stats-query', 'statement-1'),
+      diag('x-data-stats-query', 'd1-error-no-such-table'),
+      diag('x-data-stats-query', 'statement-26'),
+      diag('x-data-stats-query', 'statement-2'),
+      diag('x-data-stats-query', 'statement-3'),
+      diag('x-data-stats-query', 'statement-4'),
+      diag('x-data-stats-query', 'statement-5'),
+      diag('x-data-stats-query', 'd1-http-400'),
+    ]);
+  });
+  it('names the reason of each failure that has no class, so statements of different reasons stay apart', async () => {
+    const { error, calls } = await run(
+      createSqliteD1Fixture(),
+      {},
+      {
+        queryResponse: (index) => {
+          if (index === 2) return json([{ results: [], success: true }]);
+          if (index === 4) throw new Error('network down');
+          return undefined;
+        },
+      },
+    );
+    expect(calls.filter((call) => call.method === 'POST')).toHaveLength(rowCount);
+    expect(xDataStatsFailureLines(error)).toEqual([
+      diag('x-data-stats-query', 'result-invalid'),
+      diag('x-data-stats-query', 'statement-3'),
+      diag('x-data-stats-query', 'd1-request'),
+      diag('x-data-stats-query', 'statement-5'),
+      diag('x-data-stats-query', 'result-invalid'),
+    ]);
+  });
+  it('stops sending statements after api-forbidden and keeps sending after other failures', async () => {
+    const forbidden = await run(
+      createSqliteD1Fixture(),
+      {},
+      { queryResponse: (index) => (index === 1 ? new Response('{"errors":[]}', { status: 403 }) : undefined) },
+    );
+    expect(forbidden.calls.filter((call) => call.method === 'POST')).toHaveLength(2);
+    expect(xDataStatsFailureLines(forbidden.error).at(-1)).toBe(diag('x-data-stats-query', 'api-forbidden'));
+    for (const status of [429, 500]) {
+      const other = await run(
+        createSqliteD1Fixture(),
+        {},
+        { queryResponse: (index) => (index === 1 ? new Response('{"errors":[]}', { status }) : undefined) },
+      );
+      expect(other.calls.filter((call) => call.method === 'POST')).toHaveLength(rowCount);
+    }
   });
   it('names a statement whose result is invalid', async () => {
     const { notices, error } = await run(
@@ -510,6 +567,7 @@ describe('x-data-stats when one statement fails', () => {
     );
     expect(notices).toHaveLength(rowCount);
     expect(xDataStatsFailureLines(error)).toEqual([
+      diag('x-data-stats-query', 'result-invalid'),
       diag('x-data-stats-query', 'statement-1'),
       diag('x-data-stats-query', 'result-invalid'),
     ]);
