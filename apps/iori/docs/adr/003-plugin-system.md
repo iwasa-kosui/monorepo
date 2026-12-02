@@ -295,6 +295,7 @@ export default defineConfig({
 - `migrations` の値は、`iori.config.ts` のあるディレクトリから見た相対パス、または絶対パスの文字列である。プラグインのパッケージの置き場所を決める B19 で、パッケージ自身から見たパスにするかを見直す。
 - 移行ファイルの名前は `<4桁の番号>_<小文字・数字・_>.sql` にする。
 - 前処理は、指定されたディレクトリの直下だけを読む。サブディレクトリは読まない。
+- 移行ファイルのディレクトリを `apps/iori/src` の外に置くと、そのディレクトリは deploy の workflow の `paths` に入らない。この場合、移行ファイルだけを変更しても、本番の deploy は起動しない。`paths` は、B19 で見直す。
 - 前処理は、`<4桁の番号>_<置き換えた id>__<元の残り>.sql` の名前で、`workers/iori/.generated/plugin-migrations/` に移行ファイルを集める。`<置き換えた id>` は、`id` の `-` を `_` に置き換えたものである。`<元の残り>` は、元のファイル名から先頭の `<4桁の番号>_` を除いた部分である。
 - 集めたファイルの名前は、`iori.config.ts` に書いたプラグインの並び順に依存しない。wrangler は、適用済みかどうかをファイル名で判定するためである。並び順で名前が変わると、wrangler は、適用済みの移行ファイルを別のファイルとして扱う。
 
@@ -315,13 +316,17 @@ export default defineConfig({
   - `ALTER TABLE` の `RENAME TO` の新しい名前
   - `REFERENCES` の参照先
 - 検査に失敗したら、`apps/iori` の build と deploy が失敗する。
+- 検査の対象は、書き込み先の表だけである。`CREATE TABLE ... AS SELECT` や `INSERT ... SELECT` が本体の表を読むことは、検査では防がない。検査は安全の境界ではない。プラグインが本体の表を誤って変えることを防ぐためのものである。
+- drizzle-kit が出力する移行ファイルは、検査に通らない場合がある。drizzle-kit は、表を作り直すときに `__new_<表名>` の表と `PRAGMA foreign_keys` を出力する。検査は、この2つをどちらも拒否する。drizzle-kit の出力の扱いは、プラグインのパッケージの置き場所を決める B19 で決める。
 - CI は、`iori.config.ts` のプラグインの移行ファイルが検査を通ることを、テストで確かめる。
 
 #### 適用
 
 - 本体の drizzle-d1 と、記録テーブル `d1_migrations` は変えない。
+- deploy の処理は、前処理（検査と収集）を、本体の migration より前に実行する。検査に失敗したら、deploy の処理は、本体の migration も適用せずに止まる。
 - deploy の処理は、本体の migration を適用した後、`wrangler deploy` の前に、2回目の `wrangler d1 migrations apply` を実行する。2回目は、`migrations_dir` を `workers/iori/.generated/plugin-migrations/` に、`migrations_table` を `plugin_d1_migrations` にした設定で実行する。集めた移行ファイルが0件のとき、deploy の処理は2回目の apply を実行しない。
-- ローカルの `d1:migrate:local` と `d1:migrate:remote` も、同じ順で適用する。
+- 2回目の apply が失敗したら、deploy の処理は Worker を更新しない。本体の migration は適用済みのまま残り、前の版の Worker が動き続ける。
+- ローカルの `d1:migrate:local` と `d1:migrate:remote` も、同じ順で適用する。`d1:migrate:remote` の2回目の apply は、実行して確認していない。手順書（`apps/iori/docs/operations/cloudflare-execution-guide.md`）のとおり、本番では `d1:migrate:remote` を使わない。
 - workerd のテストは、本体の移行ファイルの後に、プラグインの移行ファイルを並べて適用する。
 
 #### 却下した案
@@ -629,7 +634,7 @@ B17 を複数の PR に分ける。
 - ビルドの前処理（`apps/iori/scripts/plugin-migrations.mjs`）。前処理は、プラグインの移行ファイルを検査し、`workers/iori/.generated/plugin-migrations/` に集める。
 - 移行ファイルの検査。許可する文を限り、テーブルと索引の名前が接頭辞の内側にあることを確かめる。検査に失敗したら、`apps/iori` の build と deploy が失敗する。CI は、`iori.config.ts` のプラグインの移行ファイルが検査を通ることを、テストで確かめる。
 - deploy、ローカルの `d1:migrate:local` と `d1:migrate:remote`、workerd のテストでの適用。本体の drizzle-d1 と記録テーブル `d1_migrations` は変えない。
-- deploy の workflow（`.github/workflows/deploy-iori-worker-main.yml`）の起動条件の `paths` に、`apps/iori/iori.config.ts` を足す。プラグインのパッケージの `paths` は、パッケージの置き場所を決める B19 で足す。
+- deploy の workflow（`.github/workflows/deploy-iori-worker-main.yml`）の起動条件の `paths` に、`apps/iori/iori.config.ts` を足す。あわせて、`.github/workflows/cancel-superseded-iori-deploys.yml` の `paths` にも、`apps/iori/iori.config.ts` を足す。プラグインのパッケージの `paths` は、パッケージの置き場所を決める B19 で足す。
 - `PLUGIN_API_VERSION` とパッケージの版を `0.1.5` に上げる。`migrations` と `pluginTablePrefix` を足す、互換を保つ変更のためである。
 
 #### 後続の PR に回すもの
