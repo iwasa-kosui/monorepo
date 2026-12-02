@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
+import manifest from '../package.json' with { type: 'json' };
 import { PLUGIN_API_VERSION, satisfiesApiVersion } from './version.js';
 
 describe('satisfiesApiVersion', () => {
@@ -37,10 +37,6 @@ describe('satisfiesApiVersion', () => {
 
 describe('PLUGIN_API_VERSION', () => {
   it('package.json の version と一致する', () => {
-    const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
-      version: string;
-    };
-
     expect(PLUGIN_API_VERSION).toBe(manifest.version);
   });
 });
