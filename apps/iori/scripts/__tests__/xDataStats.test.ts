@@ -6,6 +6,7 @@ import {
   buildRow,
   durationOf,
   noticeLines,
+  statementGapMs,
   xDataStatements,
   xDataStats,
   xDataStatsFailureLines,
@@ -78,6 +79,7 @@ const run = async (
   const { calls, concurrency, fetchRequest } = fakeFetch(fixture, options);
   const notices: string[] = [];
   const outputs: string[] = [];
+  const sleeps: number[] = [];
   let error: unknown;
   try {
     await xDataStats({
@@ -86,12 +88,15 @@ const run = async (
       notice: (line) => notices.push(line),
       output: (text) => outputs.push(text),
       now,
+      sleep: async (ms: number) => {
+        sleeps.push(ms);
+      },
     });
   } catch (caught) {
     error = caught;
   }
   const queries = calls.filter((call) => call.method === 'POST').map((call) => call.sql!);
-  return { calls, queries, notices, outputs, error, concurrency };
+  return { calls, queries, notices, outputs, error, concurrency, sleeps };
 };
 
 const D1_MAX_COMPOUND_TERMS = 5;
@@ -260,6 +265,7 @@ describe('x-data-stats result', () => {
       notice: (line) => notices.push(line),
       output: (text) => outputs.push(text),
       now,
+      sleep: async () => {},
     });
     expect(JSON.parse(outputs[0]).durationMs).toBeNull();
     expect(notices.at(-1)).toBe('IORI_NOTICE x-data-stats duration_ms=不明');
@@ -397,6 +403,7 @@ describe('x-data-stats D1 error classification', () => {
     ['near "FROM": syntax error at offset 12', 'd1-error-syntax-error'],
     ['too many terms in compound SELECT', 'd1-error-compound-select-limit'],
     ['D1_ERROR: too many terms in compound SELECT at offset 4: SQLITE_ERROR', 'd1-error-compound-select-limit'],
+    ['D1 DB is overloaded. Too many resources consumed within a 10 second window', 'd1-error-overloaded'],
     ['something else failed', 'd1-error-other'],
   ])('classifies the message %j as %s', async (message, reason) => {
     expect(await failure(errorBody(message))).toEqual([
@@ -550,14 +557,12 @@ describe('x-data-stats when one statement fails', () => {
     );
     expect(forbidden.calls.filter((call) => call.method === 'POST')).toHaveLength(2);
     expect(xDataStatsFailureLines(forbidden.error).at(-1)).toBe(diag('x-data-stats-query', 'api-forbidden'));
-    for (const status of [429, 500]) {
-      const other = await run(
-        createSqliteD1Fixture(),
-        {},
-        { queryResponse: (index) => (index === 1 ? new Response('{"errors":[]}', { status }) : undefined) },
-      );
-      expect(other.calls.filter((call) => call.method === 'POST')).toHaveLength(rowCount);
-    }
+    const other = await run(
+      createSqliteD1Fixture(),
+      {},
+      { queryResponse: (index) => (index === 1 ? new Response('{"errors":[]}', { status: 500 }) : undefined) },
+    );
+    expect(other.calls.filter((call) => call.method === 'POST')).toHaveLength(rowCount);
   });
   it('names a statement whose result is invalid', async () => {
     const { notices, error } = await run(
@@ -590,6 +595,7 @@ describe('x-data-stats when one statement fails', () => {
         notice: (line) => notices.push(line),
         output: () => {},
         now,
+        sleep: async () => {},
       });
     } catch (caught) {
       error = caught;
@@ -597,5 +603,138 @@ describe('x-data-stats when one statement fails', () => {
     expect(calls.filter((call) => call.method === 'POST').length).toBeLessThan(rowCount);
     expect(xDataStatsFailureLines(error).at(-1)).toBe(diag('x-data-stats-query', 'aborted'));
     expect(notices.length).toBeGreaterThan(1);
+  });
+});
+
+describe('x-data-stats pacing and overload', () => {
+  const rowCount = xDataTargets.length;
+  const overloaded = () =>
+    new Response(
+      '{"success":false,"errors":[{"code":7429,"message":"D1 DB is overloaded. Too many resources consumed within a 10 second window"}]}',
+      { status: 429 },
+    );
+  const posts = (calls: Array<{ method: string }>) => calls.filter((call) => call.method === 'POST');
+
+  it('waits 10 seconds plus the duration of the previous statement, up to 30 seconds', () => {
+    expect(statementGapMs(null)).toBe(10_000);
+    expect(statementGapMs(0)).toBe(10_000);
+    expect(statementGapMs(7_700)).toBe(17_700);
+    expect(statementGapMs(20_000)).toBe(30_000);
+    expect(statementGapMs(120_000)).toBe(30_000);
+  });
+  it('sleeps between statements by the duration that D1 reported for the previous one', async () => {
+    const durations = (index: number) => (index === 0 ? 7_700 : index === 1 ? 45_000 : undefined);
+    const { sleeps, error, calls } = await run(createSqliteD1Fixture(), {}, {
+      queryResponse: (index) => {
+        const duration = durations(index);
+        if (duration === undefined) return undefined;
+        const target = xDataTargets[index];
+        return json([{ results: [{ target, n: 0 }], success: true, meta: { duration } }]);
+      },
+    });
+    expect(error).toBeUndefined();
+    expect(posts(calls)).toHaveLength(rowCount);
+    expect(sleeps).toHaveLength(rowCount - 1);
+    expect(sleeps.slice(0, 3)).toEqual([17_700, 30_000, 10_000]);
+    expect(sleeps.slice(2).every((ms) => ms === 10_000)).toBe(true);
+  });
+  it('sleeps 10 seconds when D1 reported no duration, and never before the first statement', async () => {
+    const { sleeps } = await run(createSqliteD1Fixture());
+    expect(sleeps).toEqual(Array.from({ length: rowCount - 1 }, () => 10_000));
+  });
+  it('waits 15 seconds and sends the same statement again after a 429, then goes on', async () => {
+    const { queries, sleeps, error, outputs } = await run(
+      createSqliteD1Fixture(),
+      {},
+      { queryResponse: (index) => (index === 1 ? overloaded() : undefined) },
+    );
+    expect(error).toBeUndefined();
+    expect(queries).toHaveLength(rowCount + 1);
+    expect(queries[1]).toBe(xDataStatements[1]);
+    expect(queries[2]).toBe(xDataStatements[1]);
+    expect(sleeps.slice(0, 3)).toEqual([10_000, 15_000, 10_000]);
+    expect(JSON.parse(outputs[0]).rows).toHaveLength(rowCount);
+  });
+  it('waits 15, 30 and 60 seconds for the three retries and succeeds on the last one', async () => {
+    const { queries, sleeps, error } = await run(
+      createSqliteD1Fixture(),
+      {},
+      { queryResponse: (index) => (index >= 1 && index <= 3 ? overloaded() : undefined) },
+    );
+    expect(error).toBeUndefined();
+    expect(queries).toHaveLength(rowCount + 3);
+    expect(sleeps.slice(0, 4)).toEqual([10_000, 15_000, 30_000, 60_000]);
+  });
+  it('stops sending after three retries still get 429, and names the statement and the class', async () => {
+    const { queries, sleeps, error, notices, outputs } = await run(
+      createSqliteD1Fixture(),
+      {},
+      { queryResponse: (index) => (index >= 1 ? overloaded() : undefined) },
+    );
+    expect(queries).toHaveLength(5);
+    expect(queries.slice(1)).toEqual(Array.from({ length: 4 }, () => xDataStatements[1]));
+    expect(sleeps).toEqual([10_000, 15_000, 30_000, 60_000]);
+    expect(outputs).toEqual([]);
+    expect(notices).toHaveLength(2);
+    expect(xDataStatsFailureLines(error)).toEqual([
+      diag('x-data-stats-query', 'd1-error-overloaded'),
+      diag('x-data-stats-query', 'statement-2'),
+      diag('x-data-stats-query', 'd1-http-429'),
+    ]);
+  });
+  it('does not retry a failure other than 429', async () => {
+    const { queries } = await run(
+      createSqliteD1Fixture(),
+      {},
+      { queryResponse: (index) => (index === 1 ? new Response('{"errors":[]}', { status: 500 }) : undefined) },
+    );
+    expect(queries).toHaveLength(rowCount);
+  });
+  it('stops waiting and sending once the request is aborted during a wait', async () => {
+    const controller = new AbortController();
+    const { calls, fetchRequest } = fakeFetch(createSqliteD1Fixture());
+    const sleeps: number[] = [];
+    let error: unknown;
+    try {
+      await xDataStats({
+        env: env(),
+        signal: controller.signal,
+        fetchRequest,
+        notice: () => {},
+        output: () => {},
+        now,
+        sleep: async (ms: number) => {
+          sleeps.push(ms);
+          if (sleeps.length === 2) controller.abort();
+        },
+      });
+    } catch (caught) {
+      error = caught;
+    }
+    expect(posts(calls)).toHaveLength(2);
+    expect(sleeps).toHaveLength(2);
+    expect(xDataStatsFailureLines(error).at(-1)).toBe(diag('x-data-stats-query', 'aborted'));
+  });
+  it('wakes the default sleep as soon as the signal aborts', async () => {
+    const controller = new AbortController();
+    const { calls, fetchRequest } = fakeFetch(createSqliteD1Fixture());
+    setTimeout(() => controller.abort(), 50);
+    const startedAt = Date.now();
+    let error: unknown;
+    try {
+      await xDataStats({
+        env: env(),
+        signal: controller.signal,
+        fetchRequest,
+        notice: () => {},
+        output: () => {},
+        now,
+      });
+    } catch (caught) {
+      error = caught;
+    }
+    expect(Date.now() - startedAt).toBeLessThan(5_000);
+    expect(posts(calls)).toHaveLength(1);
+    expect(xDataStatsFailureLines(error).at(-1)).toBe(diag('x-data-stats-query', 'aborted'));
   });
 });

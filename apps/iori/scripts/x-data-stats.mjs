@@ -126,6 +126,23 @@ export const xDataStatements = Object.freeze(
 );
 export const xDataTargets = Object.freeze(countTargets.map(([target]) => target));
 
+const STATEMENT_GAP_BASE_MS = 10_000;
+const STATEMENT_GAP_MAX_MS = 30_000;
+const OVERLOAD_RETRY_WAITS_MS = Object.freeze([15_000, 30_000, 60_000]);
+export const statementGapMs = (durationMs) => Math.min(STATEMENT_GAP_BASE_MS + (durationMs ?? 0), STATEMENT_GAP_MAX_MS);
+const defaultSleep = (ms, signal) =>
+  new Promise((resolve) => {
+    if (signal?.aborted) return resolve();
+    const done = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    signal?.addEventListener('abort', done, { once: true });
+  });
+const isOverloaded = (error) => error?.diagnostic?.reason === 'd1-http-429';
+
 const defaultNotice = (line) => process.stderr.write(`${line}\n`);
 const defaultOutput = (text) => process.stdout.write(`${text}\n`);
 const invalid = () => fail('x-data-stats-query', 'result-invalid', 'D1 query result is invalid.');
@@ -173,6 +190,7 @@ export const xDataStats = async ({
   notice = defaultNotice,
   output = defaultOutput,
   now = Date.now(),
+  sleep = defaultSleep,
 }) => {
   if (env.IORI_ENVIRONMENT !== 'production') {
     throw fail('x-data-stats', 'config-invalid', 'X data statistics require production.');
@@ -188,18 +206,31 @@ export const xDataStats = async ({
   const durations = [];
   const failures = [];
   let aborted;
+  let previousDuration = null;
   for (const [index, sql] of xDataStatements.entries()) {
+    if (index > 0) await sleep(statementGapMs(previousDuration), signal);
+    previousDuration = null;
     try {
-      const results = await query('x-data-stats-query', sql);
+      let results;
+      for (let attempt = 0;; attempt += 1) {
+        try {
+          results = await query('x-data-stats-query', sql);
+          break;
+        } catch (error) {
+          if (!isOverloaded(error) || attempt === OVERLOAD_RETRY_WAITS_MS.length) throw error;
+          await sleep(OVERLOAD_RETRY_WAITS_MS[attempt], signal);
+        }
+      }
       rows.push(buildRow(results, xDataTargets[index]));
-      durations.push(durationOf(results));
+      previousDuration = durationOf(results);
+      durations.push(previousDuration);
     } catch (error) {
       if (signal?.aborted || error?.diagnostic?.reason === 'aborted') {
         aborted = error;
         break;
       }
       failures.push({ index, error });
-      if (error?.diagnostic?.reason === 'api-forbidden') break;
+      if (error?.diagnostic?.reason === 'api-forbidden' || isOverloaded(error)) break;
     }
   }
   const durationMs = durations.length === 0 || durations.includes(null)

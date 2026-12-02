@@ -27,6 +27,7 @@ const FIXED_REASONS = new Set([
   'd1-error-no-such-column',
   'd1-error-syntax-error',
   'd1-error-compound-select-limit',
+  'd1-error-overloaded',
   'd1-error-other',
   'rehearsal-d1-not-empty',
   'rehearsal-d1-remaining',
