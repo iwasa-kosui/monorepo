@@ -47,6 +47,7 @@ import { pluginActorSecretAad } from '../domain/pluginActorSetting/pluginActorSe
 import type { PluginRegistry } from '../plugin/pluginRegistry.ts';
 import {
   type PluginActorSecretCipherFor,
+  type PluginActorSecretCipherSource,
   type PluginActorSecretKey,
   PluginSealedValues,
   type PluginSecretsFor,
@@ -68,12 +69,18 @@ import {
 } from '../useCase/pluginActorSealedValues.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
 
-const createActorSecretCipherFor = (env: IoriWorkerEnv): PluginActorSecretCipherFor | undefined => {
-  const key = checkAesGcmKey(env.BLUESKY_CREDENTIAL_KEY, () => {
-    console.warn(JSON.stringify({ event: 'plugin_secret_key_invalid' }));
-  });
-  const factory = createAesGcmCipherFactory({ key, aadOf: (aad) => aad });
-  return factory === undefined ? undefined : (secretKey) => factory(pluginActorSecretAad(secretKey));
+const createActorSecretCipherSource = (env: IoriWorkerEnv): PluginActorSecretCipherSource => {
+  let resolved: Readonly<{ cipherFor: PluginActorSecretCipherFor | undefined }> | undefined;
+  return () => {
+    resolved ??= (() => {
+      const key = checkAesGcmKey(env.BLUESKY_CREDENTIAL_KEY, () => {
+        console.warn(JSON.stringify({ event: 'plugin_secret_key_invalid' }));
+      });
+      const factory = createAesGcmCipherFactory({ key, aadOf: (aad) => aad });
+      return { cipherFor: factory === undefined ? undefined : (secretKey) => factory(pluginActorSecretAad(secretKey)) };
+    })();
+    return resolved.cipherFor;
+  };
 };
 
 const logDecryptFailed = ({ pluginId, name }: PluginActorSecretKey): void => {
@@ -83,12 +90,12 @@ const logDecryptFailed = ({ pluginId, name }: PluginActorSecretKey): void => {
 const createSecretsFor = (
   db: IoriD1Db,
   env: IoriWorkerEnv,
-  cipherFor: PluginActorSecretCipherFor | undefined,
+  resolveCipherFor: PluginActorSecretCipherSource,
 ): PluginSecretsFor =>
   PluginSealedValues.createSecretsFor({
     env,
     encryptedValuesResolver: createD1PluginActorSettingEncryptedValuesResolver(db),
-    cipherFor,
+    resolveCipherFor,
     onDecryptFailed: logDecryptFailed,
   });
 
@@ -101,18 +108,18 @@ export const createPluginRuntimePorts = (db: IoriD1Db, registry: PluginRegistry,
   const pluginActorSettingValuesResolver = createD1PluginActorSettingValuesResolver(db);
   const pluginInstallationSettingsValuesResolver = createD1PluginInstallationSettingsValuesResolver(db);
   const isInstanceAdmin = IsInstanceAdmin.create({ userResolver });
-  const cipherFor = createActorSecretCipherFor(env);
+  const resolveCipherFor = createActorSecretCipherSource(env);
   const actorSecretsDeps = {
     pluginRegistry: registry,
     actorResolverByUserId,
     pluginInstallationResolver,
     pluginActorSettingResolver,
     pluginActorSettingEncryptedValuesResolver: createD1PluginActorSettingEncryptedValuesResolver(db),
-    cipherFor,
+    resolveCipherFor,
   };
   return {
     registry,
-    secretsFor: createSecretsFor(db, env, cipherFor),
+    secretsFor: createSecretsFor(db, env, resolveCipherFor),
     userResolver,
     actorResolverByUserId,
     pluginActorSettingResolver,
@@ -211,7 +218,7 @@ export const createPluginScheduledEnqueuePorts = (db: IoriD1Db, defaultTimeZone?
 };
 
 export const createPluginScheduledProcessPorts = (db: IoriD1Db, env: IoriWorkerEnv) => ({
-  secretsFor: createSecretsFor(db, env, createActorSecretCipherFor(env)),
+  secretsFor: createSecretsFor(db, env, createActorSecretCipherSource(env)),
   installationResolver: createD1PluginInstallationResolver(db),
   healthResolver: createD1PluginInstallationHealthResolver(db),
   actorSettingResolver: createD1PluginActorSettingResolver(db),

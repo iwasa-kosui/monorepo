@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Instant } from '../../../domain/instant/instant.ts';
 import { PluginActorSetting, PluginId } from '../../../domain/pluginActorSetting/pluginActorSetting.ts';
@@ -266,6 +266,28 @@ describe('プラグインのアクター別の秘密値の Resolver と Store', 
 
     expect((await encryptedResolver.resolve(key('one', alice.actorId))).val).toEqual({});
   });
+
+  it.each([
+    ['JSON ではない', '{"API_KEY":'],
+    ['暗号化値の形ではない', '{"API_KEY":"plain-text-secret"}'],
+  ])(
+    'secrets 列が壊れている（%s）ときは、例外にせず空のオブジェクトとして読み、pluginId と actorId だけの警告を出す',
+    async (_label, column) => {
+      const { fixture, alice, encryptedResolver } = setupSecrets();
+      fixture.sqlite.prepare(
+        'INSERT INTO plugin_actor_settings(plugin_id, actor_id, enabled, secrets, updated_at) VALUES (?, ?, 1, ?, 0)',
+      ).run('one', alice.actorId, column);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+      const resolved = (await encryptedResolver.resolve(key('one', alice.actorId))).val;
+
+      expect(resolved).toEqual({});
+      expect(warn).toHaveBeenCalledExactlyOnceWith(
+        JSON.stringify({ event: 'plugin_actor_secrets_column_invalid', pluginId: 'one', actorId: alice.actorId }),
+      );
+      warn.mockRestore();
+    },
+  );
 
   it('行が無いアクターに保存すると、無効の行を作り、暗号化値を往復させ、別のアクターと別のプラグインには見せない', async () => {
     const { alice, bob, setStore, encryptedResolver, resolver } = setupSecrets();

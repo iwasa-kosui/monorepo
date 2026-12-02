@@ -15,6 +15,8 @@ export type PluginActorSecretKey = Readonly<{ pluginId: string; actorId: string;
 
 export type PluginActorSecretCipherFor = (key: PluginActorSecretKey) => SecretCipher;
 
+export type PluginActorSecretCipherSource = () => PluginActorSecretCipherFor | undefined;
+
 export type PluginSecretsFor = (plugin: IoriPlugin, actorId: ActorId | undefined) => PluginSecrets;
 
 const declaredNames = (plugin: IoriPlugin, kind: PluginSecretKind): readonly string[] => plugin.secrets?.[kind] ?? [];
@@ -29,14 +31,14 @@ const instanceValueOf = (env: IoriWorkerEnv, pluginId: string, name: string): st
 export type PluginSecretsForDeps = Readonly<{
   env: IoriWorkerEnv;
   encryptedValuesResolver: PluginActorSettingEncryptedValuesResolver;
-  cipherFor: PluginActorSecretCipherFor | undefined;
+  resolveCipherFor: PluginActorSecretCipherSource;
   onDecryptFailed: (key: PluginActorSecretKey) => void;
 }>;
 
 const createSecretsFor = ({
   env,
   encryptedValuesResolver,
-  cipherFor,
+  resolveCipherFor,
   onDecryptFailed,
 }: PluginSecretsForDeps): PluginSecretsFor =>
 (plugin, actorId) => {
@@ -46,16 +48,25 @@ const createSecretsFor = ({
       (await encryptedValuesResolver.resolve({ pluginId: PluginId.orThrow(plugin.id), actorId: id }))
         .val)();
 
-  const actorValueOf = async (name: string): Promise<string | undefined> => {
-    if (actorId === undefined || cipherFor === undefined || !declaredNames(plugin, 'actor').includes(name)) {
-      return undefined;
-    }
-    const encrypted = (await loadStored(actorId))[name];
+  const decrypted = new Map<string, Promise<string | undefined>>();
+  const decryptActorValue = async (id: ActorId, name: string): Promise<string | undefined> => {
+    const cipherFor = resolveCipherFor();
+    if (cipherFor === undefined) return undefined;
+    const encrypted = (await loadStored(id))[name];
     if (encrypted === undefined) return undefined;
-    const key = { pluginId: plugin.id, actorId, name };
+    const key = { pluginId: plugin.id, actorId: id, name };
     const value = await cipherFor(key).decrypt({ ciphertext: encrypted.ciphertext, iv: encrypted.iv });
     if (value === undefined) onDecryptFailed(key);
     return value;
+  };
+
+  const actorValueOf = (name: string): Promise<string | undefined> => {
+    if (actorId === undefined || !declaredNames(plugin, 'actor').includes(name)) return Promise.resolve(undefined);
+    const cached = decrypted.get(name);
+    if (cached !== undefined) return cached;
+    const pending = decryptActorValue(actorId, name);
+    decrypted.set(name, pending);
+    return pending;
   };
 
   return {

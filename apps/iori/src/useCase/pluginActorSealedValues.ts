@@ -22,7 +22,7 @@ import {
 import { UserNotFoundError } from '../domain/user/user.ts';
 import type { UserId } from '../domain/user/userId.ts';
 import type { PluginRegistry } from '../plugin/pluginRegistry.ts';
-import { type PluginActorSecretCipherFor, PluginSealedValues } from '../plugin/pluginSealedValues.ts';
+import { type PluginActorSecretCipherSource, PluginSealedValues } from '../plugin/pluginSealedValues.ts';
 import type { UseCase } from './useCase.ts';
 
 export type PluginActorSecretsView = Readonly<{
@@ -53,7 +53,7 @@ type Deps = Readonly<{
   pluginInstallationResolver: PluginInstallationResolver;
   pluginActorSettingResolver: PluginActorSettingResolver;
   pluginActorSettingEncryptedValuesResolver: PluginActorSettingEncryptedValuesResolver;
-  cipherFor: PluginActorSecretCipherFor | undefined;
+  resolveCipherFor: PluginActorSecretCipherSource;
 }>;
 
 const viewOf = (declared: readonly string[], stored: Readonly<Record<string, unknown>>): PluginActorSecretsView => ({
@@ -66,7 +66,7 @@ const prepare = async (
     actorResolverByUserId,
     pluginInstallationResolver,
     pluginActorSettingEncryptedValuesResolver,
-    cipherFor,
+    resolveCipherFor,
   }: Deps,
   input: Readonly<{ userId: UserId; pluginId: string; name?: string }>,
 ) => {
@@ -83,6 +83,7 @@ const prepare = async (
   if (!PluginInstallation.isEnabled(installation)) return RA.err(PluginNotFoundError.create(input.pluginId));
   const actor = (await actorResolverByUserId.resolve(input.userId)).val;
   if (actor === undefined) return RA.err(UserNotFoundError.create({ userId: input.userId }));
+  const cipherFor = resolveCipherFor();
   if (cipherFor === undefined) return RA.err(PluginSecretsUnavailableError.create());
   const key = { pluginId, actorId: actor.id };
   const stored = (await pluginActorSettingEncryptedValuesResolver.resolve(key)).val;

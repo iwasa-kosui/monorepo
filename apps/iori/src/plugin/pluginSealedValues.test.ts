@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { createAesGcmCipherFactory } from '../adaptor/crypto/aesGcmCipher.ts';
 import { ActorId } from '../domain/actor/actorId.ts';
+import { blueskyCredentialAad } from '../domain/blueskyCredential/blueskyCredential.ts';
 import {
   PLUGIN_ACTOR_SECRET_KEY_VERSION,
   pluginActorSecretAad,
@@ -47,7 +48,7 @@ const secretsOf = (
   const secretsFor = PluginSealedValues.createSecretsFor({
     env: (options.env ?? {}) as IoriWorkerEnv,
     encryptedValuesResolver: resolver,
-    cipherFor: 'cipher' in options ? options.cipher : cipherFor,
+    resolveCipherFor: () => ('cipher' in options ? options.cipher : cipherFor),
     onDecryptFailed,
   });
   return { secretsFor, resolve, onDecryptFailed };
@@ -98,6 +99,64 @@ describe('ctx.secrets の組み立て', () => {
     expect(await renamed.secretsFor(plugin, alice).get('USER_TOKEN')).toBeUndefined();
     expect(onDecryptFailed).toHaveBeenCalledWith({ pluginId: 'sample-plugin', actorId: alice, name: 'USER_TOKEN' });
     expect(swapped.onDecryptFailed).toHaveBeenCalledOnce();
+  });
+
+  it('Bluesky の資格情報の AAD で暗号化した値は、プラグインの AAD では復号できず、undefined を返して失敗を知らせる', async () => {
+    const blueskyCipher = factory(blueskyCredentialAad('did:plc:alice'));
+    const stored = {
+      USER_TOKEN: {
+        ...(await blueskyCipher.encrypt('bluesky-app-password')),
+        keyVersion: PLUGIN_ACTOR_SECRET_KEY_VERSION,
+      },
+    };
+    const { secretsFor, onDecryptFailed } = secretsOf(stored);
+
+    expect(await secretsFor(plugin, alice).get('USER_TOKEN')).toBeUndefined();
+    expect(onDecryptFailed).toHaveBeenCalledOnce();
+  });
+
+  it('同じ名前を何度 get しても、復号は 1 回だけで、復号に失敗した通知も 1 回だけにする', async () => {
+    const valid = secretsOf({ USER_TOKEN: await sealFor('sample-plugin', alice, 'USER_TOKEN', 'v1') });
+    const broken = secretsOf({ USER_TOKEN: await sealFor('sample-plugin', bob, 'USER_TOKEN', 'v1') });
+    const decrypt = vi.fn(async () => 'v1');
+    const counting = secretsOf({ USER_TOKEN: await sealFor('sample-plugin', alice, 'USER_TOKEN', 'v1') }, {
+      cipher: () => ({ encrypt: vi.fn(), decrypt }),
+    });
+    const validSecrets = valid.secretsFor(plugin, alice);
+    const brokenSecrets = broken.secretsFor(plugin, alice);
+    const countingSecrets = counting.secretsFor(plugin, alice);
+
+    const results = await Promise.all([
+      validSecrets.get('USER_TOKEN'),
+      validSecrets.get('USER_TOKEN'),
+      brokenSecrets.get('USER_TOKEN'),
+      brokenSecrets.get('USER_TOKEN'),
+      countingSecrets.get('USER_TOKEN'),
+      countingSecrets.get('USER_TOKEN'),
+    ]);
+
+    expect(results).toEqual(['v1', 'v1', undefined, undefined, 'v1', 'v1']);
+    expect(broken.onDecryptFailed).toHaveBeenCalledOnce();
+    expect(decrypt).toHaveBeenCalledOnce();
+  });
+
+  it('秘密値の鍵は、アクターの秘密値を読むときまで調べない', async () => {
+    const stored = { USER_TOKEN: await sealFor('sample-plugin', alice, 'USER_TOKEN', 'v1') };
+    const { resolver } = resolverOf(stored);
+    const resolveCipherFor = vi.fn(() => cipherFor);
+    const secretsFor = PluginSealedValues.createSecretsFor({
+      env: { PLUGIN_SAMPLE_PLUGIN__API_KEY: 'k' } as unknown as IoriWorkerEnv,
+      encryptedValuesResolver: resolver,
+      resolveCipherFor,
+      onDecryptFailed: vi.fn(),
+    });
+    const secrets = secretsFor(plugin, alice);
+
+    expect(await secrets.get('API_KEY')).toBe('k');
+    expect(await secretsFor(plugin, undefined).get('USER_TOKEN')).toBeUndefined();
+    expect(resolveCipherFor).not.toHaveBeenCalled();
+    expect(await secrets.get('USER_TOKEN')).toBe('v1');
+    expect(resolveCipherFor).toHaveBeenCalled();
   });
 
   it('鍵が無いときは、アクターの秘密値を読まず undefined を返し、インスタンスの秘密値は読める', async () => {

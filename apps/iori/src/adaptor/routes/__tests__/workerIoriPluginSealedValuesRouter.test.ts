@@ -224,6 +224,21 @@ describe('/api/iori/v1/plugins/:pluginId/actor-secrets', () => {
     expect(storedColumns(t)).toEqual([]);
   });
 
+  it('鍵が不正なときの警告は、アクターの秘密値の API を呼んだときだけ出し、一覧や設定の API では出さない', async () => {
+    const t = await setup({ BLUESKY_CREDENTIAL_KEY: 'not-a-key' });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const keyInvalid = JSON.stringify({ event: 'plugin_secret_key_invalid' });
+
+    await t.request(actorPluginsPath, { headers: t.admin.bearer });
+    await t.request(actorEnabledPath('sample-secrets'), send('PUT', t.admin.bearer, { enabled: true }));
+    await t.request(`${adminPluginsPath}/sample-secrets/secrets`, { headers: t.admin.bearer });
+    expect(warn).not.toHaveBeenCalledWith(keyInvalid);
+
+    await t.request(actorSecretsPath('sample-secrets'), { headers: t.admin.bearer });
+    expect(warn).toHaveBeenCalledExactlyOnceWith(keyInvalid);
+    warn.mockRestore();
+  });
+
   it('保存していない名前の DELETE は、イベントを残さず、そのままの一覧を返す', async () => {
     const t = await setup();
 
@@ -367,6 +382,24 @@ describe('ルートの ctx.secrets', () => {
     expect(warn).toHaveBeenCalledWith(
       JSON.stringify({ event: 'plugin_actor_secret_decrypt_failed', pluginId: 'sample-secrets', name: 'USER_TOKEN' }),
     );
+    warn.mockRestore();
+  });
+
+  it('鍵が不正なときの警告は、アクターの秘密値を読むルートだけが 1 回出し、読まないルートでは出さない', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const keyInvalid = JSON.stringify({ event: 'plugin_secret_key_invalid' });
+    const t = await setup({ BLUESKY_CREDENTIAL_KEY: 'not-a-key', PLUGIN_SAMPLE_SECRETS__API_KEY: 'instance-value' });
+    await t.request(actorEnabledPath('sample-secrets'), send('PUT', t.admin.bearer, { enabled: true }));
+    t.sqlite.prepare('UPDATE plugin_actor_settings SET secrets = ?').run(
+      JSON.stringify({ USER_TOKEN: { ciphertext: 'AAAA', iv: 'AAAA', keyVersion: 1 } }),
+    );
+
+    await t.request(readPath, { headers: cookie(t.admin.sessionId) });
+    expect(warn).not.toHaveBeenCalledWith(keyInvalid);
+
+    const mine = await t.request(minePath, { headers: cookie(t.admin.sessionId) });
+    expect(await mine.json()).toMatchObject({ instance: 'instance-value', actor: null });
+    expect(warn).toHaveBeenCalledExactlyOnceWith(keyInvalid);
     warn.mockRestore();
   });
 
