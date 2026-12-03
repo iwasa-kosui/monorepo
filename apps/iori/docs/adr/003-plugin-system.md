@@ -1000,3 +1000,14 @@ B18 を複数の PR に分ける。
 - https://developers.cloudflare.com/changelog/2026-02-04-queues-free-plan/
 - https://developers.cloudflare.com/changelog/post/2026-03-24-dynamic-workers-open-beta
 - https://developers.cloudflare.com/dynamic-workers/pricing
+
+## 追記（2026-12-03）
+
+配備の仕組みが、世代と受け入れ段階を前提にした仕組みから、単純な配備に変わった。この ADR の本文は、変わる前の仕組みの名前で書かれている。本文は書き換えず、この節で変更点を記録する。
+
+- deploy-worker の読み戻しと、Terraform の apply はなくなった。配備は、`apps/iori/scripts/deploy.mjs` が実行する。
+- プラグインの migration を、本体の migration の後に適用する順序は、`deploy.mjs` に引き継いだ。
+- 本番の deploy の workflow は、`deploy-iori.yml` になった。
+- 本文が参照する workflow `deploy-iori-worker-main.yml` と `cancel-superseded-iori-deploys.yml` も削除した。
+- 本文が参照する手順書 `cloudflare-execution-guide.md` は削除した。配備の手順は `docs/operations/deploy.md` に書いている。
+- Queue を足すときは、wrangler の設定のテンプレート `apps/iori/workers/iori/wrangler.deploy.template.jsonc` に、producer と consumer を書く。

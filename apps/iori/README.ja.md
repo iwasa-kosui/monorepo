@@ -136,6 +136,8 @@ pnpm build
 
 Lint とフォーマットのエラーは、`pnpm lint:fix` と `pnpm format` で直せます。
 
+自分の Cloudflare アカウントに iori を配備する手順は、[iori の配備](docs/operations/deploy.md)を参照してください。
+
 ## アーキテクチャ
 
 ```
