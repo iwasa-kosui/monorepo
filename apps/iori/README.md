@@ -138,6 +138,8 @@ pnpm build
 
 To fix lint and formatting errors, run `pnpm lint:fix` and `pnpm format`.
 
+To deploy iori to your own Cloudflare account, see [Deploying iori](docs/operations/deploy.md).
+
 ## Architecture
 
 ```
