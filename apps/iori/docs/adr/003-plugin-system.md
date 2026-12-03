@@ -1008,5 +1008,6 @@ B18 を複数の PR に分ける。
 - deploy-worker の読み戻しと、Terraform の apply はなくなった。配備は、`apps/iori/scripts/deploy.mjs` が実行する。
 - プラグインの migration を、本体の migration の後に適用する順序は、`deploy.mjs` に引き継いだ。
 - 本番の deploy の workflow は、`deploy-iori.yml` になった。
+- 本文が参照する workflow `deploy-iori-worker-main.yml` と `cancel-superseded-iori-deploys.yml` も削除した。
 - 本文が参照する手順書 `cloudflare-execution-guide.md` は削除した。配備の手順は `docs/operations/deploy.md` に書いている。
 - Queue を足すときは、wrangler の設定のテンプレート `apps/iori/workers/iori/wrangler.deploy.template.jsonc` に、producer と consumer を書く。
