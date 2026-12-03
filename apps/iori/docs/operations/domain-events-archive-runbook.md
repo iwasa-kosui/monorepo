@@ -17,7 +17,7 @@
 - Worker は、各バッチの書き出しと削除が終わるたびに、オブジェクトの鍵と件数を1行のログに出します。
 - 1回の実行には、10分の時間の上限と、100バッチの上限があります。どちらかの上限に達した場合、残りの行は翌日の実行で退避します。
 
-退避したファイルは、専用の R2 バケット `iori-<環境>-<世代>-event-archive` に置きます。このバケットは非公開です。公開アクセスもカスタムドメインも設定せず、期限での削除（ライフサイクル）も設定しません。ファイルは無期限で残ります。
+退避したファイルは、専用の R2 バケット `<イベント退避用 R2 バケットの名前>` に置きます。このバケットの名前は、配備の環境変数 `IORI_R2_EVENT_ARCHIVE_BUCKET_NAME` に設定した値です。このバケットは非公開です。公開アクセスもカスタムドメインも設定せず、期限での削除（ライフサイクル）も設定しません。ファイルは無期限で残ります。
 
 オブジェクトの鍵は、次の形です。
 
@@ -37,39 +37,47 @@ NULL にした行も、`event_id`、`aggregate_id`、`aggregate_name`、`event_n
 
 ## 2. 有効化の手順
 
-退避の処理は、環境変数 `EVENT_ARCHIVE_ENABLED` が文字列の `true` のときだけ動きます。`apps/iori/workers/iori/wrangler.template.jsonc` の既定値は `"false"` です。最初の配備は、無効のまま行います。
+退避の処理は、環境変数 `EVENT_ARCHIVE_ENABLED` が文字列の `true` のときだけ動きます。`apps/iori/workers/iori/wrangler.deploy.template.jsonc` の既定値は `"false"` です。最初の配備は、無効のまま行います。
 
-1. 作業者は、バケットを operation `ensure-event-archive-bucket`（#647 で追加）で先に作ります。作業者は、この operation を、`terraform apply` を実行するすべての環境と世代で、`apply` より先に実行します。import ブロックは対象のバケットが無いと plan で失敗し、ほかのリソースの `apply` も止めるためです。Terraform は、次の `apply` で import ブロックにより、このバケットを state に取り込みます。作業者は、`apps/iori/infra/cloudflare` で `terraform apply` を実行し、`cloudflare_r2_bucket.event_archive` が state に取り込まれたことを確かめます。作業者は、Terraform の API token に R2 バケットを扱う権限があることを、先に確かめます。
-2. 作業者は、`deploy-worker` の operation を dispatch して、無効のまま Worker を配備します。この配備は、`EVENT_ARCHIVE` の R2 バインディングと、`0 19 * * *` の cron を Worker に反映します。`deploy-worker` は、`iori-<環境>-<世代>-event-archive` がないと、バケットの確認で止まります。現行の Worker が `EVENT_ARCHIVE` のバインディングを持たない環境では、`deploy-worker` の配備前の検査は、`apps/iori/scripts/update-active-worker.mjs` の `BINDINGS_ADDED_BY_THIS_RELEASE` に `EVENT_ARCHIVE` があるときだけ通ります。一覧に `EVENT_ARCHIVE` がない状態で実行すると、`deploy-worker` は `worker-binding-missing` で止まります。この時点で D1 のマイグレーションも `wrangler deploy` も実行されておらず、環境は変わりません。一覧に `EVENT_ARCHIVE` がないときは、作業者は配備の前に、一覧に `EVENT_ARCHIVE` を足す PR を merge します。`EVENT_ARCHIVE` を入れるすべての環境と世代で配備が成功したら、作業者は別の PR で一覧を `[]` に戻します。
-3. 作業者は、後述の `domain-events-stats` を実行して、退避前の件数を記録します。作業者は、次の2点も確かめます。
+1. 作業者は、`wrangler r2 bucket create <イベント退避用 R2 バケットの名前>` でバケットを先に作ります。配備のコマンドは、バケットを作らず、バケットが無いと失敗するためです。作業者は、配備の環境変数 `IORI_R2_EVENT_ARCHIVE_BUCKET_NAME` に、このバケットの名前を設定します。
+2. 作業者は、[配備の文書](./deploy.md)に従って、無効のまま Worker を配備します。この配備は、`EVENT_ARCHIVE` の R2 バインディングと、`0 19 * * *` の cron を Worker に反映します。
+3. 作業者は、後述の SQL で件数を確認して、退避前の件数を記録します。作業者は、次の2点も確かめます。
    - `max_bytes` と `avg_bytes` が、バイトの予算 16 MB に対して十分に小さいことを確かめます。`max_bytes` が 16 MB に近い場合、作業者は有効化を止めて、原因を調べます。
    - `created_at_skew_actors` が 0 であることを確かめます。この値は、`actor.created` のイベントより古いイベントを持つ actor、または `actor.created` のイベントを持たない actor の数です。0 でない場合、退避の後にアカウントの作成日時（`createdAt`）が、現在の値からずれます。作業者は、有効化を止めて、原因を調べます。
-4. 作業者は、`wrangler.template.jsonc` の `EVENT_ARCHIVE_ENABLED` を `"true"` に変える PR を作ります。レビューを受けて main に merge した後、`deploy-worker` を dispatch して配備します。
-5. 作業者は、翌日の 19:00 UTC より後に `domain-events-stats` を再実行します。`older_than_7d` が減ったことを確かめます。作業者は、次の2つの方法で、R2 にオブジェクトが増えたことも確かめます。
-   - Cloudflare ダッシュボードの「R2 オブジェクト ストレージ」を開き、バケット `iori-<環境>-<世代>-event-archive` を選びます。作業者は、「オブジェクト」の画面で `domain-events/` を開き、`v1/` の下に `year=`、`month=`、`day=` の順でフォルダが増えていることを確かめます。
-   - Cloudflare ダッシュボードの「Workers & Pages」で Worker `iori-<環境>-<世代>` を開き、「Observability」の「ログ」を選びます。作業者は、時間の範囲を実行時刻（19:00 UTC）の前後に絞り、`iori domain events archive: batch archived.` を検索します。各ログの `key` と `count` が、バッチごとのオブジェクトの鍵と件数です。最後に `iori domain events archived.` のログが出れば、その実行は終わっています。
+4. 作業者は、`wrangler.deploy.template.jsonc` の `EVENT_ARCHIVE_ENABLED` を `"true"` に変える PR を作ります。レビューを受けて main に merge すると、配備が始まります。
+5. 作業者は、翌日の 19:00 UTC より後に、後述の SQL を再実行します。`older_than_7d` が減ったことを確かめます。作業者は、次の2つの方法で、R2 にオブジェクトが増えたことも確かめます。
+   - Cloudflare ダッシュボードの「R2 オブジェクト ストレージ」を開き、バケット `<イベント退避用 R2 バケットの名前>` を選びます。作業者は、「オブジェクト」の画面で `domain-events/` を開き、`v1/` の下に `year=`、`month=`、`day=` の順でフォルダが増えていることを確かめます。
+   - Cloudflare ダッシュボードの「Workers & Pages」で Worker `<Worker の名前>` を開き、「Observability」の「ログ」を選びます。作業者は、時間の範囲を実行時刻（19:00 UTC）の前後に絞り、`iori domain events archive: batch archived.` を検索します。各ログの `key` と `count` が、バッチごとのオブジェクトの鍵と件数です。最後に `iori domain events archived.` のログが出れば、その実行は終わっています。
 
-退避を止める場合は、`EVENT_ARCHIVE_ENABLED` を `"false"` に戻す PR を作り、`deploy-worker` を dispatch します。R2 のファイルと、D1 から削除済みの行は、元に戻りません。
+退避を止める場合は、`EVENT_ARCHIVE_ENABLED` を `"false"` に戻す PR を作り、merge して配備します。R2 のファイルと、D1 から削除済みの行は、元に戻りません。
 
-## 3. domain-events-stats で件数を確認する
+## 3. SQL で件数を確認する
 
-`domain-events-stats` は、本番の D1 に SELECT だけを送る operation です。この operation は、行を書き換えません。
+作業者は、`wrangler d1 execute <D1 の名前> --remote --command "<SQL>"` で、本番の D1 に SELECT だけを送ります。この SQL は、行を書き換えません。次の4つの SQL を、1つずつ実行します。
 
-作業者は、GitHub Actions の `Deploy iori Worker` を次の入力で dispatch します。
+- 総件数、最古と最新の `occurredAt`、7日より古い件数（`older_than_7d`）、1行の平均と最大のサイズ（`avg_bytes`、`max_bytes`）。サイズは、各列の UTF-8 のバイト数を足した概算です。
 
-- `operation`: `domain-events-stats`
-- `environment`: `production`
-- `main_sha`: 最新の main の SHA
-- `generation`: 対象の D1 の世代
-- `migration_run_id`、`recovery`、`repost_created_before_ms`: 空
+```bash
+pnpm --filter iori exec wrangler d1 execute <D1 の名前> --remote --command "SELECT COUNT(*) AS total, MIN(occurredAt) AS oldest, MAX(occurredAt) AS newest, COALESCE(SUM(CASE WHEN occurredAt < (CAST(strftime('%s', 'now') AS INTEGER) - 604800) * 1000 THEN 1 ELSE 0 END), 0) AS older_than_7d, AVG(row_bytes) AS avg_bytes, MAX(row_bytes) AS max_bytes FROM (SELECT occurredAt, length(CAST(eventId AS BLOB)) + length(CAST(aggregateId AS BLOB)) + length(CAST(aggregateName AS BLOB)) + length(CAST(eventName AS BLOB)) + COALESCE(length(CAST(aggregateState AS BLOB)), 0) + COALESCE(length(CAST(eventPayload AS BLOB)), 0) + 8 AS row_bytes FROM domain_events)"
+```
 
-この operation は、公開ログに `IORI_NOTICE domain-events-stats ...` の行を出します。出力の内容は、次のとおりです。
+- `createdAt` がずれる actor の数（`created_at_skew_actors`）。
 
-- `summary` の行: 総件数（`total`）、最古と最新の `occurredAt`（`oldest`、`newest`）、7日より古い件数（`older_than_7d`）、1行の平均と最大のサイズ（`avg_bytes`、`max_bytes`）、`createdAt` がずれる actor の数（`created_at_skew_actors`）。サイズは、各列の UTF-8 のバイト数を足した概算です。
-- `day=YYYY-MM-DD count=<N>` の行: 直近 30 日の UTC 日別の件数。
-- `event=<eventName> count=<N>` の行: `eventName` 別の件数の上位 30。
+```bash
+pnpm --filter iori exec wrangler d1 execute <D1 の名前> --remote --command "SELECT COUNT(*) AS created_at_skew_actors FROM (SELECT MIN(e.occurredAt) AS first_at, MIN(CASE WHEN e.eventName = 'actor.created' THEN e.occurredAt END) AS created_at FROM actors a LEFT JOIN domain_events e ON e.aggregateId IN (a.actorId, char(34) || a.actorId || char(34)) GROUP BY a.actorId) WHERE created_at IS NULL OR first_at < created_at"
+```
 
-この operation は、結果の全体を JSON にして標準出力へも書きます。標準出力は、job の非公開ログに残り、job の終了時に消えます。
+- 直近 30 日の UTC 日別の件数。
+
+```bash
+pnpm --filter iori exec wrangler d1 execute <D1 の名前> --remote --command "SELECT strftime('%Y-%m-%d', occurredAt / 1000, 'unixepoch') AS day, COUNT(*) AS n FROM domain_events WHERE occurredAt >= (CAST(strftime('%s', 'now', 'start of day') AS INTEGER) - 29 * 86400) * 1000 GROUP BY day ORDER BY day"
+```
+
+- `eventName` 別の件数の上位 30。
+
+```bash
+pnpm --filter iori exec wrangler d1 execute <D1 の名前> --remote --command "SELECT eventName, COUNT(*) AS n FROM domain_events GROUP BY eventName ORDER BY n DESC, eventName LIMIT 30"
+```
 
 ## 4. DuckDB で退避したファイルを読む
 
@@ -78,7 +86,7 @@ NULL にした行も、`event_id`、`aggregate_id`、`aggregate_name`、`event_n
 ### 読み取り専用の token を作る
 
 1. 作業者は、Cloudflare ダッシュボードの R2 の「API トークンを管理」を開き、「API トークンを作成」を選びます。
-2. 作業者は、権限を「オブジェクトの読み取りのみ」にします。対象は、退避用のバケット `iori-<環境>-<世代>-event-archive` だけに絞ります。
+2. 作業者は、権限を「オブジェクトの読み取りのみ」にします。対象は、退避用のバケット `<イベント退避用 R2 バケットの名前>` だけに絞ります。
 3. 作業者は、表示された Access Key ID と Secret Access Key を、パスワードマネージャーなどの安全な保管元に保存します。この値は、リポジトリ、Issue、PR、チャットに貼りません。
 4. 作業者は、S3 互換 API のエンドポイント `https://<アカウント ID>.r2.cloudflarestorage.com` の `<アカウント ID>` を控えます。
 
