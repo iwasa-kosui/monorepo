@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 
-import { runInfrastructureCommand } from '../infrastructure-command.mjs';
 import { runMigrationCommand } from '../migration-command.mjs';
 import { createFixtureDirectory } from './fixtureTemp.ts';
 it('streams bounded bootstrap input to the owned child without shell evaluation', async () => {
@@ -19,7 +18,7 @@ it('streams bounded bootstrap input to the owned child without shell evaluation'
   });
   expect(result.stdout).toBe('synthetic bootstrap bytes');
 });
-it.each(['direct', 'pnpm', 'infrastructure'])('awaits actual process group cleanup after abort (%s)', async mode => {
+it.each(['direct', 'pnpm'])('awaits actual process group cleanup after abort (%s)', async mode => {
   const root = await createFixtureDirectory('iori-command-fixture-');
   const ready = join(root, 'ready');
   const marker = join(root, 'closed');
@@ -27,7 +26,7 @@ it.each(['direct', 'pnpm', 'infrastructure'])('awaits actual process group clean
   const source =
     'const fs=require(\'node:fs\');process.on(\'SIGTERM\',()=>setTimeout(()=>{fs.writeFileSync(process.argv[2],\'term\');process.exit(0)},50));fs.writeFileSync(process.argv[1],\'ready\');setTimeout(()=>{fs.writeFileSync(process.argv[2],\'fallback\');process.exit(0)},8000);';
   const args = ['-e', source, ready, marker];
-  const pending = (mode === 'infrastructure' ? runInfrastructureCommand : runMigrationCommand)(
+  const pending = runMigrationCommand(
     mode === 'pnpm' ? 'pnpm' : process.execPath,
     mode === 'pnpm' ? ['exec', process.execPath, ...args] : args,
     {

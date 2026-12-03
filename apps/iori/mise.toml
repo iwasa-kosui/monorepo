@@ -1,3 +1,2 @@
 [tools]
 node = "24"
-terraform = "1.14"

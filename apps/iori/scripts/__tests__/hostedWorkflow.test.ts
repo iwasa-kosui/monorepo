@@ -16,9 +16,8 @@ const baseEnv = (operation: string) => ({
   GITHUB_REF: 'refs/heads/main',
   GITHUB_SHA: 'a'.repeat(40),
   MAIN_SHA: 'a'.repeat(40),
-  IORI_ENVIRONMENT: 'staging',
+  IORI_ENVIRONMENT: 'production',
   IORI_GENERATION: 'fixture1',
-  IORI_MIGRATION_RUN_ID: 'run1',
   IORI_OPERATION: operation,
 });
 it('hands a main push deploy-worker the generation, run ID and migration SHA taken from the admission identity', async () => {
@@ -95,7 +94,7 @@ it('prints a hosted diagnostic before the failure for an invalid invocation', as
   const writes = captureStderr();
   await expect(
     runHostedWorkflow('operate', {
-      ...baseEnv('deploy-worker'),
+      ...baseEnv('x-data-stats'),
       GITHUB_EVENT_NAME: 'pull_request',
       IORI_PRIVATE_DIRECTORY: '/secret/private',
     }, new AbortController().signal),
@@ -138,7 +137,7 @@ it('relays a failed child diagnostic and its hosted diagnostic without raw child
   }
 });
 it.each([
-  ['deploy-active-worker.mjs', 'deploy-worker-before'],
+  ['x-data-stats.mjs', 'x-data-stats'],
 ])('publishes the stage line of the real %s CLI that fails without configuration', async (script, stage) => {
   const writes = captureStderr();
   const directory = await createFixtureDirectory('iori-hosted-');
