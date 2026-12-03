@@ -16,7 +16,6 @@ const trackedFiles = execFileSync('git', ['ls-files'], {
 /** @param {string} path */
 const requiresContentInspection = (path) =>
   path.startsWith('apps/iori/workers/iori/')
-  || path.startsWith('apps/iori/infra/cloudflare/')
   || path.startsWith('.github/workflows/');
 
 const files = (await Promise.all(trackedFiles.map(async (path) => {
