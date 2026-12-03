@@ -53,20 +53,3 @@ it('runs a failing guarded command exactly once', async () => {
     rmSync(directory, { recursive: true, force: true });
   }
 });
-it('constructs the CI admission as a validated synthetic sealed identity', async () => {
-  const { execFileSync } = await import('node:child_process');
-  const { parseAdmission } = await import('../../src/workerAdmission.ts');
-  const fixedFixture = (await guardedChecksScript()).split('\n').filter(line =>
-    /^\s*(iori_fixture_marker=|export IORI_ADMISSION_IDENTITY=)/.test(line)
-  ).join('\n');
-  const identity = execFileSync('bash', ['-c', `${fixedFixture}\nprintf '%s' "$IORI_ADMISSION_IDENTITY"`], {
-    encoding: 'utf8',
-  });
-  expect(
-    parseAdmission({
-      IORI_ADMISSION_MODE: 'sealed',
-      IORI_ADMISSION_IDENTITY: identity,
-      ORIGIN: 'https://iori.example.invalid',
-    }),
-  ).toMatchObject({ mode: 'sealed', environment: 'staging', generation: 'fixture1' });
-});

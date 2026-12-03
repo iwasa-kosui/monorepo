@@ -495,8 +495,71 @@
     {
       "idx": 70,
       "version": "6",
-      "when": 1796214187678,
-      "tag": "0070_delete_x_data",
+      "when": 1796212973916,
+      "tag": "0070_plugin_actor_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "6",
+      "when": 1796213835692,
+      "tag": "0071_plugin_installations",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "6",
+      "when": 1796215111561,
+      "tag": "0072_plugin_installation_failures",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "6",
+      "when": 1796219216207,
+      "tag": "0073_plugin_actor_secrets",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "6",
+      "when": 1796233145275,
+      "tag": "0074_instance_settings_bot_persona",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "6",
+      "when": 1796236194063,
+      "tag": "0075_plugin_event_cursors",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "6",
+      "when": 1796254048688,
+      "tag": "0076_digest_subscription_schedule",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "6",
+      "when": 1796254052695,
+      "tag": "0077_digest_subscription_opt_in",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "6",
+      "when": 1796254792864,
+      "tag": "0078_domain_events_event_name_idx",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "6",
+      "when": 1796256208897,
+      "tag": "0079_delete_x_data",
       "breakpoints": true
     }
   ]

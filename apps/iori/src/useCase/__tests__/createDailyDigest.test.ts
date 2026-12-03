@@ -10,7 +10,6 @@ import { createD1DigestHeadersResolverByUserIdAndDigestDate } from '../../adapto
 import { createD1DigestItemUrlsResolverByUserId } from '../../adaptor/d1/digest/digestItemUrlsResolverByUserId.ts';
 import { createD1LatestDigestHeaderResolverByUserId } from '../../adaptor/d1/digest/latestDigestHeaderResolverByUserId.ts';
 import { createD1DigestSubscriptionResolverByUserId } from '../../adaptor/d1/digestSubscription/digestSubscriptionResolverByUserId.ts';
-import { createD1DigestTopicCreatedStore } from '../../adaptor/d1/digestTopic/digestTopicCreatedStore.ts';
 import { createD1DigestTopicEmbeddedStore } from '../../adaptor/d1/digestTopic/digestTopicEmbeddedStore.ts';
 import { createD1DigestTopicsResolverByUserId } from '../../adaptor/d1/digestTopic/digestTopicsResolverByUserId.ts';
 import { createD1HatenaTrendsResolverByFetchedSince } from '../../adaptor/d1/feedEntry/hatenaTrendsResolverByFetchedSince.ts';
@@ -27,7 +26,7 @@ import {
   type DigestTrigger,
 } from '../../domain/digest/digest.ts';
 import { DigestId } from '../../domain/digest/digestId.ts';
-import { defaultDigestTopics } from '../../domain/digestTopic/defaultDigestTopics.ts';
+import { DigestSubscription } from '../../domain/digestSubscription/digestSubscription.ts';
 import { TopicAssignmentPolicy } from '../../domain/digestTopic/topicAssignment.ts';
 import { Instant } from '../../domain/instant/instant.ts';
 import { EMBEDDING_DIMENSIONS } from '../../domain/interestSource/embedding.ts';
@@ -42,11 +41,11 @@ import {
   limitSummary,
   stripThinkBlocks,
 } from '../createDailyDigest.ts';
-import { EnsureDefaultDigestTopicsUseCase } from '../ensureDefaultDigestTopics.ts';
+import { EmbedPendingDigestTopicsUseCase } from '../embedPendingDigestTopics.ts';
 import { GetInstanceSettingsUseCase } from '../getInstanceSettings.ts';
 import { getInstanceSettingsWithTimeZone } from './helper/instanceSettingsStub.ts';
 
-const NOW = Instant.orThrow(Date.UTC(2026, 10, 4, 21, 30));
+const NOW = Instant.orThrow(Date.UTC(2026, 10, 4, 21, 0));
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
@@ -77,7 +76,15 @@ const basis = (index: number) => Float32Array.from({ length: EMBEDDING_DIMENSION
 const vec = (components: Readonly<Record<number, number>>) =>
   Float32Array.from({ length: EMBEDDING_DIMENSIONS }, (_, i) => components[i] ?? 0);
 
-const topicName = (topicKey: string): string => defaultDigestTopics.find((topic) => topic.topicKey === topicKey)!.name;
+const testTopics = [
+  { topicKey: 'genai', name: '生成 AI とエージェント', description: 'LLM、AI エージェント、AI を使った開発と評価' },
+  { topicKey: 'platform', name: 'プラットフォームとインフラ', description: '開発者向けの基盤、CI/CD、クラウド、運用' },
+  { topicKey: 'server', name: 'サーバアプリケーション開発', description: 'バックエンドの実装、API、データベース' },
+  { topicKey: 'design', name: '設計と開発プロセス', description: 'ソフトウェア設計、テスト、コードレビュー' },
+  { topicKey: 'ciam', name: '認証と ID 管理', description: 'OAuth と OpenID Connect、パスキー、認可' },
+] as const;
+
+const topicName = (topicKey: string): string => testTopics.find((topic) => topic.topicKey === topicKey)!.name;
 
 const setup = (
   options: {
@@ -129,9 +136,8 @@ const setup = (
     digestHeadersResolverByUserIdAndDigestDate: createD1DigestHeadersResolverByUserIdAndDigestDate(db),
     latestDigestHeaderResolverByUserId: createD1LatestDigestHeaderResolverByUserId(db),
     digestItemUrlsResolverByUserId: createD1DigestItemUrlsResolverByUserId(db),
-    ensureDefaultDigestTopicsUseCase: EnsureDefaultDigestTopicsUseCase.create({
+    embedPendingDigestTopicsUseCase: EmbedPendingDigestTopicsUseCase.create({
       digestTopicsResolverByUserId,
-      digestTopicCreatedStore: createD1DigestTopicCreatedStore(db),
       digestTopicEmbeddedStore: createD1DigestTopicEmbeddedStore(db),
       textEmbedder: undefined,
       now: currentNow,
@@ -206,8 +212,8 @@ const setup = (
     embedding: Float32Array | null,
     topicOptions: { enabled?: boolean; materialWindowHours?: number } = {},
   ) => {
-    const sortOrder = defaultDigestTopics.findIndex((topic) => topic.topicKey === topicKey);
-    const definition = defaultDigestTopics[sortOrder]!;
+    const sortOrder = testTopics.findIndex((topic) => topic.topicKey === topicKey);
+    const definition = testTopics[sortOrder]!;
     sqlite.prepare(
       'INSERT OR REPLACE INTO digest_topics(userId,topicKey,name,description,embedding,embeddedAt,sortOrder,enabled,materialWindowHours,createdAt,updatedAt) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
     ).run(
@@ -1515,6 +1521,32 @@ describe('CreateDailyDigestUseCase: 作る条件', () => {
       },
     });
     expect(t.all('SELECT count(*) AS n FROM digests')).toEqual([{ n: 2 }]);
+    expect(t.dms).toHaveLength(2);
+  });
+
+  it('購読のタイムゾーンの夏時間の切り替えで、インスタンスの同じ日に配信の時刻へ 2 回あたっても、2 回目は skipped を返す', async () => {
+    const subscription = DigestSubscription.orThrow({
+      userId: '00000000-0000-4000-8000-000000000001',
+      enabled: true,
+      deliveryHour: 10,
+      timeZone: 'America/New_York',
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    const firstTick = Date.UTC(2026, 2, 7, 15, 0);
+    const secondTick = Date.UTC(2026, 2, 8, 14, 0);
+    const t = setup();
+    t.addEntries(t.sources.rss, 'One', 3, () => ({ fetchedAt: firstTick - HOUR }));
+
+    t.clock.value = firstTick as typeof NOW;
+    const first = await t.run();
+    t.clock.value = secondTick as typeof NOW;
+    const second = await t.run();
+
+    expect(DigestSubscription.isDeliveryDue(subscription, Instant.orThrow(firstTick), 'Asia/Tokyo')).toBe(true);
+    expect(DigestSubscription.isDeliveryDue(subscription, Instant.orThrow(secondTick), 'Asia/Tokyo')).toBe(true);
+    expect(first).toMatchObject({ status: 'created', digestDate: '2026-03-08' });
+    expect(second).toMatchObject({ status: 'skipped', digestDate: '2026-03-08' });
     expect(t.dms).toHaveLength(2);
   });
 

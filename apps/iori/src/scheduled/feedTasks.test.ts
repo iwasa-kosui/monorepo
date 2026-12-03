@@ -3,13 +3,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createMastodonSeed } from '../adaptor/d1/__tests__/mastodonSeed.ts';
 import { createSqliteD1Fixture } from '../adaptor/d1/__tests__/sqliteFixture.ts';
-import { defaultFeedSources } from '../domain/feedSource/defaultFeedSources.ts';
 import { EMBEDDING_DIMENSIONS } from '../domain/interestSource/embedding.ts';
 import { float32ToBytes } from '../domain/interestSource/embeddingBytes.ts';
 import { PostId } from '../domain/post/postId.ts';
-import { createDailyDigestTaskFrom } from './digestTasks.ts';
+import { createDailyDigestTask, createDailyDigestTaskFrom } from './digestTasks.ts';
 import { collectFeedsTask } from './feedTasks.ts';
-import { type ScheduledTaskContext } from './scheduledTasks.ts';
+import {
+  dispatchScheduled,
+  type ScheduledTask,
+  type ScheduledTaskContext,
+  scheduledTasks,
+  type ScheduledTaskTable,
+} from './scheduledTasks.ts';
 
 const mocks = vi.hoisted(() => ({ fetchText: vi.fn() }));
 
@@ -20,7 +25,7 @@ vi.mock('../adaptor/http/safeFetch.ts', async (importOriginal) => ({
 
 const FEED_URL = 'https://zenn.dev/feed';
 const COLLECT_TIME = Date.UTC(2026, 10, 4, 21, 0);
-const DIGEST_TIME = Date.UTC(2026, 10, 4, 21, 30);
+const DIGEST_TIME = Date.UTC(2026, 10, 4, 21, 0);
 const FEED_SOURCE_ID = '00000000-0000-4000-8000-0000000000f1';
 
 const rss = (title: string) =>
@@ -33,23 +38,36 @@ const rssItems = (titles: ReadonlyArray<string>) =>
     ).join('')
   }</channel></rss>`;
 
+const HOURLY_CRON = '0 * * * *';
+
+const FEED_TASK_NAMES = ['collectFeeds', 'syncOwnInterestSources', 'embedOwnInterestSources'];
+
+const hourlyFeedAndDigestTable = (): ScheduledTaskTable => {
+  const registered = scheduledTasks[HOURLY_CRON]!;
+  const digest = registered.find((task) => task.name === createDailyDigestTask.name)!;
+  const sendingDigest = createDailyDigestTaskFrom(async () => ({
+    dmSender: {
+      sendSummary: async () => Result.ok(PostId.generate()),
+      sendReply: async () => Result.ok(PostId.generate()),
+    },
+    deletePost: async () => Result.ok(undefined),
+  }));
+  return {
+    [HOURLY_CRON]: [
+      ...registered.filter((task): task is ScheduledTask => FEED_TASK_NAMES.includes(task.name)),
+      { ...sendingDigest, after: digest.after },
+    ],
+  };
+};
+
 const basis = (index: number) => Array.from({ length: EMBEDDING_DIMENSIONS }, (_, i) => (i === index ? 1 : 0));
 
 const setup = (options: { ai?: 'working' | 'failing' | 'none'; feedBody?: string } = {}) => {
   const order: string[] = [];
   const fixture = createSqliteD1Fixture();
   const { sqlite, binding } = fixture;
-  defaultFeedSources.forEach((source, index) => {
-    sqlite.prepare('INSERT INTO feed_sources(feedSourceId,kind,url,title,enabled,createdAt) VALUES (?,?,?,?,?,?)')
-      .run(
-        `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
-        source.kind,
-        source.url,
-        source.title,
-        source.url === FEED_URL ? 1 : 0,
-        1_000,
-      );
-  });
+  sqlite.prepare('INSERT INTO feed_sources(feedSourceId,kind,url,title,enabled,createdAt) VALUES (?,?,?,?,?,?)')
+    .run('00000000-0000-4000-8000-000000000f00', 'rss', FEED_URL, 'Zenn トレンド', 1, 1_000);
   mocks.fetchText.mockImplementation(async (url: string) => {
     order.push(`fetch:${url}`);
     if (url !== FEED_URL) return RA.err({ type: 'SafeFetchError', reason: 'network', message: 'no network in tests' });
@@ -160,11 +178,19 @@ describe('collectFeedsTask', () => {
     expect(t.embeddedTitles()).toEqual([]);
   });
 
-  it('21:00 に取得した記事が、同じ cron の実行の中で埋め込まれ、21:30 の毎朝の生成のトピックの記事のおすすめに入る', async () => {
+  it('毎時 0 分の実行で、21:00 に取得した記事が、同じ実行の中で、毎朝の生成のトピックの記事のおすすめに入る', async () => {
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
     const t = setup({ feedBody: rssItems(['fresh1', 'fresh2', 'fresh3']) });
+    const fetchNow = mocks.fetchText.getMockImplementation()!;
+    mocks.fetchText.mockImplementation(async (url: string) => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      return fetchNow(url);
+    });
     const seed = createMastodonSeed(t.fixture);
     const me = seed.addLocalActor('kosui', undefined, 'admin');
+    t.fixture.sqlite.prepare(
+      'INSERT INTO digest_subscriptions(userId,enabled,deliveryHour,timeZone,createdAt,updatedAt) VALUES (?,?,?,?,?,?)',
+    ).run(me.userId, 1, 6, 'Asia/Tokyo', 1, 1);
     t.fixture.sqlite.prepare(
       'INSERT INTO interest_sources(interestSourceId,userId,kind,ref,contentHash,weight,occurredAt,embedding,embeddedAt,deletedAt,createdAt,updatedAt) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
     ).run(
@@ -181,17 +207,11 @@ describe('collectFeedsTask', () => {
       1,
       1,
     );
+    t.fixture.sqlite.prepare(
+      'INSERT INTO digest_topics(userId,topicKey,name,description,sortOrder,enabled,createdAt,updatedAt) VALUES (?,?,?,?,?,?,?,?)',
+    ).run(me.userId, 'genai', '生成 AI とエージェント', 'LLM、AI エージェント', 0, 1, 1, 1);
 
-    await collectFeedsTask.run(t.context(COLLECT_TIME));
-    vi.setSystemTime(DIGEST_TIME);
-    const createDailyDigestTask = createDailyDigestTaskFrom(async () => ({
-      dmSender: {
-        sendSummary: async () => Result.ok(PostId.generate()),
-        sendReply: async () => Result.ok(PostId.generate()),
-      },
-      deletePost: async () => Result.ok(undefined),
-    }));
-    await createDailyDigestTask.run(t.context(DIGEST_TIME));
+    await dispatchScheduled(HOURLY_CRON, hourlyFeedAndDigestTable(), t.context(DIGEST_TIME));
 
     const items = t.fixture.sqlite.prepare('SELECT title, score FROM digest_items').all() as Array<
       { title: string; score: number }
@@ -200,6 +220,44 @@ describe('collectFeedsTask', () => {
     expect(items[0]!.score).toBeCloseTo(1, 3);
     expect(
       t.fixture.sqlite.prepare('SELECT count(*) AS n FROM digest_topics WHERE embedding IS NOT NULL').get(),
-    ).toEqual({ n: 7 });
+    ).toEqual({ n: 1 });
+  });
+
+  it('毎時 0 分の実行は、UTC の時が 3 の倍数でないとき、収集・同期・埋め込みを何もしない', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const t = setup({ feedBody: rssItems(['fresh1']) });
+    const seed = createMastodonSeed(t.fixture);
+    const me = seed.addLocalActor('kosui', undefined, 'admin');
+    t.fixture.sqlite.prepare(
+      'INSERT INTO digest_subscriptions(userId,enabled,deliveryHour,timeZone,createdAt,updatedAt) VALUES (?,?,?,?,?,?)',
+    ).run(me.userId, 1, 6, 'Asia/Tokyo', 1, 1);
+    seed.addLocalPost(me, COLLECT_TIME - 3_600_000, { content: '<p>hello</p>' });
+    t.addPendingEntry();
+
+    await dispatchScheduled(HOURLY_CRON, hourlyFeedAndDigestTable(), t.context(Date.UTC(2026, 10, 4, 22, 0)));
+
+    expect(mocks.fetchText).not.toHaveBeenCalled();
+    expect(t.run).not.toHaveBeenCalled();
+    expect(t.embeddedTitles()).toEqual([]);
+    expect(t.fixture.sqlite.prepare('SELECT count(*) AS n FROM feed_entries').get()).toEqual({ n: 1 });
+    expect(t.fixture.sqlite.prepare('SELECT count(*) AS n FROM interest_sources').get()).toEqual({ n: 0 });
+  });
+
+  it('毎時 0 分の実行は、UTC の時が 3 の倍数のとき、収集・同期・埋め込みを行う', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const t = setup({ feedBody: rssItems(['fresh1']) });
+    const seed = createMastodonSeed(t.fixture);
+    const me = seed.addLocalActor('kosui', undefined, 'admin');
+    t.fixture.sqlite.prepare(
+      'INSERT INTO digest_subscriptions(userId,enabled,deliveryHour,timeZone,createdAt,updatedAt) VALUES (?,?,?,?,?,?)',
+    ).run(me.userId, 1, 6, 'Asia/Tokyo', 1, 1);
+    seed.addLocalPost(me, COLLECT_TIME - 3_600_000, { content: '<p>hello</p>' });
+
+    await dispatchScheduled(HOURLY_CRON, hourlyFeedAndDigestTable(), t.context(Date.UTC(2026, 10, 4, 18, 0)));
+
+    expect(t.embeddedTitles()).toEqual(['fresh1']);
+    expect(
+      t.fixture.sqlite.prepare('SELECT count(*) AS n FROM interest_sources WHERE embeddedAt IS NOT NULL').get(),
+    ).toEqual({ n: 1 });
   });
 });

@@ -1,0 +1,1 @@
+CREATE INDEX IF NOT EXISTS `domain_events_event_name_idx` ON `domain_events` (`eventName`);

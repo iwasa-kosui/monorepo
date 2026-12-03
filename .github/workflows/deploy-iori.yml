@@ -1,0 +1,92 @@
+name: Deploy iori
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/iori/src/**"
+      - "!apps/iori/src/**/*.test.ts"
+      - "!apps/iori/src/**/*.test.tsx"
+      - "!apps/iori/src/**/__tests__/**"
+      - "!apps/iori/src/testing/**"
+      - "apps/iori/public/**"
+      - "apps/iori/drizzle-d1/**"
+      - "apps/iori/scripts/**"
+      - "!apps/iori/scripts/__tests__/**"
+      - "!apps/iori/scripts/**/*.d.mts"
+      - "apps/iori/package.json"
+      - "apps/iori/iori.config.ts"
+      - "apps/iori/tsconfig.json"
+      - "apps/iori/vite.config.js"
+      - "packages/result/src/**"
+      - "!packages/result/src/**/*.test.ts"
+      - "packages/result/package.json"
+      - "packages/result/tsconfig.json"
+      - "packages/result/tsconfig.build.json"
+      - "packages/iori-plugin-api/src/**"
+      - "!packages/iori-plugin-api/src/**/*.test.ts"
+      - "packages/iori-plugin-api/package.json"
+      - "packages/iori-plugin-api/tsconfig.json"
+      - "packages/iori-plugin-api/tsconfig.build.json"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - ".github/workflows/deploy-iori.yml"
+      - "apps/iori/workers/iori/wrangler.deploy.template.jsonc"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-iori-worker-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: production
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.12.0"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build result
+        run: pnpm --filter result run build
+
+      - name: Build iori-plugin-api
+        run: pnpm --filter @iwasa-kosui/iori-plugin-api run build
+
+      - name: Build client
+        run: pnpm --filter iori run build:client
+
+      - name: Migrate D1 and deploy Worker
+        run: pnpm --filter iori run deploy:cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.IORI_CLOUDFLARE_DEPLOY_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ORIGIN: ${{ secrets.ORIGIN }}
+          VAPID_SUBJECT: ${{ secrets.VAPID_SUBJECT }}
+          IORI_WORKER_NAME: ${{ vars.IORI_WORKER_NAME }}
+          IORI_D1_DATABASE_NAME: ${{ vars.IORI_D1_DATABASE_NAME }}
+          IORI_KV_NAMESPACE_TITLE: ${{ vars.IORI_KV_NAMESPACE_TITLE }}
+          IORI_QUEUE_NAME: ${{ vars.IORI_QUEUE_NAME }}
+          IORI_R2_BUCKET_NAME: ${{ vars.IORI_R2_BUCKET_NAME }}
+          IORI_R2_EVENT_ARCHIVE_BUCKET_NAME: ${{ vars.IORI_R2_EVENT_ARCHIVE_BUCKET_NAME }}
+          DEFAULT_TIME_ZONE: ${{ vars.DEFAULT_TIME_ZONE }}
+          IORI_QUEUE_CONSUMER: "false"
+          IORI_REQUIRE_EXISTING_WORKER: "true"

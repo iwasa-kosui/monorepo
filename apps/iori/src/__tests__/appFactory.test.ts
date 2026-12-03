@@ -65,6 +65,49 @@ describe('createIoriApp', () => {
       expect(serveUpload).not.toHaveBeenCalled();
     });
 
+    it('does not block an AI crawler for an image path when IORI_BLOCK_AI_CRAWLERS is off', async () => {
+      const serveUpload = vi.fn(async () => imageResponse());
+      const response = await createApp({ serveUpload }).request(
+        '/uploads/x.png',
+        { headers: { 'User-Agent': gptBot } },
+        { IORI_BLOCK_AI_CRAWLERS: 'off' },
+      );
+
+      expect(response.status).toBe(200);
+      expect(serveUpload).toHaveBeenCalled();
+    });
+
+    it('does not replace an image response for an AI crawler when IORI_BLOCK_AI_CRAWLERS is off', async () => {
+      const response = await createApp().request(
+        '/img-no-ext',
+        { headers: { 'User-Agent': gptBot } },
+        { IORI_BLOCK_AI_CRAWLERS: 'off' },
+      );
+
+      expect(response.status).toBe(200);
+    });
+
+    it('serves robots.txt without AI crawler rules when IORI_BLOCK_AI_CRAWLERS is off', async () => {
+      const response = await createApp().request(
+        '/robots.txt',
+        { headers: { 'User-Agent': mastodon } },
+        { IORI_BLOCK_AI_CRAWLERS: 'off' },
+      );
+
+      expect(response.status).toBe(200);
+      expect(await response.text()).not.toContain('GPTBot');
+    });
+
+    it('treats an unknown IORI_BLOCK_AI_CRAWLERS value as images', async () => {
+      const response = await createApp().request(
+        '/uploads/x.png',
+        { headers: { 'User-Agent': gptBot } },
+        { IORI_BLOCK_AI_CRAWLERS: 'unknown' },
+      );
+
+      expect(response.status).toBe(403);
+    });
+
     it('lets a Mastodon server fetch an image path', async () => {
       const serveUpload = vi.fn(async () => imageResponse());
       const response = await createApp({ serveUpload }).request('/uploads/x.png', {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { AI_AGENT_BOT_USERNAME } from '../../../domain/aiAgentBot/aiAgentBot.ts';
 import { DigestSubscription } from '../../../domain/digestSubscription/digestSubscription.ts';
 import { Instant } from '../../../domain/instant/instant.ts';
 import { EMBEDDING_DIMENSIONS } from '../../../domain/interestSource/embedding.ts';
@@ -8,6 +9,7 @@ import type { UserId } from '../../../domain/user/userId.ts';
 import { createD1DigestTopicItemsResolverByUserIdAndDigestDateFrom } from '../digest/digestTopicItemsResolverByUserIdAndDigestDateFrom.ts';
 import { createD1DigestSubscriptionResolverByUserId } from '../digestSubscription/digestSubscriptionResolverByUserId.ts';
 import { createD1DigestSubscriptionSavedStore } from '../digestSubscription/digestSubscriptionSavedStore.ts';
+import { createD1DigestSubscriptionsResolverByEnabled } from '../digestSubscription/digestSubscriptionsResolverByEnabled.ts';
 import { createMastodonSeed } from './mastodonSeed.ts';
 import { createSqliteD1Fixture } from './sqliteFixture.ts';
 
@@ -39,7 +41,7 @@ const setup = () => {
     }
     return { digestId };
   };
-  return { fixture, db: fixture.db, me, addDigest };
+  return { fixture, seed, db: fixture.db, me, addDigest };
 };
 
 const valueOf = <T>(result: { ok: boolean; val?: T }): T => {
@@ -141,6 +143,30 @@ describe('createD1DigestTopicItemsResolverByUserIdAndDigestDateFrom', () => {
 });
 
 describe('createD1DigestSubscriptionSavedStore', () => {
+  it('配信の時刻とタイムゾーンを upsert で更新し、タイムゾーンを null に戻せる', async () => {
+    const { db, me } = setup();
+    const userId = me.userId as UserId;
+    const store = createD1DigestSubscriptionSavedStore(db);
+    const first = DigestSubscription.save(
+      { userId, enabled: true, deliveryHour: 21, timeZone: 'Asia/Tokyo' },
+      undefined,
+      Instant.orThrow(1_000),
+    );
+    await store.store(first);
+    const resolver = createD1DigestSubscriptionResolverByUserId(db);
+    expect(valueOf(await resolver.resolve(userId))).toMatchObject({ deliveryHour: 21, timeZone: 'Asia/Tokyo' });
+
+    await store.store(
+      DigestSubscription.save(
+        { userId, enabled: true, deliveryHour: 7, timeZone: null },
+        first.aggregateState,
+        Instant.orThrow(2_000),
+      ),
+    );
+
+    expect(valueOf(await resolver.resolve(userId))).toMatchObject({ deliveryHour: 7, timeZone: null });
+  });
+
   it('userId で upsert し、createdAt を保って enabled と updatedAt を更新し、domain event を書く', async () => {
     const { fixture, db, me } = setup();
     const userId = me.userId as UserId;
@@ -152,10 +178,52 @@ describe('createD1DigestSubscriptionSavedStore', () => {
 
     const stored = valueOf(await createD1DigestSubscriptionResolverByUserId(db).resolve(userId));
 
-    expect(stored).toEqual({ userId, enabled: true, createdAt: 1_000, updatedAt: 5_000 });
+    expect(stored).toEqual({
+      userId,
+      enabled: true,
+      deliveryHour: 6,
+      timeZone: null,
+      createdAt: 1_000,
+      updatedAt: 5_000,
+    });
     expect(fixture.sqlite.prepare('SELECT eventName FROM domain_events').all()).toEqual([
       { eventName: 'digestSubscription.saved' },
       { eventName: 'digestSubscription.saved' },
     ]);
+  });
+});
+
+describe('createD1DigestSubscriptionsResolverByEnabled', () => {
+  it('有効な購読だけを userId の順に返し、無効な購読と bot の購読は返さない', async () => {
+    const { seed, db, me } = setup();
+    const disabled = seed.addLocalActor('disabled');
+    const bot = seed.addLocalActor(AI_AGENT_BOT_USERNAME);
+    const store = createD1DigestSubscriptionSavedStore(db);
+    const save = (userId: string, enabled: boolean, extra: { deliveryHour?: number; timeZone?: string } = {}) =>
+      store.store(
+        DigestSubscription.save({ userId: userId as UserId, enabled, ...extra }, undefined, Instant.orThrow(1_000)),
+      );
+    await save(me.userId, true, { deliveryHour: 21, timeZone: 'Asia/Tokyo' });
+    await save(disabled.userId, false);
+    await save(bot.userId, true);
+
+    const subscriptions = valueOf(await createD1DigestSubscriptionsResolverByEnabled(db).resolve());
+
+    expect(subscriptions).toEqual([
+      {
+        userId: me.userId,
+        enabled: true,
+        deliveryHour: 21,
+        timeZone: 'Asia/Tokyo',
+        createdAt: 1_000,
+        updatedAt: 1_000,
+      },
+    ]);
+  });
+
+  it('購読の行が無いユーザーは返さない', async () => {
+    const { db } = setup();
+
+    expect(valueOf(await createD1DigestSubscriptionsResolverByEnabled(db).resolve())).toEqual([]);
   });
 });

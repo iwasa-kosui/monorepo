@@ -1,0 +1,9 @@
+-- X 連携のデータを削除する（B04）
+DELETE FROM `domain_events` WHERE `aggregateName` = 'feedSource' AND (`aggregateId` IN (SELECT '{"feedSourceId":"' || `feedSourceId` || '"}' FROM `feed_sources` WHERE `kind` = 'x_user') OR CASE WHEN json_valid(`aggregateState`) THEN json_extract(`aggregateState`, '$.kind') END = 'x_user');--> statement-breakpoint
+DELETE FROM `domain_events` WHERE `eventName` = 'digest.xPostsRemoved';--> statement-breakpoint
+UPDATE `domain_events` SET `aggregateState` = CASE WHEN json_valid(`aggregateState`) AND (`aggregateState` LIKE '%xPostsPostId%' OR `aggregateState` LIKE '%xPostFeedEntryIds%') THEN json_remove(`aggregateState`, '$.xPostsPostId', '$.xPostFeedEntryIds') ELSE `aggregateState` END, `eventPayload` = CASE WHEN json_valid(`eventPayload`) AND (`eventPayload` LIKE '%xPostsPostId%' OR `eventPayload` LIKE '%xPostFeedEntryIds%') THEN json_remove(`eventPayload`, '$.xPostsPostId', '$.xPostFeedEntryIds') ELSE `eventPayload` END WHERE `aggregateName` = 'digest' AND ((json_valid(`aggregateState`) AND (`aggregateState` LIKE '%xPostsPostId%' OR `aggregateState` LIKE '%xPostFeedEntryIds%')) OR (json_valid(`eventPayload`) AND (`eventPayload` LIKE '%xPostsPostId%' OR `eventPayload` LIKE '%xPostFeedEntryIds%')));--> statement-breakpoint
+DELETE FROM `digest_items` WHERE `feedEntryId` IN (SELECT `feedEntryId` FROM `feed_entries` WHERE `feedSourceId` IN (SELECT `feedSourceId` FROM `feed_sources` WHERE `kind` = 'x_user'));--> statement-breakpoint
+DELETE FROM `digest_x_posts`;--> statement-breakpoint
+UPDATE `digests` SET `xPostsPostId` = NULL WHERE `xPostsPostId` IS NOT NULL;--> statement-breakpoint
+DELETE FROM `feed_entries` WHERE `feedSourceId` IN (SELECT `feedSourceId` FROM `feed_sources` WHERE `kind` = 'x_user');--> statement-breakpoint
+DELETE FROM `feed_sources` WHERE `kind` = 'x_user';

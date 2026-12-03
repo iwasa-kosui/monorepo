@@ -27,6 +27,7 @@ const instanceSettings = {
   aboutText: '',
   timeZone: 'UTC',
   locale: 'ja',
+  botPersona: '',
 } as const;
 
 const setup = (

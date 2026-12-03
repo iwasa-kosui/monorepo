@@ -179,6 +179,21 @@ describe('DeletePostUseCase', () => {
       );
     });
 
+    it('削除イベントに、投稿者、公開範囲、投稿の種別を記録する', async () => {
+      const { deps, run, postId, actorId } = setup('<p>Post to delete</p>', 'unlisted');
+
+      const result = await run();
+
+      expect(result.ok).toBe(true);
+      expect(deps.postDeletedStore.items).toHaveLength(1);
+      expect(deps.postDeletedStore.items[0]!.eventPayload).toMatchObject({
+        postId,
+        actorId,
+        visibility: 'unlisted',
+        type: 'local',
+      });
+    });
+
     it('投稿を削除する前に、その投稿のブックマークを削除する', async () => {
       const { deps, run, postId, actorId } = setup();
       const bookmark = { bookmarkId: BookmarkId.generate(), actorId, postId };

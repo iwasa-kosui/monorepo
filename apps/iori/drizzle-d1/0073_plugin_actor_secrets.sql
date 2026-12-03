@@ -1,0 +1,1 @@
+ALTER TABLE `plugin_actor_settings` ADD `secrets` text DEFAULT '{}' NOT NULL;

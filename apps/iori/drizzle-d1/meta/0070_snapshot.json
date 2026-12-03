@@ -1,8 +1,8 @@
 {
-  "id": "3a86e57d-6df1-4f5d-b2ea-c57382812fd2",
-  "prevId": "f16a1675-3cb0-48a0-ad77-9c6438b7c797",
   "version": "6",
   "dialect": "sqlite",
+  "id": "8eab318a-ba46-4aed-883d-38febe7e0f16",
+  "prevId": "f16a1675-3cb0-48a0-ad77-9c6438b7c797",
   "tables": {
     "actors": {
       "name": "actors",
@@ -323,15 +323,15 @@
         "ai_summary_usages_userId_users_userId_fk": {
           "name": "ai_summary_usages_userId_users_userId_fk",
           "tableFrom": "ai_summary_usages",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -376,15 +376,15 @@
         "ai_translation_usages_userId_users_userId_fk": {
           "name": "ai_translation_usages_userId_users_userId_fk",
           "tableFrom": "ai_translation_usages",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -443,15 +443,15 @@
         "article_bodies_articleId_articles_articleId_fk": {
           "name": "article_bodies_articleId_articles_articleId_fk",
           "tableFrom": "article_bodies",
+          "tableTo": "articles",
           "columnsFrom": [
             "articleId"
           ],
-          "tableTo": "articles",
           "columnsTo": [
             "articleId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -569,41 +569,41 @@
         "articles_authorActorId_actors_actorId_fk": {
           "name": "articles_authorActorId_actors_actorId_fk",
           "tableFrom": "articles",
+          "tableTo": "actors",
           "columnsFrom": [
             "authorActorId"
           ],
-          "tableTo": "actors",
           "columnsTo": [
             "actorId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "articles_authorUserId_users_userId_fk": {
           "name": "articles_authorUserId_users_userId_fk",
           "tableFrom": "articles",
+          "tableTo": "users",
           "columnsFrom": [
             "authorUserId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "articles_rootPostId_posts_postId_fk": {
           "name": "articles_rootPostId_posts_postId_fk",
           "tableFrom": "articles",
+          "tableTo": "posts",
           "columnsFrom": [
             "rootPostId"
           ],
-          "tableTo": "posts",
           "columnsTo": [
             "postId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -670,28 +670,28 @@
         "blocks_userId_users_userId_fk": {
           "name": "blocks_userId_users_userId_fk",
           "tableFrom": "blocks",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "blocks_blockedActorId_actors_actorId_fk": {
           "name": "blocks_blockedActorId_actors_actorId_fk",
           "tableFrom": "blocks",
+          "tableTo": "actors",
           "columnsFrom": [
             "blockedActorId"
           ],
-          "tableTo": "actors",
           "columnsTo": [
             "actorId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -771,15 +771,15 @@
         "bluesky_account_switch_userId_users_userId_fk": {
           "name": "bluesky_account_switch_userId_users_userId_fk",
           "tableFrom": "bluesky_account_switch",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -816,15 +816,15 @@
         "bluesky_bookmarks_userId_users_userId_fk": {
           "name": "bluesky_bookmarks_userId_users_userId_fk",
           "tableFrom": "bluesky_bookmarks",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -876,15 +876,15 @@
         "bluesky_chat_push_receipts_userId_users_userId_fk": {
           "name": "bluesky_chat_push_receipts_userId_users_userId_fk",
           "tableFrom": "bluesky_chat_push_receipts",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -986,15 +986,15 @@
         "bluesky_credentials_userId_users_userId_fk": {
           "name": "bluesky_credentials_userId_users_userId_fk",
           "tableFrom": "bluesky_credentials",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1125,15 +1125,15 @@
         "bluesky_crossposts_userId_users_userId_fk": {
           "name": "bluesky_crossposts_userId_users_userId_fk",
           "tableFrom": "bluesky_crossposts",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1177,15 +1177,15 @@
         "bluesky_likes_userId_users_userId_fk": {
           "name": "bluesky_likes_userId_users_userId_fk",
           "tableFrom": "bluesky_likes",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1230,15 +1230,15 @@
         "bluesky_login_failures_userId_users_userId_fk": {
           "name": "bluesky_login_failures_userId_users_userId_fk",
           "tableFrom": "bluesky_login_failures",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1298,15 +1298,15 @@
         "bluesky_moderated_actors_userId_users_userId_fk": {
           "name": "bluesky_moderated_actors_userId_users_userId_fk",
           "tableFrom": "bluesky_moderated_actors",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1366,15 +1366,15 @@
         "bluesky_notification_receipts_userId_users_userId_fk": {
           "name": "bluesky_notification_receipts_userId_users_userId_fk",
           "tableFrom": "bluesky_notification_receipts",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1412,15 +1412,15 @@
         "bluesky_notification_sync_state_userId_users_userId_fk": {
           "name": "bluesky_notification_sync_state_userId_users_userId_fk",
           "tableFrom": "bluesky_notification_sync_state",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1464,15 +1464,15 @@
         "bluesky_reposts_userId_users_userId_fk": {
           "name": "bluesky_reposts_userId_users_userId_fk",
           "tableFrom": "bluesky_reposts",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1545,15 +1545,15 @@
         "bluesky_sessions_userId_users_userId_fk": {
           "name": "bluesky_sessions_userId_users_userId_fk",
           "tableFrom": "bluesky_sessions",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1611,15 +1611,15 @@
         "bluesky_sync_status_userId_users_userId_fk": {
           "name": "bluesky_sync_status_userId_users_userId_fk",
           "tableFrom": "bluesky_sync_status",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1799,15 +1799,15 @@
         "bluesky_timeline_items_userId_users_userId_fk": {
           "name": "bluesky_timeline_items_userId_users_userId_fk",
           "tableFrom": "bluesky_timeline_items",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -1868,28 +1868,28 @@
         "bookmarks_actorId_actors_actorId_fk": {
           "name": "bookmarks_actorId_actors_actorId_fk",
           "tableFrom": "bookmarks",
+          "tableTo": "actors",
           "columnsFrom": [
             "actorId"
           ],
-          "tableTo": "actors",
           "columnsTo": [
             "actorId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "bookmarks_postId_posts_postId_fk": {
           "name": "bookmarks_postId_posts_postId_fk",
           "tableFrom": "bookmarks",
+          "tableTo": "posts",
           "columnsFrom": [
             "postId"
           ],
-          "tableTo": "posts",
           "columnsTo": [
             "postId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -1956,15 +1956,15 @@
         "digest_deep_dive_turns_deepDiveId_digest_deep_dives_deepDiveId_fk": {
           "name": "digest_deep_dive_turns_deepDiveId_digest_deep_dives_deepDiveId_fk",
           "tableFrom": "digest_deep_dive_turns",
+          "tableTo": "digest_deep_dives",
           "columnsFrom": [
             "deepDiveId"
           ],
-          "tableTo": "digest_deep_dives",
           "columnsTo": [
             "deepDiveId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2001,15 +2001,15 @@
         "digest_deep_dive_usages_userId_users_userId_fk": {
           "name": "digest_deep_dive_usages_userId_users_userId_fk",
           "tableFrom": "digest_deep_dive_usages",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2083,15 +2083,15 @@
         "digest_deep_dives_userId_users_userId_fk": {
           "name": "digest_deep_dives_userId_users_userId_fk",
           "tableFrom": "digest_deep_dives",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2193,15 +2193,15 @@
         "digest_items_digestId_digests_digestId_fk": {
           "name": "digest_items_digestId_digests_digestId_fk",
           "tableFrom": "digest_items",
+          "tableTo": "digests",
           "columnsFrom": [
             "digestId"
           ],
-          "tableTo": "digests",
           "columnsTo": [
             "digestId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2245,15 +2245,15 @@
         "digest_request_usages_userId_users_userId_fk": {
           "name": "digest_request_usages_userId_users_userId_fk",
           "tableFrom": "digest_request_usages",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2305,15 +2305,15 @@
         "digest_subscriptions_userId_users_userId_fk": {
           "name": "digest_subscriptions_userId_users_userId_fk",
           "tableFrom": "digest_subscriptions",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2429,15 +2429,15 @@
         "digest_topics_userId_users_userId_fk": {
           "name": "digest_topics_userId_users_userId_fk",
           "tableFrom": "digest_topics",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2503,15 +2503,15 @@
         "digest_trends_digestId_digests_digestId_fk": {
           "name": "digest_trends_digestId_digests_digestId_fk",
           "tableFrom": "digest_trends",
+          "tableTo": "digests",
           "columnsFrom": [
             "digestId"
           ],
-          "tableTo": "digests",
           "columnsTo": [
             "digestId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2557,15 +2557,15 @@
         "digest_x_posts_digestId_digests_digestId_fk": {
           "name": "digest_x_posts_digestId_digests_digestId_fk",
           "tableFrom": "digest_x_posts",
+          "tableTo": "digests",
           "columnsFrom": [
             "digestId"
           ],
-          "tableTo": "digests",
           "columnsTo": [
             "digestId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2685,15 +2685,15 @@
         "digests_userId_users_userId_fk": {
           "name": "digests_userId_users_userId_fk",
           "tableFrom": "digests",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -2731,15 +2731,15 @@
         "direct_post_participants_postId_posts_postId_fk": {
           "name": "direct_post_participants_postId_posts_postId_fk",
           "tableFrom": "direct_post_participants",
+          "tableTo": "posts",
           "columnsFrom": [
             "postId"
           ],
-          "tableTo": "posts",
           "columnsTo": [
             "postId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -2911,28 +2911,28 @@
         "emoji_reacts_actorId_actors_actorId_fk": {
           "name": "emoji_reacts_actorId_actors_actorId_fk",
           "tableFrom": "emoji_reacts",
+          "tableTo": "actors",
           "columnsFrom": [
             "actorId"
           ],
-          "tableTo": "actors",
           "columnsTo": [
             "actorId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "emoji_reacts_postId_posts_postId_fk": {
           "name": "emoji_reacts_postId_posts_postId_fk",
           "tableFrom": "emoji_reacts",
+          "tableTo": "posts",
           "columnsFrom": [
             "postId"
           ],
-          "tableTo": "posts",
           "columnsTo": [
             "postId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3007,28 +3007,28 @@
         "federated_timeline_items_postId_posts_postId_fk": {
           "name": "federated_timeline_items_postId_posts_postId_fk",
           "tableFrom": "federated_timeline_items",
+          "tableTo": "posts",
           "columnsFrom": [
             "postId"
           ],
-          "tableTo": "posts",
           "columnsTo": [
             "postId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "federated_timeline_items_relayId_relays_relayId_fk": {
           "name": "federated_timeline_items_relayId_relays_relayId_fk",
           "tableFrom": "federated_timeline_items",
+          "tableTo": "relays",
           "columnsFrom": [
             "relayId"
           ],
-          "tableTo": "relays",
           "columnsTo": [
             "relayId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3159,15 +3159,15 @@
         "feed_entries_feedSourceId_feed_sources_feedSourceId_fk": {
           "name": "feed_entries_feedSourceId_feed_sources_feedSourceId_fk",
           "tableFrom": "feed_entries",
+          "tableTo": "feed_sources",
           "columnsFrom": [
             "feedSourceId"
           ],
-          "tableTo": "feed_sources",
           "columnsTo": [
             "feedSourceId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3301,28 +3301,28 @@
         "follows_followerId_actors_actorId_fk": {
           "name": "follows_followerId_actors_actorId_fk",
           "tableFrom": "follows",
+          "tableTo": "actors",
           "columnsFrom": [
             "followerId"
           ],
-          "tableTo": "actors",
           "columnsTo": [
             "actorId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "follows_followingId_actors_actorId_fk": {
           "name": "follows_followingId_actors_actorId_fk",
           "tableFrom": "follows",
+          "tableTo": "actors",
           "columnsFrom": [
             "followingId"
           ],
-          "tableTo": "actors",
           "columnsTo": [
             "actorId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3551,15 +3551,15 @@
         "interest_sources_userId_users_userId_fk": {
           "name": "interest_sources_userId_users_userId_fk",
           "tableFrom": "interest_sources",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3619,15 +3619,15 @@
         "keys_userId_users_userId_fk": {
           "name": "keys_userId_users_userId_fk",
           "tableFrom": "keys",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3694,28 +3694,28 @@
         "likes_actorId_actors_actorId_fk": {
           "name": "likes_actorId_actors_actorId_fk",
           "tableFrom": "likes",
+          "tableTo": "actors",
           "columnsFrom": [
             "actorId"
           ],
-          "tableTo": "actors",
           "columnsTo": [
             "actorId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "likes_postId_posts_postId_fk": {
           "name": "likes_postId_posts_postId_fk",
           "tableFrom": "likes",
+          "tableTo": "posts",
           "columnsFrom": [
             "postId"
           ],
-          "tableTo": "posts",
           "columnsTo": [
             "postId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3802,15 +3802,15 @@
         "link_previews_postId_posts_postId_fk": {
           "name": "link_previews_postId_posts_postId_fk",
           "tableFrom": "link_previews",
+          "tableTo": "posts",
           "columnsFrom": [
             "postId"
           ],
-          "tableTo": "posts",
           "columnsTo": [
             "postId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3869,28 +3869,28 @@
         "local_actors_actorId_actors_actorId_fk": {
           "name": "local_actors_actorId_actors_actorId_fk",
           "tableFrom": "local_actors",
+          "tableTo": "actors",
           "columnsFrom": [
             "actorId"
           ],
-          "tableTo": "actors",
           "columnsTo": [
             "actorId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "local_actors_userId_users_userId_fk": {
           "name": "local_actors_userId_users_userId_fk",
           "tableFrom": "local_actors",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -3913,15 +3913,15 @@
         "local_likes_likeId_likes_likeId_fk": {
           "name": "local_likes_likeId_likes_likeId_fk",
           "tableFrom": "local_likes",
+          "tableTo": "likes",
           "columnsFrom": [
             "likeId"
           ],
-          "tableTo": "likes",
           "columnsTo": [
             "likeId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4004,28 +4004,28 @@
         "local_posts_postId_posts_postId_fk": {
           "name": "local_posts_postId_posts_postId_fk",
           "tableFrom": "local_posts",
+          "tableTo": "posts",
           "columnsFrom": [
             "postId"
           ],
-          "tableTo": "posts",
           "columnsTo": [
             "postId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "local_posts_userId_users_userId_fk": {
           "name": "local_posts_userId_users_userId_fk",
           "tableFrom": "local_posts",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4076,15 +4076,15 @@
         "mastodon_markers_userId_users_userId_fk": {
           "name": "mastodon_markers_userId_users_userId_fk",
           "tableFrom": "mastodon_markers",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -4158,15 +4158,15 @@
         "media_uploads_userId_users_userId_fk": {
           "name": "media_uploads_userId_users_userId_fk",
           "tableFrom": "media_uploads",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4233,28 +4233,28 @@
         "mutes_userId_users_userId_fk": {
           "name": "mutes_userId_users_userId_fk",
           "tableFrom": "mutes",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "mutes_mutedActorId_actors_actorId_fk": {
           "name": "mutes_mutedActorId_actors_actorId_fk",
           "tableFrom": "mutes",
+          "tableTo": "actors",
           "columnsFrom": [
             "mutedActorId"
           ],
-          "tableTo": "actors",
           "columnsTo": [
             "actorId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4356,28 +4356,28 @@
         "notification_bluesky_notificationId_notifications_notificationId_fk": {
           "name": "notification_bluesky_notificationId_notifications_notificationId_fk",
           "tableFrom": "notification_bluesky",
+          "tableTo": "notifications",
           "columnsFrom": [
             "notificationId"
           ],
-          "tableTo": "notifications",
           "columnsTo": [
             "notificationId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "notification_bluesky_recipientUserId_users_userId_fk": {
           "name": "notification_bluesky_recipientUserId_users_userId_fk",
           "tableFrom": "notification_bluesky",
+          "tableTo": "users",
           "columnsFrom": [
             "recipientUserId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4428,28 +4428,28 @@
         "notification_emoji_reacts_notificationId_notifications_notificationId_fk": {
           "name": "notification_emoji_reacts_notificationId_notifications_notificationId_fk",
           "tableFrom": "notification_emoji_reacts",
+          "tableTo": "notifications",
           "columnsFrom": [
             "notificationId"
           ],
-          "tableTo": "notifications",
           "columnsTo": [
             "notificationId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "notification_emoji_reacts_reactorActorId_actors_actorId_fk": {
           "name": "notification_emoji_reacts_reactorActorId_actors_actorId_fk",
           "tableFrom": "notification_emoji_reacts",
+          "tableTo": "actors",
           "columnsFrom": [
             "reactorActorId"
           ],
-          "tableTo": "actors",
           "columnsTo": [
             "actorId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4479,28 +4479,28 @@
         "notification_follows_notificationId_notifications_notificationId_fk": {
           "name": "notification_follows_notificationId_notifications_notificationId_fk",
           "tableFrom": "notification_follows",
+          "tableTo": "notifications",
           "columnsFrom": [
             "notificationId"
           ],
-          "tableTo": "notifications",
           "columnsTo": [
             "notificationId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "notification_follows_followerActorId_actors_actorId_fk": {
           "name": "notification_follows_followerActorId_actors_actorId_fk",
           "tableFrom": "notification_follows",
+          "tableTo": "actors",
           "columnsFrom": [
             "followerActorId"
           ],
-          "tableTo": "actors",
           "columnsTo": [
             "actorId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4537,28 +4537,28 @@
         "notification_likes_notificationId_notifications_notificationId_fk": {
           "name": "notification_likes_notificationId_notifications_notificationId_fk",
           "tableFrom": "notification_likes",
+          "tableTo": "notifications",
           "columnsFrom": [
             "notificationId"
           ],
-          "tableTo": "notifications",
           "columnsTo": [
             "notificationId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "notification_likes_likerActorId_actors_actorId_fk": {
           "name": "notification_likes_likerActorId_actors_actorId_fk",
           "tableFrom": "notification_likes",
+          "tableTo": "actors",
           "columnsFrom": [
             "likerActorId"
           ],
-          "tableTo": "actors",
           "columnsTo": [
             "actorId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4618,41 +4618,41 @@
         "notification_mentions_notificationId_notifications_notificationId_fk": {
           "name": "notification_mentions_notificationId_notifications_notificationId_fk",
           "tableFrom": "notification_mentions",
+          "tableTo": "notifications",
           "columnsFrom": [
             "notificationId"
           ],
-          "tableTo": "notifications",
           "columnsTo": [
             "notificationId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "notification_mentions_recipientUserId_users_userId_fk": {
           "name": "notification_mentions_recipientUserId_users_userId_fk",
           "tableFrom": "notification_mentions",
+          "tableTo": "users",
           "columnsFrom": [
             "recipientUserId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "notification_mentions_mentionerActorId_actors_actorId_fk": {
           "name": "notification_mentions_mentionerActorId_actors_actorId_fk",
           "tableFrom": "notification_mentions",
+          "tableTo": "actors",
           "columnsFrom": [
             "mentionerActorId"
           ],
-          "tableTo": "actors",
           "columnsTo": [
             "actorId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4711,28 +4711,28 @@
         "notification_replies_notificationId_notifications_notificationId_fk": {
           "name": "notification_replies_notificationId_notifications_notificationId_fk",
           "tableFrom": "notification_replies",
+          "tableTo": "notifications",
           "columnsFrom": [
             "notificationId"
           ],
-          "tableTo": "notifications",
           "columnsTo": [
             "notificationId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "notification_replies_replierActorId_actors_actorId_fk": {
           "name": "notification_replies_replierActorId_actors_actorId_fk",
           "tableFrom": "notification_replies",
+          "tableTo": "actors",
           "columnsFrom": [
             "replierActorId"
           ],
-          "tableTo": "actors",
           "columnsTo": [
             "actorId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4778,28 +4778,28 @@
         "notification_reposts_notificationId_notifications_notificationId_fk": {
           "name": "notification_reposts_notificationId_notifications_notificationId_fk",
           "tableFrom": "notification_reposts",
+          "tableTo": "notifications",
           "columnsFrom": [
             "notificationId"
           ],
-          "tableTo": "notifications",
           "columnsTo": [
             "notificationId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "notification_reposts_reposterActorId_actors_actorId_fk": {
           "name": "notification_reposts_reposterActorId_actors_actorId_fk",
           "tableFrom": "notification_reposts",
+          "tableTo": "actors",
           "columnsFrom": [
             "reposterActorId"
           ],
-          "tableTo": "actors",
           "columnsTo": [
             "actorId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4861,15 +4861,15 @@
         "notifications_recipientUserId_users_userId_fk": {
           "name": "notifications_recipientUserId_users_userId_fk",
           "tableFrom": "notifications",
+          "tableTo": "users",
           "columnsFrom": [
             "recipientUserId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -4963,28 +4963,28 @@
         "oauth_access_tokens_applicationId_oauth_applications_id_fk": {
           "name": "oauth_access_tokens_applicationId_oauth_applications_id_fk",
           "tableFrom": "oauth_access_tokens",
+          "tableTo": "oauth_applications",
           "columnsFrom": [
             "applicationId"
           ],
-          "tableTo": "oauth_applications",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "oauth_access_tokens_userId_users_userId_fk": {
           "name": "oauth_access_tokens_userId_users_userId_fk",
           "tableFrom": "oauth_access_tokens",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5144,28 +5144,28 @@
         "oauth_authorization_codes_applicationId_oauth_applications_id_fk": {
           "name": "oauth_authorization_codes_applicationId_oauth_applications_id_fk",
           "tableFrom": "oauth_authorization_codes",
+          "tableTo": "oauth_applications",
           "columnsFrom": [
             "applicationId"
           ],
-          "tableTo": "oauth_applications",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "oauth_authorization_codes_userId_users_userId_fk": {
           "name": "oauth_authorization_codes_userId_users_userId_fk",
           "tableFrom": "oauth_authorization_codes",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5260,6 +5260,68 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
+    "plugin_actor_settings": {
+      "name": "plugin_actor_settings",
+      "columns": {
+        "plugin_id": {
+          "name": "plugin_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "actor_id": {
+          "name": "actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "settings": {
+          "name": "settings",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'{}'"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "plugin_actor_settings_actor_id_idx": {
+          "name": "plugin_actor_settings_actor_id_idx",
+          "columns": [
+            "actor_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "plugin_actor_settings_plugin_id_actor_id_pk": {
+          "columns": [
+            "plugin_id",
+            "actor_id"
+          ],
+          "name": "plugin_actor_settings_plugin_id_actor_id_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
     "post_images": {
       "name": "post_images",
       "columns": {
@@ -5319,15 +5381,15 @@
         "post_images_postId_posts_postId_fk": {
           "name": "post_images_postId_posts_postId_fk",
           "tableFrom": "post_images",
+          "tableTo": "posts",
           "columnsFrom": [
             "postId"
           ],
-          "tableTo": "posts",
           "columnsTo": [
             "postId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5365,15 +5427,15 @@
         "post_quotes_postId_posts_postId_fk": {
           "name": "post_quotes_postId_posts_postId_fk",
           "tableFrom": "post_quotes",
+          "tableTo": "posts",
           "columnsFrom": [
             "postId"
           ],
-          "tableTo": "posts",
           "columnsTo": [
             "postId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5438,15 +5500,15 @@
         "post_translations_postId_posts_postId_fk": {
           "name": "post_translations_postId_posts_postId_fk",
           "tableFrom": "post_translations",
+          "tableTo": "posts",
           "columnsFrom": [
             "postId"
           ],
-          "tableTo": "posts",
           "columnsTo": [
             "postId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -5552,15 +5614,15 @@
         "posts_actorId_actors_actorId_fk": {
           "name": "posts_actorId_actors_actorId_fk",
           "tableFrom": "posts",
+          "tableTo": "actors",
           "columnsFrom": [
             "actorId"
           ],
-          "tableTo": "actors",
           "columnsTo": [
             "actorId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5626,15 +5688,15 @@
         "push_subscriptions_userId_users_userId_fk": {
           "name": "push_subscriptions_userId_users_userId_fk",
           "tableFrom": "push_subscriptions",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5671,28 +5733,28 @@
         "registration_invite_redemptions_inviteId_registration_invites_id_fk": {
           "name": "registration_invite_redemptions_inviteId_registration_invites_id_fk",
           "tableFrom": "registration_invite_redemptions",
+          "tableTo": "registration_invites",
           "columnsFrom": [
             "inviteId"
           ],
-          "tableTo": "registration_invites",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "registration_invite_redemptions_userId_users_userId_fk": {
           "name": "registration_invite_redemptions_userId_users_userId_fk",
           "tableFrom": "registration_invite_redemptions",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5758,15 +5820,15 @@
         "registration_invites_createdBy_users_userId_fk": {
           "name": "registration_invites_createdBy_users_userId_fk",
           "tableFrom": "registration_invites",
+          "tableTo": "users",
           "columnsFrom": [
             "createdBy"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -5962,15 +6024,15 @@
         "remote_actors_actorId_actors_actorId_fk": {
           "name": "remote_actors_actorId_actors_actorId_fk",
           "tableFrom": "remote_actors",
+          "tableTo": "actors",
           "columnsFrom": [
             "actorId"
           ],
-          "tableTo": "actors",
           "columnsTo": [
             "actorId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6008,15 +6070,15 @@
         "remote_likes_likeId_likes_likeId_fk": {
           "name": "remote_likes_likeId_likes_likeId_fk",
           "tableFrom": "remote_likes",
+          "tableTo": "likes",
           "columnsFrom": [
             "likeId"
           ],
-          "tableTo": "likes",
           "columnsTo": [
             "likeId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6060,28 +6122,28 @@
         "remote_post_poll_votes_postId_posts_postId_fk": {
           "name": "remote_post_poll_votes_postId_posts_postId_fk",
           "tableFrom": "remote_post_poll_votes",
+          "tableTo": "posts",
           "columnsFrom": [
             "postId"
           ],
-          "tableTo": "posts",
           "columnsTo": [
             "postId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "remote_post_poll_votes_actorId_actors_actorId_fk": {
           "name": "remote_post_poll_votes_actorId_actors_actorId_fk",
           "tableFrom": "remote_post_poll_votes",
+          "tableTo": "actors",
           "columnsFrom": [
             "actorId"
           ],
-          "tableTo": "actors",
           "columnsTo": [
             "actorId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -6148,15 +6210,15 @@
         "remote_post_polls_postId_posts_postId_fk": {
           "name": "remote_post_polls_postId_posts_postId_fk",
           "tableFrom": "remote_post_polls",
+          "tableTo": "posts",
           "columnsFrom": [
             "postId"
           ],
-          "tableTo": "posts",
           "columnsTo": [
             "postId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6194,15 +6256,15 @@
         "remote_post_recipients_postId_posts_postId_fk": {
           "name": "remote_post_recipients_postId_posts_postId_fk",
           "tableFrom": "remote_post_recipients",
+          "tableTo": "posts",
           "columnsFrom": [
             "postId"
           ],
-          "tableTo": "posts",
           "columnsTo": [
             "postId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {
@@ -6290,15 +6352,15 @@
         "remote_posts_postId_posts_postId_fk": {
           "name": "remote_posts_postId_posts_postId_fk",
           "tableFrom": "remote_posts",
+          "tableTo": "posts",
           "columnsFrom": [
             "postId"
           ],
-          "tableTo": "posts",
           "columnsTo": [
             "postId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6381,28 +6443,28 @@
         "reposts_actorId_actors_actorId_fk": {
           "name": "reposts_actorId_actors_actorId_fk",
           "tableFrom": "reposts",
+          "tableTo": "actors",
           "columnsFrom": [
             "actorId"
           ],
-          "tableTo": "actors",
           "columnsTo": [
             "actorId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "reposts_postId_posts_postId_fk": {
           "name": "reposts_postId_posts_postId_fk",
           "tableFrom": "reposts",
+          "tableTo": "posts",
           "columnsFrom": [
             "postId"
           ],
-          "tableTo": "posts",
           "columnsTo": [
             "postId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6439,15 +6501,15 @@
         "sessions_userId_users_userId_fk": {
           "name": "sessions_userId_users_userId_fk",
           "tableFrom": "sessions",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6528,15 +6590,15 @@
         "timeline_items_actorId_actors_actorId_fk": {
           "name": "timeline_items_actorId_actors_actorId_fk",
           "tableFrom": "timeline_items",
+          "tableTo": "actors",
           "columnsFrom": [
             "actorId"
           ],
-          "tableTo": "actors",
           "columnsTo": [
             "actorId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6608,15 +6670,15 @@
         "user_passwords_userId_users_userId_fk": {
           "name": "user_passwords_userId_users_userId_fk",
           "tableFrom": "user_passwords",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6660,15 +6722,15 @@
         "user_preferences_userId_users_userId_fk": {
           "name": "user_preferences_userId_users_userId_fk",
           "tableFrom": "user_preferences",
+          "tableTo": "users",
           "columnsFrom": [
             "userId"
           ],
-          "tableTo": "users",
           "columnsTo": [
             "userId"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -6714,8 +6776,8 @@
           "columns": [
             "role"
           ],
-          "where": "\"users\".\"role\" = 'admin'",
-          "isUnique": true
+          "isUnique": true,
+          "where": "\"users\".\"role\" = 'admin'"
         }
       },
       "foreignKeys": {},
@@ -6772,9 +6834,9 @@
   "views": {},
   "enums": {},
   "_meta": {
-    "columns": {},
     "schemas": {},
-    "tables": {}
+    "tables": {},
+    "columns": {}
   },
   "internal": {
     "indexes": {}

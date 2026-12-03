@@ -21,11 +21,43 @@ const API_ROOT = 'https://api.cloudflare.com/client/v4';
 const PAGE_SIZE = 100;
 const MAX_PAGES = 20;
 const MAX_BODY_BYTES = 2_000_000;
+const MAX_ERROR_BODY_BYTES = 4096;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const EMPTY_CHECK_SQL = String
   .raw`SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite\_%' ESCAPE '\' AND name NOT LIKE '\_cf\_%' ESCAPE '\'`;
 
-export const request = async ({ method, path, body, token, signal, fetchRequest }) => {
+const D1_ERROR_CLASSES = Object.freeze([
+  ['malformed json', 'd1-error-malformed-json'],
+  ['no such table', 'd1-error-no-such-table'],
+  ['no such column', 'd1-error-no-such-column'],
+  ['syntax error', 'd1-error-syntax-error'],
+  ['too many terms in compound select', 'd1-error-compound-select-limit'],
+  ['overloaded', 'd1-error-overloaded'],
+]);
+export const classifyD1ErrorBody = async (response) => {
+  try {
+    const reader = response.body?.getReader();
+    if (!reader) return 'd1-error-other';
+    const chunks = [];
+    let size = 0;
+    while (size < MAX_ERROR_BODY_BYTES) {
+      const item = await reader.read();
+      if (item.done) break;
+      chunks.push(item.value.subarray(0, MAX_ERROR_BODY_BYTES - size));
+      size += chunks.at(-1).byteLength;
+    }
+    await reader.cancel().catch(() => {});
+    const errors = JSON.parse(await new Blob(chunks).text())?.errors;
+    const messages = (Array.isArray(errors) ? errors : [])
+      .map((item) => (typeof item?.message === 'string' ? item.message.toLowerCase() : ''));
+    return D1_ERROR_CLASSES.find(([word]) => messages.some((message) => message.includes(word)))?.[1]
+      ?? 'd1-error-other';
+  } catch {
+    return 'd1-error-other';
+  }
+};
+
+export const request = async ({ method, path, body, token, signal, fetchRequest, classifyHttpError = false }) => {
   const api = controlPlaneApi(path);
   const failed = (reason) => withReason(new Error('Cloudflare request failed.'), signal?.aborted ? 'aborted' : reason);
   try {
@@ -41,10 +73,13 @@ export const request = async ({ method, path, body, token, signal, fetchRequest 
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000),
     });
     if (!response.ok) {
-      await response.body?.cancel().catch(() => {});
-      throw failed(
+      const detail = classifyHttpError ? await classifyD1ErrorBody(response) : undefined;
+      if (detail === undefined) await response.body?.cancel().catch(() => {});
+      const error = failed(
         response.status === 401 || response.status === 403 ? 'api-forbidden' : `${api}-http-${response.status}`,
       );
+      if (detail !== undefined && error.diagnostic.reason !== 'aborted') error.diagnostic.details = [detail];
+      throw error;
     }
     const reader = response.body?.getReader();
     if (!reader) throw failed(`${api}-shape`);

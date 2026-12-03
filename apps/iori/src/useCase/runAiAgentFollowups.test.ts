@@ -11,9 +11,11 @@ import { Instant } from '../domain/instant/instant.ts';
 import { PostId } from '../domain/post/postId.ts';
 import { UserId } from '../domain/user/userId.ts';
 import type { AgentChatModel, AgentChatRequest, AgentChatResponse } from '../ports/agentChatModel.ts';
+import { getInstanceSettingsWith } from './__tests__/helper/instanceSettingsStub.ts';
 import { createInMemoryFollowups } from './aiAgent/__tests__/inMemoryFollowups.ts';
 import { createInMemoryMemories } from './aiAgent/__tests__/inMemoryMemories.ts';
 import type { AgentPostView, AiAgentBotCapabilities } from './aiAgent/agentTools.ts';
+import { DEFAULT_BOT_PERSONA } from './aiAgent/aiAgentBotPrompts.ts';
 import type { AiAgentBotReply } from './respondToAiAgentMentions.ts';
 import { RunAiAgentFollowupsUseCase } from './runAiAgentFollowups.ts';
 
@@ -77,6 +79,7 @@ const run = async (
   followup: AiAgentBotFollowup,
   now = followup.dueAt,
   claimable = true,
+  botPersona = '',
 ) => {
   const followups = createInMemoryFollowups(() => now);
   const handled: AiAgentBotFollowupHandled[] = [];
@@ -92,6 +95,8 @@ const run = async (
     },
     repliedCountResolverSince: { resolve: () => RA.ok(0) },
     actorResolverById: { resolve: () => RA.ok(undefined) },
+    getInstanceSettingsUseCase: getInstanceSettingsWith({ botPersona }),
+    origin: 'https://iori.test',
     chatModel,
     ...followups.deps,
     ...createInMemoryMemories(() => now).deps,
@@ -154,5 +159,33 @@ describe('RunAiAgentFollowupsUseCase', () => {
     expect(replies).toEqual([]);
     expect(handled).toEqual([]);
     expect(summary.claimedElsewhere).toBe(1);
+  });
+
+  const systemPromptOf = (requests: readonly AgentChatRequest[]): string =>
+    requests[0]?.messages.find((message) => message.role === 'system')?.content ?? '';
+
+  it('インスタンス設定の人格文と ORIGIN のホスト名を、system prompt に入れる', async () => {
+    const followup = followupOf(1);
+    const { model, requests } = scriptedModel([toolCall('reply', { text: '来週出るそうです。' })]);
+    await run(model, followup, followup.dueAt, true, '文体について:\n- 辛口に書く。');
+
+    const system = systemPromptOf(requests);
+    expect(system).toContain('文体について:\n- 辛口に書く。');
+    expect(system).not.toContain(DEFAULT_BOT_PERSONA);
+    expect(system).toContain('iori.test');
+    expect(system).not.toContain('blog.kosui.me');
+    expect(system).toContain('守ること:');
+    expect(system).toContain('記憶について:');
+  });
+
+  it('人格文が設定されていなければ、中立の文面を system prompt に入れる', async () => {
+    const { model, requests } = scriptedModel([toolCall('reply', { text: '来週出るそうです。' })]);
+    await run(model, followupOf(1));
+
+    const system = systemPromptOf(requests);
+    expect(system).toContain(DEFAULT_BOT_PERSONA);
+    expect(system).not.toContain('blog.kosui.me');
+    expect(system).toContain('守ること:');
+    expect(system).toContain('記憶について:');
   });
 });

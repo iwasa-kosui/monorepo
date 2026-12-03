@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import {
+  enqueuePluginScheduledDailyTask,
+  enqueuePluginScheduledEvery3HoursTask,
+  enqueuePluginScheduledEveryMinuteTask,
+  enqueuePluginScheduledHourlyTask,
+} from './pluginScheduledTasks.ts';
 import { dispatchScheduled, type ScheduledTaskContext, scheduledTasks } from './scheduledTasks.ts';
 
 const context: ScheduledTaskContext = {
@@ -109,6 +115,51 @@ describe('dispatchScheduled', () => {
     });
   });
 
+  it('waits for every task named in after, even when one of them fails, and then runs', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const order: string[] = [];
+    let finishSlow: () => void = () => undefined;
+    const slowDone = new Promise<void>((resolve) => {
+      finishSlow = resolve;
+    });
+    const digest = vi.fn(async () => {
+      order.push('digest');
+    });
+    const failing = vi.fn(async () => Promise.reject(new Error('collect boom')));
+    const dispatched = dispatchScheduled('0 * * * *', {
+      '0 * * * *': [
+        { name: 'slow', run: async () => (await slowDone, void order.push('slow')) },
+        { name: 'failing', run: failing },
+        { name: 'digest', after: ['slow', 'failing'], run: digest },
+      ],
+    }, context);
+    await vi.waitFor(() => expect(failing).toHaveBeenCalledOnce());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(digest).not.toHaveBeenCalled();
+    finishSlow();
+    await dispatched;
+    expect(order).toEqual(['slow', 'digest']);
+    expect(error).toHaveBeenCalledOnce();
+  });
+
+  it('warns about each missing name in after and waits for the names that exist', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const order: string[] = [];
+    await dispatchScheduled('0 * * * *', {
+      '0 * * * *': [
+        { name: 'sync', run: async () => void order.push('sync') },
+        { name: 'embed', after: ['missing', 'sync'], run: async () => void order.push('embed') },
+      ],
+    }, context);
+    expect(order).toEqual(['sync', 'embed']);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn).toHaveBeenCalledWith('iori scheduled task prerequisite not found.', {
+      cron: '0 * * * *',
+      task: 'embed',
+      after: 'missing',
+    });
+  });
+
   it('logs a failure of the task that runs after its prerequisite under its own name', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const failure = new Error('embed boom');
@@ -137,7 +188,30 @@ describe('scheduledTasks', () => {
   it.each(entries)('%s runs each task with after only after the task it names', (_cron, tasks) => {
     tasks.forEach((task, index) => {
       if (task.after === undefined) return;
-      expect(tasks.slice(0, index).map((earlier) => earlier.name)).toContain(task.after);
+      const earlier = tasks.slice(0, index).map((candidate) => candidate.name);
+      for (const name of typeof task.after === 'string' ? [task.after] : task.after) expect(earlier).toContain(name);
     });
+  });
+
+  it.each([
+    ['* * * * *', [enqueuePluginScheduledEveryMinuteTask]],
+    ['0 0,3,6,9,12,15,18,21 * * *', [enqueuePluginScheduledEvery3HoursTask]],
+    ['0 * * * *', [enqueuePluginScheduledHourlyTask, enqueuePluginScheduledDailyTask]],
+  ])('%s delivers the plugin scheduled tasks of its slots', (cron, expected) => {
+    for (const task of expected) expect(scheduledTasks[cron]).toContain(task);
+  });
+
+  it('delivers each plugin scheduled slot from exactly one cron', () => {
+    const all = Object.values(scheduledTasks).flat();
+    for (
+      const task of [
+        enqueuePluginScheduledEveryMinuteTask,
+        enqueuePluginScheduledHourlyTask,
+        enqueuePluginScheduledEvery3HoursTask,
+        enqueuePluginScheduledDailyTask,
+      ]
+    ) {
+      expect(all.filter((candidate) => candidate === task)).toHaveLength(1);
+    }
   });
 });

@@ -228,7 +228,7 @@ describe('createOnDelete', () => {
         federatedTimelineItemDeletedStore: noopStore,
         postDeletedStore,
       } satisfies OnDeleteDeps;
-      return { deps, postDeletedStore, remotePostResolverByUri, actorResolverById };
+      return { deps, postDeletedStore, remotePostResolverByUri, actorResolverById, actorId };
     };
 
     it('deletes the post when the sender is the author of the post', async () => {
@@ -241,6 +241,19 @@ describe('createOnDelete', () => {
         } as never,
       );
       expect(postDeletedStore.store).toHaveBeenCalledTimes(1);
+    });
+
+    it('records the author, the visibility and the type of the post in the deleted event', async () => {
+      const { deps, postDeletedStore, actorId } = buildDeps();
+      await createOnDelete(deps)(
+        {} as never,
+        {
+          actorId: new URL('https://remote.example/users/alice'),
+          objectId: new URL('https://remote.example/posts/1'),
+        } as never,
+      );
+      const [event] = postDeletedStore.store.mock.calls[0] as unknown as [{ eventPayload: unknown }];
+      expect(event.eventPayload).toMatchObject({ type: 'remote', actorId, visibility: null });
     });
 
     it('does not delete the post when the sender is on a different origin', async () => {

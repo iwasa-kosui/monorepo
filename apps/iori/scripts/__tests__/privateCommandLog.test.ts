@@ -2,16 +2,20 @@ import { lstat, readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 
-import { runInfrastructureCommand } from '../infrastructure-command.mjs';
 import { runMigrationCommand } from '../migration-command.mjs';
 import { createFixtureDirectory } from './fixtureTemp.js';
 it.each([0, 1])('captures bounded private diagnostics before command exit %s settles', async code => {
   const root = await createFixtureDirectory('iori-private-log-');
   try {
-    const operation = runInfrastructureCommand(process.execPath, [
+    const operation = runMigrationCommand(process.execPath, [
       '-e',
       `process.stdout.write('fixture private stdout'); process.stderr.write('fixture private stderr'); process.exitCode=${code}`,
-    ], { env: { ...process.env, IORI_PRIVATE_LOG_DIRECTORY: root } });
+    ], {
+      cwd: process.cwd(),
+      env: { ...process.env, IORI_PRIVATE_LOG_DIRECTORY: root },
+      timeout: 10_000,
+      maxBuffer: 100_000,
+    });
     if (code) await expect(operation).rejects.toThrow('Migration command failed');
     else await operation;
     const files = await readdir(root);

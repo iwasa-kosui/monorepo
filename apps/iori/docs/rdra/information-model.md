@@ -593,35 +593,53 @@ erDiagram
 
 ### 4.1 Post関連イベント
 
-| イベント名               | トリガー               | aggregateState |
-| ------------------------ | ---------------------- | -------------- |
-| `post.created`           | ローカル投稿作成       | `LocalPost`    |
-| `post.remotePostCreated` | リモート投稿受信       | `RemotePost`   |
-| `post.remotePostUpdated` | リモート投稿の編集受信 | `RemotePost`   |
-| `post.deleted`           | 投稿削除               | `undefined`    |
+| イベント名                   | トリガー                   | aggregateState       |
+| ---------------------------- | -------------------------- | -------------------- |
+| `post.created`               | ローカル投稿作成           | `LocalPost`          |
+| `post.remotePostCreated`     | リモート投稿受信           | `RemotePost`         |
+| `post.updated`               | ローカル投稿編集           | `LocalPost`          |
+| `post.remotePostUpdated`     | リモート投稿の編集受信     | `RemotePost`         |
+| `post.remotePostPollUpdated` | リモート投稿の投票更新受信 | `RemotePost`         |
+| `post.deleted`               | 投稿削除                   | `undefined`          |
+| `remotePostPollVote.voted`   | リモート投稿の投票への投票 | `RemotePostPollVote` |
+
+`remotePostPollVote.voted` は RemotePostPollVote 集約のイベントで、投票の対象がリモートの投稿なので、この表に置きます。
+
+`post.deleted` の payload は、`postId` と `deletedAt` に加えて、削除した投稿の種別 `type`（`local` か `remote`）、投稿者の `actorId`、`visibility` を持ちます。コアは、削除をプラグインに届けるために、足した3項目を使います。
+
+`apps/iori/scripts/delete-blocked-domain-posts.mjs` が SQL で書く `post.deleted` と、この変更より前に書かれた `post.deleted` は、足した3項目を持ちません。
 
 ### 4.2 Article関連イベント
 
-| イベント名            | トリガー     | aggregateState |
-| --------------------- | ------------ | -------------- |
-| `article.created`     | 手記作成     | `Article`      |
-| `article.published`   | 手記公開     | `Article`      |
-| `article.unpublished` | 手記非公開化 | `Article`      |
-| `article.deleted`     | 手記削除     | `undefined`    |
+| イベント名             | トリガー         | aggregateState |
+| ---------------------- | ---------------- | -------------- |
+| `article.created`      | 手記作成         | `Article`      |
+| `article.published`    | 手記公開         | `Article`      |
+| `article.unpublished`  | 手記非公開化     | `Article`      |
+| `article.titleChanged` | 手記タイトル変更 | `Article`      |
+| `article.deleted`      | 手記削除         | `undefined`    |
 
 ### 4.3 Like関連イベント
 
-| イベント名         | トリガー   | aggregateState |
-| ------------------ | ---------- | -------------- |
-| `like.likeCreated` | いいね作成 | `Like`         |
-| `like.likeDeleted` | いいね削除 | `undefined`    |
+| イベント名               | トリガー                 | aggregateState |
+| ------------------------ | ------------------------ | -------------- |
+| `like.localLikeCreated`  | ローカルのいいね作成     | `LocalLike`    |
+| `like.localLikeDeleted`  | ローカルのいいね削除     | `undefined`    |
+| `like.remoteLikeCreated` | リモートのいいね受信     | `RemoteLike`   |
+| `like.remoteLikeDeleted` | リモートのいいね削除受信 | `undefined`    |
+
+`like.localLikeDeleted` の payload は、`likeId` に加えて、削除するいいねの `actorId` と `postId` を持ちます。コアは、取り消しをプラグインに届けるために、足した2項目を使います。この変更より前に書かれた `like.localLikeDeleted` は、足した2項目を持ちません。
+
+`like.localLikeDeleted` と `like.remoteLikeDeleted` は、リモート投稿の削除を受信したときにも発生します。受信した削除の対象の投稿に付いていたいいねを、ローカルのものもリモートのものもすべて削除するためです。
 
 ### 4.4 EmojiReact関連イベント
 
-| イベント名           | トリガー               | aggregateState |
-| -------------------- | ---------------------- | -------------- |
-| `emojiReact.created` | 絵文字リアクション作成 | `EmojiReact`   |
-| `emojiReact.deleted` | 絵文字リアクション削除 | `undefined`    |
+| イベント名                     | トリガー               | aggregateState |
+| ------------------------------ | ---------------------- | -------------- |
+| `emojiReact.emojiReactCreated` | 絵文字リアクション作成 | `EmojiReact`   |
+| `emojiReact.emojiReactDeleted` | 絵文字リアクション削除 | `undefined`    |
+
+`emojiReact.emojiReactDeleted` は、リモート投稿の削除を受信したときにも発生します。受信した削除の対象の投稿に付いていた絵文字リアクションを、すべて削除するためです。
 
 ### 4.5 Repost関連イベント
 
@@ -629,6 +647,10 @@ erDiagram
 | ---------------------- | ------------ | -------------- |
 | `repost.repostCreated` | リポスト作成 | `Repost`       |
 | `repost.repostDeleted` | リポスト削除 | `undefined`    |
+
+`repost.repostDeleted` の payload は、`repostId` に加えて、削除するリポストの `actorId` と `postId` を持ちます。コアは、取り消しをプラグインに届けるために、足した2項目を使います。この変更より前に書かれた `repost.repostDeleted` は、足した2項目を持ちません。
+
+`repost.repostDeleted` は、リモート投稿の削除を受信したときにも発生します。受信した削除の対象の投稿に付いていたリポストを、すべて削除するためです。
 
 ### 4.6 Follow関連イベント
 
@@ -640,16 +662,26 @@ erDiagram
 
 ### 4.7 Notification関連イベント
 
-| イベント名                                   | トリガー         | aggregateState           |
-| -------------------------------------------- | ---------------- | ------------------------ |
-| `notification.likeNotificationCreated`       | いいね通知作成   | `LikeNotification`       |
-| `notification.likeNotificationDeleted`       | いいね通知削除   | `undefined`              |
-| `notification.followNotificationCreated`     | フォロー通知作成 | `FollowNotification`     |
-| `notification.emojiReactNotificationCreated` | 絵文字通知作成   | `EmojiReactNotification` |
-| `notification.emojiReactNotificationDeleted` | 絵文字通知削除   | `undefined`              |
-| `notification.replyNotificationCreated`      | リプライ通知作成 | `ReplyNotification`      |
-| `notification.replyNotificationDeleted`      | リプライ通知削除 | `undefined`              |
-| `notification.notificationsRead`             | 通知既読化       | `undefined`              |
+| イベント名                                   | トリガー           | aggregateState           |
+| -------------------------------------------- | ------------------ | ------------------------ |
+| `notification.likeNotificationCreated`       | いいね通知作成     | `LikeNotification`       |
+| `notification.likeNotificationDeleted`       | いいね通知削除     | `undefined`              |
+| `notification.followNotificationCreated`     | フォロー通知作成   | `FollowNotification`     |
+| `notification.emojiReactNotificationCreated` | 絵文字通知作成     | `EmojiReactNotification` |
+| `notification.emojiReactNotificationDeleted` | 絵文字通知削除     | `undefined`              |
+| `notification.replyNotificationCreated`      | リプライ通知作成   | `ReplyNotification`      |
+| `notification.replyNotificationDeleted`      | リプライ通知削除   | `undefined`              |
+| `notification.mentionNotificationCreated`    | メンション通知作成 | `MentionNotification`    |
+| `notification.mentionNotificationDeleted`    | メンション通知削除 | `undefined`              |
+| `notification.repostNotificationCreated`     | リポスト通知作成   | `RepostNotification`     |
+| `notification.blueskyNotificationCreated`    | Bluesky通知作成    | `BlueskyNotification`    |
+| `notification.notificationsRead`             | 通知既読化         | `undefined`              |
+| `notification.notificationDismissed`         | 通知消去           | `undefined`              |
+| `notification.notificationsCleared`          | 通知全件消去       | `undefined`              |
+
+`notification.likeNotificationDeleted`、`notification.emojiReactNotificationDeleted`、`notification.replyNotificationDeleted`、`notification.mentionNotificationDeleted` の4種は、リモート投稿の削除を受信したときにだけ発生します。ほかに、これらを発行する処理はありません。
+
+`notification.notificationsRead` は定義だけがあり、現在のコードは発行しません。既読は `marker.markerSaved` で表します。
 
 ---
 

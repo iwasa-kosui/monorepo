@@ -25,6 +25,8 @@ const DM_POST = 'post-dm-1';
 const OTHER_DM_POST = 'post-dm-2';
 const QUOTING_POST = 'post-quoting';
 const ORIGIN = 'https://example.com/users/kosui';
+const INVALID_STATE = 'xPostsPostId: not json';
+const INVALID_PAYLOAD = '{"xPostFeedEntryIds": [';
 
 const seed = (sqlite: DatabaseSync) => {
   const run = (sql: string, ...params: Array<string | number | null>) => sqlite.prepare(sql).run(...params);
@@ -195,6 +197,29 @@ const seed = (sqlite: DatabaseSync) => {
   addEvent('digest-created-2', 'digest', '{"digestId":"digest-2"}', 'digest.created', digest2, digest2);
   addEvent('digest-removed-2', 'digest', '{"digestId":"digest-2"}', 'digest.xPostsRemoved', digest2, digest2);
   addEvent('digest-expired-2', 'digest', '{"digestId":"digest-2"}', 'digest.expired', null, { digestId: 'digest-2' });
+  const addRawEvent = (
+    eventId: string,
+    aggregateId: string,
+    aggregateState: string,
+    eventPayload: string,
+  ) =>
+    run(
+      'INSERT INTO domain_events(eventId,aggregateId,aggregateName,aggregateState,eventName,eventPayload,occurredAt) VALUES (?,?,?,?,?,?,?)',
+      eventId,
+      aggregateId,
+      'digest',
+      aggregateState,
+      'digest.created',
+      eventPayload,
+      1_000,
+    );
+  addRawEvent('digest-invalid-both', '{"digestId":"digest-3"}', INVALID_STATE, INVALID_PAYLOAD);
+  addRawEvent(
+    'digest-invalid-payload',
+    '{"digestId":"digest-4"}',
+    JSON.stringify(digestState('digest-4', DM_POST, X_POST_IN_DIGEST)),
+    INVALID_PAYLOAD,
+  );
 
   const entryId = (id: string) => JSON.stringify({ feedEntryId: id });
   const sourceId = (id: string) => JSON.stringify({ feedSourceId: id });
@@ -274,58 +299,64 @@ const setupAfterMigration = () => {
 const column = (sqlite: DatabaseSync, sql: string): string[] =>
   (sqlite.prepare(sql).all() as Array<Record<string, string>>).map((row) => Object.values(row)[0]!);
 
+const ALL_POSTS = [DM_POST, OTHER_DM_POST, QUOTING_POST, X_POST_IN_DIGEST, X_POST_IN_EVENT_ONLY].sort();
+
 describe('delete_x_data migration', () => {
-  it('X の取り込み元、記事、DM の X の節の投稿、それに付随する行をすべて消し、X 以外の行を残す', () => {
+  it('X の取り込み元と、その記事と、ダイジェストの項目を消し、X 以外を残す', () => {
     const sqlite = setupAfterMigration();
 
     expect(column(sqlite, 'SELECT feedSourceId FROM feed_sources')).toEqual([RSS_SOURCE]);
     expect(column(sqlite, 'SELECT feedEntryId FROM feed_entries')).toEqual([RSS_ENTRY]);
     expect(column(sqlite, 'SELECT digestItemId FROM digest_items')).toEqual(['item-rss']);
-    expect(column(sqlite, 'SELECT postId FROM posts ORDER BY postId')).toEqual([DM_POST, OTHER_DM_POST, QUOTING_POST]);
+  });
+
+  it('投稿と、投稿に紐づく行を消さない', () => {
+    const sqlite = setupAfterMigration();
+
+    expect(column(sqlite, 'SELECT postId FROM posts ORDER BY postId')).toEqual(ALL_POSTS);
     for (
       const table of ['local_posts', 'direct_post_participants', 'timeline_items', 'post_images', 'likes', 'bookmarks']
     ) {
-      expect(column(sqlite, `SELECT postId FROM ${table} ORDER BY postId`), table).toEqual([
-        DM_POST,
-        OTHER_DM_POST,
-        QUOTING_POST,
-      ]);
+      expect(column(sqlite, `SELECT postId FROM ${table} ORDER BY postId`), table).toEqual(ALL_POSTS);
     }
-    expect(column(sqlite, 'SELECT likeId FROM local_likes ORDER BY likeId')).toEqual([
-      `like-${DM_POST}`,
-      `like-${OTHER_DM_POST}`,
-      `like-${QUOTING_POST}`,
-    ]);
-    expect(column(sqlite, 'SELECT mentionPostId FROM notification_mentions ORDER BY mentionPostId')).toEqual([
-      DM_POST,
-      OTHER_DM_POST,
-      QUOTING_POST,
-    ]);
-    expect(column(sqlite, 'SELECT notificationId FROM notifications ORDER BY notificationId')).toEqual([
-      `notification-${DM_POST}`,
-      `notification-${OTHER_DM_POST}`,
-      `notification-${QUOTING_POST}`,
-    ]);
-    expect(column(sqlite, 'SELECT postId FROM post_quotes ORDER BY postId')).toEqual([DM_POST]);
+    expect(column(sqlite, 'SELECT COUNT(*) FROM local_likes')).toEqual([5]);
+    expect(column(sqlite, 'SELECT COUNT(*) FROM notification_mentions')).toEqual([5]);
+    expect(column(sqlite, 'SELECT COUNT(*) FROM notifications')).toEqual([5]);
+    expect(column(sqlite, 'SELECT COUNT(*) FROM post_quotes')).toEqual([3]);
   });
 
-  it('X に関する domain_events を消し、digest.created の X 以外のキーは残す', () => {
+  it('feedSource の X のイベントと digest.xPostsRemoved を消し、X 以外のイベントと、投稿と feedEntry のイベントを残す', () => {
     const sqlite = setupAfterMigration();
 
     expect(column(sqlite, 'SELECT eventId FROM domain_events ORDER BY eventId')).toEqual([
       'digest-created-1',
       'digest-created-2',
       'digest-expired-2',
+      'digest-invalid-both',
+      'digest-invalid-payload',
       'entry-collected-rss',
+      'entry-collected-x',
       'entry-expired-rss',
+      'entry-expired-x',
       'notification-created-dm',
+      'notification-created-x1',
       'post-created-dm',
+      'post-created-x1',
+      'post-created-x2',
+      'post-deleted-x1',
       'source-created-rss',
       'timeline-created-dm',
+      'timeline-created-x1',
+      'timeline-created-x2',
     ]);
+  });
+
+  it('digest の集約から X のキーを取り除き、ほかのキーを残す', () => {
+    const sqlite = setupAfterMigration();
+
     const digestEvents = sqlite.prepare(
-      'SELECT eventId, aggregateState, eventPayload FROM domain_events WHERE eventName = \'digest.created\' ORDER BY eventId',
-    ).all() as Array<{ eventId: string; aggregateState: string; eventPayload: string }>;
+      'SELECT aggregateState, eventPayload FROM domain_events WHERE eventId IN (\'digest-created-1\', \'digest-created-2\') ORDER BY eventId',
+    ).all() as Array<{ aggregateState: string; eventPayload: string }>;
     expect(digestEvents.map((row) => [JSON.parse(row.aggregateState), JSON.parse(row.eventPayload)])).toEqual([
       [
         { digestId: 'digest-1', postId: DM_POST, topicKey: 'digest-1' },
@@ -338,7 +369,23 @@ describe('delete_x_data migration', () => {
     ]);
   });
 
-  it('digest_x_posts を空にし、digests.xPostsPostId をすべて NULL にして、作業用の表を残さず、digests の行と外部キーを保つ', () => {
+  it('JSON として読めない aggregateState と eventPayload を持つ digest の行があっても失敗せず、その値を変えない', () => {
+    const sqlite = setupAfterMigration();
+
+    const rows = sqlite.prepare(
+      'SELECT eventId, aggregateState, eventPayload FROM domain_events WHERE eventId LIKE \'digest-invalid-%\' ORDER BY eventId',
+    ).all() as Array<{ eventId: string; aggregateState: string; eventPayload: string }>;
+    expect(rows.map((row) => row.eventId)).toEqual(['digest-invalid-both', 'digest-invalid-payload']);
+    expect(rows[0]).toMatchObject({ aggregateState: INVALID_STATE, eventPayload: INVALID_PAYLOAD });
+    expect(JSON.parse(rows[1]!.aggregateState)).toEqual({
+      digestId: 'digest-4',
+      postId: DM_POST,
+      topicKey: 'digest-4',
+    });
+    expect(rows[1]!.eventPayload).toBe(INVALID_PAYLOAD);
+  });
+
+  it('digest_x_posts を空にし、digests.xPostsPostId をすべて NULL にして、作業用の表を作らず、digests の行と外部キーを保つ', () => {
     const sqlite = setupAfterMigration();
 
     expect(sqlite.prepare('SELECT COUNT(*) AS n FROM digest_x_posts').get()).toEqual({ n: 0 });

@@ -134,7 +134,13 @@ describe('direct_post_participants の削除', () => {
     await createD1PostCreatedStore(t.db).store(target);
     await createD1PostCreatedStore(t.db).store(other);
 
-    await createD1PostDeletedStore(t.db).store(Post.deletePost(Instant.now())(target.aggregateState.postId));
+    await createD1PostDeletedStore(t.db).store(
+      Post.deletePost(Instant.now())(target.aggregateState.postId, {
+        type: 'remote',
+        actorId: target.aggregateState.actorId,
+        visibility: target.aggregateState.visibility,
+      }),
+    );
 
     expect(participantRows(t, target.aggregateState.postId)).toEqual([]);
     expect(participantRows(t, other.aggregateState.postId)).toHaveLength(4);

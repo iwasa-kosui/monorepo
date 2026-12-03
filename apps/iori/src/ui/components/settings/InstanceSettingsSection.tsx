@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'hono/jsx';
 
+import type { Translator } from '../../../i18n/translator.ts';
 import {
   fetchInstanceSettingsOrThrow,
   type InstanceSettingsBody,
+  readTranslator,
   saveInstanceSettings,
   supportedTimeZones,
 } from '../../api/instanceSettings.ts';
 import { SettingsSection } from './SettingsSection.tsx';
 
 type Props = Readonly<{
+  t: Translator;
   settings: InstanceSettingsBody;
   isLoaded: boolean;
   loadFailed: boolean;
@@ -26,6 +29,7 @@ const emptySettings: InstanceSettingsBody = {
   aboutText: '',
   timeZone: 'UTC',
   locale: 'ja',
+  botPersona: '',
 };
 
 const inputClass =
@@ -33,20 +37,20 @@ const inputClass =
 const labelClass = 'block text-sm font-medium text-charcoal dark:text-gray-200 mb-1';
 
 export const InstanceSettingsView = (
-  { settings, isLoaded, loadFailed, isSaving, savedMessage, errorText, timeZones, onChange, onSave }: Props,
+  { t, settings, isLoaded, loadFailed, isSaving, savedMessage, errorText, timeZones, onChange, onSave }: Props,
 ) => (
-  <SettingsSection id='instance' title='インスタンス'>
+  <SettingsSection id='instance' title={t('instanceSettings.title')}>
     <div class='bg-cream dark:bg-gray-800 rounded-clay shadow-clay dark:shadow-clay-dark p-5 space-y-4'>
       <p class='text-sm text-charcoal-light dark:text-gray-400'>
-        サイトの名前や説明など、このインスタンスの表示に使う内容を設定します。
+        {t('instanceSettings.description')}
       </p>
       {loadFailed && (
         <p role='alert' class='text-sm text-terracotta dark:text-terracotta-light'>
-          設定を読み込めませんでした
+          {t('common.settingsLoadFailed')}
         </p>
       )}
       <div>
-        <label for='settings-instance-site-name' class={labelClass}>サイト名</label>
+        <label for='settings-instance-site-name' class={labelClass}>{t('instanceSettings.siteName')}</label>
         <input
           id='settings-instance-site-name'
           type='text'
@@ -58,7 +62,9 @@ export const InstanceSettingsView = (
         />
       </div>
       <div>
-        <label for='settings-instance-site-description' class={labelClass}>サイトの説明</label>
+        <label for='settings-instance-site-description' class={labelClass}>
+          {t('instanceSettings.siteDescription')}
+        </label>
         <input
           id='settings-instance-site-description'
           type='text'
@@ -70,7 +76,7 @@ export const InstanceSettingsView = (
         />
       </div>
       <div>
-        <label for='settings-instance-about-text' class={labelClass}>About の本文</label>
+        <label for='settings-instance-about-text' class={labelClass}>{t('instanceSettings.aboutText')}</label>
         <textarea
           id='settings-instance-about-text'
           value={settings.aboutText}
@@ -80,10 +86,10 @@ export const InstanceSettingsView = (
           onInput={(e: Event) => onChange({ ...settings, aboutText: (e.target as HTMLTextAreaElement).value })}
           class={`${inputClass} resize-y`}
         />
-        <p class='text-xs text-charcoal-light dark:text-gray-400 mt-1'>プレーンテキストで入力します。</p>
+        <p class='text-xs text-charcoal-light dark:text-gray-400 mt-1'>{t('instanceSettings.aboutTextHint')}</p>
       </div>
       <div>
-        <label for='settings-instance-time-zone' class={labelClass}>タイムゾーン</label>
+        <label for='settings-instance-time-zone' class={labelClass}>{t('instanceSettings.timeZone')}</label>
         <input
           id='settings-instance-time-zone'
           type='text'
@@ -101,7 +107,7 @@ export const InstanceSettingsView = (
         )}
       </div>
       <div>
-        <label for='settings-instance-locale' class={labelClass}>言語</label>
+        <label for='settings-instance-locale' class={labelClass}>{t('instanceSettings.locale')}</label>
         <select
           id='settings-instance-locale'
           value={settings.locale}
@@ -109,8 +115,21 @@ export const InstanceSettingsView = (
           onChange={() => onChange({ ...settings, locale: 'ja' })}
           class={inputClass}
         >
-          <option value='ja'>日本語</option>
+          <option value='ja'>{t('instanceSettings.localeJa')}</option>
         </select>
+      </div>
+      <div>
+        <label for='settings-instance-bot-persona' class={labelClass}>{t('instanceSettings.botPersona')}</label>
+        <textarea
+          id='settings-instance-bot-persona'
+          value={settings.botPersona}
+          rows={8}
+          maxLength={10000}
+          disabled={!isLoaded}
+          onInput={(e: Event) => onChange({ ...settings, botPersona: (e.target as HTMLTextAreaElement).value })}
+          class={`${inputClass} resize-y`}
+        />
+        <p class='text-xs text-charcoal-light dark:text-gray-400 mt-1'>{t('instanceSettings.botPersonaHint')}</p>
       </div>
       {errorText !== undefined && (
         <p role='alert' class='text-sm text-terracotta dark:text-terracotta-light'>{errorText}</p>
@@ -123,7 +142,7 @@ export const InstanceSettingsView = (
           onClick={onSave}
           class='px-5 py-2 bg-terracotta hover:bg-terracotta-dark disabled:opacity-50 text-white text-sm font-medium rounded-clay transition-all shadow-clay-btn hover:shadow-clay-btn-hover active:translate-y-0.5 active:scale-[0.98]'
         >
-          {isSaving ? '保存中...' : '保存'}
+          {isSaving ? t('common.saving') : t('common.save')}
         </button>
       </div>
     </div>
@@ -131,6 +150,7 @@ export const InstanceSettingsView = (
 );
 
 export const InstanceSettingsSection = () => {
+  const t = readTranslator(document);
   const [settings, setSettings] = useState<InstanceSettingsBody>(emptySettings);
   const [isLoaded, setIsLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -141,7 +161,7 @@ export const InstanceSettingsSection = () => {
   useEffect(() => {
     fetchInstanceSettingsOrThrow().then(
       (loaded) => {
-        setSettings(loaded);
+        setSettings({ ...loaded, botPersona: loaded.botPersona ?? '' });
         setIsLoaded(true);
       },
       () => setLoadFailed(true),
@@ -159,11 +179,11 @@ export const InstanceSettingsSection = () => {
     setIsSaving(true);
     setSavedMessage(undefined);
     setErrorText(undefined);
-    const outcome = await saveInstanceSettings(settings);
+    const outcome = await saveInstanceSettings(settings, t);
     setIsSaving(false);
     if (outcome.ok) {
       setSettings(outcome.settings);
-      setSavedMessage('保存しました');
+      setSavedMessage(t('common.saved'));
     } else {
       setErrorText(outcome.message);
     }
@@ -171,6 +191,7 @@ export const InstanceSettingsSection = () => {
 
   return (
     <InstanceSettingsView
+      t={t}
       settings={settings}
       isLoaded={isLoaded}
       loadFailed={loadFailed}

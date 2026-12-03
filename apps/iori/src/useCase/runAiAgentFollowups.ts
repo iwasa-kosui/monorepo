@@ -26,8 +26,10 @@ import {
   AI_AGENT_BOT_MAX_STEPS,
   AI_AGENT_BOT_MODEL,
   AI_AGENT_BOT_REASONING_EFFORT,
+  type AiAgentBotInstanceDeps,
   followupSystemPrompt,
   followupUserPrompt,
+  loadAiAgentBotInstance,
 } from './aiAgent/aiAgentBotPrompts.ts';
 import { createFollowupTools, type FollowupSchedulerDeps } from './aiAgent/followupScheduler.ts';
 import { type AgentMemoryDeps, loadAgentMemory } from './aiAgent/memoryTools.ts';
@@ -60,6 +62,7 @@ export type RunAiAgentFollowupsUseCase = UseCase<Input, RunAiAgentFollowupsSumma
 type Deps =
   & FollowupSchedulerDeps
   & AgentMemoryDeps
+  & AiAgentBotInstanceDeps
   & Readonly<{
     dueFollowupsResolver: AiAgentBotDueFollowupsResolver;
     followupClaimedStore: AiAgentBotFollowupClaimedStore;
@@ -102,10 +105,11 @@ const create = (deps: Deps): RunAiAgentFollowupsUseCase => {
     const memory = await loadAgentMemory(deps, {
       author: { actorId: followup.authorActorId, handle: handleOf(author) },
     });
+    const instance = await loadAiAgentBotInstance(deps);
     const now = deps.now();
     const result = await agent({
       model: AI_AGENT_BOT_MODEL,
-      system: followupSystemPrompt(),
+      system: followupSystemPrompt(instance),
       input: followupUserPrompt({
         thread: formatPosts(thread.filter((post) => post.postId !== followup.postId)),
         target: formatPost(target),

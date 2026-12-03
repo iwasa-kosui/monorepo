@@ -1,0 +1,338 @@
+import type { IoriPlugin, PluginEvent, PluginEventHandler, PluginLogger } from '@iwasa-kosui/iori-plugin-api';
+
+import { createD1Db } from '../adaptor/d1/client.ts';
+import {
+  createD1PluginEventCursorStore,
+  createD1PluginEventSource,
+} from '../adaptor/d1/pluginEventCursor/pluginEventCursorStore.ts';
+import { createD1PostsWithAuthorResolverByPostIds } from '../adaptor/d1/post/postWithAuthorBatch.ts';
+import type { ActorId } from '../domain/actor/actorId.ts';
+import { Instant } from '../domain/instant/instant.ts';
+import { PluginActorSetting, PluginId } from '../domain/pluginActorSetting/pluginActorSetting.ts';
+import { PluginInstallation } from '../domain/pluginInstallation/pluginInstallation.ts';
+import type { PostsWithAuthorResolverByPostIds, PostWithAuthor } from '../domain/post/post.ts';
+import { PostId } from '../domain/post/postId.ts';
+import { Visibility } from '../domain/post/visibility.ts';
+import { createPluginContextFactoryOf, createPluginScheduledProcessPorts } from '../runtime/pluginRuntime.ts';
+import type { IoriWorkerEnv } from '../workerEnv.ts';
+import { installedPluginRegistry } from './installedPluginRegistry.ts';
+import type { PluginContextFactory } from './pluginContext.ts';
+import {
+  parsePostDeletedPayload,
+  parsePostReactionPayload,
+  parsePostReactionUndoPayload,
+  type PostReactionPayload,
+  toPluginPostDeletedEvent,
+  toPluginPostEvent,
+  toPluginPostReactionEvent,
+  toPluginPostReactionUndoEvent,
+} from './pluginEventCatalog.ts';
+import {
+  PLUGIN_EVENT_MAX_FAILURES,
+  type PluginEventCursorKey,
+  type PluginEventCursorStore,
+  type PluginEventRecord,
+  type PluginEventSource,
+} from './pluginEventCursor.ts';
+import { PluginEventMessage } from './pluginEventMessage.ts';
+import {
+  type PluginInvocationPorts,
+  preparePluginInvocation,
+  runPluginInvocation,
+  summarizeError,
+} from './pluginInvocation.ts';
+import { createConsolePluginLogger } from './pluginLogger.ts';
+import type { PluginRegistry } from './pluginRegistry.ts';
+
+export const PLUGIN_EVENT_TIMEOUT_MS = 30 * 1000;
+
+const PLUGIN_EVENT_MIN_REMAINING_MS = 5 * 1000;
+
+export type PluginEventQueueMessage = Readonly<{ body: unknown; ack: () => void }>;
+
+export type PluginEventProcessPorts = Readonly<{
+  cursorStore: PluginEventCursorStore;
+  source: PluginEventSource;
+  postsResolver: PostsWithAuthorResolverByPostIds;
+}>;
+
+export type PluginEventDeps = Readonly<{
+  registry: PluginRegistry;
+  createPorts: (env: IoriWorkerEnv) => PluginInvocationPorts;
+  createEventPorts: (env: IoriWorkerEnv) => PluginEventProcessPorts;
+  createContext: (env: IoriWorkerEnv) => PluginContextFactory;
+  createLogger: (pluginId: string) => PluginLogger;
+  now: () => number;
+  timeoutMs: number;
+}>;
+
+const defaultDeps: PluginEventDeps = {
+  registry: installedPluginRegistry,
+  createPorts: (env) => createPluginScheduledProcessPorts(createD1Db(env.DB), env),
+  createEventPorts: (env) => {
+    const db = createD1Db(env.DB);
+    return {
+      cursorStore: createD1PluginEventCursorStore(db),
+      source: createD1PluginEventSource(db),
+      postsResolver: createD1PostsWithAuthorResolverByPostIds(db),
+    };
+  },
+  createContext: createPluginContextFactoryOf,
+  createLogger: createConsolePluginLogger,
+  now: Date.now,
+  timeoutMs: PLUGIN_EVENT_TIMEOUT_MS,
+};
+
+type Recipient = Readonly<{ actorId: ActorId | undefined }>;
+
+type Delivery = Readonly<{ recipient: Recipient; event: PluginEvent }>;
+
+const isPostReactionName = (name: string): name is 'like.localLikeCreated' | 'repost.repostCreated' =>
+  name === 'like.localLikeCreated' || name === 'repost.repostCreated';
+
+const isPostReactionUndoName = (name: string): name is 'like.localLikeDeleted' | 'repost.repostDeleted' =>
+  name === 'like.localLikeDeleted' || name === 'repost.repostDeleted';
+
+const postIdOf = (record: PluginEventRecord): PostId | undefined => {
+  const parsed = PostId.parse(record.aggregateId);
+  return parsed.ok ? parsed.val : undefined;
+};
+
+const deliver = async (
+  env: IoriWorkerEnv,
+  message: PluginEventMessage,
+  plugin: IoriPlugin,
+  handler: PluginEventHandler,
+  deps: PluginEventDeps,
+  eventPorts: PluginEventProcessPorts,
+): Promise<void> => {
+  const key: PluginEventCursorKey = { pluginId: message.pluginId, handlerName: message.handlerName };
+  const { generation } = message;
+  const pluginId = PluginId.orThrow(plugin.id);
+  const deadline = deps.now() + deps.timeoutMs;
+  const ports = deps.createPorts(env);
+
+  const records = await eventPorts.source.readByIds(message.eventIds);
+  const postIds = records.flatMap((record) =>
+    record.eventName === 'post.created' || record.eventName === 'post.updated' ? postIdOf(record) ?? [] : []
+  );
+  const undos = new Map<PluginEventRecord, PostReactionPayload>();
+  if (plugin.scope === 'actor') {
+    for (const record of records) {
+      if (!isPostReactionUndoName(record.eventName) || !handler.events.some((name) => name === record.eventName)) {
+        continue;
+      }
+      const payload = parsePostReactionUndoPayload(record);
+      if (payload !== undefined) undos.set(record, payload);
+    }
+  }
+  const posts = (await eventPorts.postsResolver.resolve({
+    postIds: [...postIds, ...[...undos.values()].map((payload) => payload.postId)],
+    currentActorId: undefined,
+  })).val;
+
+  const reactions = new Map<PluginEventRecord, PostReactionPayload>();
+  const reactionPostIdsByActor = new Map<ActorId, PostId[]>();
+  if (plugin.scope === 'actor') {
+    for (const record of records) {
+      if (!isPostReactionName(record.eventName) || !handler.events.some((name) => name === record.eventName)) continue;
+      const payload = parsePostReactionPayload(record);
+      if (payload === undefined) continue;
+      reactions.set(record, payload);
+      reactionPostIdsByActor.set(payload.actorId, [
+        ...reactionPostIdsByActor.get(payload.actorId) ?? [],
+        payload.postId,
+      ]);
+    }
+  }
+  const isLocalByActor = new Map<ActorId, boolean>();
+  const visiblePostsByActor = new Map<ActorId, Promise<ReadonlyMap<PostId, PostWithAuthor>>>();
+  const isLocalActor = async (actorId: ActorId): Promise<boolean> => {
+    let isLocal = isLocalByActor.get(actorId);
+    if (isLocal === undefined) {
+      isLocal = (await ports.actorResolverById.resolve(actorId)).val?.type === 'local';
+      isLocalByActor.set(actorId, isLocal);
+    }
+    return isLocal;
+  };
+  const visiblePostsOf = (actorId: ActorId): Promise<ReadonlyMap<PostId, PostWithAuthor>> => {
+    let visible = visiblePostsByActor.get(actorId);
+    if (visible === undefined) {
+      visible = eventPorts.postsResolver.resolve({
+        postIds: reactionPostIdsByActor.get(actorId) ?? [],
+        currentActorId: actorId,
+        onlyVisibleToViewer: true,
+      }).then((resolved) => resolved.val);
+      visiblePostsByActor.set(actorId, visible);
+    }
+    return visible;
+  };
+
+  const enabledByActor = new Map<ActorId, boolean>();
+  const recipientOf = async (
+    { actorId, visibility }: Readonly<{ actorId: ActorId; visibility: Visibility | null }>,
+  ): Promise<Recipient | undefined> => {
+    if (plugin.scope === 'instance') {
+      return Visibility.isVisibleToAnonymous(visibility) ? { actorId: undefined } : undefined;
+    }
+    let enabled = enabledByActor.get(actorId);
+    if (enabled === undefined) {
+      enabled = PluginActorSetting.isEnabled((await ports.actorSettingResolver.resolve({ pluginId, actorId })).val);
+      enabledByActor.set(actorId, enabled);
+    }
+    return enabled ? { actorId } : undefined;
+  };
+
+  const deliveryOf = async (record: PluginEventRecord): Promise<Delivery | undefined> => {
+    if (!handler.events.some((name) => name === record.eventName)) return undefined;
+    if (record.eventName === 'post.deleted') {
+      const payload = parsePostDeletedPayload(record);
+      if (payload === undefined || payload.type !== 'local') return undefined;
+      const recipient = await recipientOf(payload);
+      return recipient === undefined ? undefined : { recipient, event: toPluginPostDeletedEvent(record, payload) };
+    }
+    if (isPostReactionName(record.eventName)) {
+      const payload = reactions.get(record);
+      if (payload === undefined || !await isLocalActor(payload.actorId)) return undefined;
+      const recipient = await recipientOf({ actorId: payload.actorId, visibility: null });
+      if (recipient === undefined) return undefined;
+      const post = (await visiblePostsOf(payload.actorId)).get(payload.postId);
+      return post === undefined || post.type !== 'local'
+        ? undefined
+        : { recipient, event: toPluginPostReactionEvent(env.ORIGIN, record.eventName, record, post) };
+    }
+    if (isPostReactionUndoName(record.eventName)) {
+      const payload = undos.get(record);
+      if (payload === undefined || !await isLocalActor(payload.actorId)) return undefined;
+      const recipient = await recipientOf({ actorId: payload.actorId, visibility: null });
+      return recipient === undefined || posts.get(payload.postId)?.type !== 'local'
+        ? undefined
+        : { recipient, event: toPluginPostReactionUndoEvent(record.eventName, record, payload) };
+    }
+    if (record.eventName !== 'post.created' && record.eventName !== 'post.updated') return undefined;
+    const postId = postIdOf(record);
+    const post = postId === undefined ? undefined : posts.get(postId);
+    if (post === undefined) return undefined;
+    const recipient = await recipientOf(post);
+    return recipient === undefined
+      ? undefined
+      : { recipient, event: toPluginPostEvent(env.ORIGIN, record.eventName, record, post) };
+  };
+
+  for (const record of records) {
+    const position = { occurredAt: record.occurredAt, eventId: record.eventId };
+    const advance = () => eventPorts.cursorStore.advance({ key, generation, confirmed: position, at: deps.now() });
+    const delivery = await deliveryOf(record);
+    if (delivery === undefined) {
+      if (!await advance()) return;
+      continue;
+    }
+    const { recipient, event } = delivery;
+
+    const remaining = deadline - deps.now();
+    if (remaining < PLUGIN_EVENT_MIN_REMAINING_MS) return;
+    const prepared = await preparePluginInvocation(ports, deps, {
+      plugin,
+      actorId: recipient.actorId,
+      settingsWarning: 'iori plugin events: settings do not satisfy the schema, handler skipped.',
+      warningFields: { pluginId: plugin.id, handlerName: handler.name, actorId: recipient.actorId },
+    });
+    if (prepared === undefined) {
+      const installation = (await ports.installationResolver.resolve(pluginId)).val;
+      const health = (await ports.healthResolver.resolve(pluginId)).val;
+      if (
+        !PluginInstallation.isEnabled(installation)
+        || PluginInstallation.isSuspended(health, Instant.orThrow(deps.now()))
+      ) {
+        return;
+      }
+      console.error('iori plugin events: the invocation could not be prepared, event skipped.', {
+        pluginId: plugin.id,
+        handlerName: handler.name,
+        eventId: record.eventId,
+        actorId: recipient.actorId,
+      });
+      if (!await advance()) return;
+      continue;
+    }
+
+    const ctx = deps.createContext(env)({
+      plugin,
+      actor: prepared.actor,
+      settings: prepared.settings,
+      secrets: prepared.secrets,
+      log: prepared.log,
+    });
+    const succeeded = await runPluginInvocation(
+      ports,
+      prepared,
+      () => handler.handle(event, ctx),
+      { now: deps.now, timeoutMs: remaining },
+      {
+        message: 'iori plugin event handler failed.',
+        fields: { pluginId: plugin.id, handlerName: handler.name, eventId: record.eventId, actorId: recipient.actorId },
+      },
+    );
+    if (succeeded) {
+      if (!await advance()) return;
+      continue;
+    }
+    const failures = await eventPorts.cursorStore.recordFailure({ key, generation, at: deps.now() });
+    if (failures !== undefined && failures >= PLUGIN_EVENT_MAX_FAILURES) {
+      console.error('iori plugin events: gave up on the event after consecutive failures, skipped.', {
+        pluginId: plugin.id,
+        handlerName: handler.name,
+        eventId: record.eventId,
+        failures,
+      });
+      await advance();
+    }
+    return;
+  }
+};
+
+const processMessage = async (env: IoriWorkerEnv, body: unknown, deps: PluginEventDeps): Promise<void> => {
+  const parsed = PluginEventMessage.parse(body);
+  if (!parsed.ok) {
+    console.error('iori plugin events: malformed message dropped.', { error: parsed.err.message });
+    return;
+  }
+  const message = parsed.val;
+  const plugin = deps.registry.plugins.get(message.pluginId);
+  const handler = plugin?.extensions.events?.find((candidate) => candidate.name === message.handlerName);
+  if (plugin === undefined || handler === undefined) {
+    console.warn('iori plugin events: message for an unregistered handler dropped.', {
+      pluginId: message.pluginId,
+      handlerName: message.handlerName,
+    });
+    return;
+  }
+  const key: PluginEventCursorKey = { pluginId: message.pluginId, handlerName: message.handlerName };
+  const eventPorts = deps.createEventPorts(env);
+  const cursor = await eventPorts.cursorStore.resolve(key);
+  if (cursor === undefined || cursor.generation !== message.generation) {
+    console.info('iori plugin events: stale message dropped.', { ...key, generation: message.generation });
+    return;
+  }
+  try {
+    await deliver(env, message, plugin, handler, deps, eventPorts);
+  } finally {
+    await eventPorts.cursorStore.finish({ key, generation: message.generation, at: deps.now() });
+  }
+};
+
+export const processPluginEventMessages = async (
+  env: IoriWorkerEnv,
+  messages: readonly PluginEventQueueMessage[],
+  deps: PluginEventDeps = defaultDeps,
+): Promise<void> => {
+  for (const message of messages) {
+    try {
+      await processMessage(env, message.body, deps);
+    } catch (error) {
+      console.error('iori plugin events: failed.', { error: summarizeError(error) });
+    } finally {
+      message.ack();
+    }
+  }
+};

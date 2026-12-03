@@ -10,6 +10,7 @@ const settingsOf = (overrides: Partial<InstanceSettings> = {}): InstanceSettings
   aboutText: '',
   timeZone: 'UTC',
   locale: 'ja',
+  botPersona: '',
   ...overrides,
 });
 
@@ -110,6 +111,18 @@ describe('createWorkerPageFallback', () => {
     expect(html).toContain('<meta name="apple-mobile-web-app-title" content="My Site">');
     expect(html).toContain('data-site-name="My Site"');
     expect(html).toContain('data-time-zone="UTC"');
+  });
+
+  it('殻の #root に、設定の言語を data-locale として埋める', async () => {
+    const html = await (await fallback(new Request('https://worker.test/about')))?.text() ?? '';
+
+    expect(html).toContain('data-locale="ja"');
+  });
+
+  it('日本語のページ名を辞書から引いて title にする', async () => {
+    const html = await (await fallback(new Request('https://worker.test/search'), loggedIn()))?.text() ?? '';
+
+    expect(html).toContain('<title>検索 | My Site</title>');
   });
 
   it('ホームの title はサイト名だけにする', async () => {

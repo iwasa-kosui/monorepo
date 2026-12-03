@@ -1,10 +1,16 @@
+import { InstanceLocale } from '../../domain/instanceSettings/instanceSettings.ts';
+import { createTranslator, type Translator } from '../../i18n/translator.ts';
+
 export type InstanceSettingsBody = Readonly<{
   siteName: string;
   siteDescription: string;
   aboutText: string;
   timeZone: string;
   locale: 'ja';
+  botPersona: string;
 }>;
+
+export type FetchedInstanceSettings = Readonly<Omit<InstanceSettingsBody, 'botPersona'> & { botPersona?: string }>;
 
 export type SaveInstanceSettingsOutcome =
   | Readonly<{ ok: true; settings: InstanceSettingsBody }>
@@ -12,31 +18,32 @@ export type SaveInstanceSettingsOutcome =
 
 const path = '/api/iori/v1/instance-settings';
 
-export const fetchInstanceSettingsOrThrow = async (): Promise<InstanceSettingsBody> => {
+export const fetchInstanceSettingsOrThrow = async (): Promise<FetchedInstanceSettings> => {
   const response = await fetch(path);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return await response.json() as InstanceSettingsBody;
+  return await response.json() as FetchedInstanceSettings;
 };
 
-const failureMessage = (status: number): string => {
-  if (status === 400) {
-    return '入力内容が正しくありません。サイト名は 1〜100 文字、タイムゾーンは IANA の名前で入力してください';
-  }
-  if (status === 401 || status === 403) return 'この設定を変更できるのは管理者だけです';
-  return '設定を保存できませんでした';
+const failureMessage = (status: number, t: Translator): string => {
+  if (status === 400) return t('instanceSettings.invalidInput');
+  if (status === 401 || status === 403) return t('instanceSettings.adminOnly');
+  return t('instanceSettings.saveFailed');
 };
 
-export const saveInstanceSettings = async (settings: InstanceSettingsBody): Promise<SaveInstanceSettingsOutcome> => {
+export const saveInstanceSettings = async (
+  settings: InstanceSettingsBody,
+  t: Translator = createTranslator(InstanceLocale.fallback),
+): Promise<SaveInstanceSettingsOutcome> => {
   try {
     const response = await fetch(path, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(settings),
     });
-    if (!response.ok) return { ok: false, message: failureMessage(response.status) };
+    if (!response.ok) return { ok: false, message: failureMessage(response.status, t) };
     return { ok: true, settings: await response.json() as InstanceSettingsBody };
   } catch {
-    return { ok: false, message: '通信に失敗しました。もう一度お試しください' };
+    return { ok: false, message: t('instanceSettings.networkFailed') };
   }
 };
 
@@ -49,6 +56,13 @@ export const readSiteName = (doc: Document, fallbackHost: string): string => {
   const siteName = doc.getElementById('root')?.dataset.siteName;
   return siteName === undefined || siteName === '' ? fallbackHost : siteName;
 };
+
+export const readLocale = (doc: Document): InstanceLocale => {
+  const parsed = InstanceLocale.parse(doc.getElementById('root')?.dataset.locale);
+  return parsed.ok ? parsed.val : InstanceLocale.fallback;
+};
+
+export const readTranslator = (doc: Document): Translator => createTranslator(readLocale(doc));
 
 const isValidTimeZone = (value: string): boolean => {
   try {

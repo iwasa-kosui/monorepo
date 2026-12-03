@@ -1,9 +1,8 @@
 import { readFile } from 'node:fs/promises';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { scheduledTasks } from '../../src/scheduled/scheduledTasks.ts';
-import { admissionFixture } from '../../src/testing/admissionFixture.ts';
-import { createDeploymentWorkerConfig, stripJsonc } from '../temporary-worker-config.mjs';
+import { stripJsonc } from '../worker-config-file.mjs';
 
 const readAppFile = (path: string) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8');
 
@@ -14,22 +13,11 @@ const readLocalRunWorkerFirst = async () => {
   return JSON.parse(match[1]) as unknown;
 };
 
-const readDeployedConfig = async () => {
-  for (const [name, value] of Object.entries(fixtureEnvironment)) vi.stubEnv(name, value);
-  const config = await createDeploymentWorkerConfig();
-  try {
-    return JSON.parse(await readFile(config.path, 'utf8')) as {
-      assets: { run_worker_first: unknown };
-      placement: unknown;
-      ai: unknown;
-      triggers: unknown;
-      r2_buckets: unknown;
-      vars: Record<string, string>;
-    };
-  } finally {
-    await config.cleanup();
-  }
-};
+const readDeployedConfig = async () =>
+  JSON.parse(stripJsonc(await readAppFile('workers/iori/wrangler.deploy.template.jsonc'))) as {
+    assets: { run_worker_first: unknown };
+    triggers: unknown;
+  };
 
 const readDeployedRunWorkerFirst = async () => (await readDeployedConfig()).assets.run_worker_first;
 
@@ -71,29 +59,8 @@ const expectRouting = (rules: unknown) => {
   for (const path of assetPaths) expect(route(list, path), path).toBe('assets');
 };
 
-const fixtureEnvironment = {
-  ...admissionFixture('iori.example.invalid'),
-  IORI_ADMISSION_MODE: 'sealed',
-  WORKER_NAME: 'iori-production-fixture1',
-  ACCOUNT_ID: '00000000-0000-4000-8000-000000000001',
-  D1_DATABASE_ID: '00000000-0000-4000-8000-000000000002',
-  KV_NAMESPACE_ID: '00000000000000000000000000000003',
-  R2_BUCKET_NAME: 'iori-uploads-fixture',
-  R2_EVENT_ARCHIVE_BUCKET_NAME: 'iori-event-archive-fixture',
-  QUEUE_NAME: 'iori-fedify-fixture',
-  ORIGIN: 'https://iori.example.invalid',
-  DEFAULT_TIME_ZONE: 'Asia/Tokyo',
-  VAPID_SUBJECT: 'mailto:admin@example.invalid',
-  IORI_WORKER_BINDINGS_PATH: '',
-  IORI_REQUIRE_TERRAFORM_BINDINGS: 'false',
-};
-
-afterEach(() => {
-  vi.unstubAllEnvs();
-});
-
 describe('assets.run_worker_first', () => {
-  it('sends static files to Assets and everything else to the Worker in the deployment config built from the template', async () => {
+  it('sends static files to Assets and everything else to the Worker in the deployment template', async () => {
     expectRouting(await readDeployedRunWorkerFirst());
   });
 

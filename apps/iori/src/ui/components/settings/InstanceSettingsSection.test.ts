@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
+import { createTranslator } from '../../../i18n/translator.ts';
 import { InstanceSettingsView } from './InstanceSettingsSection.tsx';
 
 const baseProps: Parameters<typeof InstanceSettingsView>[0] = {
-  settings: { siteName: 'My Site', siteDescription: '説明', aboutText: '', timeZone: 'UTC', locale: 'ja' },
+  t: createTranslator('ja'),
+  settings: {
+    siteName: 'My Site',
+    siteDescription: '説明',
+    aboutText: '',
+    timeZone: 'UTC',
+    locale: 'ja',
+    botPersona: '',
+  },
   isLoaded: false,
   loadFailed: false,
   isSaving: false,
@@ -29,7 +38,7 @@ describe('InstanceSettingsView', () => {
   it('読み込み前は、すべての入力欄と保存ボタンを無効にする', () => {
     const controls = collectControls(InstanceSettingsView(baseProps));
 
-    expect(controls).toHaveLength(6);
+    expect(controls).toHaveLength(7);
     expect(controls.every((control) => control.disabled === true)).toBe(true);
   });
 
