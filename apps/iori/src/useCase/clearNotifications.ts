@@ -18,20 +18,24 @@ type Deps = Readonly<{
   notificationsClearedStore: NotificationsClearedStore;
 }>;
 
-const allTypes: ReadonlyArray<Notification['type']> = [
-  'like',
-  'follow',
-  'emojiReact',
-  'reply',
-  'mention',
-  'blueskyLike',
-  'blueskyRepost',
-  'blueskyLikeViaRepost',
-  'blueskyRepostViaRepost',
-  'blueskyFollow',
-  'blueskyMention',
-  'blueskySubscribedPost',
-];
+// 種類を足し忘れると、その種類の通知しかない受信者の全件消去が空振りするため、型で網羅させる
+const allTypeFlags = {
+  like: true,
+  follow: true,
+  emojiReact: true,
+  reply: true,
+  mention: true,
+  repost: true,
+  blueskyLike: true,
+  blueskyRepost: true,
+  blueskyLikeViaRepost: true,
+  blueskyRepostViaRepost: true,
+  blueskyFollow: true,
+  blueskyMention: true,
+  blueskySubscribedPost: true,
+} as const satisfies Record<Notification['type'], true>;
+
+const allTypes = Object.keys(allTypeFlags) as ReadonlyArray<Notification['type']>;
 
 const create = ({ notificationsResolverByPage, notificationsClearedStore }: Deps): ClearNotificationsUseCase => {
   const run = async ({ userId }: Input) =>
