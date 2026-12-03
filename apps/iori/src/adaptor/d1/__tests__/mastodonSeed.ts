@@ -21,7 +21,7 @@ export const createMastodonSeed = ({ sqlite }: Fixture) => {
     return { userId, actorId, username };
   };
 
-  const addRemoteActor = (username: string, host = 'remote.example') => {
+  const addRemoteActor = (username: string, host = 'remote.example', storedUsername: string | null = username) => {
     const actorId = uuid();
     sqlite.prepare('INSERT INTO actors(actorId,uri,inboxUrl,type) VALUES (?,?,?,?)').run(
       actorId,
@@ -32,7 +32,7 @@ export const createMastodonSeed = ({ sqlite }: Fixture) => {
     sqlite.prepare('INSERT INTO remote_actors(actorId,url,username) VALUES (?,?,?)').run(
       actorId,
       `https://${host}/@${username}`,
-      username,
+      storedUsername,
     );
     return { actorId, username, host };
   };

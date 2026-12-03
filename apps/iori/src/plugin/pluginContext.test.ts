@@ -661,6 +661,47 @@ describe('ctx.core の getPosts と getThread の閲覧者', () => {
     expect(idsOf(startingFromMuted.ancestors)).toEqual([middle.postId]);
   });
 
+  it('リモートのアクターの投稿の author に、uri と 名前@サーバー名 の acct を持たせる', async () => {
+    const t = setup();
+    const carol = t.seed.addRemoteActor('carol', 'social.example');
+    const post = t.seed.addRemotePost(carol, 6_000, { visibility: 'public' });
+    const reply = t.seed.addRemotePost(carol, 7_000, { visibility: 'public', inReplyToUri: post.uri });
+    const ctx = t.contextOf({ actor: t.me });
+    const expected = {
+      actorId: carol.actorId,
+      username: 'carol',
+      uri: 'https://social.example/users/carol',
+      acct: 'carol@social.example',
+    };
+
+    const [fromPosts] = await ctx.core.getPosts([post.postId]);
+    const thread = await ctx.core.getThread(post.postId);
+
+    expect(fromPosts?.author).toEqual(expected);
+    expect(thread.post?.author).toEqual(expected);
+    expect(thread.descendants[0]?.id).toBe(reply.postId);
+    expect(thread.descendants[0]?.author).toEqual(expected);
+  });
+
+  it('username を持たないリモートのアクターの投稿は、getPosts と getThread で例外にせず、username を unknown、acct を null にする', async () => {
+    const t = setup();
+    const nameless = t.seed.addRemoteActor('dave', 'social.example', null);
+    const post = t.seed.addRemotePost(nameless, 6_000, { visibility: 'public' });
+    const ctx = t.contextOf({ actor: t.me });
+    const expected = {
+      actorId: nameless.actorId,
+      username: 'unknown',
+      uri: 'https://social.example/users/dave',
+      acct: null,
+    };
+
+    const [fromPosts] = await ctx.core.getPosts([post.postId]);
+    const thread = await ctx.core.getThread(post.postId);
+
+    expect(fromPosts?.author).toEqual(expected);
+    expect(thread.post?.author).toEqual(expected);
+  });
+
   it('PluginPost は公開の形だけを持ち、内部の項目を含めない', async () => {
     const t = setup();
     t.seed.addImage(t.publicPost.postId, 'https://iori.test/a.png', 'alt');
@@ -680,7 +721,7 @@ describe('ctx.core の getPosts と getThread の閲覧者', () => {
       createdAt: new Date(1_000).toISOString(),
       editedAt: null,
       inReplyToUri: null,
-      author: { actorId: t.alice.actorId, username: 'alice' },
+      author: { actorId: t.alice.actorId, username: 'alice', uri: 'https://iori.test/users/alice', acct: 'alice' },
       images: [{ url: 'https://iori.test/a.png', altText: 'alt', mediaType: null }],
       likeCount: 1,
       repostCount: 0,
@@ -727,10 +768,47 @@ describe('ctx.core の getHomeTimeline', () => {
     ]);
     expect(first[0]).toMatchObject({
       cursor: repost.repostId,
-      repostedBy: { actorId: t.bob.actorId, username: 'bob' },
+      repostedBy: {
+        actorId: t.bob.actorId,
+        username: 'bob',
+        uri: 'https://remote.example/users/bob',
+        acct: 'bob@remote.example',
+      },
     });
     expect(second.map((item) => item.post.id)).toEqual([followedPrivate.postId, mine.postId]);
     expect(third).toEqual([]);
+  });
+
+  it('リモートのアクターの投稿の author に、uri と acct を持たせる', async () => {
+    const t = setup();
+    const remote = t.seed.addRemotePost(t.bob, 3_000, { timeline: true });
+
+    const items = await t.contextOf({ actor: t.me }).core.getHomeTimeline();
+
+    expect(items.map((item) => item.post.id)).toEqual([remote.postId]);
+    expect(items[0]?.post.author).toEqual({
+      actorId: t.bob.actorId,
+      username: 'bob',
+      uri: 'https://remote.example/users/bob',
+      acct: 'bob@remote.example',
+    });
+  });
+
+  it('username を持たないリモートのアクターの投稿を、例外にせず username を unknown、acct を null にして返す', async () => {
+    const t = setup();
+    const nameless = t.seed.addRemoteActor('dave', 'social.example', null);
+    t.seed.addFollow(t.me.actorId, nameless.actorId);
+    const post = t.seed.addRemotePost(nameless, 3_000, { timeline: true });
+
+    const items = await t.contextOf({ actor: t.me }).core.getHomeTimeline();
+
+    expect(items.map((item) => item.post.id)).toEqual([post.postId]);
+    expect(items[0]?.post.author).toEqual({
+      actorId: nameless.actorId,
+      username: 'unknown',
+      uri: 'https://social.example/users/dave',
+      acct: null,
+    });
   });
 
   it('ミュートとブロックをしたアクターの投稿を除く', async () => {

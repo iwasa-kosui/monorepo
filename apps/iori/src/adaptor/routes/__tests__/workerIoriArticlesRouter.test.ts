@@ -103,6 +103,8 @@ describe('createWorkerIoriArticlesRouter', () => {
             createdAt,
             inReplyToUri: null,
             username: Username.orThrow('kosui'),
+            authorUri: 'https://worker.test/users/kosui',
+            authorAcct: 'kosui',
             logoUri: undefined,
             liked: false,
             reposted: false,

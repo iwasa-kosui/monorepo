@@ -228,7 +228,11 @@ describe('プラグインの events を処理するコンシューマー', () =>
       id: first.eventId,
       name: 'post.created',
       occurredAt: new Date(NOW - 10 * MINUTE + 1).toISOString(),
-      post: { id: first.postId, author: { actorId: s.author.actorId, username: 'alice' }, visibility: 'public' },
+      post: {
+        id: first.postId,
+        author: { actorId: s.author.actorId, username: 'alice', uri: 'https://iori.test/users/alice', acct: 'alice' },
+        visibility: 'public',
+      },
     });
     expect(ctx.actor).toBeUndefined();
     expect(s.events.cursor('alpha', 'on-post')).toMatchObject({

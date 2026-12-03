@@ -1,6 +1,7 @@
 import { RA } from '@iwasa-kosui/result';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
+import { remoteAcctOf } from '../../../domain/actor/acct.ts';
 import type { ActorId } from '../../../domain/actor/actorId.ts';
 import { ImageId } from '../../../domain/image/imageId.ts';
 import { LinkPreview } from '../../../domain/linkPreview/linkPreview.ts';
@@ -109,6 +110,10 @@ export const enrichPostRows = async (
     const postId = row.posts.postId;
     const common = {
       username: Username.orThrow(row.users?.username ?? row.remote_actors?.username ?? 'unknown'),
+      authorUri: row.actors.uri,
+      authorAcct: row.local_posts !== null || row.users !== null
+        ? row.users?.username ?? null
+        : remoteAcctOf({ username: row.remote_actors?.username, url: row.remote_actors?.url, uri: row.actors.uri }),
       logoUri: row.actors.logoUri ?? undefined,
       liked: likedPostIds.has(postId),
       reposted: repostedPostIds.has(postId),
