@@ -58,8 +58,8 @@ export const stripJsonc = (source: string): string => {
   return output;
 };
 
-const resolveFromDirectory = (baseDirectory: string, path: string): string =>
-  path === undefined || isAbsolute(path) ? path : join(baseDirectory, path);
+const resolveFromDirectory = <T extends string | undefined>(baseDirectory: string, path: T): T =>
+  (path === undefined || isAbsolute(path) ? path : join(baseDirectory, path)) as T;
 
 export const resolveWorkerConfigPaths = (
   config: WorkerConfig,
