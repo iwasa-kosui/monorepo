@@ -10,9 +10,17 @@ describe('findPublicArtifactViolations', () => {
           path: 'apps/iori/workers/iori/wrangler.jsonc',
           text: '{"database_id":"11111111-1111-4111-8111-111111111111"}',
         },
+        { path: 'apps/example/terraform.tfstate', text: '' },
+        { path: 'apps/example/terraform.tfstate.backup', text: '' },
+        { path: 'apps/example/.terraform/terraform.tfstate', text: '' },
+        { path: 'apps/example/backend.tfbackend', text: '' },
       ],
     })).toEqual([
       'apps/iori/workers/iori/wrangler.jsonc must not be tracked',
+      'apps/example/terraform.tfstate must not be tracked',
+      'apps/example/terraform.tfstate.backup must not be tracked',
+      'apps/example/.terraform/terraform.tfstate must not be tracked',
+      'apps/example/backend.tfbackend must not be tracked',
     ]);
   });
 

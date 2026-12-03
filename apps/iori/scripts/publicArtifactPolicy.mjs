@@ -4,6 +4,10 @@ const isForbiddenPath = (path) =>
   path === 'apps/iori/workers/iori/wrangler.jsonc'
   || path.includes('/exports/')
   || path.endsWith('.ndjson')
+  || /\.tfstate(?:\..+)?$/.test(path)
+  || path.includes('/.terraform/')
+  || path.endsWith('/.terraform')
+  || path.endsWith('.tfbackend')
   || path.includes('/workers/iori/.generated/');
 
 const isCloudflareConfigOrWorkflow = (path) =>
