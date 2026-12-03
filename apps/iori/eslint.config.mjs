@@ -46,8 +46,5 @@ export default tseslint.config(
     languageOptions: {
       globals: globals.node,
     },
-    rules: {
-      'no-empty': ['error', { allowEmptyCatch: true }],
-    },
   },
 );
