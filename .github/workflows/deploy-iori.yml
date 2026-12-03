@@ -13,7 +13,6 @@ on:
       - "apps/iori/drizzle-d1/**"
       - "apps/iori/scripts/**"
       - "!apps/iori/scripts/__tests__/**"
-      - "!apps/iori/scripts/**/*.d.mts"
       - "apps/iori/package.json"
       - "apps/iori/iori.config.ts"
       - "apps/iori/tsconfig.json"

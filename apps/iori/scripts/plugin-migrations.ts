@@ -4,12 +4,20 @@ import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { createLocalWorkerConfig } from './worker-config-file.mjs';
+import { createLocalWorkerConfig } from './worker-config-file.ts';
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 export const PLUGIN_MIGRATIONS_DIRECTORY = resolve(appRoot, 'workers/iori/.generated/plugin-migrations');
 export const PLUGIN_MIGRATIONS_TABLE = 'plugin_d1_migrations';
+
+export type PluginMigration = { pluginId: string; name: string; sql: string };
+
+export type PluginMigrationsPlugin = { readonly id: string; readonly migrations?: string };
+
+type Statement = { text: string; masked: string };
+
+type SplitResult = { statements: Statement[]; error?: undefined } | { error: string; statements?: undefined };
 
 const FILE_NAME_PATTERN = /^(\d{4})_([a-z0-9_]+)\.sql$/;
 const BREAKPOINT = '--> statement-breakpoint';
@@ -40,12 +48,12 @@ const renameRule = new RegExp(
 const referenceKeyword = /\bREFERENCES\b/gi;
 const referenceRule = new RegExp(String.raw`\bREFERENCES${BEFORE_IDENTIFIER}(${IDENTIFIER})`, 'gi');
 
-const identifierName = (token) => /^[`"[]/.test(token) ? token.slice(1, -1) : token;
+const identifierName = (token: string) => /^[`"[]/.test(token) ? token.slice(1, -1) : token;
 
-const closingOf = (opener) => (opener === '[' ? ']' : opener);
+const closingOf = (opener: string) => (opener === '[' ? ']' : opener);
 
-const splitStatements = (sql) => {
-  const statements = [];
+const splitStatements = (sql: string): SplitResult => {
+  const statements: Statement[] = [];
   let text = '';
   let masked = '';
   const flush = () => {
@@ -98,16 +106,16 @@ const splitStatements = (sql) => {
   return { statements };
 };
 
-export const splitPluginMigrationStatements = (sql) =>
+export const splitPluginMigrationStatements = (sql: string): string[] =>
   splitStatements(sql).statements?.map((statement) => statement.text) ?? [sql];
 
-const summarize = (statement) => statement.replace(/\s+/g, ' ').slice(0, 60);
+const summarize = (statement: string) => statement.replace(/\s+/g, ' ').slice(0, 60);
 
-const checkStatement = (statement, prefix) => {
+const checkStatement = (statement: Statement, prefix: string): string | undefined => {
   const rule = statementRules.find((candidate) => candidate.test(statement.masked));
   if (rule === undefined) return `statement is not allowed: ${summarize(statement.masked)}`;
   const match = rule.exec(statement.masked);
-  const names = match.slice(1).map(identifierName);
+  const names = match!.slice(1).map(identifierName);
   if (/^ALTER\s/i.test(statement.masked) && /\bRENAME\s+TO\b/i.test(statement.masked)) {
     const renamed = renameRule.exec(statement.masked);
     if (renamed === null) return `statement is not allowed: ${summarize(statement.masked)}`;
@@ -123,10 +131,10 @@ const checkStatement = (statement, prefix) => {
   return undefined;
 };
 
-const checkSql = (sql, prefix) => {
+const checkSql = (sql: string, prefix: string): string[] => {
   const split = splitStatements(sql);
   if (split.error !== undefined) return [split.error];
-  const reasons = [];
+  const reasons: string[] = [];
   for (const statement of split.statements) {
     const reason = checkStatement(statement, prefix);
     if (reason !== undefined) reasons.push(reason);
@@ -134,7 +142,7 @@ const checkSql = (sql, prefix) => {
   return reasons;
 };
 
-const readPluginDirectory = (directory) => {
+const readPluginDirectory = (directory: string): string[] | undefined => {
   try {
     return readdirSync(directory, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
   } catch {
@@ -142,12 +150,11 @@ const readPluginDirectory = (directory) => {
   }
 };
 
-/**
- * @param {{ plugins: readonly { id: string, migrations?: string }[], baseDir: string }} input
- */
-export const collectPluginMigrations = ({ plugins, baseDir }) => {
-  const errors = [];
-  const migrations = [];
+export const collectPluginMigrations = (
+  { plugins, baseDir }: { plugins: readonly PluginMigrationsPlugin[]; baseDir: string },
+): { ok: true; migrations: PluginMigration[] } | { ok: false; errors: string[] } => {
+  const errors: string[] = [];
+  const migrations: PluginMigration[] = [];
   for (const plugin of plugins) {
     if (plugin.migrations === undefined) continue;
     if (!PLUGIN_ID_PATTERN.test(plugin.id)) {
@@ -184,26 +191,24 @@ export const collectPluginMigrations = ({ plugins, baseDir }) => {
   return { ok: true, migrations: migrations.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)) };
 };
 
-/**
- * @param {string} outDir
- * @param {readonly { name: string, sql: string }[]} migrations
- */
-export const writePluginMigrations = (outDir, migrations) => {
+export const writePluginMigrations = (outDir: string, migrations: readonly PluginMigration[]): void => {
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
   for (const migration of migrations) writeFileSync(join(outDir, migration.name), migration.sql);
 };
 
-export const loadIoriPlugins = async () => (await import('../iori.config.ts')).default.plugins;
+export const loadIoriPlugins = async (): Promise<readonly PluginMigrationsPlugin[]> =>
+  (await import('../iori.config.ts')).default.plugins;
 
-/**
- * @param {{ plugins: readonly { id: string, migrations?: string }[], baseDir?: string, outDir?: string }} input
- */
 export const preparePluginMigrations = ({
   plugins,
   baseDir = appRoot,
   outDir = PLUGIN_MIGRATIONS_DIRECTORY,
-}) => {
+}: {
+  plugins: readonly PluginMigrationsPlugin[];
+  baseDir?: string;
+  outDir?: string;
+}): { ok: true; count: number; directory: string } | { ok: false; errors: string[] } => {
   const collected = collectPluginMigrations({ plugins, baseDir });
   if (!collected.ok) return collected;
   writePluginMigrations(outDir, collected.migrations);

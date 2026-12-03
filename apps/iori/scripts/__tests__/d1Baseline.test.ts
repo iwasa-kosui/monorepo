@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { decideD1Baseline, parseInitialMigrationTables, readInitialMigration } from '../d1-baseline.mjs';
+import { decideD1Baseline, parseInitialMigrationTables, readInitialMigration } from '../d1-baseline.ts';
 
 it('parses the table names that the initial migration creates', () => {
   expect(

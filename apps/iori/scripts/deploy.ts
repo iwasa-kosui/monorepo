@@ -12,14 +12,49 @@ import {
   parseD1Rows,
   presentTablesSql,
   readInitialMigration,
-} from './d1-baseline.mjs';
+} from './d1-baseline.ts';
 import {
   loadIoriPlugins,
   PLUGIN_MIGRATIONS_DIRECTORY,
   PLUGIN_MIGRATIONS_TABLE,
   preparePluginMigrations,
-} from './plugin-migrations.mjs';
-import { resolveWorkerConfigPaths, stripJsonc } from './worker-config-file.mjs';
+} from './plugin-migrations.ts';
+import type { WorkerConfig } from './worker-config-file.ts';
+import { resolveWorkerConfigPaths, stripJsonc } from './worker-config-file.ts';
+
+export type DeployEnvironment = {
+  apiToken: string;
+  accountId: string;
+  workerName: string;
+  origin: string;
+  d1DatabaseName: string;
+  d1DatabaseId: string | undefined;
+  kvNamespaceId: string | undefined;
+  kvNamespaceTitle: string | undefined;
+  r2BucketName: string;
+  r2EventArchiveBucketName: string;
+  queueName: string;
+  queueConsumer: boolean;
+  deadLetterQueueName: string | undefined;
+  requireExistingWorker: boolean;
+  vapidSubject: string;
+  defaultTimeZone: string;
+};
+
+export type IdLookup = { ok: true; id: string } | { ok: false; error: string };
+
+export type WranglerResult = { status: number; stdout: string };
+
+type WranglerOptions = { capture?: boolean };
+
+type RunWrangler = (args: readonly string[], options?: WranglerOptions) => WranglerResult;
+
+type FetchImpl = (url: string, init: { headers: { Authorization: string } }) => Promise<{
+  status: number;
+  json: () => Promise<unknown>;
+}>;
+
+type D1Migrations = { dir: string; table: string };
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const templatePath = join(appRoot, 'workers/iori/wrangler.deploy.template.jsonc');
@@ -40,9 +75,9 @@ const REQUIRED_VARIABLES = [
 
 const CONSUMER_SETTINGS = { max_batch_size: 1, max_batch_timeout: 1, max_retries: 3, retry_delay: 30 };
 
-const isBlank = (value) => value === undefined || value.trim().length === 0;
+const isBlank = (value: string | undefined): boolean => value === undefined || value.trim().length === 0;
 
-const isTimeZone = (value) => {
+const isTimeZone = (value: string | undefined): boolean => {
   try {
     new Intl.DateTimeFormat('en-US', { timeZone: value });
     return true;
@@ -51,7 +86,7 @@ const isTimeZone = (value) => {
   }
 };
 
-const isOrigin = (value) => {
+const isOrigin = (value: string): boolean => {
   try {
     const url = new URL(value);
     return url.protocol === 'https:' && url.origin === value;
@@ -60,8 +95,10 @@ const isOrigin = (value) => {
   }
 };
 
-export const parseDeployEnvironment = (env) => {
-  const errors = [];
+export const parseDeployEnvironment = (
+  env: Record<string, string | undefined>,
+): { ok: true; value: DeployEnvironment } | { ok: false; errors: string[] } => {
+  const errors: string[] = [];
   const missing = REQUIRED_VARIABLES.filter((name) => isBlank(env[name]));
   if (isBlank(env.IORI_KV_NAMESPACE_ID) && isBlank(env.IORI_KV_NAMESPACE_TITLE)) {
     missing.push('IORI_KV_NAMESPACE_ID or IORI_KV_NAMESPACE_TITLE');
@@ -70,35 +107,44 @@ export const parseDeployEnvironment = (env) => {
   if (!missing.includes('DEFAULT_TIME_ZONE') && !isTimeZone(env.DEFAULT_TIME_ZONE)) {
     errors.push('DEFAULT_TIME_ZONE must be an IANA time zone name such as Asia/Tokyo.');
   }
-  if (!missing.includes('ORIGIN') && !isOrigin(env.ORIGIN)) {
+  if (!missing.includes('ORIGIN') && !isOrigin(env.ORIGIN ?? '')) {
     errors.push('ORIGIN must be an https origin without a path or a trailing slash.');
   }
   if (errors.length > 0) return { ok: false, errors };
+  const required = env as Record<string, string>;
   return {
     ok: true,
     value: {
-      apiToken: env.CLOUDFLARE_API_TOKEN,
-      accountId: env.CLOUDFLARE_ACCOUNT_ID,
-      workerName: env.IORI_WORKER_NAME,
-      origin: env.ORIGIN,
-      d1DatabaseName: env.IORI_D1_DATABASE_NAME,
+      apiToken: required.CLOUDFLARE_API_TOKEN,
+      accountId: required.CLOUDFLARE_ACCOUNT_ID,
+      workerName: required.IORI_WORKER_NAME,
+      origin: required.ORIGIN,
+      d1DatabaseName: required.IORI_D1_DATABASE_NAME,
       d1DatabaseId: isBlank(env.IORI_D1_DATABASE_ID) ? undefined : env.IORI_D1_DATABASE_ID,
       kvNamespaceId: isBlank(env.IORI_KV_NAMESPACE_ID) ? undefined : env.IORI_KV_NAMESPACE_ID,
       kvNamespaceTitle: isBlank(env.IORI_KV_NAMESPACE_TITLE) ? undefined : env.IORI_KV_NAMESPACE_TITLE,
-      r2BucketName: env.IORI_R2_BUCKET_NAME,
-      r2EventArchiveBucketName: env.IORI_R2_EVENT_ARCHIVE_BUCKET_NAME,
-      queueName: env.IORI_QUEUE_NAME,
+      r2BucketName: required.IORI_R2_BUCKET_NAME,
+      r2EventArchiveBucketName: required.IORI_R2_EVENT_ARCHIVE_BUCKET_NAME,
+      queueName: required.IORI_QUEUE_NAME,
       queueConsumer: env.IORI_QUEUE_CONSUMER !== 'false',
       deadLetterQueueName: isBlank(env.IORI_DLQ_NAME) ? undefined : env.IORI_DLQ_NAME,
       requireExistingWorker: env.IORI_REQUIRE_EXISTING_WORKER === 'true',
-      vapidSubject: env.VAPID_SUBJECT,
-      defaultTimeZone: env.DEFAULT_TIME_ZONE,
+      vapidSubject: required.VAPID_SUBJECT,
+      defaultTimeZone: required.DEFAULT_TIME_ZONE,
     },
   };
 };
 
-const findOne = ({ listing, nameKey, idKey, name, kind }) => {
-  let entries;
+const findOne = (
+  { listing, nameKey, idKey, name, kind }: {
+    listing: string;
+    nameKey: string;
+    idKey: string;
+    name: string | undefined;
+    kind: string;
+  },
+): IdLookup => {
+  let entries: unknown;
   try {
     entries = JSON.parse(listing);
   } catch {
@@ -116,14 +162,21 @@ const findOne = ({ listing, nameKey, idKey, name, kind }) => {
   return { ok: true, id };
 };
 
-export const findD1DatabaseId = (listing, name) =>
+export const findD1DatabaseId = (listing: string, name: string): IdLookup =>
   findOne({ listing, nameKey: 'name', idKey: 'uuid', name, kind: 'D1 database' });
 
-export const findKvNamespaceId = (listing, title) =>
+export const findKvNamespaceId = (listing: string, title: string | undefined): IdLookup =>
   findOne({ listing, nameKey: 'title', idKey: 'id', name: title, kind: 'KV namespace' });
 
-const checkR2Bucket = async ({ fetchImpl, accountId, apiToken, name }) => {
-  let response;
+const checkR2Bucket = async (
+  { fetchImpl, accountId, apiToken, name }: {
+    fetchImpl: FetchImpl;
+    accountId: string;
+    apiToken: string;
+    name: string;
+  },
+): Promise<{ state: 'exists' | 'missing' } | { state: 'unknown'; reason: string }> => {
+  let response: Awaited<ReturnType<FetchImpl>>;
   try {
     response = await fetchImpl(
       `https://api.cloudflare.com/client/v4/accounts/${accountId}/r2/buckets/${encodeURIComponent(name)}`,
@@ -135,7 +188,7 @@ const checkR2Bucket = async ({ fetchImpl, accountId, apiToken, name }) => {
   if (response.status === 404) return { state: 'missing' };
   if (response.status !== 200) return { state: 'unknown', reason: `HTTP ${response.status}` };
   try {
-    const body = await response.json();
+    const body = (await response.json()) as { success?: unknown } | null | undefined;
     if (body?.success === true) return { state: 'exists' };
   } catch {
     return { state: 'unknown', reason: 'HTTP 200 with a body that is not JSON' };
@@ -143,10 +196,10 @@ const checkR2Bucket = async ({ fetchImpl, accountId, apiToken, name }) => {
   return { state: 'unknown', reason: 'HTTP 200 with success other than true' };
 };
 
-const isQueueInfoFor = (output, name) =>
+const isQueueInfoFor = (output: string, name: string): boolean =>
   [...stripVTControlCharacters(output).matchAll(/^\W*Queue Name:\s+(\S+)\s*$/gm)].some((match) => match[1] === name);
 
-const isNonEmptyArray = (text) => {
+const isNonEmptyArray = (text: string): boolean => {
   try {
     const parsed = JSON.parse(text);
     return Array.isArray(parsed) && parsed.length > 0;
@@ -155,7 +208,7 @@ const isNonEmptyArray = (text) => {
   }
 };
 
-const replaceTokens = (node, values) => {
+const replaceTokens = (node: unknown, values: Record<string, string>): unknown => {
   if (typeof node === 'string') {
     const match = /^__([A-Z0-9_]+)__$/.exec(node);
     if (match === null) return node;
@@ -169,7 +222,15 @@ const replaceTokens = (node, values) => {
   return node;
 };
 
-export const renderDeployConfig = ({ template, environment, ids, baseDirectory, d1Migrations }) => {
+export const renderDeployConfig = (
+  { template, environment, ids, baseDirectory, d1Migrations }: {
+    template: string;
+    environment: DeployEnvironment;
+    ids: { d1DatabaseId: string; kvNamespaceId: string };
+    baseDirectory: string;
+    d1Migrations?: D1Migrations;
+  },
+): WorkerConfig => {
   const values = {
     __WORKER_NAME__: environment.workerName,
     __ACCOUNT_ID__: environment.accountId,
@@ -183,7 +244,7 @@ export const renderDeployConfig = ({ template, environment, ids, baseDirectory, 
     __DEFAULT_TIME_ZONE__: environment.defaultTimeZone,
     __VAPID_SUBJECT__: environment.vapidSubject,
   };
-  const config = replaceTokens(JSON.parse(stripJsonc(template)), values);
+  const config = replaceTokens(JSON.parse(stripJsonc(template)), values) as WorkerConfig;
   delete config.$schema;
   const resolved = resolveWorkerConfigPaths(config, { baseDirectory, d1Migrations });
   if (!environment.queueConsumer) return resolved;
@@ -202,7 +263,7 @@ export const renderDeployConfig = ({ template, environment, ids, baseDirectory, 
   };
 };
 
-export const runWrangler = (args, { capture = false } = {}) => {
+export const runWrangler = (args: readonly string[], { capture = false }: WranglerOptions = {}): WranglerResult => {
   const result = spawnSync('pnpm', ['exec', 'wrangler', ...args], {
     cwd: appRoot,
     shell: false,
@@ -223,17 +284,31 @@ export const deploy = async ({
   outputDirectory = generatedDirectory,
   template = readFileSync(templatePath, 'utf8'),
   baseDirectory = dirname(templatePath),
-} = {}) => {
+}: {
+  env?: Record<string, string | undefined>;
+  run?: RunWrangler;
+  fetchImpl?: FetchImpl;
+  loadPlugins?: () => Promise<readonly { readonly id: string; readonly migrations?: string }[]>;
+  pluginMigrationsDirectory?: string;
+  outputDirectory?: string;
+  template?: string;
+  baseDirectory?: string;
+} = {}): Promise<void> => {
   const parsed = parseDeployEnvironment(env);
   if (!parsed.ok) throw new Error(parsed.errors.join('\n'));
   const environment = parsed.value;
 
-  const wrangler = (args, label, options) => {
+  const wrangler = (args: readonly string[], label: string, options?: WranglerOptions): string => {
     const result = run(args, options);
     if (result.status !== 0) throw new Error(`${label} failed (exit status ${result.status}).`);
     return result.stdout;
   };
-  const resolveId = (id, args, label, find) => {
+  const resolveId = (
+    id: string | undefined,
+    args: readonly string[],
+    label: string,
+    find: (listing: string) => IdLookup,
+  ): string => {
     if (id !== undefined) return id;
     const found = find(wrangler(args, label, { capture: true }));
     if (!found.ok) throw new Error(found.error);
@@ -263,8 +338,8 @@ export const deploy = async ({
     }
   }
 
-  const missing = [];
-  const unverified = [];
+  const missing: string[] = [];
+  const unverified: string[] = [];
   for (const name of [environment.r2BucketName, environment.r2EventArchiveBucketName]) {
     const result = await checkR2Bucket({
       fetchImpl,
@@ -291,7 +366,7 @@ export const deploy = async ({
   if (problems.length > 0) throw new Error(problems.join('\n'));
 
   mkdirSync(outputDirectory, { recursive: true });
-  const writeConfig = (name, d1Migrations) => {
+  const writeConfig = (name: string, d1Migrations?: D1Migrations): string => {
     const path = join(outputDirectory, name);
     const config = renderDeployConfig({ template, environment, ids, baseDirectory, d1Migrations });
     writeFileSync(path, JSON.stringify(config, null, 2) + '\n', { mode: 0o600 });
@@ -304,7 +379,7 @@ export const deploy = async ({
 
   const initial = await readInitialMigration();
   if (initial === undefined) throw new Error('D1 baseline mismatch: the initial migration cannot be read.');
-  const readRows = (sql, label) =>
+  const readRows = (sql: string, label: string) =>
     parseD1Rows(wrangler(
       ['d1', 'execute', 'DB', '--remote', '--config', configPath, '--json', '--command', sql],
       label,
@@ -314,11 +389,11 @@ export const deploy = async ({
   const tableRows = readRows(presentTablesSql(initial.tables), 'Reading D1 tables');
   if (tableRows === undefined || !tableRows.every((row) => typeof row?.name === 'string')) throw mismatch();
   const presentTables = tableRows.map((row) => row.name);
-  let migrationRows;
+  let migrationRows: number | undefined;
   if (presentTables.includes(MIGRATIONS_TABLE)) {
     const countRows = readRows(migrationCountSql, 'Counting D1 migrations');
     const count = countRows?.length === 1 ? countRows[0]?.count : undefined;
-    if (!Number.isSafeInteger(count) || count < 0) throw mismatch();
+    if (count === undefined || !Number.isSafeInteger(count) || count < 0) throw mismatch();
     migrationRows = count;
   }
   const decision = decideD1Baseline({ initialTables: initial.tables, presentTables, migrationRows });

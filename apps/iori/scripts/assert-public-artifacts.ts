@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { findPublicArtifactViolations } from './publicArtifactPolicy.mjs';
+import { findPublicArtifactViolations } from './publicArtifactPolicy.ts';
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repositoryRoot = resolve(appRoot, '..', '..');
@@ -13,8 +13,7 @@ const trackedFiles = execFileSync('git', ['ls-files'], {
   encoding: 'utf8',
 }).split('\n').filter(Boolean);
 
-/** @param {string} path */
-const requiresContentInspection = (path) =>
+const requiresContentInspection = (path: string) =>
   path.startsWith('apps/iori/workers/iori/')
   || path.startsWith('.github/workflows/');
 
@@ -27,7 +26,7 @@ const files = (await Promise.all(trackedFiles.map(async (path) => {
         : '',
     };
   } catch (error) {
-    if (/** @type {NodeJS.ErrnoException} */ (error).code === 'ENOENT') {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       return undefined;
     }
     throw error;

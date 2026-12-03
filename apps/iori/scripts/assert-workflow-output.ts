@@ -15,12 +15,9 @@ const sqlDataExport = /\b(?:INSERT\s+INTO|COPY\s+\S+\s+FROM)\b/i;
 /**
  * Returns safe category names for values that must not be emitted by a public
  * workflow. It deliberately never includes the matched value in its result.
- *
- * @param {string} text
- * @returns {readonly string[]}
  */
-export const assertWorkflowOutput = (text) => {
-  const violations = new Set();
+export const assertWorkflowOutput = (text: string): readonly string[] => {
+  const violations = new Set<string>();
   if (text.includes(repositoryRoot)) violations.add('absolute repository path');
   if (standaloneToken.test(text)) violations.add('Cloudflare API token');
 

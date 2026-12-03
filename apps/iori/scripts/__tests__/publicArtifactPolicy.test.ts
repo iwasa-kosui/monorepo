@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { findPublicArtifactViolations } from '../publicArtifactPolicy.mjs';
+import { findPublicArtifactViolations } from '../publicArtifactPolicy.ts';
 
 describe('findPublicArtifactViolations', () => {
   it('rejects tracked production binding IDs and generated files', () => {
