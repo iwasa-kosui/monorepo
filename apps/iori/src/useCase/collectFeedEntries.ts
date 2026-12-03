@@ -17,9 +17,7 @@ import {
   type FeedSourceFetchedStore,
   type FeedSourceFetchFailedStore,
   type FeedSourceKind,
-  feedSourceKinds,
   type FeedSourcesResolverByEnabled,
-  RETIRED_FEED_SOURCE_KIND,
 } from '../domain/feedSource/feedSource.ts';
 import { Instant } from '../domain/instant/instant.ts';
 import type { FeedItemFetcher } from './feedItemFetcher.ts';
@@ -27,23 +25,12 @@ import type { UseCase } from './useCase.ts';
 
 export const FEED_FETCH_CONCURRENCY = 4;
 export const FEED_RETENTION_DAYS = 90;
-export const X_USER_RETENTION_DAYS = 7;
 const FETCH_OPTIONS = { timeoutMs: 10_000, maxBytes: 2 * 1024 * 1024, maxRedirects: 3 } as const;
 const EXPIRE_BATCH_SIZE = 100;
 const EXPIRE_MAX_BATCHES = 20;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-type ExpireRule = Readonly<{
-  days: number;
-  kinds?: ReadonlyArray<FeedSourceKind | typeof RETIRED_FEED_SOURCE_KIND>;
-  excludedKinds?: ReadonlyArray<FeedSourceKind | typeof RETIRED_FEED_SOURCE_KIND>;
-  purgeEvents?: boolean;
-}>;
-
-const EXPIRE_RULES: ReadonlyArray<ExpireRule> = [
-  { days: FEED_RETENTION_DAYS, excludedKinds: ['thoughtworks_radar', RETIRED_FEED_SOURCE_KIND] },
-  { days: X_USER_RETENTION_DAYS, kinds: [RETIRED_FEED_SOURCE_KIND], purgeEvents: true },
-];
+const EXPIRE_EXCLUDED_KINDS: ReadonlyArray<FeedSourceKind> = ['thoughtworks_radar'];
 
 type Input = void;
 
@@ -200,30 +187,23 @@ const create = ({
   };
 
   const fetcherOf = (kind: FeedSourceKind): FeedItemFetcher | undefined => {
-    if (!(feedSourceKinds as ReadonlyArray<string>).includes(kind)) return undefined;
     return kind === 'thoughtworks_radar' ? undefined : fetchRss;
   };
 
   const expireOldEntries = async (): Promise<number> => {
     let expired = 0;
-    for (const rule of EXPIRE_RULES) {
-      for (let batch = 0; batch < EXPIRE_MAX_BATCHES; batch += 1) {
-        const timestamp = now();
-        const resolved = await feedEntriesResolverByFetchedBefore.resolve({
-          fetchedBefore: Instant.addDuration(timestamp, -rule.days * DAY_MS),
-          limit: EXPIRE_BATCH_SIZE,
-          kinds: rule.kinds,
-          excludedKinds: rule.excludedKinds,
-        });
-        const entries = resolved.val;
-        if (entries.length === 0) break;
-        const expiredEvents = entries.map((entry) => FeedEntry.expire(entry, timestamp));
-        await (rule.purgeEvents === true
-          ? feedEntryExpiredStore.storeWithEventPurge(...expiredEvents)
-          : feedEntryExpiredStore.store(...expiredEvents));
-        expired += entries.length;
-        if (entries.length < EXPIRE_BATCH_SIZE) break;
-      }
+    for (let batch = 0; batch < EXPIRE_MAX_BATCHES; batch += 1) {
+      const timestamp = now();
+      const resolved = await feedEntriesResolverByFetchedBefore.resolve({
+        fetchedBefore: Instant.addDuration(timestamp, -FEED_RETENTION_DAYS * DAY_MS),
+        limit: EXPIRE_BATCH_SIZE,
+        excludedKinds: EXPIRE_EXCLUDED_KINDS,
+      });
+      const entries = resolved.val;
+      if (entries.length === 0) break;
+      await feedEntryExpiredStore.store(...entries.map((entry) => FeedEntry.expire(entry, timestamp)));
+      expired += entries.length;
+      if (entries.length < EXPIRE_BATCH_SIZE) break;
     }
     return expired;
   };

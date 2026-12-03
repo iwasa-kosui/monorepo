@@ -28,12 +28,12 @@ const payload = () => ({
 const digestOf = (overrides: Partial<ReturnType<typeof payload>> = {}) => {
   const created = Digest.create({ ...payload(), ...overrides }, now);
   if (!created.ok) throw new Error('unexpected');
-  return { ...created.val.aggregateState, xPostsPostId: PostId.generate() as PostId | null };
+  return created.val.aggregateState;
 };
 
 describe('Digest', () => {
   describe('create', () => {
-    it('DM の postId を持つ digest を、X 投稿の返信の postId を持たない状態で digest.created として返す', () => {
+    it('DM の postId を持つ digest を digest.created として返す', () => {
       const input = payload();
 
       const created = Digest.create(input, now);
@@ -43,25 +43,8 @@ describe('Digest', () => {
       expect(created.val).toMatchObject({
         aggregateName: 'digest',
         eventName: 'digest.created',
-        aggregateState: { postId: input.postId, xPostsPostId: null, createdAt: now },
+        aggregateState: { postId: input.postId, createdAt: now },
       });
-    });
-  });
-
-  describe('removeXPosts', () => {
-    it('xPostsPostId を null にした状態の digest.xPostsRemoved を返し、ほかの値は変えない', () => {
-      const digest = digestOf();
-      const later = Instant.addDuration(now, 1000);
-
-      const removed = Digest.removeXPosts(digest, later);
-
-      expect(removed).toMatchObject({
-        aggregateName: 'digest',
-        eventName: 'digest.xPostsRemoved',
-        eventPayload: { digestId: digest.digestId },
-        occurredAt: later,
-      });
-      expect(removed.aggregateState).toEqual({ ...digest, xPostsPostId: null });
     });
   });
 

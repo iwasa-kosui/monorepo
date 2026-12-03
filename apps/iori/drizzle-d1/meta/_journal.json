@@ -554,6 +554,13 @@
       "when": 1796254792864,
       "tag": "0078_domain_events_event_name_idx",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "6",
+      "when": 1796256208897,
+      "tag": "0079_delete_x_data",
+      "breakpoints": true
     }
   ]
 }

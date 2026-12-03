@@ -28,7 +28,6 @@ import {
 import { DigestId } from '../../domain/digest/digestId.ts';
 import { DigestSubscription } from '../../domain/digestSubscription/digestSubscription.ts';
 import { TopicAssignmentPolicy } from '../../domain/digestTopic/topicAssignment.ts';
-import { RETIRED_FEED_SOURCE_KIND } from '../../domain/feedSource/feedSource.ts';
 import { Instant } from '../../domain/instant/instant.ts';
 import { EMBEDDING_DIMENSIONS } from '../../domain/interestSource/embedding.ts';
 import { float32ToBytes } from '../../domain/interestSource/embeddingBytes.ts';
@@ -262,8 +261,8 @@ const setup = (
       .run(me.userId, enabled ? 1 : 0, 1, 1);
   const all = (query: string) => sqlite.prepare(query).all();
   const digestOf = (topicKey: string) =>
-    sqlite.prepare('SELECT digestId, postId, xPostsPostId, trigger FROM digests WHERE topicKey = ?').get(topicKey) as
-      | { digestId: string; postId: string; xPostsPostId: string | null; trigger: string }
+    sqlite.prepare('SELECT digestId, postId, trigger FROM digests WHERE topicKey = ?').get(topicKey) as
+      | { digestId: string; postId: string; trigger: string }
       | undefined;
   const topicKeys = () =>
     (all('SELECT topicKey FROM digests ORDER BY topicKey') as Array<{ topicKey: string }>).map((row) => row.topicKey);
@@ -1283,22 +1282,10 @@ describe('CreateDailyDigestUseCase: 送信と保存', () => {
     await t.run();
 
     const [summary, genai, platform] = t.dms;
-    expect(t.all('SELECT topicKey, postId, xPostsPostId, trigger, digestDate FROM digests ORDER BY topicKey')).toEqual([
-      { topicKey: 'genai', postId: genai!.postId, xPostsPostId: null, trigger: 'scheduled', digestDate: '2026-11-05' },
-      {
-        topicKey: 'platform',
-        postId: platform!.postId,
-        xPostsPostId: null,
-        trigger: 'scheduled',
-        digestDate: '2026-11-05',
-      },
-      {
-        topicKey: 'summary',
-        postId: summary!.postId,
-        xPostsPostId: null,
-        trigger: 'scheduled',
-        digestDate: '2026-11-05',
-      },
+    expect(t.all('SELECT topicKey, postId, trigger, digestDate FROM digests ORDER BY topicKey')).toEqual([
+      { topicKey: 'genai', postId: genai!.postId, trigger: 'scheduled', digestDate: '2026-11-05' },
+      { topicKey: 'platform', postId: platform!.postId, trigger: 'scheduled', digestDate: '2026-11-05' },
+      { topicKey: 'summary', postId: summary!.postId, trigger: 'scheduled', digestDate: '2026-11-05' },
     ]);
   });
 
@@ -2089,55 +2076,6 @@ describe('CreateDailyDigestUseCase: プロンプトインジェクション', ()
     expect(t.all('SELECT summary FROM digest_items')).toEqual([{ summary: null }, { summary: null }, {
       summary: null,
     }]);
-  });
-});
-
-describe('CreateDailyDigestUseCase: 廃止した種類の情報源の投稿', () => {
-  const POST_TEXT = 'secret-x-post-text';
-  const USERNAME = 'secret_x_user';
-
-  const addRetiredSource = (t: ReturnType<typeof setup>) => {
-    const feedSourceId = t.seed.uuid();
-    t.fixture.sqlite.prepare(
-      'INSERT INTO feed_sources(feedSourceId,kind,url,title,enabled,createdAt) VALUES (?,?,?,?,?,?)',
-    ).run(feedSourceId, RETIRED_FEED_SOURCE_KIND, `https://x.com/${USERNAME}`, `@${USERNAME}`, 1, 1);
-    return feedSourceId;
-  };
-  const dump = (t: ReturnType<typeof setup>, query: string): string => JSON.stringify(t.all(query));
-
-  it('残っている投稿を、返信の DM にも、digest にも、domain event にも、要約の AI にも、ログにも出さない', async () => {
-    const { generator, calls } = createStubTextGenerator(() => '要約');
-    const t = setup({ textGenerator: generator });
-    const logs = (['log', 'info', 'warn', 'error', 'debug'] as const).map((method) =>
-      vi.spyOn(console, method).mockImplementation(() => undefined)
-    );
-    const post = t.addEntry(addRetiredSource(t), POST_TEXT, {
-      url: `https://x.com/${USERNAME}/status/1`,
-      description: POST_TEXT,
-      embedding: basis(0),
-      fetchedAt: NOW - 2 * HOUR,
-    });
-    t.addInterest('own_post', 'post-1', basis(0));
-    t.addEntries(t.sources.rss, 'News', 3);
-
-    const result = await t.run();
-
-    expect(result).toMatchObject({ status: 'created', topics: 1 });
-    expect(t.dms.map((dm) => dm.kind)).toEqual(['summary', 'reply']);
-    expect(t.digestOf('summary')!.xPostsPostId).toBeNull();
-    const stored = [
-      ...t.dms.map((dm) => dm.html),
-      dump(t, 'SELECT * FROM digests'),
-      dump(t, 'SELECT * FROM digest_items'),
-      dump(t, 'SELECT * FROM digest_trends'),
-      dump(t, 'SELECT * FROM digest_x_posts'),
-      dump(t, 'SELECT eventName, eventPayload, aggregateState FROM domain_events WHERE aggregateName <> \'feedEntry\''),
-      JSON.stringify(calls),
-      JSON.stringify(logs.flatMap((log) => log.mock.calls)),
-    ].join('\n');
-    for (const secret of [POST_TEXT, USERNAME, post.url, 'x.com', post.feedEntryId]) {
-      expect(stored.includes(secret), secret).toBe(false);
-    }
   });
 });
 

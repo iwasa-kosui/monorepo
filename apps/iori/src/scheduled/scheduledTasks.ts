@@ -12,7 +12,7 @@ import { retryBlueskyCrosspostsTask } from './blueskyCrosspostTasks.ts';
 import { expireBlueskyNotificationReceiptsTask } from './blueskyNotificationTasks.ts';
 import { enqueueBlueskySyncTask } from './blueskySyncTasks.ts';
 import { expireBlueskyTimelineTask } from './blueskyTimelineTasks.ts';
-import { createDailyDigestTask, expireDigestsTask, removeExpiredDigestXPostsTask } from './digestTasks.ts';
+import { createDailyDigestTask, expireDigestsTask } from './digestTasks.ts';
 import { archiveDomainEventsTask } from './eventArchiveTasks.ts';
 import { pruneFederatedPostsTask } from './federatedPostTasks.ts';
 import { collectFeedsTask, detectRadarVolumeTask } from './feedTasks.ts';
@@ -81,7 +81,7 @@ export const scheduledTasks: ScheduledTaskTable = {
     { ...onlyEvery3Hours(embedOwnInterestSourcesTask), after: syncOwnInterestSourcesTask.name },
     { ...createDailyDigestTask, after: [collectFeedsTask.name, embedOwnInterestSourcesTask.name] },
   ],
-  '0 21 * * *': [syncKosuiInterestSourcesTask, expireDigestsTask, removeExpiredDigestXPostsTask],
+  '0 21 * * *': [syncKosuiInterestSourcesTask, expireDigestsTask],
   '15 20 * * 1': [detectRadarVolumeTask],
   '0 19 * * *': [archiveDomainEventsTask],
 };

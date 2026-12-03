@@ -51,7 +51,6 @@ const digestHeaderZodType = z.object({
   userId: UserId.zodType,
   digestDate: digestDateZodType,
   postId: PostId.zodType,
-  xPostsPostId: z.nullable(PostId.zodType),
   createdAt: Instant.zodType,
   trigger: digestTriggerZodType,
   topicKey: z.string().min(1),
@@ -89,11 +88,6 @@ export type DigestExpired = DigestEvent<
   'digest.expired',
   { digestId: DigestId; digestDate: string }
 >;
-export type DigestXPostsRemoved = DigestEvent<
-  Digest,
-  'digest.xPostsRemoved',
-  { digestId: DigestId }
->;
 
 export type CreateDigestPayload = Readonly<{
   userId: UserId;
@@ -108,7 +102,6 @@ export type CreateDigestPayload = Readonly<{
 const create = (payload: CreateDigestPayload, now: Instant): Result<DigestCreated, DigestParseError> => {
   const parsed = schema.parse({
     ...payload,
-    xPostsPostId: null,
     digestId: DigestId.generate(),
     createdAt: now,
     items: payload.items.map((item) => ({ ...item, digestItemId: DigestItemId.generate() })),
@@ -130,20 +123,8 @@ const expire = (header: Pick<DigestHeader, 'digestId' | 'digestDate'>, now: Inst
     now,
   );
 
-const removeXPosts = (digest: Digest, now: Instant): DigestXPostsRemoved => {
-  const removed: Digest = { ...digest, xPostsPostId: null };
-  return DigestEvent.create(
-    toAggregateId(removed),
-    removed,
-    'digest.xPostsRemoved',
-    { digestId: removed.digestId },
-    now,
-  );
-};
-
 export type DigestCreatedStore = Agg.Store<DigestCreated>;
 export type DigestExpiredStore = Agg.Store<DigestExpired>;
-export type DigestXPostsRemovedStore = Agg.Store<DigestXPostsRemoved>;
 export type DigestHeadersResolverByUserIdAndDigestDate = Agg.Resolver<
   { userId: UserId; digestDate: string },
   ReadonlyArray<DigestHeader>
@@ -172,10 +153,6 @@ export type DigestHeadersResolverByDigestDateBefore = Agg.Resolver<
   { digestDateBefore: string; limit: number },
   ReadonlyArray<DigestHeader>
 >;
-export type DigestsResolverByXPostsCreatedBefore = Agg.Resolver<
-  { createdBefore: Instant },
-  ReadonlyArray<Digest>
->;
 
 export type DigestDmSender = Readonly<{
   sendSummary: (input: Readonly<{ ownerUserId: UserId; html: string }>) => Promise<Result<PostId, string>>;
@@ -200,6 +177,5 @@ export const Digest = {
   ...schema,
   create,
   expire,
-  removeXPosts,
   toAggregateId,
 } as const;

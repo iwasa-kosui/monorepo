@@ -1,7 +1,6 @@
 import { RA } from '@iwasa-kosui/result';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { RETIRED_FEED_SOURCE_KIND } from '../../../domain/feedSource/feedSource.ts';
 import { Instant } from '../../../domain/instant/instant.ts';
 import { EMBEDDING_DIMENSIONS } from '../../../domain/interestSource/embedding.ts';
 import { float32ToBytes } from '../../../domain/interestSource/embeddingBytes.ts';
@@ -888,9 +887,6 @@ describe('iori のダイジェスト API', () => {
       t.sqlite.prepare('SELECT url, title, enabled FROM feed_sources WHERE feedSourceId = ?').get(feedSourceId);
     const countOf = (t: ReturnType<typeof setupReadApi>) =>
       t.sqlite.prepare('SELECT count(*) AS n FROM feed_sources').get();
-    const RETIRED_SOURCE_ID = '33333333-3333-4333-8333-333333333333';
-    const seedRetiredSource = (t: ReturnType<typeof setupReadApi>) =>
-      seedSource(t, { feedSourceId: RETIRED_SOURCE_ID, kind: RETIRED_FEED_SOURCE_KIND, url: 'https://x.com/jack' });
     const signInAsOther = async (t: ReturnType<typeof setupReadApi>, scope: string) => {
       const other = await t.issueUserToken(scope);
       t.seed.addLocalActor('other', other.userId);
@@ -968,35 +964,6 @@ describe('iori のダイジェスト API', () => {
             lastError: null,
           },
         ]);
-      });
-
-      it('所有者でないユーザーにも廃止した種類の情報源は返さない（Cookie）', async () => {
-        const t = setupReadApi();
-        const other = await signInAsOther(t, 'read:statuses');
-        seedSource(t);
-        seedRetiredSource(t);
-
-        const response = await t.request('/api/iori/v1/feed-sources', {
-          headers: { Cookie: `sessionId=${other.sessionId}` },
-        });
-
-        expect(response.status).toBe(200);
-        const { sources } = await response.json() as { sources: Array<{ feedSourceId: string; kind: string }> };
-        expect(sources.map(({ feedSourceId, kind }) => ({ feedSourceId, kind }))).toEqual([
-          { feedSourceId: SOURCE_ID, kind: 'rss' },
-        ]);
-      });
-
-      it('所有者にも廃止した種類の情報源は返さない', async () => {
-        const t = setupReadApi();
-        const me = await t.signIn('read:statuses');
-        seedSource(t);
-        seedRetiredSource(t);
-
-        const response = await t.request('/api/iori/v1/feed-sources', { headers: me.bearer });
-
-        const { sources } = await response.json() as { sources: Array<{ kind: string }> };
-        expect(sources.map(({ kind }) => kind)).toEqual(['rss']);
       });
     });
 
@@ -1099,16 +1066,6 @@ describe('iori のダイジェスト API', () => {
 
         expect(response.status).toBe(201);
         expect(t.sqlite.prepare('SELECT kind FROM feed_sources').all()).toEqual([{ kind: 'rss' }]);
-      });
-
-      it('廃止した種類の情報源の登録は受け付けず、400 にして何も作らない', async () => {
-        const t = setupReadApi();
-        const me = await t.signIn('write:accounts');
-
-        const response = await post(t, me.bearer, { kind: RETIRED_FEED_SOURCE_KIND, username: 'jack' });
-
-        expect(response.status).toBe(400);
-        expect(countOf(t)).toEqual({ n: 0 });
       });
 
       it('所有者でないユーザーの rss は 403 にし、何も作らない', async () => {
@@ -1239,18 +1196,6 @@ describe('iori のダイジェスト API', () => {
         const response = await patch(t, SOURCE_ID, me.bearer, { enabled: false });
 
         expect(response.status).toBe(404);
-      });
-
-      it('廃止した種類の情報源は管理者が指定しても 404 にし、何も変えない', async () => {
-        const t = setupReadApi();
-        const me = await t.signIn('write:accounts');
-        seedRetiredSource(t);
-
-        const response = await patch(t, RETIRED_SOURCE_ID, me.bearer, { enabled: false });
-
-        expect(response.status).toBe(404);
-        expect(await response.json()).toEqual({ error: 'Feed source not found' });
-        expect(rowOf(t, RETIRED_SOURCE_ID)).toMatchObject({ enabled: 1 });
       });
 
       it.each([

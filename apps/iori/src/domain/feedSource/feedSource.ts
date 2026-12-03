@@ -9,8 +9,6 @@ import { FeedSourceId } from './feedSourceId.ts';
 import { blockedReason } from './feedSourceUrl.ts';
 
 export const feedSourceKinds = ['rss', 'hatena_hotentry', 'hatena_entrylist', 'thoughtworks_radar'] as const;
-// X 連携は廃止した。DB に残る行を B04 で消すまで、読み出しから除外する
-export const RETIRED_FEED_SOURCE_KIND = 'x_user';
 const kindZodType = z.enum(feedSourceKinds);
 export type FeedSourceKind = z.output<typeof kindZodType>;
 

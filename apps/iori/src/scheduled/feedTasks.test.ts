@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createMastodonSeed } from '../adaptor/d1/__tests__/mastodonSeed.ts';
 import { createSqliteD1Fixture } from '../adaptor/d1/__tests__/sqliteFixture.ts';
-import { RETIRED_FEED_SOURCE_KIND } from '../domain/feedSource/feedSource.ts';
 import { EMBEDDING_DIMENSIONS } from '../domain/interestSource/embedding.ts';
 import { float32ToBytes } from '../domain/interestSource/embeddingBytes.ts';
 import { PostId } from '../domain/post/postId.ts';
@@ -165,23 +164,6 @@ describe('collectFeedsTask', () => {
     );
 
     expect(t.embeddedTitles()).toEqual(['old']);
-  });
-
-  it('廃止した種類の情報源を、取得せず lastError も書かずに飛ばす', async () => {
-    vi.spyOn(console, 'info').mockImplementation(() => undefined);
-    const t = setup();
-    t.fixture.sqlite.prepare(
-      'INSERT INTO feed_sources(feedSourceId,kind,url,title,enabled,createdAt) VALUES (?,?,?,?,?,?)',
-    ).run('00000000-0000-4000-8000-0000000000f2', RETIRED_FEED_SOURCE_KIND, 'https://x.com/jack', '@jack', 1, 1_000);
-
-    await collectFeedsTask.run(t.context(COLLECT_TIME));
-
-    expect(mocks.fetchText.mock.calls.filter(([url]) => String(url).includes('x.com'))).toEqual([]);
-    expect(
-      t.fixture.sqlite.prepare('SELECT lastError, lastFetchedAt FROM feed_sources WHERE feedSourceId = ?').get(
-        '00000000-0000-4000-8000-0000000000f2',
-      ),
-    ).toEqual({ lastError: null, lastFetchedAt: null });
   });
 
   it('埋め込みが失敗したら error ログを出し、取得は成功として投げない', async () => {

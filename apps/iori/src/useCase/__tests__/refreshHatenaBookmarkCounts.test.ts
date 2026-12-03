@@ -8,7 +8,7 @@ import { createD1FeedEntriesResolverByFetchedSinceExcludingKinds } from '../../a
 import { createD1FeedEntryBookmarkCountUpdatedStore } from '../../adaptor/d1/feedEntry/feedEntryBookmarkCountUpdatedStore.ts';
 import { domainEventsTable, feedEntriesTable, feedSourcesTable } from '../../adaptor/d1/schema.ts';
 import type { SafeFetcher, SafeFetchError, SafeFetchResult } from '../../adaptor/http/safeFetch.ts';
-import { type FeedSourceKind, RETIRED_FEED_SOURCE_KIND } from '../../domain/feedSource/feedSource.ts';
+import type { FeedSourceKind } from '../../domain/feedSource/feedSource.ts';
 import { Instant } from '../../domain/instant/instant.ts';
 import { RefreshHatenaBookmarkCountsUseCase } from '../refreshHatenaBookmarkCounts.ts';
 
@@ -38,7 +38,7 @@ const setup = (fetchText: SafeFetcher['fetchText']) => {
     sleep,
     now: () => NOW,
   });
-  const addSource = async (kind: FeedSourceKind | typeof RETIRED_FEED_SOURCE_KIND, label: string = kind) => {
+  const addSource = async (kind: FeedSourceKind, label: string = kind) => {
     const feedSourceId = randomUUID();
     await db.insert(feedSourcesTable).values({
       feedSourceId,
@@ -81,21 +81,19 @@ const urlWithEncodedLength = (name: string, length: number): string => {
 const urlsOf = (requested: string): string[] => [...new URL(requested).searchParams.getAll('url')];
 
 describe('RefreshHatenaBookmarkCountsUseCase', () => {
-  it('targets only rss entries fetched within three days, excluding hatena, radar and x_user sources', async () => {
+  it('targets only rss entries fetched within three days, excluding hatena and radar sources', async () => {
     const fetchText = vi.fn(async () => ok({}));
     const { useCase, addSource, addEntry } = setup(fetchText);
     const rss = await addSource('rss');
     const hotentry = await addSource('hatena_hotentry');
     const entrylist = await addSource('hatena_entrylist');
     const radar = await addSource('thoughtworks_radar');
-    const xUser = await addSource(RETIRED_FEED_SOURCE_KIND);
     await addEntry(rss, 'recent');
     await addEntry(rss, 'edge', { ageDays: 3 });
     await addEntry(rss, 'stale', { ageDays: 3.5 });
     await addEntry(hotentry, 'hot');
     await addEntry(entrylist, 'list');
     await addEntry(radar, 'radar');
-    await addEntry(xUser, 'post');
     expect((await useCase.run()).val).toEqual({ requested: 2, updated: 0, failedRequests: 0, skipped: 0 });
     const requested = (fetchText.mock.calls[0] as unknown as [string])[0];
     expect(urlsOf(requested).sort()).toEqual(['https://e.test/edge', 'https://e.test/recent']);

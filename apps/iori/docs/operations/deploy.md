@@ -304,7 +304,7 @@ Worker は、未設定の場合と、この2つ以外の値の場合を、`image
 
 ## X のデータの件数確認
 
-`x-data-stats` は、本番の D1 に SELECT だけを送り、X 連携のデータの件数を数える operation です。この operation は、行を書き換えません。X のデータを削除する migration の前と後に実行して、対象の行が残っていないことを確認するために使います。X のデータの削除の作業が終わったら、`.github/workflows/deploy-iori-worker.yml` ごと削除する予定です。
+`x-data-stats` は、本番の D1 に SELECT だけを送り、X 連携のデータの件数を数える operation です。この operation は、行を書き換えません。X のデータを削除する migration（`0079_delete_x_data`）の前と後に実行して、migration が消す対象の行が残っていないことを確認するために使います。この migration は、本番の D1 に残っている対象だけを消します。対象は、X の取り込み元の `feedSource` の `domain_events`、`digest.xPostsRemoved` のイベント、`digest` の集約の X のキー、X の取り込み元とその記事とダイジェストの項目、`digest_x_posts`、`digests.xPostsPostId` です。migration は、投稿と、投稿に紐づく行と、`feedEntry` の `domain_events` を消しません。X のデータの削除の作業が終わったら、`.github/workflows/deploy-iori-worker.yml` ごと削除する予定です。
 
 `gh workflow run deploy-iori-worker.yml --ref main` に、次の入力を渡して手動で起動します。
 
@@ -331,9 +331,9 @@ IORI_NOTICE x-data-stats target=<数える対象> n=<件数>
 
 `FK 確認`、`JSON 確認`、`参考` で始まる行は、削除の対象を数える行ではありません。それぞれ、次のものを数えます。
 
-- `FK 確認`: `articles.rootPostId` が X の節の投稿である行。0 であることを確認します。
+- `FK 確認`: `articles.rootPostId` が X の節の投稿である行。migration は、この行を変更しません。作業者は、migration の前に 0 であることを確認します。
 - `JSON 確認`: `digest.created` のイベントのうち、`aggregateState` か `eventPayload` が JSON として読めない行。NULL の行は数えません。operation は、JSON として読めない行から投稿 ID を取り出しません。この行が 0 でないとき、その行の投稿 ID は、数えた件数に入っていません。
-- `参考`: `digests.postId` が X の節の投稿である行と、X の節の投稿への返信（`local_posts` と `remote_posts` の `inReplyToUri`）。返信は、消さずに残します。`digests.postId` の行は、0 であることを確認します。
+- `参考`: `digests.postId` が X の節の投稿である行と、X の節の投稿への返信（`local_posts` と `remote_posts` の `inReplyToUri`）。返信は、消さずに残します。`digests.postId` の行について、migration はこの行を変更しません。作業者は、migration の前に 0 であることを確認します。
 
 最後に、D1 がクエリの実行にかかった時間を `IORI_NOTICE x-data-stats duration_ms=<ミリ秒、または不明>` の形で出します。`duration_ms` は、成功した文の応答の `meta.duration` の合計です。失敗した文の時間は含みません。成功した文の応答に1件でも `meta.duration` が無いとき、operation は `不明` を出します。作業者は、migration を流す前に、同じ表を走査する SQL の所要時間を見積もるために、この値を使います。結果の全体は、JSON としても標準出力に書かれますが、job の終了時に消えます。
 
@@ -341,29 +341,23 @@ IORI_NOTICE x-data-stats target=<数える対象> n=<件数>
 
 - migration の前の結果を保存してから migration を流し、後の結果と比べます。
 - X の節の投稿 ID の件数と、その投稿 ID に紐づく行の件数は、削除が漏れていても migration の後に必ず 0 になります。migration が `digests.xPostsPostId` を NULL にし、`digest.created` のイベントから `xPostsPostId` を取り除くので、migration の後は X の節の投稿 ID が D1 に残らないからです。作業者は、この 0 を、削除が成功した証拠として扱いません。
-- 作業者は、migration の後に、X の節の投稿 ID の件数が 0 であることを確認します。これに加えて、表ごとの全行の件数について、前の件数から後の件数を引いた差が、前に数えた X の節の件数と合うことを確認します。対応する組は、次のとおりです。
-  - `全行: posts` の差と、前の `posts` の件数
-  - `全行: local_posts` の差と、前の `local_posts` の件数
-  - `全行: timeline_items` の差と、前の `timeline_items` の件数
-  - `全行: notifications` の差と、前の `notifications（詳細表の合計から重複を除いた数）` の件数
-  - `全行: likes` の差と、前の `likes` の件数
-  - `全行: domain_events` の差と、前の `domain_events` の各項目。`domain_events` の項目は互いに重なります。差が、削除する `domain_events` の項目のうち最大の件数以上になり、これらの項目の合計以下になることを確認します。削除する項目は、`domain_events: post の集約（X の節の投稿）`、`domain_events: feedEntry` の2項目、`domain_events: feedSource（X の取り込み元）`、`domain_events: digest.xPostsRemoved`、`domain_events: post と digest 以外の集約で X の投稿 ID を含む行` です。
-- 全行の件数は、operation を実行する間に、フィードの収集やタイムラインの処理が行を増やします。このため、差は前の件数と厳密には一致せず、増えた行の分だけ前の件数より小さくなります。差が前の件数を大きく下回るときは、削除が漏れている可能性があります。差が前の件数を超えるときは、migration 以外の削除が起きています。どちらのときも、作業者は原因を調査します。
+- 作業者は、migration の後に、X の節の投稿 ID の件数が 0 であることを確認します。これに加えて、`全行: domain_events` について、前の件数から後の件数を引いた差が、前に数えた `domain_events` の次の2項目のうち大きいほうの件数以上になり、2項目の合計以下になることを確認します。2項目は、`domain_events: feedSource（X の取り込み元）` と `domain_events: digest.xPostsRemoved` です。2つの項目は重なることがあるので、作業者は合計と一致することを求めません。
+- migration は、投稿と、投稿に紐づく行（いいね、通知、タイムラインの項目など）と、`feedEntry` の `domain_events` を消しません。このため、作業者は、`全行: posts`、`全行: local_posts`、`全行: timeline_items`、`全行: notifications`、`全行: likes` が migration の前後で変わらないことを確認します。これらの件数が減っているときは、migration 以外の削除が起きているので、作業者は原因を調査します。
+- 全行の件数は、operation を実行する間に、フィードの収集やタイムラインの処理が行を増やします。このため、`全行: domain_events` の差は前の件数と厳密には一致せず、増えた行の分だけ前の件数より小さくなります。差が前の件数を大きく下回るときは、削除が漏れている可能性があります。差が前の件数を超えるときは、migration 以外の削除が起きています。どちらのときも、作業者は原因を調査します。
 - 次の項目は、migration の後に 0 であることを、そのまま確認します。
   - `feed_sources（X）`
   - `feed_entries（X の取り込み元）`
   - `digest_items（X の記事）`
-  - `FK 確認`
   - `digest_x_posts（全行）`
   - `digests.xPostsPostId（NULL にする行）`
-  - `domain_events: feedEntry` の2項目
   - `domain_events: feedSource（X の取り込み元）`
   - `domain_events: digest.xPostsRemoved`
   - `domain_events: digest の集約で X のキーを取り除く行（UPDATE）`
+- migration の UPDATE は、JSON として読めない `digest` の行を変えません。このため、JSON として読めず、X のキーの文字列を含む `digest` の行があると、`domain_events: digest の集約で X のキーを取り除く行（UPDATE）` は migration の後も 0 になりません。`JSON 確認` の2行は `digest.created` のイベントだけを数えるので、このような行をすべて数えるわけではありません。この項目が 0 でないとき、作業者は、残った行が JSON として読めない行かどうかを調査します。
 - operation が D1 の制限時間を超えて失敗したときは、migration を流しません。migration が `domain_events` に対して operation と同じ走査をするので、operation の失敗は、migration の失敗の危険を示します。
 
 D1 が 200 以外を返して失敗したときは、公開ログの `reason=d1-http-<status>` の行の前に、`reason=d1-error-<分類>` の行が出ます。`<分類>` は、`malformed-json`、`no-such-table`、`no-such-column`、`syntax-error`、`compound-select-limit`、`overloaded`（D1 が、10秒の間に使える資源を超えたと答えた。HTTP の状態は 429）、`other` のどれかです。
 
-`api-forbidden` と 429 以外の失敗では、operation は、失敗した文を飛ばして残りの文を送り続けます。operation は、成功した文の `IORI_NOTICE` の行を出した後に、最後に失敗で終わります。失敗した文は、`reason=d1-error-<分類>` の行の直後の `reason=statement-<番号>` の行で示します。`<番号>` は、`IORI_NOTICE` の行の出力順での、1から始まる位置です。公開ログの形式の制約のため、対象の名前の代わりに番号を出します。
+`api-forbidden` と 429 以外の失敗では、operation は、失敗した文を飛ばして残りの文を送り続けます。operation は、成功した文の `IORI_NOTICE` の行を出した後に、最後に失敗で終わります。失敗した文は、`reason=d1-error-<分類>` の行の直後の `reason=statement-<番号>` の行で示します。`<番号>` は、operation が文を送る順番（`xDataStatements` の並び）での、1から始まる位置です。この順番は、成功した文の `IORI_NOTICE` の行の出力の順序と同じです。公開ログの形式の制約のため、対象の名前の代わりに番号を出します。
 
 operation は、D1 を過負荷にしないために、文と文の間に、10秒に直前の文の実行時間を足した時間（上限は30秒）だけ待ちます。D1 が 429 を返したとき、operation は、15秒、30秒、60秒と待って、同じ文を最大3回までやり直します。3回やり直しても 429 のとき、operation は残りの文を送らずに、`reason=d1-error-overloaded` の行を出して終わります。この場合、作業者は、数分待ってから operation を実行し直します。`api-forbidden` のときも、operation は残りの文を送らずに終わります。

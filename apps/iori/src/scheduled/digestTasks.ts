@@ -1,13 +1,9 @@
-import { Result } from '@iwasa-kosui/result';
-
 import { createD1Db, type IoriD1Db } from '../adaptor/d1/client.ts';
 import { createD1DigestCreatedStore } from '../adaptor/d1/digest/digestCreatedStore.ts';
 import { createD1DigestExpiredStore } from '../adaptor/d1/digest/digestExpiredStore.ts';
 import { createD1DigestHeadersResolverByDigestDateBefore } from '../adaptor/d1/digest/digestHeadersResolverByDigestDateBefore.ts';
 import { createD1DigestHeadersResolverByUserIdAndDigestDate } from '../adaptor/d1/digest/digestHeadersResolverByUserIdAndDigestDate.ts';
 import { createD1DigestItemUrlsResolverByUserId } from '../adaptor/d1/digest/digestItemUrlsResolverByUserId.ts';
-import { createD1DigestsResolverByXPostsCreatedBefore } from '../adaptor/d1/digest/digestsResolverByXPostsCreatedBefore.ts';
-import { createD1DigestXPostsRemovedStore } from '../adaptor/d1/digest/digestXPostsRemovedStore.ts';
 import { createD1LatestDigestHeaderResolverByUserId } from '../adaptor/d1/digest/latestDigestHeaderResolverByUserId.ts';
 import { createD1DigestRequestUsageRecorder } from '../adaptor/d1/digestRequest/digestRequestUsageRecorder.ts';
 import { createD1DigestSubscriptionResolverByUserId } from '../adaptor/d1/digestSubscription/digestSubscriptionResolverByUserId.ts';
@@ -28,16 +24,14 @@ import { AI_AGENT_BOT_USERNAME } from '../domain/aiAgentBot/aiAgentBot.ts';
 import type { DigestDmSender } from '../domain/digest/digest.ts';
 import { DigestSubscription } from '../domain/digestSubscription/digestSubscription.ts';
 import { Instant } from '../domain/instant/instant.ts';
-import type { PostId } from '../domain/post/postId.ts';
 import { Username } from '../domain/user/username.ts';
 import { AI_AGENT_BOT_ENABLED_VALUE } from '../runtime/aiAgentBot.ts';
-import { createDigestDmSender, createDigestPostDeleter } from '../runtime/digestDm.ts';
+import { createDigestDmSender } from '../runtime/digestDm.ts';
 import { createWorkerRuntimePorts } from '../runtime/workerRuntime.ts';
 import { CreateDailyDigestUseCase } from '../useCase/createDailyDigest.ts';
 import { EmbedPendingDigestTopicsUseCase } from '../useCase/embedPendingDigestTopics.ts';
 import { ExpireDigestsUseCase } from '../useCase/expireDigests.ts';
 import { GetInstanceSettingsUseCase } from '../useCase/getInstanceSettings.ts';
-import { RemoveExpiredDigestXPostsUseCase } from '../useCase/removeExpiredDigestXPosts.ts';
 import { RequestDigestUseCase } from '../useCase/requestDigest.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
 import { runIsolatedPerUser } from './runIsolatedPerUser.ts';
@@ -66,7 +60,6 @@ export const createDigestUseCases = (env: IoriWorkerEnv) => {
 
 export type DigestSendingDeps = Readonly<{
   dmSender: DigestDmSender;
-  deletePost: (postId: PostId) => Promise<Result<void, string>>;
 }>;
 
 export const createDigestSendingUseCases = (env: IoriWorkerEnv, deps: DigestSendingDeps) => {
@@ -106,12 +99,6 @@ export const createDigestSendingUseCases = (env: IoriWorkerEnv, deps: DigestSend
       getInstanceSettingsUseCase,
       now,
     }),
-    removeExpiredDigestXPosts: RemoveExpiredDigestXPostsUseCase.create({
-      digestsResolverByXPostsCreatedBefore: createD1DigestsResolverByXPostsCreatedBefore(db),
-      digestXPostsRemovedStore: createD1DigestXPostsRemovedStore(db),
-      deletePost: deps.deletePost,
-      now,
-    }),
   } as const;
 };
 
@@ -139,10 +126,7 @@ const resolveBotDigestSending: ResolveDigestSending = async (env, waitUntil) => 
   const bot = { user: botUser.val, actor: botActor };
   const request = new Request(new URL('/', env.ORIGIN));
   const ctx = runtime.federation.createContext(request, undefined);
-  return {
-    dmSender: createDigestDmSender(runtime, bot, { request, ctx }),
-    deletePost: createDigestPostDeleter(runtime, bot, { ctx }),
-  };
+  return { dmSender: createDigestDmSender(runtime, bot, { request, ctx }) };
 };
 
 export const createDailyDigestTaskFrom = (resolveSending: ResolveDigestSending): ScheduledTask => ({
@@ -178,19 +162,7 @@ export const createDailyDigestTaskFrom = (resolveSending: ResolveDigestSending):
   },
 });
 
-export const removeExpiredDigestXPostsTaskFrom = (resolveSending: ResolveDigestSending): ScheduledTask => ({
-  name: 'removeExpiredDigestXPosts',
-  run: async ({ env, waitUntil }) => {
-    const sending = await resolveSending(env, waitUntil);
-    if (sending === undefined) return;
-    const result = await createDigestSendingUseCases(env, sending).removeExpiredDigestXPosts.run();
-    console.info('iori digest X posts removed.', result.val);
-  },
-});
-
 export const createDailyDigestTask = createDailyDigestTaskFrom(resolveBotDigestSending);
-
-export const removeExpiredDigestXPostsTask = removeExpiredDigestXPostsTaskFrom(resolveBotDigestSending);
 
 export const expireDigestsTask: ScheduledTask = {
   name: 'expireDigests',
