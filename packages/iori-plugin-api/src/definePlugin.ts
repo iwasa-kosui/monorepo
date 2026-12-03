@@ -129,11 +129,11 @@ export type PluginPost = Readonly<{
   inReplyToUri: string | null;
   author: Readonly<{
     actorId: string;
-    /** ドメインを含まない名前。名前を取得できていないリモートのアクターでは 'unknown'。アクターの区別には uri を使う */
+    /** ドメインを含まない名前。名前を取得できていないリモートのアクターでは 'unknown'。名前の有無は acct が null かで判定し、アクターの区別には uri を使う */
     username: string;
     /** アクターの ActivityPub の id。全アクターにあり一意 */
     uri: string;
-    /** ローカルのアクターは名前、リモートのアクターは名前@サーバー名。リモートのアクターの名前かサーバー名を取得できていないときは null */
+    /** 表示用の名前。ローカルのアクターは名前、リモートのアクターは名前@サーバー名。サーバー名は url か uri のホストなので WebFinger の acct と異なることがある。名前かサーバー名を取得できていないときは null */
     acct: string | null;
   }>;
   images: readonly Readonly<{ url: string; altText: string | null; mediaType: string | null }>[];
@@ -153,7 +153,7 @@ export type PluginTimelineItem =
       username: string | null;
       /** アクターの ActivityPub の id。全アクターにあり一意 */
       uri: string;
-      /** ローカルのアクターは名前、リモートのアクターは名前@サーバー名。リモートのアクターの名前かサーバー名を取得できていないときは null */
+      /** 表示用の名前。ローカルのアクターは名前、リモートのアクターは名前@サーバー名。サーバー名は url か uri のホストなので WebFinger の acct と異なることがある。名前かサーバー名を取得できていないときは null */
       acct: string | null;
     }>;
   }>;

@@ -98,6 +98,19 @@ describe('ログイン中の閲覧者に宛先外の private と direct のリ�
     expect(idsOf(await response.json())).toEqual([publicNote.postId]);
   });
 
+  it('home は名前を取得できていないリモートのアクターの投稿を失敗せずに返し、acct を URI から補う', async () => {
+    const t = await seedViewer();
+    const nameless = t.seed.addRemoteActor('dave', 'social.example', null);
+    t.seed.addFollow(t.me.actorId, nameless.actorId);
+    const post = t.remote(nameless, 1_000, { visibility: 'public' });
+
+    const response = await t.request('/api/v1/timelines/home', { headers: t.me.bearer });
+
+    expect(response.status).toBe(200);
+    const body = await response.json() as Array<{ id: string; account: { acct: string } }>;
+    expect(body.map((status) => [status.id, status.account.acct])).toEqual([[post.postId, 'dave@social.example']]);
+  });
+
   it('home は絞り込んでも 1 ページの件数を欠かさない', async () => {
     const t = await seedViewer();
     t.seed.addFollow(t.me.actorId, t.alice.actorId);

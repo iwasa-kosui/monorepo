@@ -21,9 +21,13 @@ export const remoteAcctOf = (
   props: Readonly<{ username: string | null | undefined; url: string | null | undefined; uri: string }>,
 ): string | null => {
   if (props.username === null || props.username === undefined || props.username.length === 0) return null;
-  const host = hostOf(props.url) ?? hostOf(props.uri);
+  const host = remoteActorHostOf(props);
   return host === undefined ? null : `${props.username}@${host}`;
 };
+
+export const remoteActorHostOf = (
+  props: Readonly<{ url: string | null | undefined; uri: string }>,
+): string | undefined => hostOf(props.url) ?? hostOf(props.uri);
 
 const hostOf = (value: string | null | undefined): string | undefined => {
   if (value === null || value === undefined) return undefined;

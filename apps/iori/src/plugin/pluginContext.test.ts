@@ -811,6 +811,28 @@ describe('ctx.core の getHomeTimeline', () => {
     });
   });
 
+  it('username を持たないリモートのアクターのリポストを、repostedBy の username と acct を null、uri を持たせて返す', async () => {
+    const t = setup();
+    const nameless = t.seed.addRemoteActor('dave', 'social.example', null);
+    t.seed.addFollow(t.me.actorId, nameless.actorId);
+    const reposted = t.seed.addLocalPost(t.stranger, 500);
+    const repost = t.seed.addRepost(nameless.actorId, reposted.postId, 4_000);
+
+    const items = await t.contextOf({ actor: t.me }).core.getHomeTimeline();
+
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({
+      type: 'repost',
+      cursor: repost.repostId,
+      repostedBy: {
+        actorId: nameless.actorId,
+        username: null,
+        uri: 'https://social.example/users/dave',
+        acct: null,
+      },
+    });
+  });
+
   it('ミュートとブロックをしたアクターの投稿を除く', async () => {
     const t = setup();
     const mutedAuthor = t.seed.addLocalActor('muted');

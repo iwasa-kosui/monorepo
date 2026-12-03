@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { remoteAcctOf } from './acct.ts';
+import { remoteAcctOf, remoteActorHostOf } from './acct.ts';
 
 describe('remoteAcctOf', () => {
   it('url のホストを使って 名前@ホスト にする', () => {
@@ -26,5 +26,12 @@ describe('remoteAcctOf', () => {
 
   it('uri も url も解析できなければ null にする', () => {
     expect(remoteAcctOf({ username: 'bob', url: 'not a url', uri: 'also not a url' })).toBeNull();
+  });
+});
+
+describe('remoteActorHostOf', () => {
+  it('url が解析できないときは uri のホストを使い、どちらも解析できなければ undefined にする', () => {
+    expect(remoteActorHostOf({ url: 'not a url', uri: 'https://other.example/users/bob' })).toBe('other.example');
+    expect(remoteActorHostOf({ url: 'not a url', uri: 'also not a url' })).toBeUndefined();
   });
 });
