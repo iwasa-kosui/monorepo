@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 import ioriConfig from './iori.config.ts';
-import { collectPluginMigrations, splitPluginMigrationStatements } from './scripts/plugin-migrations.mjs';
+import { collectPluginMigrations, splitPluginMigrationStatements } from './scripts/plugin-migrations.ts';
 
 const migrationsDirectory = fileURLToPath(new URL('./drizzle-d1', import.meta.url));
 const migrationFiles = (await readdir(migrationsDirectory)).filter((file) => file.endsWith('.sql')).sort();

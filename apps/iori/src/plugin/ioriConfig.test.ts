@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import ioriConfig from '../../iori.config.ts';
-import { collectPluginMigrations } from '../../scripts/plugin-migrations.mjs';
+import { collectPluginMigrations } from '../../scripts/plugin-migrations.ts';
 import { PluginRegistry } from './pluginRegistry.ts';
 
 describe('iori.config.ts', () => {

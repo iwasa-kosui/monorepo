@@ -7,7 +7,24 @@ const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const workerDirectory = join(appRoot, 'workers/iori');
 const localConfigPath = join(workerDirectory, 'wrangler.local.jsonc');
 
-export const stripJsonc = (source) => {
+export type WorkerConfig = {
+  main: string;
+  alias?: Record<string, string>;
+  assets?: { directory: string; [key: string]: unknown };
+  vars: Record<string, string>;
+  d1_databases: { database_id: string; migrations_dir: string; migrations_table?: string; [key: string]: unknown }[];
+  kv_namespaces: { binding: string; id: string }[];
+  queues: {
+    producers?: unknown[];
+    consumers?: { queue: string; dead_letter_queue?: string; [key: string]: unknown }[];
+  };
+  routes?: unknown;
+  [key: string]: unknown;
+};
+
+type D1Migrations = { dir: string; table: string };
+
+export const stripJsonc = (source: string): string => {
   let output = '';
   let lastCommaIndex = -1;
   let index = 0;
@@ -41,10 +58,13 @@ export const stripJsonc = (source) => {
   return output;
 };
 
-const resolveFromDirectory = (baseDirectory, path) =>
-  path === undefined || isAbsolute(path) ? path : join(baseDirectory, path);
+const resolveFromDirectory = <T extends string | undefined>(baseDirectory: string, path: T): T =>
+  (path === undefined || isAbsolute(path) ? path : join(baseDirectory, path)) as T;
 
-export const resolveWorkerConfigPaths = (config, { baseDirectory, d1Migrations } = {}) => ({
+export const resolveWorkerConfigPaths = (
+  config: WorkerConfig,
+  { baseDirectory, d1Migrations }: { baseDirectory: string; d1Migrations?: D1Migrations },
+): WorkerConfig => ({
   ...config,
   main: resolveFromDirectory(baseDirectory, config.main),
   alias: config.alias === undefined
@@ -62,7 +82,9 @@ export const resolveWorkerConfigPaths = (config, { baseDirectory, d1Migrations }
   })),
 });
 
-export const createLocalWorkerConfig = async ({ d1Migrations } = {}) => {
+export const createLocalWorkerConfig = async (
+  { d1Migrations }: { d1Migrations?: D1Migrations } = {},
+): Promise<{ path: string; cleanup: () => Promise<void> }> => {
   const directory = await mkdtemp(join(tmpdir(), 'iori-wrangler-'));
   const path = join(directory, 'wrangler.jsonc');
   const config = resolveWorkerConfigPaths(JSON.parse(stripJsonc(await readFile(localConfigPath, 'utf8'))), {

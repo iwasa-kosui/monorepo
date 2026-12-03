@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 
 import { scheduledTasks } from '../../src/scheduled/scheduledTasks.ts';
-import { stripJsonc } from '../worker-config-file.mjs';
+import { stripJsonc } from '../worker-config-file.ts';
 
 const readAppFile = (path: string) => readFile(new URL(`../../${path}`, import.meta.url), 'utf8');
 

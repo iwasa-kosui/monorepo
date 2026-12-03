@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { deploy, findD1DatabaseId, findKvNamespaceId, parseDeployEnvironment, renderDeployConfig } from '../deploy.mjs';
+import { deploy, findD1DatabaseId, findKvNamespaceId, parseDeployEnvironment, renderDeployConfig } from '../deploy.ts';
 
 const validEnv = {
   CLOUDFLARE_API_TOKEN: 'test-token',

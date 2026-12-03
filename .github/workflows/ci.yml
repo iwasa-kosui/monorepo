@@ -188,7 +188,7 @@ jobs:
             local output status=0 guard_status=0
             output="$(mktemp)"
             "$@" >"$output" 2>&1 || status=$?
-            node apps/iori/scripts/assert-workflow-output.mjs <"$output" || guard_status=$?
+            node apps/iori/scripts/assert-workflow-output.ts <"$output" || guard_status=$?
             rm -f "$output"
             if [ "$status" -ne 0 ] || [ "$guard_status" -ne 0 ]; then
               printf 'Guarded command failed: exit=%s guard=%s command=%s\n' "$status" "$guard_status" "$*" >&2

@@ -1006,9 +1006,16 @@ B18 を複数の PR に分ける。
 
 配備の仕組みが、世代と受け入れ段階を前提にした仕組みから、単純な配備に変わった。この ADR の本文は、変わる前の仕組みの名前で書かれている。本文は書き換えず、この節で変更点を記録する。
 
-- deploy-worker の読み戻しと、Terraform の apply はなくなった。配備は、`apps/iori/scripts/deploy.mjs` が実行する。
-- プラグインの migration を、本体の migration の後に適用する順序は、`deploy.mjs` に引き継いだ。
+- deploy-worker の読み戻しと、Terraform の apply はなくなった。配備は、`apps/iori/scripts/deploy.ts` が実行する。
+- プラグインの migration を、本体の migration の後に適用する順序は、`deploy.ts` に引き継いだ。
 - 本番の deploy の workflow は、`deploy-iori.yml` になった。
 - 本文が参照する workflow `deploy-iori-worker-main.yml` と `cancel-superseded-iori-deploys.yml` も削除した。
 - 本文が参照する手順書 `cloudflare-execution-guide.md` は削除した。配備の手順は `docs/operations/deploy.md` に書いている。
 - Queue を足すときは、wrangler の設定のテンプレート `apps/iori/workers/iori/wrangler.deploy.template.jsonc` に、producer と consumer を書く。
+
+## 追記（2026-12-04）
+
+scripts の `.mjs` を `.ts` に書き換えた。本文は書き換えず、この節で変更点を記録する。
+
+- 本文が参照するビルドの前処理 `apps/iori/scripts/plugin-migrations.mjs` は、`apps/iori/scripts/plugin-migrations.ts` になった。
+- 本文が参照する wrangler の設定を生成するスクリプト `scripts/render-worker-config.mjs` は、配備の仕組みの変更で削除した。wrangler の設定は `apps/iori/scripts/deploy.ts` がテンプレートから生成する。

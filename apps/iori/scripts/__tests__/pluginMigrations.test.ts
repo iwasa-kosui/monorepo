@@ -8,7 +8,7 @@ import {
   collectPluginMigrations,
   splitPluginMigrationStatements,
   writePluginMigrations,
-} from '../plugin-migrations.mjs';
+} from '../plugin-migrations.ts';
 
 let root: string;
 
