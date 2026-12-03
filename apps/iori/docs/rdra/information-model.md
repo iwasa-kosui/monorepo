@@ -630,6 +630,8 @@ erDiagram
 
 `like.localLikeDeleted` の payload は、`likeId` に加えて、削除するいいねの `actorId` と `postId` を持ちます。コアは、取り消しをプラグインに届けるために、足した2項目を使います。この変更より前に書かれた `like.localLikeDeleted` は、足した2項目を持ちません。
 
+`like.remoteLikeDeleted` の payload も、`likeId` と `likeActivityUri` に加えて、削除するいいねの `actorId` と `postId` を持ちます。コアは、同じイベントで likes の行も削除するので、取り消したアクターと対象の投稿をこの2項目からだけ知ることができます。この変更より前に書かれた `like.remoteLikeDeleted` は、足した2項目を持ちません。
+
 `like.localLikeDeleted` と `like.remoteLikeDeleted` は、リモート投稿の削除を受信したときにも発生します。受信した削除の対象の投稿に付いていたいいねを、ローカルのものもリモートのものもすべて削除するためです。
 
 ### 4.4 EmojiReact関連イベント

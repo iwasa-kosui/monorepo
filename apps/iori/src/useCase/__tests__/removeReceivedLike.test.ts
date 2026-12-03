@@ -44,6 +44,13 @@ describe('RemoveReceivedLikeUseCase', () => {
     const result = await useCase.run({ likeActivityUri, actorUri: alice.uri });
     expect(result.ok).toBe(true);
     expect(remoteLikeDeletedStore.items).toHaveLength(1);
+    expect(remoteLikeDeletedStore.items[0]?.eventName).toBe('like.remoteLikeDeleted');
+    expect(remoteLikeDeletedStore.items[0]?.eventPayload).toEqual({
+      likeId: like.likeId,
+      likeActivityUri: like.likeActivityUri,
+      actorId: like.actorId,
+      postId: like.postId,
+    });
   });
 
   it('同じホストの別の actor の Undo では削除せず UndoActorMismatchError を返す', async () => {
