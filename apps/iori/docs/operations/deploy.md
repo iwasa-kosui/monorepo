@@ -353,6 +353,7 @@ IORI_NOTICE x-data-stats target=<数える対象> n=<件数>
   - `domain_events: feedSource（X の取り込み元）`
   - `domain_events: digest.xPostsRemoved`
   - `domain_events: digest の集約で X のキーを取り除く行（UPDATE）`
+- migration の UPDATE は、JSON として読めない `digest` の行を変えません。このため、JSON として読めず、X のキーの文字列を含む `digest` の行があると、`domain_events: digest の集約で X のキーを取り除く行（UPDATE）` は migration の後も 0 になりません。`JSON 確認` の2行は `digest.created` のイベントだけを数えるので、このような行をすべて数えるわけではありません。この項目が 0 でないとき、作業者は、残った行が JSON として読めない行かどうかを調査します。
 - operation が D1 の制限時間を超えて失敗したときは、migration を流しません。migration が `domain_events` に対して operation と同じ走査をするので、operation の失敗は、migration の失敗の危険を示します。
 
 D1 が 200 以外を返して失敗したときは、公開ログの `reason=d1-http-<status>` の行の前に、`reason=d1-error-<分類>` の行が出ます。`<分類>` は、`malformed-json`、`no-such-table`、`no-such-column`、`syntax-error`、`compound-select-limit`、`overloaded`（D1 が、10秒の間に使える資源を超えたと答えた。HTTP の状態は 429）、`other` のどれかです。
