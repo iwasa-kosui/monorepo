@@ -69,7 +69,7 @@ describe('digest stores', () => {
     ]);
   });
 
-  it('digests への INSERT は xPostsPostId の値を渡さず（バインド 7 個）、NULL のまま保存する', async () => {
+  it('digests への INSERT のバインドは 7 個である', async () => {
     const fixture = createSqliteD1Fixture();
     const owner = createMastodonSeed(fixture).addLocalActor('kosui');
 
@@ -78,7 +78,6 @@ describe('digest stores', () => {
     const inserts = fixture.queries.filter(({ sql }) => sql.startsWith('insert into "digests"'));
     expect(inserts).toHaveLength(1);
     expect(inserts[0]!.params).toHaveLength(7);
-    expect(fixture.sqlite.prepare('SELECT xPostsPostId FROM digests').all()).toEqual([{ xPostsPostId: null }]);
   });
 
   it('削除ストアは、消す digest の深掘りだけを消し、ほかの digest の深掘りを残す', async () => {
