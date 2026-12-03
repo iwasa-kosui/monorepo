@@ -198,7 +198,7 @@ wrangler の設定は、route もカスタムドメインも書きません。Wo
 
 job は GitHub Actions の Environment `production` で動きます。この Environment に必須のレビュアーはありません。このため、main への merge の直後に、配備が始まります。配備の前に止める承認の段階はないので、merge の前のレビューが唯一の確認です。
 
-同じ concurrency group `deploy-iori-worker-production` の job は、同時に動きません。後から起動した job は、前の job が終わるまで待ちます。実行中の job は取り消されません。
+同じ concurrency group `deploy-iori` の job は、同時に動きません。後から起動した job は、前の job が終わるまで待ちます。実行中の job は取り消されません。
 
 job は、依存のインストール、`result` と `iori-plugin-api` のビルド、`build:client` を実行した後に、`pnpm --filter iori run deploy:cloudflare` を実行します。
 
