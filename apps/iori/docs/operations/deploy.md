@@ -364,6 +364,6 @@ IORI_NOTICE x-data-stats target=<数える対象> n=<件数>
 
 D1 が 200 以外を返して失敗したときは、公開ログの `reason=d1-http-<status>` の行の前に、`reason=d1-error-<分類>` の行が出ます。`<分類>` は、`malformed-json`、`no-such-table`、`no-such-column`、`syntax-error`、`compound-select-limit`、`overloaded`（D1 が、10秒の間に使える資源を超えたと答えた。HTTP の状態は 429）、`other` のどれかです。
 
-`api-forbidden` と 429 以外の失敗では、operation は、失敗した文を飛ばして残りの文を送り続けます。operation は、成功した文の `IORI_NOTICE` の行を出した後に、最後に失敗で終わります。失敗した文は、`reason=d1-error-<分類>` の行の直後の `reason=statement-<番号>` の行で示します。`<番号>` は、`IORI_NOTICE` の行の出力順での、1から始まる位置です。公開ログの形式の制約のため、対象の名前の代わりに番号を出します。
+`api-forbidden` と 429 以外の失敗では、operation は、失敗した文を飛ばして残りの文を送り続けます。operation は、成功した文の `IORI_NOTICE` の行を出した後に、最後に失敗で終わります。失敗した文は、`reason=d1-error-<分類>` の行の直後の `reason=statement-<番号>` の行で示します。`<番号>` は、operation が文を D1 に送る順番での、1から始まる位置です。失敗した文の `IORI_NOTICE` の行は出ません。公開ログの形式の制約のため、対象の名前の代わりに番号を出します。
 
 operation は、D1 を過負荷にしないために、文と文の間に、10秒に直前の文の実行時間を足した時間（上限は30秒）だけ待ちます。D1 が 429 を返したとき、operation は、15秒、30秒、60秒と待って、同じ文を最大3回までやり直します。3回やり直しても 429 のとき、operation は残りの文を送らずに、`reason=d1-error-overloaded` の行を出して終わります。この場合、作業者は、数分待ってから operation を実行し直します。`api-forbidden` のときも、operation は残りの文を送らずに終わります。
