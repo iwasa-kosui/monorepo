@@ -220,7 +220,7 @@ export const toPluginPost = (origin: string, post: PostWithAuthor): PluginPost =
   createdAt: new Date(post.createdAt).toISOString(),
   editedAt: isoOf(post.editedAt),
   inReplyToUri: post.inReplyToUri,
-  author: { actorId: post.actorId, username: post.username },
+  author: { actorId: post.actorId, username: post.username, uri: post.authorUri, acct: post.authorAcct },
   images: post.images.map(({ url, altText, mediaType }) => ({ url, altText, mediaType: mediaType ?? null })),
   likeCount: post.likeCount,
   repostCount: post.repostCount,
@@ -346,7 +346,12 @@ const createPluginCore = (deps: PluginContextDeps, input: PluginContextInput): P
             type: 'repost',
             cursor: item.repostId,
             post: publicPostOf(item.post),
-            repostedBy: { actorId: item.repostedBy.actorId, username: item.repostedBy.username ?? null },
+            repostedBy: {
+              actorId: item.repostedBy.actorId,
+              username: item.repostedBy.username ?? null,
+              uri: item.repostedBy.uri,
+              acct: item.repostedBy.acct,
+            },
           }
           : { type: 'post', cursor: item.post.postId, post: publicPostOf(item.post) }
       );

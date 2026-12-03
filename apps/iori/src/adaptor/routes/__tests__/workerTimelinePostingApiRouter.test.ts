@@ -34,6 +34,8 @@ describe('createWorkerTimelinePostingApiRouter', () => {
       type: 'local' as const,
       visibility: 'public' as const,
       username: user.username,
+      authorUri: actor.uri,
+      authorAcct: user.username,
       logoUri: undefined,
       liked: false,
       reposted: false,

@@ -164,6 +164,8 @@ describe('GetArticleWithThreadUseCase', () => {
       summary: null,
       sensitive: false,
       username: Username.orThrow('alice'),
+      authorUri: 'https://example.com/users/alice',
+      authorAcct: 'alice',
       logoUri: undefined,
       liked: false,
       reposted: false,

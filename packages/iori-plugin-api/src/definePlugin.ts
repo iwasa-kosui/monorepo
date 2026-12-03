@@ -127,7 +127,15 @@ export type PluginPost = Readonly<{
   createdAt: string;
   editedAt: string | null;
   inReplyToUri: string | null;
-  author: Readonly<{ actorId: string; username: string }>;
+  author: Readonly<{
+    actorId: string;
+    /** ドメインを含まない名前。名前を取得できていないリモートのアクターでは 'unknown'。名前の有無は acct が null かで判定し、アクターの区別には uri を使う */
+    username: string;
+    /** アクターの ActivityPub の id。全アクターにあり一意 */
+    uri: string;
+    /** 表示用の名前。ローカルのアクターは名前、リモートのアクターは名前@サーバー名。サーバー名は url か uri のホストなので WebFinger の acct と異なることがある。名前かサーバー名を取得できていないときは null */
+    acct: string | null;
+  }>;
   images: readonly Readonly<{ url: string; altText: string | null; mediaType: string | null }>[];
   likeCount: number;
   repostCount: number;
@@ -139,7 +147,15 @@ export type PluginTimelineItem =
     type: 'repost';
     cursor: string;
     post: PluginPost;
-    repostedBy: Readonly<{ actorId: string; username: string | null }>;
+    repostedBy: Readonly<{
+      actorId: string;
+      /** ドメインを含まない名前。名前を取得できていないリモートのアクターでは null。アクターの区別には uri を使う */
+      username: string | null;
+      /** アクターの ActivityPub の id。全アクターにあり一意 */
+      uri: string;
+      /** 表示用の名前。ローカルのアクターは名前、リモートのアクターは名前@サーバー名。サーバー名は url か uri のホストなので WebFinger の acct と異なることがある。名前かサーバー名を取得できていないときは null */
+      acct: string | null;
+    }>;
   }>;
 
 export type PluginCore = Readonly<{

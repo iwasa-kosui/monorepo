@@ -35,6 +35,8 @@ const makePost = (content: string, options: PostOptions = {}): PostWithAuthor =>
     summary: null,
     sensitive: false,
     username: Username.parseOrThrow('alice'),
+    authorUri: 'https://example.com/users/alice',
+    authorAcct: 'alice',
     logoUri: undefined,
     liked: false,
     reposted: false,

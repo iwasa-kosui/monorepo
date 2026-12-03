@@ -43,6 +43,8 @@ const base = {
   sensitive: false,
   inReplyToUri: null,
   username: Username.orThrow('alice'),
+  authorUri: 'https://remote.example/users/alice',
+  authorAcct: 'alice@remote.example',
   logoUri: undefined,
   liked: false,
   reposted: false,

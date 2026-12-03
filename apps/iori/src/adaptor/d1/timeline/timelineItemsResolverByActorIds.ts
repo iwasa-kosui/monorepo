@@ -2,6 +2,7 @@ import { RA } from '@iwasa-kosui/result';
 import { and, asc, desc, eq, inArray, isNull, lt, notInArray, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 
+import { remoteAcctOf } from '../../../domain/actor/acct.ts';
 import type { ActorId } from '../../../domain/actor/actorId.ts';
 import { ImageId } from '../../../domain/image/imageId.ts';
 import { Instant } from '../../../domain/instant/instant.ts';
@@ -197,10 +198,21 @@ export const createD1TimelineItemsResolverByActorIds = (
       linkPreviewsByPostId.set(preview.postId, postPreviews);
     }
 
-    const reposterInfo = new Map<string, { username: string | undefined; logoUri: string | undefined }>();
+    const reposterInfo = new Map<
+      string,
+      { username: string | undefined; uri: string; acct: string | null; logoUri: string | undefined }
+    >();
     for (const reposter of reposters) {
       reposterInfo.set(reposter.actors.actorId, {
         username: reposter.users?.username ?? reposter.remote_actors?.username ?? undefined,
+        uri: reposter.actors.uri,
+        acct: reposter.users !== null
+          ? reposter.users.username
+          : remoteAcctOf({
+            username: reposter.remote_actors?.username,
+            url: reposter.remote_actors?.url,
+            uri: reposter.actors.uri,
+          }),
         logoUri: reposter.actors.logoUri ?? undefined,
       });
     }
@@ -241,12 +253,17 @@ export const createD1TimelineItemsResolverByActorIds = (
             throw new Error(`Post type could not be determined for postId: ${row.posts.postId}`);
           })();
         const username = row.local_posts !== null ? row.users?.username : row.remote_actors?.username;
-        if (username === null || username === undefined) {
-          throw new Error(`Post author could not be determined for postId: ${row.posts.postId}`);
-        }
         const postWithAuthor = {
           ...post,
-          username: Username.orThrow(username),
+          username: Username.orThrow(username ?? 'unknown'),
+          authorUri: row.actors.uri,
+          authorAcct: row.local_posts !== null || row.users !== null
+            ? row.users?.username ?? null
+            : remoteAcctOf({
+              username: row.remote_actors?.username,
+              url: row.remote_actors?.url,
+              uri: row.actors.uri,
+            }),
           logoUri: row.actors.logoUri ?? undefined,
           liked: row.likes !== null,
           reposted: repostedPostIds.has(row.posts.postId),
@@ -270,6 +287,8 @@ export const createD1TimelineItemsResolverByActorIds = (
               repostedBy: {
                 actorId: row.timeline_items.actorId as ActorId,
                 username: reposter.username,
+                uri: reposter.uri,
+                acct: reposter.acct,
                 logoUri: reposter.logoUri,
               },
               createdAt: itemCreatedAt,

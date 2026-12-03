@@ -55,6 +55,8 @@ export type PostImage = { imageId: ImageId; url: string; altText: string | null;
 export type PostReaction = { emoji: string; count: number; emojiImageUrl: string | null };
 export type PostWithAuthor = Post & {
   username: Username;
+  authorUri: string;
+  authorAcct: string | null;
   logoUri: string | undefined;
   liked: boolean;
   reposted: boolean;

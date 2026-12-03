@@ -114,6 +114,8 @@ export type RepostTimelineItem = {
   repostedBy: {
     actorId: ActorId;
     username: string | undefined;
+    uri: string;
+    acct: string | null;
     logoUri: string | undefined;
   };
   createdAt: Instant;

@@ -203,7 +203,7 @@ export default definePlugin({
 - 「アクセスできるデータの範囲」との対応。この小節の「閲覧者」の項目は、後ろの小節「アクセスできるデータの範囲」の最初の2項目にある、`scope` ごとの読み取りの範囲を具体化する。
 - 匿名の絞り込み。コアの読み取りの仕組みは、閲覧者を指定しないと、公開範囲で絞らない。このため、コアは、結果を取得した後に、公開と未収載の投稿だけに絞る。この判定は、Mastodon API の匿名の読み取りと同じである。
 - ホームタイムライン。`getHomeTimeline` は、閲覧者がいる呼び出しだけで使える。閲覧者がいない呼び出しでは、`getHomeTimeline` は `PluginCoreError`（`reason` は `actor_required`）を投げる。対象は、閲覧者自身の投稿と、閲覧者がフォローしているアクターの投稿である。コアは、閲覧者がミュートしたアクターと、閲覧者がブロックしたアクターの投稿を除く。
-- 返す型。`PluginPost` は、`id`、`actorId`、`uri`、`url`、`content`（HTML）、`visibility`、`summary`、`sensitive`、`createdAt`、`editedAt`、`inReplyToUri`、`author`（`actorId` と `username`）、`images`、`likeCount`、`repostCount` を持つ。コアは、内部のユーザーの ID、閲覧者ごとの値（いいね済みかどうか）、リアクション、リンクのプレビューを `PluginPost` に入れない。`getThread` は、`{ post, ancestors, descendants }` を返す。起点の投稿が閲覧者に見えないとき、`post` は `null` になり、`ancestors` と `descendants` は空になる。閲覧者がいるとき、`getThread` は、閲覧者がミュートまたはブロックしたアクターの投稿を `ancestors` と `descendants` から除く。`getThread` は、起点の投稿を除かない。この扱いは、Mastodon API のスレッドの取得と同じである。`getPosts` は、ミュートとブロックで投稿を除かない。`PluginTimelineItem` は、2種類ある。`type` が `'post'` の項目は、`cursor` と `post` を持つ。`type` が `'repost'` の項目は、`cursor`、`post`、`repostedBy`（`actorId` と `username`）を持つ。
+- 返す型。`PluginPost` は、`id`、`actorId`、`uri`、`url`、`content`（HTML）、`visibility`、`summary`、`sensitive`、`createdAt`、`editedAt`、`inReplyToUri`、`author`（`actorId`、`uri`、`acct`、`username`）、`images`、`likeCount`、`repostCount` を持つ。コアは、内部のユーザーの ID、閲覧者ごとの値（いいね済みかどうか）、リアクション、リンクのプレビューを `PluginPost` に入れない。`getThread` は、`{ post, ancestors, descendants }` を返す。起点の投稿が閲覧者に見えないとき、`post` は `null` になり、`ancestors` と `descendants` は空になる。閲覧者がいるとき、`getThread` は、閲覧者がミュートまたはブロックしたアクターの投稿を `ancestors` と `descendants` から除く。`getThread` は、起点の投稿を除かない。この扱いは、Mastodon API のスレッドの取得と同じである。`getPosts` は、ミュートとブロックで投稿を除かない。`PluginTimelineItem` は、2種類ある。`type` が `'post'` の項目は、`cursor` と `post` を持つ。`type` が `'repost'` の項目は、`cursor`、`post`、`repostedBy`（`actorId`、`uri`、`acct`、`username`）を持つ。`author` と `repostedBy` の `uri` は、アクターの ActivityPub の id である。`uri` は、すべてのアクターが持ち、アクターごとに一意である。`acct` は、「名前@サーバー名」の形の文字列である。ローカルのアクターの `acct` は、名前だけである。コアは、リモートのアクターの名前かサーバー名を取得できていないとき、`acct` を `null` にする。プラグインは、アクターを区別するときに `uri` を使う。`acct` は表示用である。コアは、リモートのアクターの `acct` のサーバー名を、アクターの `url` のホストから作り、`url` が無いときは `uri` のホストから作る。このため、`acct` のサーバー名は、WebFinger の `acct` のドメインと異なることがある。ドメインを分けた Mastodon のサーバーのアクターと、Bridgy Fed のアクターが、この例である。プラグインは、アクターの照合にも `uri` を使う。プラグインは、名前の有無を `acct` が `null` かどうかで判定する。`'unknown'` という名前の実在するアクターがいるので、`author.username` が `'unknown'` かどうかでは判定しない。`username` は、ドメインを含まない名前である。コアは、名前を取得できていないリモートのアクターについて、`author.username` を `'unknown'` にし、`repostedBy.username` を `null` にする。`getPosts`、`getThread`、`getHomeTimeline` は、名前の無いリモートのアクターに対して、どれも例外を投げず、この値を渡す。
 - 上限。`ctx.core` は、1回の呼び出しあたり 50 回まで呼べる。50 回を超える呼び出しに対して、`ctx.core` は `PluginCoreError`（`reason` は `limit_exceeded`）を投げる。`getPosts` は、1回に 40 件まで受け付ける。41 件以上を渡すと、`getPosts` は `PluginCoreError`（`reason` は `limit_exceeded`）を投げる。`getHomeTimeline` の `limit` は、既定が 20、最大が 40 である。`limit` に 40 を超える値を渡すと、コアは 40 に丸める。`limit` が有限の数でないとき、`getHomeTimeline` は既定の 20 件を使う。
 
 #### アクセスできるデータの範囲
@@ -519,7 +519,7 @@ B18 の最初の PR は、アーカイブ処理とこの連動を入れない。
 - 受け手の規則。`post.updated` と `post.deleted` の受け手の規則は、`post.created` と同じである。`scope` が `instance` のプラグインは、公開と未収載の投稿だけを、アクターなしで受け取る。`scope` が `actor` のプラグインは、投稿者のローカルアクターがそのプラグインを有効にしているときに、そのアクターの `ctx` で受け取る。
 - いいねとリポストを instance のプラグインに届けない理由。いいねとリポストは、アクター本人の行為である。このため、コアは、`like.localLikeCreated` と `repost.repostCreated` を、本人が有効にした `scope` が `actor` のプラグインにだけ渡す。管理役は、2026-12-03 にこの扱いを了承した。
 - いいねとリポストで渡さない項目。コアは、`likeId`、`repostId`、`likeActivityUri`、`announceActivityUri`、いいねまたはリポストをしたアクターの id を渡さない。プラグインは、本人を `ctx.actor` で知れる。
-- いいねとリポストを届けない場合。コアは、次の場合にイベントを届けず、確定した位置を進める。リモートのアクターのリポスト。`type` が local でないいいね。本人が投稿を見られないとき（DM やフォロワー限定で、本人に見えない投稿）。投稿が消えているとき。対象がリモートの投稿のとき。コアがリモートの投稿を届けない理由は、リモートの投稿の `PluginPost` では、`author.username` がドメインを含まず、username が無いときは `'unknown'` になり、プラグインが別のサーバーの同名のアクターと取り違えるためである。リモートのアクターのいいねは、`like.remoteLikeCreated` という別のイベントで書かれ、カタログに無い。コアが `like.localLikeCreated` の `type` を確かめるのは、壊れた行に備えるためである。リモートのアクターのリポストは、`repost.repostCreated` と同じ名前で書かれる。このため、コアは、アクターがローカルかを調べて、届けない。コアは、本人が投稿を見られるかどうかを、投稿の公開範囲、フォローの関係、DM の宛先で判定する。コアは、ブロックとミュートを判定しない。理由は、次の「ブロックとミュートの扱い」に書く。
+- いいねとリポストを届けない場合。コアは、次の場合にイベントを届けず、確定した位置を進める。リモートのアクターのリポスト。`type` が local でないいいね。本人が投稿を見られないとき（DM やフォロワー限定で、本人に見えない投稿）。投稿が消えているとき。対象がリモートの投稿のとき。コアがリモートの投稿を届けなかった理由は、リモートの投稿の `PluginPost` では、`author.username` がドメインを含まず、username が無いときは `'unknown'` になり、プラグインが別のサーバーの同名のアクターと取り違えるためである。2026-12-04 の決定で、`author` に `uri` と `acct` を足した。このため、理由のうち表し方の問題は解消した。リモートの投稿への反応と、リモートのアクターの反応は、B18 の後続の変更で扱う。後続の変更が入るまで、コアは、これらを届けない。リモートのアクターのいいねは、`like.remoteLikeCreated` という別のイベントで書かれ、カタログに無い。コアが `like.localLikeCreated` の `type` を確かめるのは、壊れた行に備えるためである。リモートのアクターのリポストは、`repost.repostCreated` と同じ名前で書かれる。このため、コアは、アクターがローカルかを調べて、届けない。コアは、本人が投稿を見られるかどうかを、投稿の公開範囲、フォローの関係、DM の宛先で判定する。コアは、ブロックとミュートを判定しない。理由は、次の「ブロックとミュートの扱い」に書く。
 - ブロックとミュートの扱い。コアは、本人が行ったいいね・リポスト（`like.localLikeCreated`、`repost.repostCreated`）と、その取り消し（`like.localLikeDeleted`、`repost.repostDeleted`）を、ブロックとミュートで止めない。本人が投稿者をブロックまたはミュートしている場合も、投稿者が本人をブロックまたはミュートしている場合も、止めない。管理役に報告し、2026-12-03 に推奨案で決めた。理由は次のとおりである。
   - 既存の画面と API が、ブロックとミュートで止める本人の行為は、引用の作成とフォローである。本人がミュートまたはブロックした相手の投稿を引用すると、Mastodon API は 422 を返す。ブロックは、フォローの拒否（`onFollow.ts`、`workerCoreUseCases.ts`）と、リモートの取得の拒否（`isBlockedActorUri.ts`）にも使う。
   - 既存の画面と API が、ブロックとミュートで表示を絞る対象は、タイムライン、スレッド、引用である。この3つは、ブロックとミュートの両方で絞る。通知はブロックだけで絞り、ミュートでは絞らない（`notFromBlockedActor.ts`）。
@@ -550,15 +550,16 @@ B18 の最初の PR は、アーカイブ処理とこの連動を入れない。
 
 - 公開している型と関数の削除と名前の変更
 - `ctx` の窓口の削除と引数の変更
-- カタログのイベントのスキーマにおける、必須項目の追加と削除と型の変更
+- カタログのイベントのスキーマにおける、項目の削除と型の変更。プラグインが受け取る型に項目を足す変更は、互換を壊す変更に含めない
 - 拡張点の呼び出しの時機と回数の意味の変更
 
-主版が 1 以降のとき、任意の項目の追加と、新しい拡張点と窓口の追加は、副版で行う。
+主版が 1 以降のとき、任意の項目の追加と、プラグインが受け取る型への項目の追加と、新しい拡張点と窓口の追加は、副版で行う。
 
 主版が 0 の間は、主版が 1 以降の規則の代わりに、次の規則を使う。
 
 - 互換を壊す変更で、副版を上げる。
 - 拡張点や窓口の追加など、互換を保つ変更で、修正版を上げる。
+- プラグインが受け取る型（`PluginPost` などのイベントや `ctx.core` の戻り値）に項目を足す変更は、互換を保つ変更として、修正版を上げる。項目を消す変更と、既存の項目の型や値の意味を変える変更は、互換を壊す変更として扱う。プラグインの作者は、知らない項目を受け取っても動くように書く。プラグインの作者がテストで受け取る型の値を自分で組み立てるとき、項目の追加によって、そのコードが型検査に失敗することがある。
 - `^0.1.0` は、0.1.0 以上 0.2.0 未満の版に一致する。このため、`^0.1.0` を宣言したプラグインは、拡張点を足した 0.1.x の本体でも動く。
 - 前主版を 12 か月受け付ける規則は、主版が 1 以降のときに適用する。主版が 0 の間は、本体は1つの副版だけを受け付ける。
 
@@ -839,7 +840,7 @@ B17 を複数の PR に分ける。
 - `capabilities` の `'core.read'`。`0.1.9` の語彙は `'fetch'`、`'db'`、`'core.read'` である。管理者向けとアクター向けのプラグインの一覧に、`'core.read'` を「iori の投稿とタイムラインの読み取り」と表示する。
 - `ctx.core` の3つの窓口。`getPosts(postIds)`、`getThread(postId)`、`getHomeTimeline({ limit, olderThan })` である。
 - 閲覧者の固定と匿名の絞り込み。コアが閲覧者を決め、プラグインは閲覧者を指定できない。閲覧者がいない呼び出しでは、コアは取得した結果を公開と未収載の投稿だけに絞る。この判定は、Mastodon API の匿名の読み取りと同じである。
-- `PluginPost` と `PluginTimelineItem` の型。`PluginPost` は、内部のユーザーの ID、閲覧者ごとの値、リアクション、リンクのプレビューを持たない。
+- `PluginPost` と `PluginTimelineItem` の型。`PluginPost` は、内部のユーザーの ID、閲覧者ごとの値、リアクション、リンクのプレビューを持たない。`PluginPost` の `author` は、`actorId`、`uri`、`acct`、`username` を持つ。`PluginTimelineItem` の `repostedBy` も、同じ4項目を持つ。
 - `PluginCoreError`。`reason` に `capability_missing`、`actor_required`、`limit_exceeded` を使う。
 - 上限。1回の呼び出しあたり 50 回、`getPosts` は1回 40 件まで、`getHomeTimeline` の `limit` は既定が 20 で最大が 40 である。
 - `PLUGIN_API_VERSION` とパッケージの版を `0.1.9` に上げる。`'core.read'` と `ctx.core` を足す、互換を保つ変更のためである。
@@ -878,7 +879,7 @@ B18 を複数の PR に分ける。
 
 - plugin-api の `extensions.events`。値は `{ name, events, handle }` の配列である。
 - イベントカタログ。最初の PR は `post.created` だけを含む。
-- `PluginEvent`。`id`、`name`、`occurredAt`、`post` を持つ。`post` は、`ctx.core` の `PluginPost` と同じ形である。
+- `PluginEvent`。`id`、`name`、`occurredAt`、`post` を持つ。`post` は、`ctx.core` の `PluginPost` と同じ形である。`post.author` は、`actorId`、`uri`、`acct`、`username` を持つ。
 - `PLUGIN_API_VERSION` とパッケージの版を `0.1.10` に上げる。
 - 表 `plugin_event_cursors` を足す migration。
 - 毎分の配送タスク。コアは、ハンドラが0件のとき、D1 を読まない。
@@ -902,7 +903,7 @@ B18 を複数の PR に分ける。
 - ローカルのいいねを `scope` が `instance` のプラグインに届けるかどうか。2つ目の続きの PR で、「届けない」に決めた。理由は、イベントカタログの小節に書く。
 - DM の宛先のローカルアクターに届けるかどうか。「アクセスできるデータの範囲」の小節は、2人以上のローカルアクターに関わるイベントを、関わるローカルアクターごとに届けると書く。最初の PR の受け手の規則は、投稿者のローカルアクターだけに届けると書く。この食い違いは、受け手が2人になるイベントを入れる PR で決める。
 - リモートのアクターのいいねとリポスト。受け手は、ローカルの投稿者である。リモートのアクターの username の読み取りが要る。
-- リモートの投稿へのローカルのアクターのいいね・リポスト。先に `PluginPost` の `author` でリモートのアクターをどう表すかを決める。
+- リモートの投稿へのローカルのアクターのいいね・リポスト。2026-12-04 に、ユーザーが、`PluginPost` の `author` でリモートのアクターを表す方法を決めた。`author` に、アクターの ActivityPub の id である `uri`（全アクターにあり、一意）と、「名前@サーバー名」の `acct` を足す。ローカルのアクターの `acct` は、名前だけである。タイムラインのリポストの `repostedBy` にも、同じ `uri` と `acct` を足す。コアは、リモートのアクターの名前かサーバー名を取得できていないとき、`acct` を `null` にする。プラグインは、アクターを `uri` で区別する。`acct` は表示用である。コアは、サーバー名を `url` か `uri` のホストから作るので、`acct` は WebFinger の `acct` と異なることがある。プラグインは、アクターの照合にも `uri` を使い、名前の有無を `acct` が `null` かどうかで判定する。`'unknown'` という名前の実在するアクターと区別するためである。`username` は、ドメインを含まない名前である。名前を取得できていないリモートのアクターでは、`author.username` が `'unknown'` になり、`repostedBy.username` が `null` になる。これまで、`getPosts` と `getThread` は、名前の無いリモートのアクターに `'unknown'` を渡し、`getHomeTimeline` は例外を投げていた。この変更で、`getHomeTimeline` も、例外を投げずに `'unknown'` と `acct: null` を渡し、3つの窓口の扱いをそろえる。既存のプラグインは、そのまま動く。`PluginPost` などの受け取る型に項目を足す変更は、互換を保つ変更として扱うので、plugin-api の版は 0.1.13 から 0.1.14 になる。リモートの投稿への反応と、リモートのアクターの反応を届ける変更は、B18 の後続の変更で扱う。
 - 受け手が2人になるイベント。たとえば、ローカルの投稿へのローカルのいいねを、投稿者にも届ける。この PR の前に、2人のうち片方への配送が失敗したときの数え方を決める。
 - いいねとリポストの取り消し。ローカルのアクターの取り消しだけを、2つ目の続きの次の PR で入れた。
 - フォロー。承認と拒否を、イベントで区別できない。`follow.followAccepted` は3つの場面で書かれる。拒否とブロックによる解除は、`follow.undoFollowingProcessed` と同じ名前になる。

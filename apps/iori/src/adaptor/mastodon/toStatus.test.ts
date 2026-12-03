@@ -46,6 +46,8 @@ const account: Account = toAccount(
 
 const author = {
   username: Username.orThrow('kosui'),
+  authorUri: 'https://iori.example/users/kosui',
+  authorAcct: 'kosui',
   logoUri: undefined,
   liked: true,
   reposted: false,
@@ -443,7 +445,13 @@ describe('toReblogStatus', () => {
       timelineItemId: TimelineItemId.generate(),
       repostId,
       post: localPost,
-      repostedBy: { actorId: reposterActorId, username: 'alice', logoUri: undefined },
+      repostedBy: {
+        actorId: reposterActorId,
+        username: 'alice',
+        uri: 'https://remote.example/users/alice',
+        acct: 'alice@remote.example',
+        logoUri: undefined,
+      },
       createdAt: Date.UTC(2025, 1, 3) as Instant,
     };
 

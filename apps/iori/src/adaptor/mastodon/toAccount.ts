@@ -1,3 +1,4 @@
+import { remoteActorHostOf } from '../../domain/actor/acct.ts';
 import type { LocalActor, RemoteActor } from '../../domain/actor/actor.ts';
 import { AiAgentBot } from '../../domain/aiAgentBot/aiAgentBot.ts';
 import type { Instant } from '../../domain/instant/instant.ts';
@@ -38,7 +39,7 @@ const lastPathSegment = (url: URL | undefined): string | undefined => {
 
 const resolveRemoteIdentity = (actor: RemoteActor): Readonly<{ username: string; acct: string }> => {
   const uri = parseUrl(actor.uri);
-  const host = parseUrl(actor.url ?? actor.uri)?.host ?? uri?.host ?? '';
+  const host = remoteActorHostOf({ url: actor.url, uri: actor.uri }) ?? '';
   const username = actor.username ?? lastPathSegment(uri) ?? host;
   return { username, acct: host.length > 0 ? `${username}@${host}` : username };
 };
