@@ -642,7 +642,6 @@ export const digestsTable = sqliteTable('digests', {
   // 旧データ。読まない
   articleId: text('articleId'),
   postId: text('postId'),
-  xPostsPostId: text('xPostsPostId'),
   createdAt: timestamp().notNull(),
   // 旧データ。読まない
   pushSentAt: timestamp(),
@@ -742,14 +741,6 @@ export const digestTrendsTable = sqliteTable('digest_trends', {
   count: integer('count').notNull(),
 }, (table) => [
   primaryKey({ columns: [table.digestId, table.kind, table.rank] }),
-]);
-
-export const digestXPostsTable = sqliteTable('digest_x_posts', {
-  digestId: text('digestId').notNull().references(() => digestsTable.digestId),
-  rank: integer('rank').notNull(),
-  feedEntryId: text('feedEntryId').notNull(),
-}, (table) => [
-  primaryKey({ columns: [table.digestId, table.rank] }),
 ]);
 
 export const interestSourcesTable = sqliteTable('interest_sources', {
@@ -1100,7 +1091,6 @@ export const schema = {
   digestDeepDiveTurnsTable,
   digestDeepDiveUsagesTable,
   digestTrendsTable,
-  digestXPostsTable,
   interestSourcesTable,
   blueskySessionsTable,
   blueskyCredentialsTable,

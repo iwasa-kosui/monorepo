@@ -561,6 +561,13 @@
       "when": 1796256208897,
       "tag": "0079_delete_x_data",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "6",
+      "when": 1796323320685,
+      "tag": "0080_drop_x_columns",
+      "breakpoints": true
     }
   ]
 }
