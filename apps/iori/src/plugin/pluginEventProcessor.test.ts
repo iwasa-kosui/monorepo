@@ -2097,8 +2097,10 @@ describe('プラグインの events を処理するコンシューマー', () =>
       s.startCursor('alpha', { failures: 4 });
       const first = s.addPostEvent(s.author);
       const second = s.addPostEvent(s.author);
+      const handle = vi.fn<Handle>(async () => undefined);
+      const registry = PluginRegistry.build([pluginOf('alpha', handle)]);
 
-      await process(s, PluginRegistry.build([pluginOf('alpha', async () => undefined)]), [
+      await process(s, registry, [
         messageOf('alpha', [first.eventId, second.eventId]),
       ], { createContext: throwingContext });
 
@@ -2111,8 +2113,16 @@ describe('プラグインの events を処理するコンシューマー', () =>
       expect(s.installation('alpha')?.consecutive_failures ?? 0).toBe(0);
       expect(error).toHaveBeenCalledWith(
         expect.stringContaining('gave up'),
-        expect.objectContaining({ eventId: first.eventId, failures: 5 }),
+        expect.objectContaining({ eventId: first.eventId, failures: 5, cause: 'threw', error: 'context boom' }),
       );
+
+      s.fixture.sqlite.prepare(
+        'UPDATE plugin_event_cursors SET in_flight_since = ?, generation = 2 WHERE plugin_id = ?',
+      ).run(NOW, 'alpha');
+      await process(s, registry, [messageOf('alpha', [second.eventId], 2)]);
+
+      expect(calledWith(handle)).toEqual([second.eventId]);
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(second.eventId);
     });
 
     it('イベントを読む前の例外は、どのイベントの失敗にも数えず、処理中を解く', async () => {

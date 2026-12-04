@@ -497,6 +497,8 @@ const deliver = async (
         handlerName: handler.name,
         eventId: record.eventId,
         failures,
+        cause: attempted.ok ? 'handler failed' : 'threw',
+        error: attempted.ok ? undefined : attempted.err,
       });
       await advance();
     }
