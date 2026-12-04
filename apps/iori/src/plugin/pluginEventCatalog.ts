@@ -16,7 +16,7 @@ import type {
 import z from 'zod/v4';
 
 import { remoteAcctOf } from '../domain/actor/acct.ts';
-import type { RemoteActor } from '../domain/actor/actor.ts';
+import type { LocalActor, RemoteActor } from '../domain/actor/actor.ts';
 import { ActorId } from '../domain/actor/actorId.ts';
 import type { PostWithAuthor } from '../domain/post/post.ts';
 import { PostId } from '../domain/post/postId.ts';
@@ -24,22 +24,22 @@ import { Visibility } from '../domain/post/visibility.ts';
 import { toPluginPost } from './pluginContext.ts';
 import type { PluginEventRecord } from './pluginEventCursor.ts';
 
-const domainEventNameOf: Readonly<Record<PluginEventName, string>> = {
-  'post.created': 'post.created',
-  'post.updated': 'post.updated',
-  'post.deleted': 'post.deleted',
-  'like.localLikeCreated': 'like.localLikeCreated',
-  'like.localLikeDeleted': 'like.localLikeDeleted',
-  'like.receivedLikeCreated': 'like.remoteLikeCreated',
-  'like.receivedLikeDeleted': 'like.remoteLikeDeleted',
-  'repost.repostCreated': 'repost.repostCreated',
-  'repost.repostDeleted': 'repost.repostDeleted',
-  'repost.receivedRepostCreated': 'repost.repostCreated',
-  'repost.receivedRepostDeleted': 'repost.repostDeleted',
+const domainEventNamesByPluginEventName: Readonly<Record<PluginEventName, readonly string[]>> = {
+  'post.created': ['post.created'],
+  'post.updated': ['post.updated'],
+  'post.deleted': ['post.deleted'],
+  'like.localLikeCreated': ['like.localLikeCreated'],
+  'like.localLikeDeleted': ['like.localLikeDeleted'],
+  'like.receivedLikeCreated': ['like.remoteLikeCreated', 'like.localLikeCreated'],
+  'like.receivedLikeDeleted': ['like.remoteLikeDeleted', 'like.localLikeDeleted'],
+  'repost.repostCreated': ['repost.repostCreated'],
+  'repost.repostDeleted': ['repost.repostDeleted'],
+  'repost.receivedRepostCreated': ['repost.repostCreated'],
+  'repost.receivedRepostDeleted': ['repost.repostDeleted'],
 };
 
 export const domainEventNamesOf = (names: readonly PluginEventName[]): readonly string[] => [
-  ...new Set(names.map((name) => domainEventNameOf[name])),
+  ...new Set(names.flatMap((name) => domainEventNamesByPluginEventName[name])),
 ];
 
 const postDeletedPayloadSchema = z.object({
@@ -156,6 +156,13 @@ export const toPluginActor = (actor: RemoteActor): PluginActor => ({
   username: actor.username === undefined || actor.username.length === 0 ? null : actor.username,
   uri: actor.uri,
   acct: remoteAcctOf({ username: actor.username, url: actor.url, uri: actor.uri }),
+});
+
+export const toPluginLocalActor = (actor: LocalActor, username: string): PluginActor => ({
+  actorId: actor.id,
+  username,
+  uri: actor.uri,
+  acct: username,
 });
 
 export const toPluginReceivedReactionEvent = (

@@ -12,13 +12,27 @@ describe('プラグインのイベントのカタログ', () => {
     expect(domainEventNamesOf(pluginEventNames).filter((name) => !plain.includes(name))).toEqual([]);
   });
 
-  it('他のサーバーの人のリポストのイベント名は、ローカルの人のリポストと同じドメインイベントの名前に読み替え、重複を除く', () => {
+  it('受け取ったリポストのイベント名は、本人のリポストと同じドメインイベントの名前に読み替え、重複を除く', () => {
     expect(domainEventNamesOf(['repost.receivedRepostCreated', 'repost.receivedRepostDeleted'])).toEqual([
       'repost.repostCreated',
       'repost.repostDeleted',
     ]);
-    expect(domainEventNamesOf(['repost.repostCreated', 'repost.receivedRepostCreated', 'like.receivedLikeCreated']))
-      .toEqual(['repost.repostCreated', 'like.remoteLikeCreated']);
+    expect(domainEventNamesOf(['repost.repostCreated', 'repost.receivedRepostCreated'])).toEqual([
+      'repost.repostCreated',
+    ]);
+  });
+
+  it('受け取ったいいねのイベント名は、リモートとローカルの2つのドメインイベントの名前に読み替え、本人のいいねの名前と重なる分は重複を除く', () => {
+    expect(domainEventNamesOf(['like.receivedLikeCreated', 'like.receivedLikeDeleted'])).toEqual([
+      'like.remoteLikeCreated',
+      'like.localLikeCreated',
+      'like.remoteLikeDeleted',
+      'like.localLikeDeleted',
+    ]);
+    expect(domainEventNamesOf(['like.localLikeCreated', 'like.receivedLikeCreated'])).toEqual([
+      'like.localLikeCreated',
+      'like.remoteLikeCreated',
+    ]);
   });
 });
 

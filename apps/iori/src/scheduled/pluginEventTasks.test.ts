@@ -119,6 +119,26 @@ describe('プラグインの events を配送するタスク', () => {
     expect(messages).toMatchObject([{ pluginId: 'alpha', handlerName: 'on-post', eventIds: ['repost'] }]);
   });
 
+  it('受け取ったいいねの名前を購読するハンドラには、ドメインイベントの名前 like.remoteLikeCreated と like.localLikeCreated のイベントを届ける', async () => {
+    const s = setup();
+    s.seed.putCursor('alpha', 'on-post', { sent: [0, ''], confirmed: [0, ''] });
+    s.seed.addEvent({ eventId: 'remote', eventName: 'like.remoteLikeCreated', occurredAt: NOW - 6 * MINUTE });
+    s.seed.addEvent({ eventId: 'local', eventName: 'like.localLikeCreated', occurredAt: NOW - 5 * MINUTE });
+    s.seed.addEvent({ eventId: 'post', occurredAt: NOW - 4 * MINUTE });
+    const receivedLike = definePlugin({
+      id: 'alpha',
+      apiVersion: '^0.1.0',
+      scope: 'actor',
+      extensions: {
+        events: [{ name: 'on-post', events: ['like.receivedLikeCreated'], handle: async () => undefined }],
+      },
+    });
+
+    const { messages } = await run(PluginRegistry.build([receivedLike]), s);
+
+    expect(messages).toMatchObject([{ pluginId: 'alpha', handlerName: 'on-post', eventIds: ['remote', 'local'] }]);
+  });
+
   it('読み取りが0件のとき、送信済みの位置と確定位置を、読み終えた境界まで進め、世代番号は増やさない', async () => {
     const s = setup();
     s.seed.putCursor('alpha', 'on-post', { sent: [0, ''], confirmed: [0, ''], generation: 3 });
