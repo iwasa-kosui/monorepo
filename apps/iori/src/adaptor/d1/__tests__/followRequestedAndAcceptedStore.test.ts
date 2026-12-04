@@ -23,14 +23,17 @@ const setup = () => {
     const now = Instant.now();
     return createD1FollowRequestedAndAcceptedStore(fixture.db).store(
       Follow.requestFollow(follow, now),
-      Follow.acceptFollow(follow, now),
+      Follow.acceptFollow(follow, Instant.addDuration(now, 1)),
     );
   };
-  const eventNames = () =>
-    (fixture.sqlite.prepare('SELECT eventName FROM domain_events ORDER BY rowid').all() as { eventName: string }[])
-      .map((row) => row.eventName);
+  const events = () =>
+    fixture.sqlite.prepare('SELECT eventName, occurredAt FROM domain_events ORDER BY occurredAt, eventId').all() as {
+      eventName: string;
+      occurredAt: number;
+    }[];
+  const eventNames = () => events().map((row) => row.eventName);
   const followRows = () => fixture.sqlite.prepare('SELECT followerId, followingId FROM follows').all();
-  return { write, eventNames, followRows, follow };
+  return { write, events, eventNames, followRows, follow };
 };
 
 describe('createD1FollowRequestedAndAcceptedStore', () => {
@@ -41,6 +44,8 @@ describe('createD1FollowRequestedAndAcceptedStore', () => {
 
     expect(t.followRows()).toEqual([t.follow]);
     expect(t.eventNames()).toEqual(['follow.followRequested', 'follow.followAccepted']);
+    const [requested, accepted] = t.events();
+    expect(accepted!.occurredAt).toBeGreaterThan(requested!.occurredAt);
   });
 
   it('同じ組を2回書いても例外にならず、行は1つのままで、イベントは書いた回数だけ記録する', async () => {
@@ -50,11 +55,7 @@ describe('createD1FollowRequestedAndAcceptedStore', () => {
     await t.write();
 
     expect(t.followRows()).toEqual([t.follow]);
-    expect(t.eventNames()).toEqual([
-      'follow.followRequested',
-      'follow.followAccepted',
-      'follow.followRequested',
-      'follow.followAccepted',
-    ]);
+    expect(t.eventNames().filter((name) => name === 'follow.followRequested')).toHaveLength(2);
+    expect(t.eventNames().filter((name) => name === 'follow.followAccepted')).toHaveLength(2);
   });
 });

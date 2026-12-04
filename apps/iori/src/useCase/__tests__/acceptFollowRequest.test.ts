@@ -133,12 +133,12 @@ describe('AcceptFollowRequestUseCase', () => {
 
       expect(result.ok).toBe(true);
       expect(deps.followRequestedAndAcceptedStore.store).toHaveBeenCalledTimes(1);
-      expect(deps.followRequestedAndAcceptedStore.items.map((event) => event.eventName)).toEqual([
-        'follow.followRequested',
-        'follow.followAccepted',
-      ]);
-      const [requested, accepted] = deps.followRequestedAndAcceptedStore.items;
-      expect(requested?.eventPayload).toEqual(accepted?.eventPayload);
+      const ordered = [...deps.followRequestedAndAcceptedStore.items].sort((a, b) =>
+        a.occurredAt - b.occurredAt || a.eventId.localeCompare(b.eventId)
+      );
+      expect(ordered.map((event) => event.eventName)).toEqual(['follow.followRequested', 'follow.followAccepted']);
+      expect(ordered[1]!.occurredAt).toBeGreaterThan(ordered[0]!.occurredAt);
+      expect(ordered[0]!.eventPayload).toEqual(ordered[1]!.eventPayload);
     });
 
     it('すでにフォローがあるときは、どちらのイベントも記録しない', async () => {

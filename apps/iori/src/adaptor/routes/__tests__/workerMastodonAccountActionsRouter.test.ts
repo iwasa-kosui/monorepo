@@ -97,7 +97,9 @@ describe('POST /api/v1/accounts/:id/follow と /unfollow', () => {
     expect(t.count('remote_actors')).toBe(1);
     expect(t.federation.sendActivity).not.toHaveBeenCalled();
     expect(
-      (t.sqlite.prepare(`SELECT eventName FROM domain_events WHERE eventName LIKE 'follow.%' ORDER BY rowid`).all() as {
+      (t.sqlite.prepare(
+        `SELECT eventName FROM domain_events WHERE eventName LIKE 'follow.%' ORDER BY occurredAt, eventId`,
+      ).all() as {
         eventName: string;
       }[]).map((row) => row.eventName),
     ).toEqual(['follow.followRequested', 'follow.followAccepted']);

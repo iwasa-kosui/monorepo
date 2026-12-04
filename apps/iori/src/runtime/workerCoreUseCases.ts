@@ -177,9 +177,8 @@ export const createWorkerFollowActions = (
   unfollowActorByBlock: async (input) => {
     const actors = await actionActors(deps, input);
     if (!actors.ok) return actors;
-    const { follower, following } = actors.val;
-    if (following.type === 'local') {
-      return unfollowLocalActor(deps, follower, following);
+    if (actors.val.following.type === 'local') {
+      return RA.err({ message: `Cannot unfollow a local actor by block: ${actors.val.following.id}` });
     }
     return unfollowRemoteActor(
       deps,

@@ -118,7 +118,7 @@ const create = ({
         }
         const pair = { followerId: followerActor.id, followingId: followingActor.id };
         const followRequested = Follow.requestFollow(pair, now);
-        const followCreated = Follow.acceptFollow(pair, now);
+        const followCreated = Follow.acceptFollow(pair, Instant.addDuration(now, 1));
         return RA.flow(
           RA.ok({ follow: followCreated.aggregateState, followerActor, followingActor, isNewFollow }),
           RA.andThrough(() => followRequestedAndAcceptedStore.store(followRequested, followCreated)),
