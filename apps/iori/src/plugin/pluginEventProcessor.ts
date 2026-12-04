@@ -1,12 +1,15 @@
 import type { IoriPlugin, PluginEvent, PluginEventHandler, PluginLogger } from '@iwasa-kosui/iori-plugin-api';
 
+import { createD1BlockResolver } from '../adaptor/d1/block/blockResolver.ts';
 import { createD1Db } from '../adaptor/d1/client.ts';
 import {
   createD1PluginEventCursorStore,
   createD1PluginEventSource,
 } from '../adaptor/d1/pluginEventCursor/pluginEventCursorStore.ts';
 import { createD1PostsWithAuthorResolverByPostIds } from '../adaptor/d1/post/postWithAuthorBatch.ts';
+import type { Actor, RemoteActor } from '../domain/actor/actor.ts';
 import type { ActorId } from '../domain/actor/actorId.ts';
+import type { BlockResolver } from '../domain/block/block.ts';
 import { Instant } from '../domain/instant/instant.ts';
 import { PluginActorSetting, PluginId } from '../domain/pluginActorSetting/pluginActorSetting.ts';
 import { PluginInstallation } from '../domain/pluginInstallation/pluginInstallation.ts';
@@ -14,18 +17,23 @@ import type { PostsWithAuthorResolverByPostIds, PostWithAuthor } from '../domain
 import { PostId } from '../domain/post/postId.ts';
 import { Visibility } from '../domain/post/visibility.ts';
 import { createPluginContextFactoryOf, createPluginScheduledProcessPorts } from '../runtime/pluginRuntime.ts';
+import { isBlockedBy } from '../useCase/helper/isBlockedBy.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
 import { installedPluginRegistry } from './installedPluginRegistry.ts';
 import type { PluginContextFactory } from './pluginContext.ts';
 import {
+  domainEventNamesOf,
   parsePostDeletedPayload,
   parsePostReactionPayload,
   parsePostReactionUndoPayload,
   type PostReactionPayload,
+  toPluginActor,
   toPluginPostDeletedEvent,
   toPluginPostEvent,
   toPluginPostReactionEvent,
   toPluginPostReactionUndoEvent,
+  toPluginRemoteReactionEvent,
+  toPluginRemoteReactionUndoEvent,
 } from './pluginEventCatalog.ts';
 import {
   PLUGIN_EVENT_MAX_FAILURES,
@@ -54,6 +62,7 @@ export type PluginEventProcessPorts = Readonly<{
   cursorStore: PluginEventCursorStore;
   source: PluginEventSource;
   postsResolver: PostsWithAuthorResolverByPostIds;
+  blockResolver: BlockResolver;
 }>;
 
 export type PluginEventDeps = Readonly<{
@@ -75,6 +84,7 @@ const defaultDeps: PluginEventDeps = {
       cursorStore: createD1PluginEventCursorStore(db),
       source: createD1PluginEventSource(db),
       postsResolver: createD1PostsWithAuthorResolverByPostIds(db),
+      blockResolver: createD1BlockResolver(db),
     };
   },
   createContext: createPluginContextFactoryOf,
@@ -92,6 +102,24 @@ const isPostReactionName = (name: string): name is 'like.localLikeCreated' | 're
 
 const isPostReactionUndoName = (name: string): name is 'like.localLikeDeleted' | 'repost.repostDeleted' =>
   name === 'like.localLikeDeleted' || name === 'repost.repostDeleted';
+
+type RemoteReaction =
+  | Readonly<{ name: 'like.remoteLikeCreated' | 'repost.remoteRepostCreated'; payload: PostReactionPayload }>
+  | Readonly<{ name: 'like.remoteLikeDeleted' | 'repost.remoteRepostDeleted'; payload: PostReactionPayload }>;
+
+const remoteCreatedNameOf = (domainName: string): 'like.remoteLikeCreated' | 'repost.remoteRepostCreated' | undefined =>
+  domainName === 'like.remoteLikeCreated'
+    ? 'like.remoteLikeCreated'
+    : domainName === 'repost.repostCreated'
+    ? 'repost.remoteRepostCreated'
+    : undefined;
+
+const remoteDeletedNameOf = (domainName: string): 'like.remoteLikeDeleted' | 'repost.remoteRepostDeleted' | undefined =>
+  domainName === 'like.remoteLikeDeleted'
+    ? 'like.remoteLikeDeleted'
+    : domainName === 'repost.repostDeleted'
+    ? 'repost.remoteRepostDeleted'
+    : undefined;
 
 const postIdOf = (record: PluginEventRecord): PostId | undefined => {
   const parsed = PostId.parse(record.aggregateId);
@@ -116,8 +144,23 @@ const deliver = async (
   const postIds = records.flatMap((record) =>
     record.eventName === 'post.created' || record.eventName === 'post.updated' ? postIdOf(record) ?? [] : []
   );
+  const subscribedDomainNames = domainEventNamesOf(handler.events);
+  const subscribes = (name: string): boolean => handler.events.some((subscribed) => subscribed === name);
   const undos = new Map<PluginEventRecord, PostReactionPayload>();
+  const remoteReactions = new Map<PluginEventRecord, RemoteReaction>();
   if (plugin.scope === 'actor') {
+    for (const record of records) {
+      const createdName = remoteCreatedNameOf(record.eventName);
+      if (createdName !== undefined && subscribes(createdName)) {
+        const payload = parsePostReactionPayload(record);
+        if (payload !== undefined) remoteReactions.set(record, { name: createdName, payload });
+      }
+      const deletedName = remoteDeletedNameOf(record.eventName);
+      if (deletedName !== undefined && subscribes(deletedName)) {
+        const payload = parsePostReactionUndoPayload(record);
+        if (payload !== undefined) remoteReactions.set(record, { name: deletedName, payload });
+      }
+    }
     for (const record of records) {
       if (!isPostReactionUndoName(record.eventName) || !handler.events.some((name) => name === record.eventName)) {
         continue;
@@ -127,7 +170,11 @@ const deliver = async (
     }
   }
   const posts = (await eventPorts.postsResolver.resolve({
-    postIds: [...postIds, ...[...undos.values()].map((payload) => payload.postId)],
+    postIds: [
+      ...postIds,
+      ...[...undos.values()].map((payload) => payload.postId),
+      ...[...remoteReactions.values()].map(({ payload }) => payload.postId),
+    ],
     currentActorId: undefined,
   })).val;
 
@@ -145,16 +192,15 @@ const deliver = async (
       ]);
     }
   }
-  const isLocalByActor = new Map<ActorId, boolean>();
+  const actorByActorId = new Map<ActorId, Actor | undefined>();
   const visiblePostsByActor = new Map<ActorId, Promise<ReadonlyMap<PostId, PostWithAuthor>>>();
-  const isLocalActor = async (actorId: ActorId): Promise<boolean> => {
-    let isLocal = isLocalByActor.get(actorId);
-    if (isLocal === undefined) {
-      isLocal = (await ports.actorResolverById.resolve(actorId)).val?.type === 'local';
-      isLocalByActor.set(actorId, isLocal);
+  const actorOf = async (actorId: ActorId): Promise<Actor | undefined> => {
+    if (!actorByActorId.has(actorId)) {
+      actorByActorId.set(actorId, (await ports.actorResolverById.resolve(actorId)).val);
     }
-    return isLocal;
+    return actorByActorId.get(actorId);
   };
+  const isLocalActor = async (actorId: ActorId): Promise<boolean> => (await actorOf(actorId))?.type === 'local';
   const visiblePostsOf = (actorId: ActorId): Promise<ReadonlyMap<PostId, PostWithAuthor>> => {
     let visible = visiblePostsByActor.get(actorId);
     if (visible === undefined) {
@@ -183,8 +229,33 @@ const deliver = async (
     return enabled ? { actorId } : undefined;
   };
 
+  const remoteDeliveryOf = async (
+    record: PluginEventRecord,
+    reaction: RemoteReaction,
+    actor: RemoteActor,
+  ): Promise<Delivery | undefined> => {
+    const post = posts.get(reaction.payload.postId);
+    if (post === undefined || post.type !== 'local') return undefined;
+    const recipient = await recipientOf({ actorId: post.actorId, visibility: null });
+    if (recipient === undefined || await isBlockedBy(eventPorts.blockResolver, post.userId, actor.id)) {
+      return undefined;
+    }
+    const pluginActor = toPluginActor(actor);
+    return {
+      recipient,
+      event: reaction.name === 'like.remoteLikeCreated' || reaction.name === 'repost.remoteRepostCreated'
+        ? toPluginRemoteReactionEvent(env.ORIGIN, reaction.name, record, post, pluginActor)
+        : toPluginRemoteReactionUndoEvent(reaction.name, record, reaction.payload, pluginActor),
+    };
+  };
+
   const deliveryOf = async (record: PluginEventRecord): Promise<Delivery | undefined> => {
-    if (!handler.events.some((name) => name === record.eventName)) return undefined;
+    if (!subscribedDomainNames.includes(record.eventName)) return undefined;
+    const remoteReaction = remoteReactions.get(record);
+    if (remoteReaction !== undefined) {
+      const actor = await actorOf(remoteReaction.payload.actorId);
+      if (actor?.type === 'remote') return remoteDeliveryOf(record, remoteReaction, actor);
+    }
     if (record.eventName === 'post.deleted') {
       const payload = parsePostDeletedPayload(record);
       if (payload === undefined || payload.type !== 'local') return undefined;
