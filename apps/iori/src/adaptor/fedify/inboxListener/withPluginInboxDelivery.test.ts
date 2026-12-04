@@ -1,4 +1,4 @@
-import type { Create } from '@fedify/vocab';
+import type { Create, Update } from '@fedify/vocab';
 import { definePlugin } from '@iwasa-kosui/iori-plugin-api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -23,12 +23,12 @@ const NOW = Date.UTC(2026, 11, 2, 12, 0, 0);
 const PUBLIC = 'https://www.w3.org/ns/activitystreams#Public';
 const authorUri = 'https://remote.example/users/author';
 
-const pluginOf = (id: string, scope: 'actor' | 'instance') =>
+const pluginOf = (id: string, scope: 'actor' | 'instance', types: readonly ('Create' | 'Update')[] = ['Create']) =>
   definePlugin({
     id,
     apiVersion: '^0.1.0',
     scope,
-    extensions: { activityPub: { inbox: [{ name: 'observe-posts', types: ['Create'], observe: () => undefined }] } },
+    extensions: { activityPub: { inbox: [{ name: 'observe-posts', types, observe: () => undefined }] } },
   });
 
 const setup = () => {
@@ -50,9 +50,13 @@ const setup = () => {
   return { fixture, seed, author, insertInstallation, enableForActor };
 };
 
-const createJson = (addressing: Readonly<Record<string, unknown>>, object: Readonly<Record<string, unknown>> = {}) => ({
+const createJson = (
+  addressing: Readonly<Record<string, unknown>>,
+  object: Readonly<Record<string, unknown>> = {},
+  type: 'Create' | 'Update' = 'Create',
+) => ({
   '@context': 'https://www.w3.org/ns/activitystreams',
-  type: 'Create',
+  type,
   id: 'https://remote.example/activities/1',
   actor: authorUri,
   object: { type: 'Note', id: 'https://remote.example/notes/1', content: 'hello', ...object },
@@ -62,7 +66,7 @@ const createJson = (addressing: Readonly<Record<string, unknown>>, object: Reado
 const activityOf = (
   json: Record<string, unknown> | Error | Promise<never>,
   getActor: () => Promise<unknown> = async () => ({ followersId: new URL(`${authorUri}/followers`) }),
-): Create =>
+): Create | Update =>
   ({
     id: new URL('https://remote.example/activities/1'),
     actorId: new URL(authorUri),
@@ -76,15 +80,16 @@ const activityOf = (
 const deliver = async (
   s: ReturnType<typeof setup>,
   registry: PluginRegistry,
-  activity: Create,
+  activity: Create | Update,
   onCreate: () => Promise<unknown> = async () => undefined,
   sendBatch: (messages: Iterable<{ body: PluginInboxMessage; contentType: 'json' }>) => Promise<unknown> = async () =>
     undefined,
   overrides: Partial<PluginInboxDeliveryDeps> = {},
+  activityType: 'Create' | 'Update' = 'Create',
 ) => {
   const sent = vi.fn(sendBatch);
   const ctx = { recipient: null, getDocumentLoader: vi.fn(async () => vi.fn()) } as never;
-  const result = await withPluginInboxDelivery(onCreate, {
+  const result = await withPluginInboxDelivery(activityType, onCreate, {
     registry,
     origin: SEED_ORIGIN,
     ...createPluginInboxDeliveryPorts(s.fixture.db),
@@ -146,7 +151,7 @@ describe('Create の受信にプラグインの inbox ハンドラへの配送�
     const promise = deliver(
       s,
       registry,
-      { ...activityOf(createJson({})), toJsonLd } as unknown as Create,
+      { ...activityOf(createJson({})), toJsonLd } as unknown as Create | Update,
       () => Promise.reject(failure),
     );
 
@@ -441,7 +446,7 @@ describe('Create の受信にプラグインの inbox ハンドラへの配送�
     const activity = {
       ...activityOf(createJson({ to: [PUBLIC] })),
       toJsonLd: () => new Promise(() => undefined),
-    } as unknown as Create;
+    } as unknown as Create | Update;
 
     const { result, batches } = await deliver(s, registry, activity, async () => 'saved', undefined, {
       timeoutMs: 10,
@@ -480,5 +485,143 @@ describe('Create の受信にプラグインの inbox ハンドラへの配送�
 
     expect(JSON.stringify(multibyte).length).toBeLessThan(PLUGIN_INBOX_ACTIVITY_MAX_BYTES);
     expect(batches).toEqual([]);
+  });
+
+  describe('Update の受信', () => {
+    const updateJson = (
+      addressing: Readonly<Record<string, unknown>>,
+      object: Readonly<Record<string, unknown>> = {},
+    ) => createJson(addressing, object, 'Update');
+    const deliverUpdate = (
+      s: ReturnType<typeof setup>,
+      registry: PluginRegistry,
+      json: Record<string, unknown>,
+    ) => deliver(s, registry, activityOf(json), undefined, undefined, {}, 'Update');
+
+    it('Update を宣言したハンドラには、実際の種類 Update のメッセージを積む', async () => {
+      quiet();
+      const s = setup();
+      const registry = PluginRegistry.build([pluginOf('sitewide', 'instance', ['Create', 'Update'])]);
+      const json = updateJson({ to: [PUBLIC] });
+
+      const { bodies } = await deliverUpdate(s, registry, json);
+
+      expect(bodies.map((body) => [body.pluginId, body.activityType, body.activity])).toEqual([
+        ['sitewide', 'Update', json],
+      ]);
+    });
+
+    it('Create だけを宣言したハンドラには、Update を積まない', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      s.enableForActor('personal', alice.actorId);
+      const registry = PluginRegistry.build([
+        pluginOf('sitewide', 'instance'),
+        pluginOf('personal', 'actor'),
+        pluginOf('updates', 'instance', ['Update']),
+      ]);
+
+      const { bodies } = await deliverUpdate(
+        s,
+        registry,
+        updateJson({ to: [PUBLIC, `${SEED_ORIGIN}/users/alice`] }),
+      );
+
+      expect(bodies.map((body) => body.pluginId)).toEqual(['updates']);
+    });
+
+    it('Update を宣言したハンドラに、Create は積まない', async () => {
+      quiet();
+      const s = setup();
+      const registry = PluginRegistry.build([pluginOf('updates', 'instance', ['Update'])]);
+
+      const { batches } = await deliver(s, registry, activityOf(createJson({ to: [PUBLIC] })));
+
+      expect(batches).toEqual([]);
+    });
+
+    it('instance スコープには、匿名に見える公開範囲の Update だけを積む', async () => {
+      quiet();
+      const s = setup();
+      const registry = PluginRegistry.build([pluginOf('sitewide', 'instance', ['Update'])]);
+
+      const { batches } = await deliverUpdate(
+        s,
+        registry,
+        updateJson({ to: [`${authorUri}/followers`], cc: [`${SEED_ORIGIN}/users/alice`] }),
+      );
+
+      expect(batches).toEqual([]);
+    });
+
+    it('actor スコープには、宛先のアクターと投稿者のフォロワーのうち、有効にしていてブロックしていない人に積む', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      const bob = s.seed.addLocalActor('bob');
+      const carol = s.seed.addLocalActor('carol');
+      s.seed.addFollow(bob.actorId, s.author.actorId);
+      s.seed.addFollow(carol.actorId, s.author.actorId);
+      s.seed.addBlock(carol.userId, s.author.actorId);
+      for (const actor of [alice, bob, carol]) s.enableForActor('personal', actor.actorId);
+      const registry = PluginRegistry.build([pluginOf('personal', 'actor', ['Update'])]);
+
+      const { bodies } = await deliverUpdate(
+        s,
+        registry,
+        updateJson({ to: [`${SEED_ORIGIN}/users/alice`], cc: [PUBLIC] }),
+      );
+
+      expect(bodies.map((body) => body.actorId).sort()).toEqual([alice.actorId, bob.actorId].sort());
+    });
+
+    it('フォロワー限定の Update は、投稿者のフォロワーに積み、宛先に無いアクターには積まない', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      const bob = s.seed.addLocalActor('bob');
+      s.seed.addFollow(bob.actorId, s.author.actorId);
+      s.enableForActor('personal', alice.actorId);
+      s.enableForActor('personal', bob.actorId);
+      const registry = PluginRegistry.build([pluginOf('personal', 'actor', ['Update'])]);
+
+      const { bodies } = await deliverUpdate(s, registry, updateJson({ to: [`${authorUri}/followers`] }));
+
+      expect(bodies.map((body) => body.actorId)).toEqual([bob.actorId]);
+    });
+
+    it('Note 以外を object に持つ Update も、受け手の規則に従って積む', async () => {
+      quiet();
+      const s = setup();
+      const registry = PluginRegistry.build([pluginOf('sitewide', 'instance', ['Update'])]);
+
+      const { bodies } = await deliverUpdate(
+        s,
+        registry,
+        updateJson({ to: [PUBLIC] }, { type: 'Question', content: 'poll' }),
+      );
+
+      expect(bodies.map((body) => body.activityType)).toEqual(['Update']);
+    });
+
+    it('元の onUpdate が失敗したら、何も積まない', async () => {
+      quiet();
+      const s = setup();
+      const registry = PluginRegistry.build([pluginOf('sitewide', 'instance', ['Update'])]);
+      const failure = new Error('retry me');
+
+      const promise = deliver(
+        s,
+        registry,
+        activityOf(updateJson({ to: [PUBLIC] })),
+        () => Promise.reject(failure),
+        undefined,
+        {},
+        'Update',
+      );
+
+      await expect(promise).rejects.toBe(failure);
+    });
   });
 });
