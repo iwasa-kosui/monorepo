@@ -1394,6 +1394,23 @@ describe('Delete の受信にプラグインの inbox ハンドラへの配送�
       expect(bodies.map((body) => body.actorId)).toEqual([alice.actorId]);
     });
 
+    it('公開範囲が null の投稿の Delete は、宛先に載ったアクターだけに積み、フォロワーには積まない', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      const bob = s.seed.addLocalActor('bob');
+      s.seed.addFollow(bob.actorId, s.author.actorId);
+      const post = s.seed.addRemotePost(s.author, 1, {
+        visibility: null,
+        recipientActorUris: [localActorUri('alice')],
+      });
+      const registry = actorScoped(s, alice.actorId, bob.actorId);
+
+      const { bodies } = await deliverDelete(s, registry, deleteOf(post.uri));
+
+      expect(bodies.map((body) => body.actorId)).toEqual([alice.actorId]);
+    });
+
     it('送り主が投稿者と一致しない Delete は、積まない', async () => {
       quiet();
       const s = setup();
@@ -1542,6 +1559,16 @@ describe('Delete の受信にプラグインの inbox ハンドラへの配送�
       quiet();
       const s = setup();
       const post = s.seed.addRemotePost(s.author, 1, { visibility });
+
+      const { bodies } = await deliverDelete(s, sitewide, deleteOf(post.uri));
+
+      expect(bodies).toEqual([]);
+    });
+
+    it('DB の投稿の公開範囲が null なら、積まない', async () => {
+      quiet();
+      const s = setup();
+      const post = s.seed.addRemotePost(s.author, 1, { visibility: null });
 
       const { bodies } = await deliverDelete(s, sitewide, deleteOf(post.uri));
 
