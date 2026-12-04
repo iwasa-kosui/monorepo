@@ -14,6 +14,7 @@ const baseProps: Parameters<typeof PluginInstallationsSettingsView>[0] = {
       instanceSettingsValid: true,
       hasInstanceSecrets: false,
       hasActorSecrets: false,
+      hasEventHandlers: false,
       capabilities: [],
     },
     {
@@ -26,6 +27,7 @@ const baseProps: Parameters<typeof PluginInstallationsSettingsView>[0] = {
       instanceSettingsValid: false,
       hasInstanceSecrets: false,
       hasActorSecrets: false,
+      hasEventHandlers: false,
       capabilities: [],
     },
   ],
@@ -89,6 +91,7 @@ describe('PluginInstallationsSettingsView', () => {
       instanceSettingsValid: false,
       hasInstanceSecrets: false,
       hasActorSecrets: false,
+      hasEventHandlers: false,
       capabilities: [],
     });
   });
@@ -135,9 +138,106 @@ describe('PluginInstallationsSettingsView', () => {
       instanceSettingsValid: true,
       hasInstanceSecrets: true,
       hasActorSecrets: false,
+      hasEventHandlers: false,
       capabilities: [],
     }];
 
     expect(collect(PluginInstallationsSettingsView({ ...baseProps, plugins }), 'button')).toHaveLength(1);
+  });
+
+  const eventHandlers = {
+    alpha: {
+      status: 'loaded' as const,
+      body: {
+        handlers: [
+          {
+            name: 'on-post',
+            events: ['post.created'],
+            hasCursor: true,
+            confirmed: { occurredAt: '2026-01-01T00:00:00.000Z', eventId: 'a' },
+            delayMs: 90_000,
+            consecutiveFailures: 2,
+            inFlight: false,
+            inFlightSince: null,
+          },
+          {
+            name: 'on-like',
+            events: ['like.localLikeCreated'],
+            hasCursor: false,
+            confirmed: null,
+            delayMs: null,
+            consecutiveFailures: 0,
+            inFlight: false,
+            inFlightSince: null,
+          },
+        ],
+        failures: [
+          {
+            id: 'f2',
+            handlerName: 'on-post',
+            reason: 'skippedByArchive',
+            skippedFrom: { occurredAt: '2026-01-01T00:00:00.000Z', eventId: 'a' },
+            skippedTo: { occurredAt: '2026-01-02T00:00:00.000Z', eventId: '' },
+            recordedAt: '2026-01-03T00:00:00.000Z',
+          },
+          {
+            id: 'f1',
+            handlerName: 'on-like',
+            reason: 'skippedByArchive',
+            skippedFrom: { occurredAt: '2025-12-01T00:00:00.000Z', eventId: 'b' },
+            skippedTo: { occurredAt: '2025-12-02T00:00:00.000Z', eventId: '' },
+            recordedAt: '2025-12-03T00:00:00.000Z',
+          },
+        ],
+      },
+    },
+    beta: { status: 'loaded' as const, body: { handlers: [], failures: [] } },
+  };
+
+  const withEventHandlers = (): Parameters<typeof PluginInstallationsSettingsView>[0]['plugins'] => {
+    const [alpha, beta] = baseProps.plugins!;
+    return [{ ...alpha!, hasEventHandlers: true }, beta!];
+  };
+
+  it('hasEventHandlers が true のプラグインだけに、ハンドラの行と読み飛ばしの記録を、受け取った順に描画する', () => {
+    const text = textOf(
+      PluginInstallationsSettingsView({
+        ...baseProps,
+        plugins: withEventHandlers(),
+        eventHandlers: { ...eventHandlers, beta: eventHandlers.alpha },
+      }),
+    );
+
+    expect(text.match(/イベントの運用状態/g)).toHaveLength(1);
+    expect(text.indexOf('on-post')).toBeLessThan(text.indexOf('on-like'));
+    expect(text.match(/アーカイブによる読み飛ばし/g)).toHaveLength(2);
+  });
+
+  it('hasEventHandlers が true で運用状態の読み込みに失敗したプラグインだけに、失敗を描画する', () => {
+    const text = textOf(
+      PluginInstallationsSettingsView({
+        ...baseProps,
+        plugins: withEventHandlers(),
+        eventHandlers: { alpha: { status: 'failed' }, beta: { status: 'failed' } },
+      }),
+    );
+
+    expect(text.match(/運用状態を読み込めませんでした/g)).toHaveLength(1);
+  });
+
+  it('hasEventHandlers が false のプラグインには、運用状態を描画しない', () => {
+    const text = textOf(PluginInstallationsSettingsView({ ...baseProps, eventHandlers }));
+
+    expect(text).not.toContain('イベントの運用状態');
+  });
+
+  it('プラグイン単位の連続失敗回数を、プラグインごとに描画する', () => {
+    const [alpha, beta] = baseProps.plugins!;
+    const plugins = [{ ...alpha!, consecutiveFailures: 3 }, beta!];
+
+    const text = textOf(PluginInstallationsSettingsView({ ...baseProps, plugins }));
+
+    expect(text).toContain('プラグインの連続失敗回数: 3');
+    expect(text).toContain('プラグインの連続失敗回数: 0');
   });
 });

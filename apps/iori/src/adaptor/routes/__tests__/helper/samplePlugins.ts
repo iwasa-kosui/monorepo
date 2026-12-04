@@ -148,3 +148,15 @@ export const samplePluginRegistry = (): PluginRegistry => {
   if (registry.rejections.length > 0) throw new Error(JSON.stringify(registry.rejections));
   return registry;
 };
+
+export const eventHandlersPlugin = definePlugin({
+  id: 'sample-events',
+  apiVersion: '^0.1.0',
+  scope: 'instance',
+  extensions: {
+    events: [
+      { name: 'on-post', events: ['post.created', 'post.updated'], handle: () => {} },
+      { name: 'on-like', events: ['like.localLikeCreated'], handle: () => {} },
+    ],
+  },
+});
