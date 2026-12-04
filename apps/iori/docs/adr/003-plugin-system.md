@@ -675,7 +675,7 @@ Queue を使い回す理由は、新しい Queue を足すと、Terraform の ap
 - `extensions.activityPub.inbox` は、`{ name, types, observe(activity, ctx) }` の配列である。
 - `types` は、`'Create'` と `'Update'` から選ぶ。1個以上を書き、重複させない。
 - コアは、Update を object の種類で絞らない。object がどの種類でも、Update の受け手の規則は Create と同じである。
-- `ctx.activityType` の型は、`definePlugin` が、1つのプラグインの inbox のハンドラ全体の `types` から、1つの型として推論する。この方式は、`events` の `TEventName` と同じである。Create のハンドラだけを持つ既存のプラグインでは、`ctx.activityType` の型が `'Create'` のままである。このため、既存のプラグインの型は変わらない。同じプラグインに Create のハンドラと Update のハンドラを置いたときは、どちらのハンドラの `ctx.activityType` も `'Create' | 'Update'` になる。
+- `ctx.activityType` の型は、`definePlugin` が、1つのプラグインの inbox のハンドラ全体の `types` から、1つの型として推論する。この方式は、`events` の `TEventName` と同じである。`definePlugin` の中にハンドラを直接書いたプラグインでは、Create のハンドラだけを持つ限り、`ctx.activityType` の型が `'Create'` のままである。型引数を書かない `PluginInboxContext` と `PluginInboxHandler` では、`activityType` の型が `'Create' | 'Update'` に広がる。このため、ハンドラを `PluginInboxHandler` 型の変数として別に定義したプラグインでは、`ctx.activityType` の型が広がる。同じプラグインに Create のハンドラと Update のハンドラを置いたときは、どちらのハンドラの `ctx.activityType` も `'Create' | 'Update'` になる。
 - `name` は、`scheduled` の `name` と同じ規則に従う。同じプラグインの中で、`name` を重複させない。
 - `activity` の型名は `PluginInboxActivity` である。受信した Activity の JSON-LD（Fedify の `toJsonLd()` の結果）を、`Readonly<Record<string, unknown>>` として渡す。
 - `ctx` は、`plugin`、`actor?`、`settings`、`secrets`、`log`、`activityType`、`receivedAt` を持つ。
@@ -686,7 +686,8 @@ Queue を使い回す理由は、新しい Queue を足すと、Terraform の ap
 - コアは、コアの Create または Update の listener が例外なく終わった後に、プラグイン用のメッセージ（`type` は `iori-plugin-inbox`）を `FEDIFY_QUEUE` に積む。プラグインは、そのメッセージを処理する別の呼び出しで動く。
 - コアの listener が例外を投げたとき、コアはメッセージを積まない。
 - コアの listener が投稿を保存せずに終わった Create も、コアはプラグインに渡す。例は、フォローしていない投稿者の Create と、object が Note でない Create である。
-- Update も同じである。コアの Update の listener は、Note と Question 以外の object（アクターの更新など）を処理せずに終わる。コアは、listener が例外を投げずに終わった Update を、プラグインに渡す。
+- Update も同じである。コアの Update の listener は、Note、Article、Question 以外の object（アクターの更新など）を処理せずに終わる。コアは、listener が例外を投げずに終わった Update を、プラグインに渡す。
+- コアの Update の listener は、actor が無い Update、actor が object の `attributedTo` と違う Update、actor と object の origin が違う Update を、例外を投げずに無視して終わる。コアは、listener が無視したこれらの Update も、プラグインに渡す。このため、プラグインは、object の作者と Activity の actor が一致するかを、プラグイン自身で確認する。コアの Create の listener も、同様の Create を例外を投げずに無視し、コアは、その Create もプラグインに渡す。
 - メッセージを積む処理が失敗しても、コアはログに出すだけにする。この失敗は、コアの受信処理の結果に影響しない。
 
 渡す相手は次のとおりである。
@@ -918,7 +919,7 @@ B18 を複数の PR に分ける。
 3. 3つ目の PR は、アーカイブ処理との連動を入れた。アーカイブ処理は、7 日より古い行を削除する前に、確定した位置が 7 日前の時刻の位置より前にあるハンドラのカーソルを、7 日前の時刻の位置へ進め、読み飛ばした範囲を表 `plugin_failures` に記録する。この PR は、表 `plugin_failures` を作る。plugin-api の版は、上げない。プラグインに渡す型を変えないからである。
 4. 4つ目の PR は、処理中のメッセージの巻き戻しの運用、停止中のハンドラの再開、管理画面での運用状態の表示を入れる。
 5. 5つ目の PR は、Create 以外の `activityPub.inbox` を入れる。受け手の決め方を、先に ADR に書く。2026-12-05 に、管理役が、5つ目を次の3本の PR に分けると、推奨案で決めた。どの PR も、単独で merge と配備ができる。
-   - 1本目の PR は、ADR に Create 以外の受け手の規則を書き、Update を加える。Update の受け手の規則は、Create と同じである。コアは、Update を object の種類で絞らない。`ctx.activityType` の型は、プラグインのハンドラ全体の `types` から推論する。既存のプラグインの型は変わらない。plugin-api の版は、0.1.17 から 0.1.18 に上げる。`types` に指定できる種類を足す変更は、拡張点への追加にあたり、修正版を上げる。宣言していない種類は届かないので、既存のプラグインに届くものは増えない。
+   - 1本目の PR は、ADR に Create 以外の受け手の規則を書き、Update を加える。Update の受け手の規則は、Create と同じである。コアは、Update を object の種類で絞らない。`ctx.activityType` の型は、プラグインのハンドラ全体の `types` から推論する。`definePlugin` の中にハンドラを直接書いたプラグインでは、Create のハンドラだけを持つ限り、型は `'Create'` のままである。型引数を書かない `PluginInboxContext` と `PluginInboxHandler` では、`activityType` の型が `'Create' | 'Update'` に広がるので、ハンドラを `PluginInboxHandler` 型の変数として別に定義したプラグインでは、型が広がる。plugin-api の版は、0.1.17 から 0.1.18 に上げる。`types` に指定できる種類を足す変更は、拡張点への追加にあたり、修正版を上げる。宣言していない種類は届かないので、既存のプラグインに届くものは増えない。
    - 2本目の PR は、対象のローカルのアクターか投稿が決まる種類を加える。対象は、Follow、Accept、Reject、Undo、Block、Like、EmojiReact、Announce である。
    - 3本目の PR は、Delete を加える。Delete は、listener の前に投稿を引く仕組みが要る。入れるかどうかは、1本目と2本目の後に判断する。
 6. 6つ目の PR は、プラグイン専用の Queue を入れる。共用の `FEDIFY_QUEUE` で足りないときだけ、承認を得てから入れる。
