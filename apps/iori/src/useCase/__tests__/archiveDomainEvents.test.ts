@@ -3,9 +3,11 @@ import { parquetReadObjects } from 'hyparquet';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { sha256Hex } from '../../adaptor/crypto/sha256Hex.ts';
+import { createPluginEventSeed } from '../../adaptor/d1/__tests__/pluginEventSeed.ts';
 import { createSqliteD1Fixture } from '../../adaptor/d1/__tests__/sqliteFixture.ts';
 import { createD1ArchivableDomainEventsResolver } from '../../adaptor/d1/domainEvent/archivableDomainEventsResolver.ts';
 import { createD1ArchivedDomainEventsDeleter } from '../../adaptor/d1/domainEvent/archivedDomainEventsDeleter.ts';
+import { createD1PluginEventCursorStore } from '../../adaptor/d1/pluginEventCursor/pluginEventCursorStore.ts';
 import { createR2DomainEventArchiveWriter } from '../../adaptor/r2/domainEventArchiveWriter.ts';
 import {
   ARCHIVE_REDACTED_EVENT_NAMES,
@@ -15,11 +17,13 @@ import {
   type DomainEventArchiveWriter,
 } from '../../domain/domainEvent/domainEventArchive.ts';
 import { Instant } from '../../domain/instant/instant.ts';
+import type { PluginEventCursorStore } from '../../plugin/pluginEventCursor.ts';
 import { archiveDomainEventsTask } from '../../scheduled/eventArchiveTasks.ts';
 import { ArchiveDomainEventsUseCase } from '../archiveDomainEvents.ts';
 
 const NOW = Instant.orThrow(Date.UTC(2026, 10, 5, 19, 0));
 const at = (day: number, hour: number, minute = 0) => Date.UTC(2026, 9, day, hour, minute);
+const CUTOFF = Date.UTC(2026, 9, 29, 19, 0);
 
 beforeEach(() => {
   vi.spyOn(console, 'log').mockImplementation(() => undefined);
@@ -47,6 +51,10 @@ const setup = (
       .map((row) => row.eventId);
   const resolver = createD1ArchivableDomainEventsResolver(fixture.db);
   const realDeleter = createD1ArchivedDomainEventsDeleter(fixture.db);
+  const realCursorStore = createD1PluginEventCursorStore(fixture.db);
+  const seed = createPluginEventSeed(fixture);
+  let failureCount = 0;
+  const failures = () => sqlite.prepare('SELECT * FROM plugin_failures ORDER BY id').all();
   const written: { key: string; events: readonly ArchivedDomainEvent[] }[] = [];
   const recordingWriter: DomainEventArchiveWriter = {
     write: async (input) => {
@@ -55,19 +63,27 @@ const setup = (
     },
   };
   const create = (
-    overrides: Readonly<{ writer?: DomainEventArchiveWriter; deleter?: ArchivedDomainEventsDeleter }> = {},
+    overrides: Readonly<
+      {
+        writer?: DomainEventArchiveWriter;
+        deleter?: ArchivedDomainEventsDeleter;
+        pluginEventCursorStore?: PluginEventCursorStore;
+      }
+    > = {},
   ) =>
     ArchiveDomainEventsUseCase.create({
       archivableDomainEventsResolver: resolver,
       domainEventArchiveWriter: overrides.writer ?? recordingWriter,
       archivedDomainEventsDeleter: overrides.deleter ?? realDeleter,
       aggregateIdHasher: sha256Hex,
+      pluginEventCursorStore: overrides.pluginEventCursorStore ?? realCursorStore,
+      generateId: () => `failure-${++failureCount}`,
       now: options.now ?? (() => NOW),
       batchSize: options.batchSize,
       byteBudget: options.byteBudget,
       maxBatches: options.maxBatches,
     });
-  return { sqlite, addEvent, remainingIds, written, realDeleter, create } as const;
+  return { sqlite, addEvent, remainingIds, written, realDeleter, realCursorStore, seed, failures, create } as const;
 };
 
 describe('ArchiveDomainEventsUseCase', () => {
@@ -278,6 +294,103 @@ describe('ArchiveDomainEventsUseCase', () => {
     const rows = await parquetReadObjects({ file: puts[0]!.body });
     expect(rows.map((row) => row.event_id)).toEqual(['a1', 'a2']);
     expect(rows[1]).toMatchObject({ aggregate_state: null, event_payload: null, event_name: 'key.created' });
+  });
+});
+
+describe('ArchiveDomainEventsUseCase とプラグインのカーソル', () => {
+  it('確定した位置が締め切りより前のカーソルは締め切りの位置へ進め、読み飛ばした範囲を1行記録し、古い行は消す', async () => {
+    const { addEvent, remainingIds, seed, failures, create } = setup();
+    addEvent('a1', at(20, 1));
+    seed.putCursor('alpha', 'on-post', {
+      sent: [at(20, 1), 'a1'],
+      confirmed: [at(10, 1), 'old'],
+      generation: 4,
+      failures: 3,
+    });
+
+    await create().run();
+
+    expect(seed.cursor('alpha', 'on-post')).toMatchObject({
+      sent_occurred_at: CUTOFF,
+      sent_event_id: '',
+      confirmed_occurred_at: CUTOFF,
+      confirmed_event_id: '',
+      generation: 5,
+      in_flight_since: null,
+      consecutive_failures: 0,
+    });
+    expect(failures()).toEqual([{
+      id: 'failure-1',
+      plugin_id: 'alpha',
+      handler_name: 'on-post',
+      reason: 'skippedByArchive',
+      skipped_from_occurred_at: at(10, 1),
+      skipped_from_event_id: 'old',
+      skipped_to_occurred_at: CUTOFF,
+      skipped_to_event_id: '',
+      recorded_at: NOW,
+    }]);
+    expect(remainingIds()).toEqual([]);
+  });
+
+  it('確定した位置が締め切り以後のカーソルは変えず、記録もしない', async () => {
+    const { addEvent, seed, failures, create } = setup();
+    addEvent('a1', at(20, 1));
+    seed.putCursor('alpha', 'at-cutoff', { sent: [CUTOFF, 'x'], confirmed: [CUTOFF, 'x'], generation: 2 });
+    seed.putCursor('alpha', 'after-cutoff', {
+      sent: [CUTOFF + 1000, 'y'],
+      confirmed: [CUTOFF + 500, 'x'],
+      generation: 7,
+      inFlightSince: 1,
+    });
+    const before = [seed.cursor('alpha', 'at-cutoff'), seed.cursor('alpha', 'after-cutoff')];
+
+    await create().run();
+
+    expect([seed.cursor('alpha', 'at-cutoff'), seed.cursor('alpha', 'after-cutoff')]).toEqual(before);
+    expect(failures()).toEqual([]);
+  });
+
+  it('処理中の遅れたカーソルも進め、世代番号を増やして処理中の consumer の更新を空振りさせる', async () => {
+    const { addEvent, seed, realCursorStore, create } = setup();
+    addEvent('a1', at(20, 1));
+    seed.putCursor('alpha', 'on-post', {
+      sent: [at(20, 1), 'a1'],
+      confirmed: [at(10, 1), 'old'],
+      generation: 9,
+      inFlightSince: at(20, 2),
+    });
+
+    await create().run();
+
+    expect(seed.cursor('alpha', 'on-post')).toMatchObject({ generation: 10, in_flight_since: null });
+    const advanced = await realCursorStore.advance({
+      key: { pluginId: 'alpha', handlerName: 'on-post' },
+      generation: 9,
+      confirmed: { occurredAt: at(20, 1), eventId: 'a1' },
+      at: 1,
+    });
+    expect(advanced).toBe(false);
+    expect(seed.cursor('alpha', 'on-post')).toMatchObject({ confirmed_occurred_at: CUTOFF });
+  });
+
+  it('カーソルを進める処理が失敗したら、行を消さず R2 にも書かずに止まる', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { addEvent, remainingIds, written, seed, realCursorStore, create } = setup();
+    addEvent('a1', at(20, 1));
+    seed.putCursor('alpha', 'on-post', { sent: [at(10, 1), 'old'], confirmed: [at(10, 1), 'old'] });
+    const cause = new Error('d1 down');
+
+    const result = await create({
+      pluginEventCursorStore: { ...realCursorStore, skipForArchive: async () => Promise.reject(cause) },
+    }).run();
+
+    expect(result).toMatchObject({ ok: true, val: { archived: 0, objects: 0, stoppedBy: 'cursorAdvanceFailed' } });
+    expect(remainingIds()).toEqual(['a1']);
+    expect(written).toEqual([]);
+    expect(error).toHaveBeenCalledWith('iori domain events archive: advancing plugin event cursors failed.', {
+      error: cause,
+    });
   });
 });
 

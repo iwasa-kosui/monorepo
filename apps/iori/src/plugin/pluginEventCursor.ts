@@ -18,6 +18,48 @@ export type PluginEventCursor =
     consecutiveFailures: number;
   }>;
 
+const cutoffPositionOf = (cutoff: number): PluginEventPosition => ({ occurredAt: cutoff, eventId: '' });
+
+const isBefore = (position: PluginEventPosition, other: PluginEventPosition): boolean =>
+  position.occurredAt < other.occurredAt
+  || (position.occurredAt === other.occurredAt && position.eventId < other.eventId);
+
+const isBehind = (cursor: PluginEventCursor, position: PluginEventPosition): boolean =>
+  isBefore(cursor.confirmed, position);
+
+export const PluginEventCursor = {
+  cutoffPositionOf,
+  isBehind,
+} as const;
+
+export type PluginFailureReason = 'skippedByArchive';
+
+export type PluginFailure =
+  & PluginEventCursorKey
+  & Readonly<{
+    id: string;
+    reason: PluginFailureReason;
+    skippedFrom: PluginEventPosition;
+    skippedTo: PluginEventPosition;
+    recordedAt: number;
+  }>;
+
+const skippedByArchive = (
+  input: Readonly<{ cursor: PluginEventCursor; position: PluginEventPosition; id: string; at: number }>,
+): PluginFailure => ({
+  pluginId: input.cursor.pluginId,
+  handlerName: input.cursor.handlerName,
+  id: input.id,
+  reason: 'skippedByArchive',
+  skippedFrom: input.cursor.confirmed,
+  skippedTo: input.position,
+  recordedAt: input.at,
+});
+
+export const PluginFailure = {
+  skippedByArchive,
+} as const;
+
 export type PluginEventRecord = Readonly<{
   eventId: string;
   aggregateId: string;
@@ -45,6 +87,7 @@ export type PluginEventCursorStore = Readonly<{
     input: Readonly<{ key: PluginEventCursorKey; generation: number; at: number }>,
   ) => Promise<number | undefined>;
   finish: (input: Readonly<{ key: PluginEventCursorKey; generation: number; at: number }>) => Promise<void>;
+  skipForArchive: (failure: PluginFailure) => Promise<boolean>;
 }>;
 
 export type PluginEventSource = Readonly<{

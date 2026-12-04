@@ -9,6 +9,7 @@ import {
   type DomainEventArchiveWriter,
 } from '../domain/domainEvent/domainEventArchive.ts';
 import type { Instant } from '../domain/instant/instant.ts';
+import { PluginEventCursor, type PluginEventCursorStore, PluginFailure } from '../plugin/pluginEventCursor.ts';
 import type { UseCase } from './useCase.ts';
 
 export const ARCHIVE_BATCH_SIZE = 5000;
@@ -20,7 +21,7 @@ type Input = void;
 type Ok = Readonly<{
   archived: number;
   objects: number;
-  stoppedBy: 'drained' | 'timeBudget' | 'batchLimit' | 'writeFailed' | 'deleteMismatch';
+  stoppedBy: 'drained' | 'timeBudget' | 'batchLimit' | 'writeFailed' | 'deleteMismatch' | 'cursorAdvanceFailed';
 }>;
 
 type Err = never;
@@ -32,6 +33,8 @@ type Deps = Readonly<{
   domainEventArchiveWriter: DomainEventArchiveWriter;
   archivedDomainEventsDeleter: ArchivedDomainEventsDeleter;
   aggregateIdHasher: AggregateIdHasher;
+  pluginEventCursorStore: PluginEventCursorStore;
+  generateId: () => string;
   now: () => Instant;
   batchSize?: number;
   timeBudgetMs?: number;
@@ -44,15 +47,37 @@ const create = ({
   domainEventArchiveWriter,
   archivedDomainEventsDeleter,
   aggregateIdHasher,
+  pluginEventCursorStore,
+  generateId,
   now,
   batchSize = ARCHIVE_BATCH_SIZE,
   timeBudgetMs = ARCHIVE_TIME_BUDGET_MS,
   byteBudget = ARCHIVE_BYTE_BUDGET,
   maxBatches = ARCHIVE_MAX_BATCHES,
 }: Deps): ArchiveDomainEventsUseCase => {
+  const advanceLaggingCursors = async (cutoff: Instant): Promise<boolean> => {
+    const position = PluginEventCursor.cutoffPositionOf(cutoff);
+    try {
+      const cursors = await pluginEventCursorStore.resolveAll();
+      for (const cursor of cursors) {
+        if (!PluginEventCursor.isBehind(cursor, position)) continue;
+        await pluginEventCursorStore.skipForArchive(
+          PluginFailure.skippedByArchive({ cursor, position, id: generateId(), at: now() }),
+        );
+      }
+      return true;
+    } catch (error) {
+      console.error('iori domain events archive: advancing plugin event cursors failed.', { error });
+      return false;
+    }
+  };
+
   const run = async () => {
     const startedAt = now();
     const cutoff = DomainEventArchive.cutoffOf(startedAt);
+    if (!await advanceLaggingCursors(cutoff)) {
+      return RA.ok({ archived: 0, objects: 0, stoppedBy: 'cursorAdvanceFailed' as const });
+    }
     let archived = 0;
     let objects = 0;
     let stoppedBy: Ok['stoppedBy'] = 'timeBudget';

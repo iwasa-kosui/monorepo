@@ -568,6 +568,13 @@
       "when": 1796323320685,
       "tag": "0080_drop_x_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "6",
+      "when": 1796399012552,
+      "tag": "0081_plugin_failures",
+      "breakpoints": true
     }
   ]
 }
