@@ -15,6 +15,7 @@ const setup = () => {
   fixtures.push(fixture);
   return {
     seed: createPluginEventSeed(fixture),
+    sqlite: fixture.sqlite,
     store: createD1PluginEventCursorStore(fixture.db),
     source: createD1PluginEventSource(fixture.db),
   };
@@ -71,6 +72,35 @@ describe('プラグインのイベントのカーソルのストア', () => {
       in_flight_since: null,
     });
     expect(seed.failureIds()).toEqual(['f2']);
+  });
+
+  it('アーカイブのための読み飛ばしが記録する始まりは、カーソルを読んだ後に進んだ確定位置ではなく、更新の直前の確定位置になる', async () => {
+    const { seed, sqlite, store } = setup();
+    seed.putCursor('alpha', 'on-post', { sent: [100, 'a'], confirmed: [100, 'a'], generation: 3 });
+    const cursor = await store.resolve(key);
+    await store.advance({ key, generation: 3, confirmed: { occurredAt: 150, eventId: 'c' }, at: 1 });
+
+    const skipped = await store.skipForArchive(
+      PluginFailure.skippedByArchive({
+        cursor: cursor!,
+        position: PluginEventCursor.cutoffPositionOf(200),
+        id: 'f1',
+        at: 9,
+      }),
+    );
+
+    expect(skipped).toBe(true);
+    expect(sqlite.prepare('SELECT * FROM plugin_failures').all()).toEqual([{
+      id: 'f1',
+      plugin_id: 'alpha',
+      handler_name: 'on-post',
+      reason: 'skippedByArchive',
+      skipped_from_occurred_at: 150,
+      skipped_from_event_id: 'c',
+      skipped_to_occurred_at: 200,
+      skipped_to_event_id: '',
+      recorded_at: 9,
+    }]);
   });
 
   it('処理中のカーソルには送信を記録せず、先に記録した配送処理だけが世代番号を得る', async () => {

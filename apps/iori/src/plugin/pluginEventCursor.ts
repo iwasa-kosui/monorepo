@@ -39,7 +39,6 @@ export type PluginFailure =
   & Readonly<{
     id: string;
     reason: PluginFailureReason;
-    skippedFrom: PluginEventPosition;
     skippedTo: PluginEventPosition;
     recordedAt: number;
   }>;
@@ -51,7 +50,6 @@ const skippedByArchive = (
   handlerName: input.cursor.handlerName,
   id: input.id,
   reason: 'skippedByArchive',
-  skippedFrom: input.cursor.confirmed,
   skippedTo: input.position,
   recordedAt: input.at,
 });

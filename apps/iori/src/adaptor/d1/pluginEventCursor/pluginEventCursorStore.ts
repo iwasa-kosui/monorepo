@@ -119,8 +119,21 @@ export const createD1PluginEventCursorStore = (db: IoriD1Db): PluginEventCursorS
       .where(matches(key, generation));
   },
   skipForArchive: async (failure) => {
-    const { skippedFrom, skippedTo } = failure;
-    const [updated] = await runBatchChanges(db, [
+    const { skippedTo } = failure;
+    const isBehind = and(
+      eq(table.pluginId, failure.pluginId),
+      eq(table.handlerName, failure.handlerName),
+      sql`(${table.confirmedOccurredAt}, ${table.confirmedEventId}) < (${skippedTo.occurredAt}, ${skippedTo.eventId})`,
+    );
+    const [, updated] = await runBatchChanges(db, [
+      db.insert(pluginFailuresTable).select(sql`
+        select
+          ${failure.id}, ${table.pluginId}, ${table.handlerName}, ${failure.reason},
+          ${table.confirmedOccurredAt}, ${table.confirmedEventId}, ${skippedTo.occurredAt}, ${skippedTo.eventId},
+          ${failure.recordedAt}
+        from ${table}
+        where ${isBehind}
+      `),
       db.update(table)
         .set({
           sentOccurredAt: new Date(skippedTo.occurredAt),
@@ -132,18 +145,7 @@ export const createD1PluginEventCursorStore = (db: IoriD1Db): PluginEventCursorS
           consecutiveFailures: 0,
           updatedAt: new Date(failure.recordedAt),
         })
-        .where(and(
-          eq(table.pluginId, failure.pluginId),
-          eq(table.handlerName, failure.handlerName),
-          sql`(${table.confirmedOccurredAt}, ${table.confirmedEventId}) < (${skippedTo.occurredAt}, ${skippedTo.eventId})`,
-        )),
-      db.insert(pluginFailuresTable).select(sql`
-        select
-          ${failure.id}, ${failure.pluginId}, ${failure.handlerName}, ${failure.reason},
-          ${skippedFrom.occurredAt}, ${skippedFrom.eventId}, ${skippedTo.occurredAt}, ${skippedTo.eventId},
-          ${failure.recordedAt}
-        where changes() > 0
-      `),
+        .where(isBehind),
     ]);
     return (updated ?? 0) > 0;
   },

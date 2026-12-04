@@ -42,7 +42,7 @@ describe('PluginEventCursor', () => {
 });
 
 describe('PluginFailure', () => {
-  it('読み飛ばしの失敗は、遅れたカーソルの確定した位置から締め切りの位置までの範囲を、引数の id と時刻で記録する', async () => {
+  it('読み飛ばしの失敗は、遅れたカーソルの識別子と締め切りの位置を、引数の id と時刻で記録する', async () => {
     const cursor = await cursorConfirmedAt(500, 'e1');
 
     const failure = PluginFailure.skippedByArchive({
@@ -57,7 +57,6 @@ describe('PluginFailure', () => {
       handlerName: 'on-post',
       id: 'f1',
       reason: 'skippedByArchive',
-      skippedFrom: { occurredAt: 500, eventId: 'e1' },
       skippedTo: { occurredAt: 1000, eventId: '' },
       recordedAt: 2000,
     });
