@@ -62,6 +62,8 @@ describe('POST /api/v1/accounts/:id/follow と /unfollow', () => {
     expect(RelationshipSchema.parse(await response.json())).toMatchObject({ id: t.alice.actorId, following: false });
     expect(t.count('follows')).toBe(0);
     expect(t.sentActivities()[0]).toBeInstanceOf(Undo);
+    expect(t.count('domain_events', `eventName='follow.undoFollowingProcessed'`)).toBe(1);
+    expect(t.count('domain_events', `eventName='follow.followRemovedByBlock'`)).toBe(0);
   });
 
   it('自分自身は 422 にする', async () => {
@@ -94,6 +96,13 @@ describe('POST /api/v1/accounts/:id/follow と /unfollow', () => {
     expect(t.count('notifications', `recipientUserId='${t.other.userId}' AND type='follow'`)).toBe(1);
     expect(t.count('remote_actors')).toBe(1);
     expect(t.federation.sendActivity).not.toHaveBeenCalled();
+    expect(
+      (t.sqlite.prepare(
+        `SELECT eventName FROM domain_events WHERE eventName LIKE 'follow.%' ORDER BY occurredAt, eventId`,
+      ).all() as {
+        eventName: string;
+      }[]).map((row) => row.eventName),
+    ).toEqual(['follow.followRequested', 'follow.followAccepted']);
   });
 
   it('ほかのローカルのアカウントのフォローを、配送せずに外す', async () => {
@@ -213,6 +222,8 @@ describe('POST /api/v1/accounts/:id/block と /unblock', () => {
     expect(await (undo as Undo).getObject()).toBeInstanceOf(Follow);
     expect(block).toBeInstanceOf(Block);
     expect(t.sentActivities()).toHaveLength(2);
+    expect(t.count('domain_events', `eventName='follow.followRemovedByBlock'`)).toBe(1);
+    expect(t.count('domain_events', `eventName='follow.undoFollowingProcessed'`)).toBe(0);
   });
 
   it('相手から自分へのフォローを外し、Reject(Follow) のあとに Block を送る', async () => {
@@ -232,6 +243,8 @@ describe('POST /api/v1/accounts/:id/block と /unblock', () => {
     expect(rejected.objectId?.href).toBe(`${ORIGIN}/users/kosui`);
     expect(block).toBeInstanceOf(Block);
     expect(t.sentActivities()).toHaveLength(2);
+    expect(t.count('domain_events', `eventName='follow.followRemovedByBlock'`)).toBe(1);
+    expect(t.count('domain_events', `eventName='follow.undoFollowingProcessed'`)).toBe(0);
   });
 
   it('ブロック済みでもエラーにせず、blocks を増やさず、残っていたフォローを外して Block を送り直す', async () => {
@@ -292,6 +305,8 @@ describe('POST /api/v1/accounts/:id/block と /unblock', () => {
     });
     expect(t.count('blocks')).toBe(1);
     expect(t.count('follows')).toBe(0);
+    expect(t.count('domain_events', `eventName='follow.followRemovedByBlock'`)).toBe(2);
+    expect(t.count('domain_events', `eventName='follow.undoFollowingProcessed'`)).toBe(0);
 
     const unblocked = await t.post(`/api/v1/accounts/${t.other.actorId}/unblock`);
 

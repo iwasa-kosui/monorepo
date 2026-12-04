@@ -1,3 +1,4 @@
+import type { RA } from '@iwasa-kosui/result';
 import z from 'zod/v4';
 
 import { Schema } from '../../helper/schema.ts';
@@ -36,6 +37,7 @@ const FollowEvent = AggregateEvent.createFactory<FollowAggregate>('follow');
 export type FollowAccepted = FollowEvent<Follow, 'follow.followAccepted', Follow>;
 export type UndoFollowingProcessed = FollowEvent<undefined, 'follow.undoFollowingProcessed', Follow>;
 export type FollowRejected = FollowEvent<undefined, 'follow.followRejected', Follow>;
+export type FollowRemovedByBlock = FollowEvent<undefined, 'follow.followRemovedByBlock', Follow>;
 export type FollowRequested = FollowEvent<Follow, 'follow.followRequested', Follow>;
 
 const acceptFollow = (payload: Follow, now: Instant): FollowAccepted => {
@@ -50,6 +52,10 @@ const rejectFollow = (payload: Follow, now: Instant): FollowRejected => {
   return FollowEvent.create(toAggregateId(payload), undefined, 'follow.followRejected', payload, now);
 };
 
+const removeFollowByBlock = (payload: Follow, now: Instant): FollowRemovedByBlock => {
+  return FollowEvent.create(toAggregateId(payload), undefined, 'follow.followRemovedByBlock', payload, now);
+};
+
 const requestFollow = (payload: Follow, now: Instant): FollowRequested => {
   return FollowEvent.create(toAggregateId(payload), payload, 'follow.followRequested', payload, now);
 };
@@ -57,7 +63,11 @@ const requestFollow = (payload: Follow, now: Instant): FollowRequested => {
 export type FollowAcceptedStore = Agg.Store<FollowAccepted>;
 export type UndoFollowingProcessedStore = Agg.Store<UndoFollowingProcessed>;
 export type FollowRejectedStore = Agg.Store<FollowRejected>;
+export type FollowRemovedByBlockStore = Agg.Store<FollowRemovedByBlock>;
 export type FollowRequestedStore = Agg.Store<FollowRequested>;
+export type FollowRequestedAndAcceptedStore = Readonly<{
+  store: (requested: FollowRequested, accepted: FollowAccepted) => RA<void, never>;
+}>;
 export type FollowResolver = Agg.Resolver<FollowAggregateId, Follow | undefined>;
 export type FollowedByLocalActorResolverByActorUri = Agg.Resolver<{ actorUri: string }, boolean>;
 export type LocalFollowerActorIdsResolverByActorUri = Agg.Resolver<{ actorUri: string }, readonly ActorId[]>;
@@ -66,6 +76,7 @@ export const Follow = {
   acceptFollow,
   undoFollow,
   rejectFollow,
+  removeFollowByBlock,
   requestFollow,
   toAggregateId,
   fromAggregateId,

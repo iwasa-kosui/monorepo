@@ -7,7 +7,7 @@ import { RemoteActor, type RemoteActorCreatedStore, type RemoteActorProfile } fr
 import type { LogoUriUpdatedStore } from '../domain/actor/updateLogoUri.ts';
 import type { RemoteActorProfileUpdatedStore } from '../domain/actor/updateProfile.ts';
 import type { BlockResolver } from '../domain/block/block.ts';
-import { Follow, type FollowAcceptedStore, type FollowResolver } from '../domain/follow/follow.ts';
+import { Follow, type FollowRequestedAndAcceptedStore, type FollowResolver } from '../domain/follow/follow.ts';
 import { Instant } from '../domain/instant/instant.ts';
 import {
   type FollowNotification,
@@ -44,7 +44,7 @@ type Deps = Readonly<{
   remoteActorCreatedStore: RemoteActorCreatedStore;
   logoUriUpdatedStore: LogoUriUpdatedStore;
   remoteActorProfileUpdatedStore?: RemoteActorProfileUpdatedStore;
-  followedStore: FollowAcceptedStore;
+  followRequestedAndAcceptedStore: FollowRequestedAndAcceptedStore;
   followResolver: FollowResolver;
   followNotificationCreatedStore: FollowNotificationCreatedStore;
   pushSubscriptionsResolver: PushSubscriptionsResolverByUserId;
@@ -55,7 +55,7 @@ type Deps = Readonly<{
 const isLocalActor = (actor: Actor): actor is LocalActor => actor.type === 'local';
 
 const create = ({
-  followedStore,
+  followRequestedAndAcceptedStore,
   followResolver,
   userResolverByUsername,
   remoteActorCreatedStore,
@@ -116,13 +116,12 @@ const create = ({
         if (existingFollow) {
           return RA.ok({ follow: existingFollow, followerActor, followingActor, isNewFollow });
         }
-        const followCreated = Follow.acceptFollow({
-          followerId: followerActor.id,
-          followingId: followingActor.id,
-        }, now);
+        const pair = { followerId: followerActor.id, followingId: followingActor.id };
+        const followRequested = Follow.requestFollow(pair, now);
+        const followCreated = Follow.acceptFollow(pair, Instant.addDuration(now, 1));
         return RA.flow(
           RA.ok({ follow: followCreated.aggregateState, followerActor, followingActor, isNewFollow }),
-          RA.andThrough(() => followedStore.store(followCreated)),
+          RA.andThrough(() => followRequestedAndAcceptedStore.store(followRequested, followCreated)),
         );
       }),
       RA.andBind('notifiable', async ({ followingActor, followerActor, isNewFollow }) =>

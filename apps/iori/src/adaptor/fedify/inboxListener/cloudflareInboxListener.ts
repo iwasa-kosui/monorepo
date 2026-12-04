@@ -35,6 +35,8 @@ import { createD1FederatedTimelineItemsResolverByPostId } from '../../d1/federat
 import { createD1FollowAcceptedStore } from '../../d1/follow/followAcceptedStore.ts';
 import { createD1FollowedByLocalActorResolverByActorUri } from '../../d1/follow/followedByLocalActorResolverByActorUri.ts';
 import { createD1FollowRejectedStore } from '../../d1/follow/followRejectedStore.ts';
+import { createD1FollowRemovedByBlockStore } from '../../d1/follow/followRemovedByBlockStore.ts';
+import { createD1FollowRequestedAndAcceptedStore } from '../../d1/follow/followRequestedAndAcceptedStore.ts';
 import { createD1FollowResolver } from '../../d1/follow/followResolver.ts';
 import { createD1UndoFollowingProcessedStore } from '../../d1/follow/undoFollowingProcessedStore.ts';
 import { createD1PostImageCreatedStore } from '../../d1/image/postImageCreatedStore.ts';
@@ -201,7 +203,7 @@ export const createCloudflareInboxListener = (db: IoriD1Db, config: CloudflareIn
       inboxActorResolver,
       blockedActorUriResolverByUsername: createD1BlockedActorUriResolverByUsername(db),
       acceptFollowRequestUseCase: AcceptFollowRequestUseCase.create({
-        followedStore: createD1FollowAcceptedStore(db),
+        followRequestedAndAcceptedStore: createD1FollowRequestedAndAcceptedStore(db),
         followResolver: createD1FollowResolver(db),
         actorResolverByUri,
         actorResolverByUserId,
@@ -217,7 +219,7 @@ export const createCloudflareInboxListener = (db: IoriD1Db, config: CloudflareIn
     },
     onBlock: {
       acceptBlockUseCase: AcceptBlockUseCase.create({
-        unfollowedStore: createD1UndoFollowingProcessedStore(db),
+        followRemovedByBlockStore: createD1FollowRemovedByBlockStore(db),
         followResolver: createD1FollowResolver(db),
         actorResolverByUri,
         actorResolverByUserId,

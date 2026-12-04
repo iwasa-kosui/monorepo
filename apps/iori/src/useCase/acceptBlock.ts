@@ -6,7 +6,7 @@ import {
   type ActorResolverByUri,
   type ActorResolverByUserId,
 } from '../domain/actor/actor.ts';
-import { Follow, type FollowResolver, type UndoFollowingProcessedStore } from '../domain/follow/follow.ts';
+import { Follow, type FollowRemovedByBlockStore, type FollowResolver } from '../domain/follow/follow.ts';
 import { Instant } from '../domain/instant/instant.ts';
 import type { UserNotFoundError } from '../domain/user/user.ts';
 import type { Username } from '../domain/user/username.ts';
@@ -28,12 +28,12 @@ type Deps = Readonly<{
   actorResolverByUri: ActorResolverByUri;
   actorResolverByUserId: ActorResolverByUserId;
   userResolverByUsername: UserResolverByUsername;
-  unfollowedStore: UndoFollowingProcessedStore;
+  followRemovedByBlockStore: FollowRemovedByBlockStore;
   followResolver: FollowResolver;
 }>;
 
 const create = ({
-  unfollowedStore,
+  followRemovedByBlockStore,
   followResolver,
   actorResolverByUri,
   userResolverByUsername,
@@ -66,7 +66,7 @@ const create = ({
           const existing = await followResolver.resolve(pair);
           if (!existing.ok) return existing;
           if (existing.val === undefined) continue;
-          const stored = await unfollowedStore.store(Follow.undoFollow(pair, now));
+          const stored = await followRemovedByBlockStore.store(Follow.removeFollowByBlock(pair, now));
           if (!stored.ok) return stored;
         }
         return RA.ok(undefined);

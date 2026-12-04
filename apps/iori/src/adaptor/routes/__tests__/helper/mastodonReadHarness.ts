@@ -161,7 +161,8 @@ import {
   createD1ActorIdsResolverByFollowerIdWithPagination,
   createD1ActorIdsResolverByFollowingIdWithPagination,
 } from '../../../d1/follow/actorIdsResolverByFollowsWithPagination.ts';
-import { createD1FollowAcceptedStore } from '../../../d1/follow/followAcceptedStore.ts';
+import { createD1FollowRemovedByBlockStore } from '../../../d1/follow/followRemovedByBlockStore.ts';
+import { createD1FollowRequestedAndAcceptedStore } from '../../../d1/follow/followRequestedAndAcceptedStore.ts';
 import { createD1FollowRequestedStore } from '../../../d1/follow/followRequestedStore.ts';
 import { createD1FollowResolver } from '../../../d1/follow/followResolver.ts';
 import { createD1UndoFollowingProcessedStore } from '../../../d1/follow/undoFollowingProcessedStore.ts';
@@ -399,9 +400,10 @@ export const setupReadApi = (
     followResolver: createD1FollowResolver(db),
     followRequestedStore: createD1FollowRequestedStore(db),
     undoFollowingProcessedStore: createD1UndoFollowingProcessedStore(db),
+    followRemovedByBlockStore: createD1FollowRemovedByBlockStore(db),
     blockResolver: createD1BlockResolver(db),
     acceptFollowRequestUseCase: AcceptFollowRequestUseCase.create({
-      followedStore: createD1FollowAcceptedStore(db),
+      followRequestedAndAcceptedStore: createD1FollowRequestedAndAcceptedStore(db),
       followResolver: createD1FollowResolver(db),
       actorResolverByUri,
       actorResolverByUserId,
@@ -433,7 +435,7 @@ export const setupReadApi = (
     actorResolverByUserId,
     actorResolverById: createD1ActorResolverById(db),
     followResolver: createD1FollowResolver(db),
-    undoFollowingProcessedStore: createD1UndoFollowingProcessedStore(db),
+    followRemovedByBlockStore: createD1FollowRemovedByBlockStore(db),
     blockResolver: createD1BlockResolver(db),
     createBlockUseCase: CreateBlockUseCase.create({
       sessionResolver,
@@ -448,7 +450,7 @@ export const setupReadApi = (
       blockDeletedStore: createD1BlockDeletedStore(db),
       blockResolver: createD1BlockResolver(db),
     }),
-    unfollowActor: followActions.unfollowActor,
+    unfollowActorByBlock: followActions.unfollowActorByBlock,
   });
   const mediaUploadResolver = createD1MediaUploadResolver(db);
   const postCreatedStore = createD1PostCreatedStore(db);
