@@ -878,8 +878,8 @@ describe('プラグインの events を処理するコンシューマー', () =>
 
   describe.each(
     [
-      ['like.remoteLikeCreated', 'like.remoteLikeCreated', 'いいね'],
-      ['repost.remoteRepostCreated', 'repost.repostCreated', 'リポスト'],
+      ['like.receivedLikeCreated', 'like.remoteLikeCreated', 'いいね'],
+      ['repost.receivedRepostCreated', 'repost.repostCreated', 'リポスト'],
     ] as const,
   )('%s', (name, domainName, label) => {
     const subscribe = (handle: Handle, scope: 'actor' | 'instance' = 'actor') =>
@@ -1032,7 +1032,7 @@ describe('プラグインの events を処理するコンシューマー', () =>
     });
   });
 
-  it('repost.remoteRepostCreated を購読するハンドラには、ローカルのアクターのリポストを届けずに確定位置を進める', async () => {
+  it('repost.receivedRepostCreated を購読するハンドラには、ローカルのアクターのリポストを届けずに確定位置を進める', async () => {
     quiet();
     const s = setup();
     s.startCursor('alpha');
@@ -1040,7 +1040,7 @@ describe('プラグインの events を処理するコンシューマー', () =>
     const target = s.addPostEvent(s.author);
     const local = s.addReactionEvent('repost.repostCreated', { actorId: s.other.actorId, postId: target.postId });
     const handle = vi.fn<Handle>(async () => undefined);
-    const registry = PluginRegistry.build([pluginOf('alpha', handle, 'actor', ['repost.remoteRepostCreated'])]);
+    const registry = PluginRegistry.build([pluginOf('alpha', handle, 'actor', ['repost.receivedRepostCreated'])]);
 
     await process(s, registry, [messageOf('alpha', [local.eventId])]);
 
@@ -1048,7 +1048,7 @@ describe('プラグインの events を処理するコンシューマー', () =>
     expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(local.eventId);
   });
 
-  it('repost.repostCreated と repost.remoteRepostCreated の両方を購読するハンドラには、反応したアクターがローカルなら前者、リモートなら後者の名前で届ける', async () => {
+  it('repost.repostCreated と repost.receivedRepostCreated の両方を購読するハンドラには、反応したアクターがローカルなら前者、リモートなら後者の名前で届ける', async () => {
     quiet();
     const s = setup();
     s.startCursor('alpha');
@@ -1061,21 +1061,21 @@ describe('プラグインの events を処理するコンシューマー', () =>
     const byRemote = s.addReactionEvent('repost.repostCreated', { actorId: remote.actorId, postId: mine.postId });
     const handle = vi.fn<Handle>(async () => undefined);
     const registry = PluginRegistry.build([
-      pluginOf('alpha', handle, 'actor', ['repost.repostCreated', 'repost.remoteRepostCreated']),
+      pluginOf('alpha', handle, 'actor', ['repost.repostCreated', 'repost.receivedRepostCreated']),
     ]);
 
     await process(s, registry, [messageOf('alpha', [byLocal.eventId, byRemote.eventId])]);
 
     expect(handle.mock.calls.map(([event, ctx]) => [event.id, event.name, ctx.actor?.id])).toEqual([
       [byLocal.eventId, 'repost.repostCreated', s.author.actorId],
-      [byRemote.eventId, 'repost.remoteRepostCreated', s.author.actorId],
+      [byRemote.eventId, 'repost.receivedRepostCreated', s.author.actorId],
     ]);
   });
 
   describe.each(
     [
-      ['like.remoteLikeDeleted', 'like.remoteLikeDeleted', 'いいねの取り消し'],
-      ['repost.remoteRepostDeleted', 'repost.repostDeleted', 'リポストの取り消し'],
+      ['like.receivedLikeDeleted', 'like.remoteLikeDeleted', 'いいねの取り消し'],
+      ['repost.receivedRepostDeleted', 'repost.repostDeleted', 'リポストの取り消し'],
     ] as const,
   )('%s', (name, domainName, label) => {
     const subscribe = (handle: Handle, scope: 'actor' | 'instance' = 'actor') =>
@@ -1195,7 +1195,7 @@ describe('プラグインの events を処理するコンシューマー', () =>
     });
   });
 
-  it('repost.remoteRepostDeleted を購読するハンドラには、ローカルのアクターのリポストの取り消しを届けずに確定位置を進める', async () => {
+  it('repost.receivedRepostDeleted を購読するハンドラには、ローカルのアクターのリポストの取り消しを届けずに確定位置を進める', async () => {
     quiet();
     const s = setup();
     s.startCursor('alpha');
@@ -1203,7 +1203,7 @@ describe('プラグインの events を処理するコンシューマー', () =>
     const target = s.addPostEvent(s.author);
     const local = s.addUndoEvent('repost.repostDeleted', { actorId: s.other.actorId, postId: target.postId });
     const handle = vi.fn<Handle>(async () => undefined);
-    const registry = PluginRegistry.build([pluginOf('alpha', handle, 'actor', ['repost.remoteRepostDeleted'])]);
+    const registry = PluginRegistry.build([pluginOf('alpha', handle, 'actor', ['repost.receivedRepostDeleted'])]);
 
     await process(s, registry, [messageOf('alpha', [local.eventId])]);
 

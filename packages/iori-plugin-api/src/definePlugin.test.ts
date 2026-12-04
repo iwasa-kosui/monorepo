@@ -359,12 +359,12 @@ describe('defineEventHandler', () => {
     });
   });
 
-  it('like.remoteLikeCreated と repost.remoteRepostCreated のハンドラの event は、投稿の本体と反応したアクターを持つ', () => {
+  it('like.receivedLikeCreated と repost.receivedRepostCreated のハンドラの event は、投稿の本体と反応したアクターを持つ', () => {
     defineEventHandler({
       name: 'on-remote-reaction',
-      events: ['like.remoteLikeCreated', 'repost.remoteRepostCreated'],
+      events: ['like.receivedLikeCreated', 'repost.receivedRepostCreated'],
       handle: async (event) => {
-        expectTypeOf(event.name).toEqualTypeOf<'like.remoteLikeCreated' | 'repost.remoteRepostCreated'>();
+        expectTypeOf(event.name).toEqualTypeOf<'like.receivedLikeCreated' | 'repost.receivedRepostCreated'>();
         expectTypeOf(event.post).toEqualTypeOf<PluginPost>();
         expectTypeOf(event.actor).toEqualTypeOf<PluginActor>();
         expectTypeOf(event).not.toHaveProperty('postId');
@@ -372,12 +372,12 @@ describe('defineEventHandler', () => {
     });
   });
 
-  it('like.remoteLikeDeleted と repost.remoteRepostDeleted のハンドラの event は、投稿の ID と反応したアクターを持つ', () => {
+  it('like.receivedLikeDeleted と repost.receivedRepostDeleted のハンドラの event は、投稿の ID と反応したアクターを持つ', () => {
     defineEventHandler({
       name: 'on-remote-undo',
-      events: ['like.remoteLikeDeleted', 'repost.remoteRepostDeleted'],
+      events: ['like.receivedLikeDeleted', 'repost.receivedRepostDeleted'],
       handle: async (event) => {
-        expectTypeOf(event.name).toEqualTypeOf<'like.remoteLikeDeleted' | 'repost.remoteRepostDeleted'>();
+        expectTypeOf(event.name).toEqualTypeOf<'like.receivedLikeDeleted' | 'repost.receivedRepostDeleted'>();
         expectTypeOf(event.postId).toEqualTypeOf<string>();
         expectTypeOf(event.actor).toEqualTypeOf<PluginActor>();
         expectTypeOf(event).not.toHaveProperty('post');
@@ -385,10 +385,10 @@ describe('defineEventHandler', () => {
     });
   });
 
-  it('like.remoteLikeDeleted と repost.remoteRepostDeleted のハンドラが event.post を読むと、型エラーになる', () => {
+  it('like.receivedLikeDeleted と repost.receivedRepostDeleted のハンドラが event.post を読むと、型エラーになる', () => {
     defineEventHandler({
       name: 'on-remote-undo',
-      events: ['like.remoteLikeDeleted', 'repost.remoteRepostDeleted'],
+      events: ['like.receivedLikeDeleted', 'repost.receivedRepostDeleted'],
       handle: async (event) => {
         // @ts-expect-error 取り消しのイベントには post が無い
         void event.post;

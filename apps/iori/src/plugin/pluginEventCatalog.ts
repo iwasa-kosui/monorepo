@@ -6,10 +6,10 @@ import type {
   PluginPostCreatedEvent,
   PluginPostDeletedEvent,
   PluginPostUpdatedEvent,
-  PluginRemoteLikeCreatedEvent,
-  PluginRemoteLikeDeletedEvent,
-  PluginRemoteRepostCreatedEvent,
-  PluginRemoteRepostDeletedEvent,
+  PluginReceivedLikeCreatedEvent,
+  PluginReceivedLikeDeletedEvent,
+  PluginReceivedRepostCreatedEvent,
+  PluginReceivedRepostDeletedEvent,
   PluginRepostCreatedEvent,
   PluginRepostDeletedEvent,
 } from '@iwasa-kosui/iori-plugin-api';
@@ -30,12 +30,12 @@ const domainEventNameOf: Readonly<Record<PluginEventName, string>> = {
   'post.deleted': 'post.deleted',
   'like.localLikeCreated': 'like.localLikeCreated',
   'like.localLikeDeleted': 'like.localLikeDeleted',
-  'like.remoteLikeCreated': 'like.remoteLikeCreated',
-  'like.remoteLikeDeleted': 'like.remoteLikeDeleted',
+  'like.receivedLikeCreated': 'like.remoteLikeCreated',
+  'like.receivedLikeDeleted': 'like.remoteLikeDeleted',
   'repost.repostCreated': 'repost.repostCreated',
   'repost.repostDeleted': 'repost.repostDeleted',
-  'repost.remoteRepostCreated': 'repost.repostCreated',
-  'repost.remoteRepostDeleted': 'repost.repostDeleted',
+  'repost.receivedRepostCreated': 'repost.repostCreated',
+  'repost.receivedRepostDeleted': 'repost.repostDeleted',
 };
 
 export const domainEventNamesOf = (names: readonly PluginEventName[]): readonly string[] => [
@@ -158,25 +158,25 @@ export const toPluginActor = (actor: RemoteActor): PluginActor => ({
   acct: remoteAcctOf({ username: actor.username, url: actor.url, uri: actor.uri }),
 });
 
-export const toPluginRemoteReactionEvent = (
+export const toPluginReceivedReactionEvent = (
   origin: string,
-  name: 'like.remoteLikeCreated' | 'repost.remoteRepostCreated',
+  name: 'like.receivedLikeCreated' | 'repost.receivedRepostCreated',
   record: PluginEventRecord,
   post: PostWithAuthor,
   actor: PluginActor,
-): PluginRemoteLikeCreatedEvent | PluginRemoteRepostCreatedEvent => ({
+): PluginReceivedLikeCreatedEvent | PluginReceivedRepostCreatedEvent => ({
   ...baseOf(record),
   name,
   post: toPluginPost(origin, post),
   actor,
 });
 
-export const toPluginRemoteReactionUndoEvent = (
-  name: 'like.remoteLikeDeleted' | 'repost.remoteRepostDeleted',
+export const toPluginReceivedReactionUndoEvent = (
+  name: 'like.receivedLikeDeleted' | 'repost.receivedRepostDeleted',
   record: PluginEventRecord,
   payload: PostReactionPayload,
   actor: PluginActor,
-): PluginRemoteLikeDeletedEvent | PluginRemoteRepostDeletedEvent => ({
+): PluginReceivedLikeDeletedEvent | PluginReceivedRepostDeletedEvent => ({
   ...baseOf(record),
   name,
   postId: payload.postId,

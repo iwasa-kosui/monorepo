@@ -33,8 +33,8 @@ import {
   toPluginPostEvent,
   toPluginPostReactionEvent,
   toPluginPostReactionUndoEvent,
-  toPluginRemoteReactionEvent,
-  toPluginRemoteReactionUndoEvent,
+  toPluginReceivedReactionEvent,
+  toPluginReceivedReactionUndoEvent,
 } from './pluginEventCatalog.ts';
 import {
   PLUGIN_EVENT_MAX_FAILURES,
@@ -105,21 +105,25 @@ const isPostReactionUndoName = (name: string): name is 'like.localLikeDeleted' |
   name === 'like.localLikeDeleted' || name === 'repost.repostDeleted';
 
 type RemoteReaction =
-  | Readonly<{ name: 'like.remoteLikeCreated' | 'repost.remoteRepostCreated'; payload: PostReactionPayload }>
-  | Readonly<{ name: 'like.remoteLikeDeleted' | 'repost.remoteRepostDeleted'; payload: PostReactionPayload }>;
+  | Readonly<{ name: 'like.receivedLikeCreated' | 'repost.receivedRepostCreated'; payload: PostReactionPayload }>
+  | Readonly<{ name: 'like.receivedLikeDeleted' | 'repost.receivedRepostDeleted'; payload: PostReactionPayload }>;
 
-const remoteCreatedNameOf = (domainName: string): 'like.remoteLikeCreated' | 'repost.remoteRepostCreated' | undefined =>
+const remoteCreatedNameOf = (
+  domainName: string,
+): 'like.receivedLikeCreated' | 'repost.receivedRepostCreated' | undefined =>
   domainName === 'like.remoteLikeCreated'
-    ? 'like.remoteLikeCreated'
+    ? 'like.receivedLikeCreated'
     : domainName === 'repost.repostCreated'
-    ? 'repost.remoteRepostCreated'
+    ? 'repost.receivedRepostCreated'
     : undefined;
 
-const remoteDeletedNameOf = (domainName: string): 'like.remoteLikeDeleted' | 'repost.remoteRepostDeleted' | undefined =>
+const remoteDeletedNameOf = (
+  domainName: string,
+): 'like.receivedLikeDeleted' | 'repost.receivedRepostDeleted' | undefined =>
   domainName === 'like.remoteLikeDeleted'
-    ? 'like.remoteLikeDeleted'
+    ? 'like.receivedLikeDeleted'
     : domainName === 'repost.repostDeleted'
-    ? 'repost.remoteRepostDeleted'
+    ? 'repost.receivedRepostDeleted'
     : undefined;
 
 const postIdOf = (record: PluginEventRecord): PostId | undefined => {
@@ -255,9 +259,9 @@ const deliver = async (
     const pluginActor = toPluginActor(actor);
     return {
       recipient,
-      event: reaction.name === 'like.remoteLikeCreated' || reaction.name === 'repost.remoteRepostCreated'
-        ? toPluginRemoteReactionEvent(env.ORIGIN, reaction.name, record, post, pluginActor)
-        : toPluginRemoteReactionUndoEvent(reaction.name, record, reaction.payload, pluginActor),
+      event: reaction.name === 'like.receivedLikeCreated' || reaction.name === 'repost.receivedRepostCreated'
+        ? toPluginReceivedReactionEvent(env.ORIGIN, reaction.name, record, post, pluginActor)
+        : toPluginReceivedReactionUndoEvent(reaction.name, record, reaction.payload, pluginActor),
     };
   };
 

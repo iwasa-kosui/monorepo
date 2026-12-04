@@ -110,7 +110,7 @@ describe('プラグインの events を配送するタスク', () => {
       apiVersion: '^0.1.0',
       scope: 'actor',
       extensions: {
-        events: [{ name: 'on-post', events: ['repost.remoteRepostCreated'], handle: async () => undefined }],
+        events: [{ name: 'on-post', events: ['repost.receivedRepostCreated'], handle: async () => undefined }],
       },
     });
 

@@ -290,10 +290,10 @@ export const pluginEventNames = [
   'repost.repostCreated',
   'like.localLikeDeleted',
   'repost.repostDeleted',
-  'like.remoteLikeCreated',
-  'like.remoteLikeDeleted',
-  'repost.remoteRepostCreated',
-  'repost.remoteRepostDeleted',
+  'like.receivedLikeCreated',
+  'like.receivedLikeDeleted',
+  'repost.receivedRepostCreated',
+  'repost.receivedRepostDeleted',
 ] as const;
 
 export type PluginEventName = typeof pluginEventNames[number];
@@ -321,21 +321,21 @@ export type PluginLikeDeletedEvent = PluginEventBase & Readonly<{ name: 'like.lo
 
 export type PluginRepostDeletedEvent = PluginEventBase & Readonly<{ name: 'repost.repostDeleted'; postId: string }>;
 
-export type PluginRemoteLikeCreatedEvent =
+export type PluginReceivedLikeCreatedEvent =
   & PluginEventBase
-  & Readonly<{ name: 'like.remoteLikeCreated'; post: PluginPost; actor: PluginActor }>;
+  & Readonly<{ name: 'like.receivedLikeCreated'; post: PluginPost; actor: PluginActor }>;
 
-export type PluginRemoteLikeDeletedEvent =
+export type PluginReceivedLikeDeletedEvent =
   & PluginEventBase
-  & Readonly<{ name: 'like.remoteLikeDeleted'; postId: string; actor: PluginActor }>;
+  & Readonly<{ name: 'like.receivedLikeDeleted'; postId: string; actor: PluginActor }>;
 
-export type PluginRemoteRepostCreatedEvent =
+export type PluginReceivedRepostCreatedEvent =
   & PluginEventBase
-  & Readonly<{ name: 'repost.remoteRepostCreated'; post: PluginPost; actor: PluginActor }>;
+  & Readonly<{ name: 'repost.receivedRepostCreated'; post: PluginPost; actor: PluginActor }>;
 
-export type PluginRemoteRepostDeletedEvent =
+export type PluginReceivedRepostDeletedEvent =
   & PluginEventBase
-  & Readonly<{ name: 'repost.remoteRepostDeleted'; postId: string; actor: PluginActor }>;
+  & Readonly<{ name: 'repost.receivedRepostDeleted'; postId: string; actor: PluginActor }>;
 
 export type PluginEvent =
   | PluginPostCreatedEvent
@@ -345,10 +345,10 @@ export type PluginEvent =
   | PluginRepostCreatedEvent
   | PluginLikeDeletedEvent
   | PluginRepostDeletedEvent
-  | PluginRemoteLikeCreatedEvent
-  | PluginRemoteLikeDeletedEvent
-  | PluginRemoteRepostCreatedEvent
-  | PluginRemoteRepostDeletedEvent;
+  | PluginReceivedLikeCreatedEvent
+  | PluginReceivedLikeDeletedEvent
+  | PluginReceivedRepostCreatedEvent
+  | PluginReceivedRepostDeletedEvent;
 
 export type PluginEventContext<
   TSettings = PluginSettings,

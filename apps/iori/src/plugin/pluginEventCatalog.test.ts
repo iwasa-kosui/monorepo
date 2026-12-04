@@ -13,11 +13,11 @@ describe('プラグインのイベントのカタログ', () => {
   });
 
   it('他のサーバーの人のリポストのイベント名は、ローカルの人のリポストと同じドメインイベントの名前に読み替え、重複を除く', () => {
-    expect(domainEventNamesOf(['repost.remoteRepostCreated', 'repost.remoteRepostDeleted'])).toEqual([
+    expect(domainEventNamesOf(['repost.receivedRepostCreated', 'repost.receivedRepostDeleted'])).toEqual([
       'repost.repostCreated',
       'repost.repostDeleted',
     ]);
-    expect(domainEventNamesOf(['repost.repostCreated', 'repost.remoteRepostCreated', 'like.remoteLikeCreated']))
+    expect(domainEventNamesOf(['repost.repostCreated', 'repost.receivedRepostCreated', 'like.receivedLikeCreated']))
       .toEqual(['repost.repostCreated', 'like.remoteLikeCreated']);
   });
 });
