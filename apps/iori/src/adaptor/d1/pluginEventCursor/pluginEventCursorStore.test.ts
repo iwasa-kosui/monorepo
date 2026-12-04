@@ -1,3 +1,4 @@
+import { Result } from '@iwasa-kosui/result';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { PluginEventCursor, PluginFailure } from '../../../plugin/pluginEventCursor.ts';
@@ -114,14 +115,14 @@ describe('プラグインのイベントのカーソルのストア', () => {
     });
     const skip = (id: string, generation: number, skippedFrom: { occurredAt: number; eventId: string }) =>
       store.skipAfterConsecutiveFailures(
-        PluginFailure.skippedAfterConsecutiveFailures({
+        Result.unsafeUnwrap(PluginFailure.skippedAfterConsecutiveFailures({
           key,
           generation,
           skippedFrom,
           skippedTo: { occurredAt: 200, eventId: 'b' },
           id,
           at: 9,
-        }),
+        })),
       );
 
     const staleGeneration = await skip('f1', 2, { occurredAt: 100, eventId: 'a' });
@@ -147,14 +148,14 @@ describe('プラグインのイベントのカーソルのストア', () => {
     seed.putCursor('alpha', 'on-post', { sent: [100, 'a'], confirmed: [100, 'a'], generation: 3, failures: 5 });
 
     await store.skipAfterConsecutiveFailures(
-      PluginFailure.skippedAfterConsecutiveFailures({
+      Result.unsafeUnwrap(PluginFailure.skippedAfterConsecutiveFailures({
         key,
         generation: 3,
         skippedFrom: { occurredAt: 100, eventId: 'a' },
         skippedTo: { occurredAt: 150, eventId: 'c' },
         id: 'f1',
         at: 9,
-      }),
+      })),
     );
 
     expect(sqlite.prepare('SELECT * FROM plugin_failures').all()).toEqual([{
@@ -168,6 +169,30 @@ describe('プラグインのイベントのカーソルのストア', () => {
       skipped_to_event_id: 'c',
       recorded_at: 9,
     }]);
+  });
+
+  it('連続失敗の読み飛ばしは、飛ばした先の位置が飛ばす前の位置と同じか前のときは、確定位置を戻さず、失敗も記録しない', async () => {
+    const { seed, store } = setup();
+    seed.putCursor('alpha', 'on-post', { sent: [200, 'b'], confirmed: [200, 'b'], generation: 3, failures: 5 });
+    const before = seed.cursor('alpha', 'on-post');
+    const valid = Result.unsafeUnwrap(PluginFailure.skippedAfterConsecutiveFailures({
+      key,
+      generation: 3,
+      skippedFrom: { occurredAt: 200, eventId: 'b' },
+      skippedTo: { occurredAt: 300, eventId: 'c' },
+      id: 'f1',
+      at: 9,
+    }));
+
+    const same = await store.skipAfterConsecutiveFailures({ ...valid, skippedTo: valid.skippedFrom });
+    const earlier = await store.skipAfterConsecutiveFailures({
+      ...valid,
+      skippedTo: { occurredAt: 100, eventId: 'a' },
+    });
+
+    expect([same, earlier]).toEqual([false, false]);
+    expect(seed.cursor('alpha', 'on-post')).toEqual(before);
+    expect(seed.failureIds()).toEqual([]);
   });
 
   it('処理中のカーソルには送信を記録せず、先に記録した配送処理だけが世代番号を得る', async () => {

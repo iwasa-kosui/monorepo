@@ -154,6 +154,7 @@ export const createD1PluginEventCursorStore = (db: IoriD1Db): PluginEventCursorS
     const isCurrent = and(
       matches(failure, failure.generation),
       sql`(${table.confirmedOccurredAt}, ${table.confirmedEventId}) = (${skippedFrom.occurredAt}, ${skippedFrom.eventId})`,
+      sql`(${skippedTo.occurredAt}, ${skippedTo.eventId}) > (${skippedFrom.occurredAt}, ${skippedFrom.eventId})`,
     );
     const [, updated] = await runBatchChanges(db, [
       db.insert(pluginFailuresTable).select(sql`

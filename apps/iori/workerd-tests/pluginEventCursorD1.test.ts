@@ -1,3 +1,4 @@
+import { Result } from '@iwasa-kosui/result';
 import { env } from 'cloudflare:test';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -78,17 +79,17 @@ describe('skipForArchive on workerd D1', () => {
 });
 
 describe('skipAfterConsecutiveFailures on workerd D1', () => {
+  const failureOf = (generation: number, skippedFrom: Readonly<{ occurredAt: number; eventId: string }>) =>
+    Result.unsafeUnwrap(PluginFailure.skippedAfterConsecutiveFailures({
+      key,
+      generation,
+      skippedFrom,
+      skippedTo: { occurredAt: 150, eventId: 'c' },
+      id: 'f1',
+      at: 9,
+    }));
   const skip = (generation: number, skippedFrom: Readonly<{ occurredAt: number; eventId: string }>) =>
-    store.skipAfterConsecutiveFailures(
-      PluginFailure.skippedAfterConsecutiveFailures({
-        key,
-        generation,
-        skippedFrom,
-        skippedTo: { occurredAt: 150, eventId: 'c' },
-        id: 'f1',
-        at: 9,
-      }),
-    );
+    store.skipAfterConsecutiveFailures(failureOf(generation, skippedFrom));
 
   it('世代番号と確定位置が一致するときは true を返し、確定位置を進め、plugin_failures に1行を記録する', async () => {
     await putCursor([100, 'a']);
@@ -118,6 +119,19 @@ describe('skipAfterConsecutiveFailures on workerd D1', () => {
     const movedPosition = await skip(3, { occurredAt: 100, eventId: 'z' });
 
     expect([staleGeneration, movedPosition]).toEqual([false, false]);
+    expect(await cursorRow()).toEqual(before);
+    expect(await failureRows()).toEqual([]);
+  });
+
+  it('飛ばした先の位置が飛ばす前の位置と同じか前のときは false を返し、確定位置を戻さず、何も記録しない', async () => {
+    await putCursor([100, 'a']);
+    const before = await cursorRow();
+    const valid = failureOf(3, { occurredAt: 100, eventId: 'a' });
+
+    const same = await store.skipAfterConsecutiveFailures({ ...valid, skippedTo: valid.skippedFrom });
+    const earlier = await store.skipAfterConsecutiveFailures({ ...valid, skippedTo: { occurredAt: 50, eventId: 'z' } });
+
+    expect([same, earlier]).toEqual([false, false]);
     expect(await cursorRow()).toEqual(before);
     expect(await failureRows()).toEqual([]);
   });

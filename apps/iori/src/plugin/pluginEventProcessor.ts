@@ -499,6 +499,15 @@ const deliver = async (
     }
     const failures = await eventPorts.cursorStore.recordFailure({ key, generation, at: deps.now() });
     if (failures !== undefined && failures >= PLUGIN_EVENT_MAX_FAILURES) {
+      const failure = PluginFailure.skippedAfterConsecutiveFailures({
+        key,
+        generation,
+        skippedFrom: confirmed,
+        skippedTo: position,
+        id: deps.generateId(),
+        at: deps.now(),
+      });
+      if (!failure.ok) return;
       console.error('iori plugin events: gave up on the event after consecutive failures, skipped.', {
         pluginId: plugin.id,
         handlerName: handler.name,
@@ -507,16 +516,7 @@ const deliver = async (
         cause: attempted.ok ? 'handler failed' : 'threw',
         error: attempted.ok ? undefined : attempted.err,
       });
-      await eventPorts.cursorStore.skipAfterConsecutiveFailures(
-        PluginFailure.skippedAfterConsecutiveFailures({
-          key,
-          generation,
-          skippedFrom: confirmed,
-          skippedTo: position,
-          id: deps.generateId(),
-          at: deps.now(),
-        }),
-      );
+      await eventPorts.cursorStore.skipAfterConsecutiveFailures(failure.val);
     }
     return;
   }

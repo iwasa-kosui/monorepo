@@ -72,7 +72,7 @@ describe('PluginFailure', () => {
       at: 2000,
     });
 
-    expect(failure).toEqual({
+    expect(failure.ok && failure.val).toEqual({
       pluginId: 'alpha',
       handlerName: 'on-post',
       id: 'f1',
@@ -82,5 +82,28 @@ describe('PluginFailure', () => {
       skippedTo: { occurredAt: 600, eventId: 'e2' },
       recordedAt: 2000,
     });
+  });
+
+  it('連続失敗の読み飛ばしの失敗は、飛ばした先の位置が飛ばす前の位置と同じか前のときに作れず、同じ occurredAt では eventId で比べる', () => {
+    const key = { pluginId: 'alpha', handlerName: 'on-post' };
+    const failureOf = (skippedTo: { occurredAt: number; eventId: string }) =>
+      PluginFailure.skippedAfterConsecutiveFailures({
+        key,
+        generation: 3,
+        skippedFrom: { occurredAt: 500, eventId: 'e2' },
+        skippedTo,
+        id: 'f1',
+        at: 2000,
+      });
+
+    const results = [
+      failureOf({ occurredAt: 500, eventId: 'e2' }),
+      failureOf({ occurredAt: 500, eventId: 'e1' }),
+      failureOf({ occurredAt: 499, eventId: 'e9' }),
+      failureOf({ occurredAt: 500, eventId: 'e3' }),
+    ];
+
+    expect(results.map((result) => result.ok)).toEqual([false, false, false, true]);
+    expect(results[1]).toMatchObject({ err: { type: 'PluginFailureNotAdvancingError' } });
   });
 });

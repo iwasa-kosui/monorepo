@@ -1,3 +1,5 @@
+import { Result } from '@iwasa-kosui/result';
+
 import type { Agg } from '../domain/aggregate/index.ts';
 
 export const PLUGIN_EVENT_DELIVERY_DELAY_MS = 60 * 1000;
@@ -64,6 +66,25 @@ export type PluginFailureSkippedAfterConsecutiveFailures =
     skippedFrom: PluginEventPosition;
   }>;
 
+export type PluginFailureNotAdvancingError = Readonly<{
+  type: 'PluginFailureNotAdvancingError';
+  message: string;
+  detail: { pluginId: string; handlerName: string; skippedFrom: PluginEventPosition; skippedTo: PluginEventPosition };
+}>;
+
+export const PluginFailureNotAdvancingError = {
+  create: (
+    key: PluginEventCursorKey,
+    skippedFrom: PluginEventPosition,
+    skippedTo: PluginEventPosition,
+  ): PluginFailureNotAdvancingError => ({
+    type: 'PluginFailureNotAdvancingError',
+    message:
+      `The skipped position of the handler "${key.handlerName}" of the plugin "${key.pluginId}" is not after the confirmed position.`,
+    detail: { pluginId: key.pluginId, handlerName: key.handlerName, skippedFrom, skippedTo },
+  }),
+} as const;
+
 const skippedAfterConsecutiveFailures = (
   input: Readonly<{
     key: PluginEventCursorKey;
@@ -73,16 +94,19 @@ const skippedAfterConsecutiveFailures = (
     id: string;
     at: number;
   }>,
-): PluginFailureSkippedAfterConsecutiveFailures => ({
-  pluginId: input.key.pluginId,
-  handlerName: input.key.handlerName,
-  id: input.id,
-  reason: 'skippedAfterConsecutiveFailures',
-  generation: input.generation,
-  skippedFrom: input.skippedFrom,
-  skippedTo: input.skippedTo,
-  recordedAt: input.at,
-});
+): Result<PluginFailureSkippedAfterConsecutiveFailures, PluginFailureNotAdvancingError> =>
+  isBefore(input.skippedFrom, input.skippedTo)
+    ? Result.ok({
+      pluginId: input.key.pluginId,
+      handlerName: input.key.handlerName,
+      id: input.id,
+      reason: 'skippedAfterConsecutiveFailures',
+      generation: input.generation,
+      skippedFrom: input.skippedFrom,
+      skippedTo: input.skippedTo,
+      recordedAt: input.at,
+    })
+    : Result.err(PluginFailureNotAdvancingError.create(input.key, input.skippedFrom, input.skippedTo));
 
 export const PluginFailure = {
   skippedByArchive,

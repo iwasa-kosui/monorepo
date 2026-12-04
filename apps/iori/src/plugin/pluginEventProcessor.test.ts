@@ -65,6 +65,7 @@ const setup = () => {
   const author = seed.addLocalActor('alice');
   const other = seed.addLocalActor('bob');
   let counter = 0;
+  let failureCount = 0;
   const addPostEvent = (
     postAuthor: typeof author,
     options: Readonly<
@@ -207,6 +208,7 @@ const setup = () => {
     addUndoEvent,
     addFollowEvent,
     startCursor,
+    generateId: () => `failure-${(failureCount += 1)}`,
     enableForActor,
     installation,
   };
@@ -214,8 +216,6 @@ const setup = () => {
 
 const messageOf = (pluginId: string, eventIds: readonly string[], generation = 1) =>
   PluginEventMessage.create({ pluginId, handlerName: 'on-post', generation, eventIds });
-
-let failureCount = 0;
 
 const process = async (
   s: ReturnType<typeof setup>,
@@ -246,7 +246,7 @@ const process = async (
         }),
       createLogger: () => logs,
       now: () => NOW,
-      generateId: () => `failure-${(failureCount += 1)}`,
+      generateId: s.generateId,
       timeoutMs: 30_000,
       ...overrides,
     },
@@ -391,6 +391,36 @@ describe('プラグインの events を処理するコンシューマー', () =>
       skipped_to_event_id: first.eventId,
       recorded_at: NOW,
     }]);
+  });
+
+  it('再配送されたメッセージで確定位置以前のイベントが 5 回目の失敗に達しても、飛ばした失敗を記録せず、確定位置を戻さない', async () => {
+    const error = quiet();
+    const s = setup();
+    const first = s.addPostEvent(s.author);
+    const second = s.addPostEvent(s.author);
+    const third = s.addPostEvent(s.author);
+    s.events.putCursor('alpha', 'on-post', {
+      sent: [NOW - 10 * MINUTE + 2, second.eventId],
+      confirmed: [NOW - 10 * MINUTE + 2, second.eventId],
+      generation: 1,
+      inFlightSince: NOW - MINUTE,
+      failures: 4,
+    });
+    const handle = vi.fn<Handle>(async (event) => {
+      if (event.id === first.eventId) throw new Error('boom');
+    });
+
+    await process(s, PluginRegistry.build([pluginOf('alpha', handle)]), [
+      messageOf('alpha', [first.eventId, second.eventId, third.eventId]),
+    ]);
+
+    expect(calledWith(handle)).toEqual([first.eventId]);
+    expect(s.events.cursor('alpha', 'on-post')).toMatchObject({
+      confirmed_event_id: second.eventId,
+      in_flight_since: null,
+    });
+    expect(s.fixture.sqlite.prepare('SELECT * FROM plugin_failures').all()).toEqual([]);
+    expect(error).not.toHaveBeenCalledWith(expect.stringContaining('gave up'), expect.anything());
   });
 
   it('成功したら、連続失敗回数を 0 に戻す', async () => {
