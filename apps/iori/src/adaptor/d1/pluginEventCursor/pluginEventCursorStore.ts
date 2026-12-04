@@ -149,6 +149,33 @@ export const createD1PluginEventCursorStore = (db: IoriD1Db): PluginEventCursorS
     ]);
     return (updated ?? 0) > 0;
   },
+  skipAfterConsecutiveFailures: async (failure) => {
+    const { skippedFrom, skippedTo } = failure;
+    const isCurrent = and(
+      matches(failure, failure.generation),
+      sql`(${table.confirmedOccurredAt}, ${table.confirmedEventId}) = (${skippedFrom.occurredAt}, ${skippedFrom.eventId})`,
+      sql`(${skippedTo.occurredAt}, ${skippedTo.eventId}) > (${skippedFrom.occurredAt}, ${skippedFrom.eventId})`,
+    );
+    const [, updated] = await runBatchChanges(db, [
+      db.insert(pluginFailuresTable).select(sql`
+        select
+          ${failure.id}, ${table.pluginId}, ${table.handlerName}, ${failure.reason},
+          ${skippedFrom.occurredAt}, ${skippedFrom.eventId}, ${skippedTo.occurredAt}, ${skippedTo.eventId},
+          ${failure.recordedAt}
+        from ${table}
+        where ${isCurrent}
+      `),
+      db.update(table)
+        .set({
+          confirmedOccurredAt: new Date(skippedTo.occurredAt),
+          confirmedEventId: skippedTo.eventId,
+          consecutiveFailures: 0,
+          updatedAt: new Date(failure.recordedAt),
+        })
+        .where(isCurrent),
+    ]);
+    return (updated ?? 0) > 0;
+  },
 });
 
 const eventColumns = {
