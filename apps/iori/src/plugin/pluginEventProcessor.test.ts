@@ -326,6 +326,81 @@ describe('プラグインの events を処理するコンシューマー', () =>
     expect(acks[0]).toHaveBeenCalledOnce();
   });
 
+  it('同じ世代番号のメッセージが処理を終えた後にもう一度届いても、ハンドラを呼ばず、確定位置を後ろに戻さない', async () => {
+    quiet();
+    const s = setup();
+    s.startCursor('alpha');
+    const first = s.addPostEvent(s.author);
+    const second = s.addPostEvent(s.other);
+    const handle = vi.fn<Handle>(async () => undefined);
+    const registry = PluginRegistry.build([pluginOf('alpha', handle)]);
+    const message = messageOf('alpha', [first.eventId, second.eventId]);
+
+    await process(s, registry, [message]);
+    const afterFirst = s.events.cursor('alpha', 'on-post');
+    const { acks } = await process(s, registry, [message]);
+
+    expect(calledWith(handle)).toEqual([first.eventId, second.eventId]);
+    expect(s.events.cursor('alpha', 'on-post')).toEqual(afterFirst);
+    expect(afterFirst).toMatchObject({ confirmed_event_id: second.eventId, in_flight_since: null });
+    expect(acks[0]).toHaveBeenCalledOnce();
+  });
+
+  it('確定位置まで進んで打ち切られた処理と同じ世代番号のメッセージが届いたら、確定位置より後のイベントだけをハンドラに渡す', async () => {
+    quiet();
+    const s = setup();
+    s.startCursor('alpha');
+    const first = s.addPostEvent(s.author, { occurredAt: NOW - 10 * MINUTE });
+    const second = s.addPostEvent(s.other, { occurredAt: NOW - 10 * MINUTE });
+    const third = s.addPostEvent(s.author);
+    s.fixture.sqlite.prepare(
+      'UPDATE plugin_event_cursors SET confirmed_occurred_at = ?, confirmed_event_id = ? WHERE plugin_id = ?',
+    ).run(NOW - 10 * MINUTE, first.eventId, 'alpha');
+    const handle = vi.fn<Handle>(async () => undefined);
+
+    await process(s, PluginRegistry.build([pluginOf('alpha', handle)]), [
+      messageOf('alpha', [first.eventId, second.eventId, third.eventId]),
+    ]);
+
+    expect(calledWith(handle)).toEqual([second.eventId, third.eventId]);
+    expect(s.events.cursor('alpha', 'on-post')).toMatchObject({
+      confirmed_event_id: third.eventId,
+      sent_event_id: third.eventId,
+      in_flight_since: null,
+    });
+  });
+
+  it('同じ世代番号の別の consumer が先に確定位置を進めていたら、処理をやめ、処理中の印と送信済みの位置を残す', async () => {
+    quiet();
+    const s = setup();
+    const first = s.addPostEvent(s.author);
+    const second = s.addPostEvent(s.other);
+    const thirdAt = NOW - 9 * MINUTE;
+    const third = s.addPostEvent(s.author, { occurredAt: thirdAt });
+    s.events.putCursor('alpha', 'on-post', {
+      sent: [thirdAt, third.eventId],
+      confirmed: [0, ''],
+      generation: 1,
+      inFlightSince: NOW - MINUTE,
+    });
+    const handle = vi.fn<Handle>(async (event) => {
+      if (event.id !== first.eventId) return;
+      s.fixture.sqlite.prepare(
+        'UPDATE plugin_event_cursors SET confirmed_occurred_at = ?, confirmed_event_id = ? WHERE plugin_id = ?',
+      ).run(NOW - 10 * MINUTE + 2, second.eventId, 'alpha');
+    });
+
+    const { acks } = await process(s, PluginRegistry.build([pluginOf('alpha', handle)]), [
+      messageOf('alpha', [first.eventId, second.eventId, third.eventId]),
+    ]);
+
+    expect(calledWith(handle)).toEqual([first.eventId]);
+    const cursor = s.events.cursor('alpha', 'on-post');
+    expect(cursor).toMatchObject({ confirmed_event_id: second.eventId, sent_event_id: third.eventId });
+    expect(cursor?.in_flight_since).not.toBeNull();
+    expect(acks[0]).toHaveBeenCalledOnce();
+  });
+
   it('失敗したイベントで止まり、確定位置を進めず、連続失敗回数を1増やし、残りのイベントを処理しない', async () => {
     quiet();
     const s = setup();
@@ -393,7 +468,7 @@ describe('プラグインの events を処理するコンシューマー', () =>
     }]);
   });
 
-  it('再配送されたメッセージで確定位置以前のイベントが 5 回目の失敗に達しても、飛ばした失敗を記録せず、確定位置を戻さない', async () => {
+  it('再配送されたメッセージに確定位置以前のイベントが含まれても、そのイベントをハンドラに渡さず、連続失敗回数を積み上げず、飛ばした失敗を記録しない', async () => {
     const error = quiet();
     const s = setup();
     const first = s.addPostEvent(s.author);
@@ -414,9 +489,10 @@ describe('プラグインの events を処理するコンシューマー', () =>
       messageOf('alpha', [first.eventId, second.eventId, third.eventId]),
     ]);
 
-    expect(calledWith(handle)).toEqual([first.eventId]);
+    expect(calledWith(handle)).toEqual([third.eventId]);
     expect(s.events.cursor('alpha', 'on-post')).toMatchObject({
-      confirmed_event_id: second.eventId,
+      confirmed_event_id: third.eventId,
+      consecutive_failures: 0,
       in_flight_since: null,
     });
     expect(s.fixture.sqlite.prepare('SELECT * FROM plugin_failures').all()).toEqual([]);
