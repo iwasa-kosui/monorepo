@@ -116,6 +116,15 @@ describe('activityPub.inbox の宣言', () => {
       .toThrow();
   });
 
+  it('Update だけ、または Create と Update の両方を受け取る inbox ハンドラを宣言した宣言を受け付ける', () => {
+    const declared = declaredWith([
+      { ...inboxHandler, name: 'updates', types: ['Update'] },
+      { ...inboxHandler, name: 'both', types: ['Create', 'Update'] },
+    ]);
+
+    expect(() => definePlugin(declared as never)).not.toThrow();
+  });
+
   it('inbox を省いた activityPub も受け付ける', () => {
     expect(() => definePlugin({ ...valid, extensions: { activityPub: {} } })).not.toThrow();
   });
@@ -125,6 +134,7 @@ describe('activityPub.inbox の宣言', () => {
     ['types が Create 以外', [{ ...inboxHandler, types: ['Like'] }]],
     ['types に Create 以外が混じる', [{ ...inboxHandler, types: ['Create', 'Announce'] }]],
     ['types に同じ型が重複する', [{ ...inboxHandler, types: ['Create', 'Create'] }]],
+    ['types に Update が重複する', [{ ...inboxHandler, types: ['Update', 'Update'] }]],
     ['types が無い', [{ name: 'observe-posts', observe: () => undefined }]],
     ['observe が関数ではない', [{ ...inboxHandler, observe: 'x' }]],
     ['observe が無い', [{ name: 'observe-posts', types: ['Create'] }]],
@@ -163,6 +173,54 @@ describe('activityPub.inbox の宣言', () => {
         },
       },
     });
+  });
+});
+
+describe('activityPub.inbox の ctx.activityType の型', () => {
+  it('宣言した types の要素型に絞られ、型引数を書かない PluginInboxContext は Create と Update の両方を受ける', () => {
+    definePlugin({
+      ...valid,
+      extensions: {
+        activityPub: {
+          inbox: [{
+            name: 'creates',
+            types: ['Create'],
+            observe: (_activity, ctx) => {
+              expectTypeOf(ctx.activityType).toEqualTypeOf<'Create'>();
+            },
+          }],
+        },
+      },
+    });
+    definePlugin({
+      ...valid,
+      extensions: {
+        activityPub: {
+          inbox: [{
+            name: 'updates',
+            types: ['Update'],
+            observe: (_activity, ctx) => {
+              expectTypeOf(ctx.activityType).toEqualTypeOf<'Update'>();
+            },
+          }],
+        },
+      },
+    });
+    definePlugin({
+      ...valid,
+      extensions: {
+        activityPub: {
+          inbox: [{
+            name: 'both',
+            types: ['Create', 'Update'],
+            observe: (_activity, ctx) => {
+              expectTypeOf(ctx.activityType).toEqualTypeOf<'Create' | 'Update'>();
+            },
+          }],
+        },
+      },
+    });
+    expectTypeOf<PluginInboxContext['activityType']>().toEqualTypeOf<'Create' | 'Update'>();
   });
 });
 

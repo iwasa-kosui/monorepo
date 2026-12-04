@@ -270,6 +270,14 @@ export const createCloudflareFederationRuntime = async (
     federatedTimelineItemResolverByPostId: createD1FederatedTimelineItemResolverByPostId(db),
     federatedTimelineItemCreatedStore: createD1FederatedTimelineItemCreatedStore(db),
   });
+  const pluginInboxDeliveryDeps = {
+    registry: installedPluginRegistry,
+    origin: env.ORIGIN,
+    ...createPluginInboxDeliveryPorts(db),
+    queue: env.FEDIFY_QUEUE,
+    now: Date.now,
+    timeoutMs: PLUGIN_INBOX_DELIVERY_TIMEOUT_MS,
+  };
   federationBuilder.setInboxListeners('/users/{identifier}/inbox', '/inbox')
     .withIdempotency('per-origin')
     .setSharedKeyDispatcher(SharedKeyDispatcher.getInstance().dispatch)
@@ -278,19 +286,9 @@ export const createCloudflareFederationRuntime = async (
     .on(Follow, inboxListener.onFollow)
     .on(Block, inboxListener.onBlock)
     .on(Undo, inboxListener.onUndo)
-    .on(
-      Create,
-      withPluginInboxDelivery(inboxListener.onCreate, {
-        registry: installedPluginRegistry,
-        origin: env.ORIGIN,
-        ...createPluginInboxDeliveryPorts(db),
-        queue: env.FEDIFY_QUEUE,
-        now: Date.now,
-        timeoutMs: PLUGIN_INBOX_DELIVERY_TIMEOUT_MS,
-      }),
-    )
+    .on(Create, withPluginInboxDelivery('Create', inboxListener.onCreate, pluginInboxDeliveryDeps))
     .on(Delete, inboxListener.onDelete)
-    .on(Update, inboxListener.onUpdate)
+    .on(Update, withPluginInboxDelivery('Update', inboxListener.onUpdate, pluginInboxDeliveryDeps))
     .on(Like, inboxListener.onLike)
     .on(Announce, inboxListener.onAnnounce)
     .on(Activity, inboxListener.onActivity)

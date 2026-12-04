@@ -1,5 +1,6 @@
 import type { InboxContext } from '@fedify/fedify';
-import type { Create } from '@fedify/vocab';
+import type { Create, Update } from '@fedify/vocab';
+import type { PluginInboxActivityType } from '@iwasa-kosui/iori-plugin-api';
 
 import type { ActorResolverByUri } from '../../../domain/actor/actor.ts';
 import type { ActorId } from '../../../domain/actor/actorId.ts';
@@ -22,6 +23,8 @@ import { PluginRegistry } from '../../../plugin/pluginRegistry.ts';
 import { isBlockedBy } from '../../../useCase/helper/isBlockedBy.ts';
 import { type AddressedRecipients, extractRecipientActorUris } from '../extractRecipients.ts';
 import { INSTANCE_ACTOR_IDENTIFIER } from '../sharedKeyDispatcher.ts';
+
+type InboxActivity = Create | Update;
 
 export const PLUGIN_INBOX_ACTIVITY_MAX_BYTES = 100_000;
 
@@ -94,7 +97,7 @@ const addressedOf = (addressed: Json): AddressedRecipients => ({
 
 const byteLengthOf = (value: unknown): number => new TextEncoder().encode(JSON.stringify(value)).byteLength;
 
-const followersIdOf = async (ctx: InboxContext<unknown>, activity: Create): Promise<URL | undefined> => {
+const followersIdOf = async (ctx: InboxContext<unknown>, activity: InboxActivity): Promise<URL | undefined> => {
   try {
     const documentLoader = await ctx.getDocumentLoader({ identifier: ctx.recipient ?? INSTANCE_ACTOR_IDENTIFIER });
     const actor = await activity.getActor({ documentLoader });
@@ -108,7 +111,7 @@ const followersIdOf = async (ctx: InboxContext<unknown>, activity: Create): Prom
   }
 };
 
-const reachesFollowers = async (ctx: InboxContext<unknown>, activity: Create, json: Json): Promise<boolean> => {
+const reachesFollowers = async (ctx: InboxContext<unknown>, activity: InboxActivity, json: Json): Promise<boolean> => {
   const visibility = visibilityOf(json, undefined);
   if (visibility === 'public' || visibility === 'unlisted') return true;
   if (visibility !== 'direct') return false;
@@ -119,7 +122,7 @@ const reachesFollowers = async (ctx: InboxContext<unknown>, activity: Create, js
 const candidateActors = async (
   deps: PluginInboxDeliveryDeps,
   ctx: InboxContext<unknown>,
-  activity: Create,
+  activity: InboxActivity,
   json: Json,
   enabled: ReadonlyMap<ActorId, PluginEnabledLocalActor>,
 ): Promise<readonly PluginEnabledLocalActor[]> => {
@@ -177,9 +180,10 @@ const splitIntoBatches = (
 const deliver = async (
   deps: PluginInboxDeliveryDeps,
   ctx: InboxContext<unknown>,
-  activity: Create,
+  activityType: PluginInboxActivityType,
+  activity: InboxActivity,
 ): Promise<void> => {
-  const handlers = PluginRegistry.inboxHandlersOf(deps.registry, 'Create');
+  const handlers = PluginRegistry.inboxHandlersOf(deps.registry, activityType);
   if (handlers.length === 0) return;
   const json = await activity.toJsonLd();
   if (!isRecord(json)) {
@@ -214,7 +218,7 @@ const deliver = async (
       pluginId,
       handlerName,
       ...(actorId === undefined ? {} : { actorId }),
-      activityType: 'Create',
+      activityType,
       activity: json,
       receivedAt,
     });
@@ -252,14 +256,15 @@ const deliver = async (
   }
 };
 
-export const withPluginInboxDelivery = <TResult>(
-  onCreate: (ctx: InboxContext<unknown>, activity: Create) => Promise<TResult>,
+export const withPluginInboxDelivery = <TActivity extends InboxActivity, TResult>(
+  activityType: PluginInboxActivityType,
+  listener: (ctx: InboxContext<unknown>, activity: TActivity) => Promise<TResult>,
   deps: PluginInboxDeliveryDeps,
 ) =>
-async (ctx: InboxContext<unknown>, activity: Create): Promise<TResult> => {
-  const result = await onCreate(ctx, activity);
+async (ctx: InboxContext<unknown>, activity: TActivity): Promise<TResult> => {
+  const result = await listener(ctx, activity);
   try {
-    await runWithTimeout(() => deliver(deps, ctx, activity), deps.timeoutMs);
+    await runWithTimeout(() => deliver(deps, ctx, activityType, activity), deps.timeoutMs);
   } catch (error) {
     if (error instanceof PluginTimeoutError) {
       console.warn('iori plugin inbox: delivery timed out, given up.', {

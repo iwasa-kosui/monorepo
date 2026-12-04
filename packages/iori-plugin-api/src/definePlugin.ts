@@ -257,7 +257,7 @@ export type PluginScheduledTask<
   )
   | (PluginScheduledTaskBase<TSettings, TSecretName, TSchema> & Readonly<{ slot: 'daily'; hour: number }>);
 
-export type PluginInboxActivityType = 'Create';
+export type PluginInboxActivityType = 'Create' | 'Update';
 
 export type PluginInboxActivity = Readonly<Record<string, unknown>>;
 
@@ -265,20 +265,22 @@ export type PluginInboxContext<
   TSettings = PluginSettings,
   TSecretName extends string = string,
   TSchema extends Record<string, unknown> = PluginSchemaDeclaration,
+  TActivityType extends PluginInboxActivityType = PluginInboxActivityType,
 > =
   & PluginContextBase<TSettings, TSecretName, TSchema>
-  & Readonly<{ activityType: PluginInboxActivityType; receivedAt: Date }>;
+  & Readonly<{ activityType: TActivityType; receivedAt: Date }>;
 
 export type PluginInboxHandler<
   TSettings = PluginSettings,
   TSecretName extends string = string,
   TSchema extends Record<string, unknown> = PluginSchemaDeclaration,
+  TActivityType extends PluginInboxActivityType = PluginInboxActivityType,
 > = Readonly<{
   name: string;
-  types: readonly PluginInboxActivityType[];
+  types: readonly TActivityType[];
   observe: (
     activity: PluginInboxActivity,
-    ctx: PluginInboxContext<TSettings, TSecretName, TSchema>,
+    ctx: PluginInboxContext<TSettings, TSecretName, TSchema, TActivityType>,
   ) => void | Promise<void>;
 }>;
 
@@ -383,8 +385,9 @@ export type PluginActivityPubExtensions<
   TSettings = PluginSettings,
   TSecretName extends string = string,
   TSchema extends Record<string, unknown> = PluginSchemaDeclaration,
+  TActivityType extends PluginInboxActivityType = PluginInboxActivityType,
 > = Readonly<{
-  inbox?: readonly PluginInboxHandler<TSettings, TSecretName, TSchema>[];
+  inbox?: readonly PluginInboxHandler<TSettings, TSecretName, TSchema, TActivityType>[];
 }>;
 
 export type PluginExtensions<
@@ -392,10 +395,11 @@ export type PluginExtensions<
   TSecretName extends string = string,
   TSchema extends Record<string, unknown> = PluginSchemaDeclaration,
   TEventName extends PluginEventName = PluginEventName,
+  TActivityType extends PluginInboxActivityType = PluginInboxActivityType,
 > = Readonly<{
   routes?: readonly PluginRoute<TSettings, TSecretName, TSchema>[];
   scheduled?: readonly PluginScheduledTask<TSettings, TSecretName, TSchema>[];
-  activityPub?: PluginActivityPubExtensions<TSettings, TSecretName, TSchema>;
+  activityPub?: PluginActivityPubExtensions<TSettings, TSecretName, TSchema, TActivityType>;
   events?: readonly PluginEventHandler<TSettings, TSecretName, TSchema, TEventName>[];
 }>;
 
@@ -406,6 +410,7 @@ type PluginDefinitionOf<
   TSettings,
   TSecretName extends string,
   TEventName extends PluginEventName = PluginEventName,
+  TActivityType extends PluginInboxActivityType = PluginInboxActivityType,
 > = Readonly<{
   id: string;
   apiVersion: string;
@@ -415,7 +420,7 @@ type PluginDefinitionOf<
   schema?: TSchema;
   capabilities?: readonly PluginCapability[];
   migrations?: string;
-  extensions: PluginExtensions<TSettings, TSecretName, TSchema, TEventName>;
+  extensions: PluginExtensions<TSettings, TSecretName, TSchema, TEventName, TActivityType>;
 }>;
 
 export type PluginDefinition = PluginDefinitionOf<
@@ -454,7 +459,7 @@ const scheduledTaskSchema = z.discriminatedUnion('slot', [
 
 const inboxHandlerSchema = z.strictObject({
   name: z.string().regex(PLUGIN_ID_PATTERN, 'name must be lowercase letters, digits and single hyphens between them'),
-  types: z.array(z.literal('Create')).min(1, 'types must not be empty').refine(
+  types: z.array(z.enum(['Create', 'Update'])).min(1, 'types must not be empty').refine(
     (types) => new Set(types).size === types.length,
     'types must not contain the same type more than once',
   ),
@@ -597,6 +602,7 @@ export const definePlugin = <
   const TSecrets extends PluginSecretsDeclaration = Readonly<Record<never, never>>,
   const TSchema extends PluginSchemaDeclaration = Readonly<Record<never, never>>,
   const TEventName extends PluginEventName = PluginEventName,
+  const TActivityType extends PluginInboxActivityType = PluginInboxActivityType,
 >(
   definition: PluginDefinitionOf<
     TDeclaration,
@@ -604,7 +610,8 @@ export const definePlugin = <
     TSchema,
     PluginSettingsOf<TDeclaration>,
     PluginSecretNamesOf<TSecrets>,
-    TEventName
+    TEventName,
+    TActivityType
   >,
 ): IoriPlugin => {
   const checked = checkPluginDeclaration(definition);

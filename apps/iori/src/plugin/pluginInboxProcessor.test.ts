@@ -36,18 +36,26 @@ const contextWith = (fetchImpl: typeof fetch) => () =>
     db: {} as unknown as D1Database,
   });
 
-const handlerOf = (observe: PluginInboxHandler['observe']): PluginInboxHandler => ({
+const handlerOf = (
+  observe: PluginInboxHandler['observe'],
+  types: PluginInboxHandler['types'] = ['Create'],
+): PluginInboxHandler => ({
   name: 'observe-posts',
-  types: ['Create'],
+  types,
   observe,
 });
 
-const pluginOf = (id: string, observe: PluginInboxHandler['observe'], scope: 'actor' | 'instance' = 'actor') =>
+const pluginOf = (
+  id: string,
+  observe: PluginInboxHandler['observe'],
+  scope: 'actor' | 'instance' = 'actor',
+  types: PluginInboxHandler['types'] = ['Create'],
+) =>
   definePlugin({
     id,
     apiVersion: '^0.1.0',
     scope,
-    extensions: { activityPub: { inbox: [handlerOf(observe)] } },
+    extensions: { activityPub: { inbox: [handlerOf(observe, types)] } },
   });
 
 const setup = () => {
@@ -80,13 +88,15 @@ const setup = () => {
 
 const messageOf = (
   pluginId: string,
-  options: Readonly<{ actorId?: string; receivedAt?: number; activity?: Record<string, unknown> }> = {},
+  options: Readonly<
+    { actorId?: string; receivedAt?: number; activity?: Record<string, unknown>; activityType?: 'Create' | 'Update' }
+  > = {},
 ) =>
   PluginInboxMessage.create({
     pluginId,
     handlerName: 'observe-posts',
     actorId: options.actorId as never,
-    activityType: 'Create',
+    activityType: options.activityType ?? 'Create',
     activity: options.activity ?? activity,
     receivedAt: options.receivedAt ?? NOW,
   });
@@ -141,6 +151,35 @@ describe('プラグインの inbox ハンドラを処理するコンシューマ
     });
     expect(observe.mock.calls[0]![1].actor).toBeUndefined();
     expect(s.installation('alpha')?.consecutive_failures).toBe(0);
+    expect(acks[0]).toHaveBeenCalledOnce();
+  });
+
+  it('Update を宣言したハンドラの observe に、Update のメッセージを Activity の型 Update で渡す', async () => {
+    quiet();
+    const s = setup();
+    const observe = vi.fn<(activity: Readonly<Record<string, unknown>>, ctx: PluginInboxContext) => void>();
+    const registry = PluginRegistry.build([pluginOf('alpha', observe, 'instance', ['Create', 'Update'])]);
+
+    const { acks } = await process(s, registry, [messageOf('alpha', { activityType: 'Update' })]);
+
+    expect(observe).toHaveBeenCalledOnce();
+    expect(observe.mock.calls[0]![1].activityType).toBe('Update');
+    expect(acks[0]).toHaveBeenCalledOnce();
+  });
+
+  it('Create だけを宣言したハンドラ宛ての Update のメッセージを、observe を呼ばずに捨てて ack する', async () => {
+    const { warn } = quiet();
+    const s = setup();
+    const observe = vi.fn();
+    const registry = PluginRegistry.build([pluginOf('alpha', observe, 'instance')]);
+
+    const { acks } = await process(s, registry, [messageOf('alpha', { activityType: 'Update' })]);
+
+    expect(observe).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(
+      'iori plugin inbox: message for an unregistered handler dropped.',
+      expect.objectContaining({ pluginId: 'alpha' }),
+    );
     expect(acks[0]).toHaveBeenCalledOnce();
   });
 

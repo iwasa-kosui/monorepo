@@ -10,7 +10,7 @@ const zodType = z.object({
   pluginId: z.string().min(1),
   handlerName: z.string().min(1),
   actorId: z.optional(ActorId.zodType),
-  activityType: z.literal('Create'),
+  activityType: z.enum(['Create', 'Update']),
   activity: z.record(z.string(), z.unknown()),
   receivedAt: z.number().int().nonnegative(),
 });
