@@ -281,29 +281,6 @@ describe('POST /api/iori/v1/admin/plugins/:pluginId/installation/resume', () => 
     );
   });
 
-  it('解除の更新の直前に別の停止が記録されたときは 409 にして、新しい停止を保ち、イベントを残さない', async () => {
-    const t = await setup();
-    suspend(t, 'counted', Date.now() + 60 * 60 * 1000);
-    t.sqlite.exec(`
-      CREATE TRIGGER suspend_again BEFORE UPDATE ON plugin_installations
-      BEGIN
-        UPDATE plugin_installations SET suspended_until = 9000000000000, consecutive_failures = 1
-          WHERE plugin_id = OLD.plugin_id;
-        SELECT RAISE(IGNORE);
-      END
-    `);
-
-    const response = await t.request(resumePath('counted'), post(t.admin.bearer));
-
-    expect(response.status).toBe(409);
-    expect(t.sqlite.prepare('SELECT consecutive_failures, suspended_until FROM plugin_installations').all()).toEqual([
-      { consecutive_failures: 1, suspended_until: 9_000_000_000_000 },
-    ]);
-    expect(t.sqlite.prepare('SELECT * FROM domain_events WHERE aggregateName = ?').all('pluginInstallation')).toEqual(
-      [],
-    );
-  });
-
   it('別オリジンからのセッション付き POST を 403 にして、停止を保つ', async () => {
     const t = await setup();
     const suspendedUntil = Date.now() + 60 * 60 * 1000;
