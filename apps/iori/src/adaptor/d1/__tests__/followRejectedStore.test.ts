@@ -42,4 +42,27 @@ describe('createD1FollowRejectedStore', () => {
     expect(countRows(t, 'domain_events')).toBe(1);
     expect(selectEventNames(t)).toEqual(['follow.followRejected']);
   });
+
+  it('複数の拒否を1回で書くと、すべてのフォローを消し、すべてのイベントを記録する', async () => {
+    const t = setup();
+    const kosui = t.seed.addLocalActor('kosui');
+    const alice = t.seed.addRemoteActor('alice');
+    const bob = t.seed.addRemoteActor('bob');
+    t.seed.addFollow(kosui.actorId, alice.actorId);
+    t.seed.addFollow(kosui.actorId, bob.actorId);
+    const now = Instant.now();
+    const rejectedByAlice = Follow.rejectFollow(
+      { followerId: ActorId.orThrow(kosui.actorId), followingId: ActorId.orThrow(alice.actorId) },
+      now,
+    );
+    const rejectedByBob = Follow.rejectFollow(
+      { followerId: ActorId.orThrow(kosui.actorId), followingId: ActorId.orThrow(bob.actorId) },
+      now,
+    );
+
+    await createD1FollowRejectedStore(t.db).store(rejectedByAlice, rejectedByBob);
+
+    expect(t.sqlite.prepare('SELECT followingId FROM follows').all()).toEqual([]);
+    expect(selectEventNames(t)).toEqual(['follow.followRejected', 'follow.followRejected']);
+  });
 });
