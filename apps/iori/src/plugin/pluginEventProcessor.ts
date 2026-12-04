@@ -16,6 +16,7 @@ import { PluginInstallation } from '../domain/pluginInstallation/pluginInstallat
 import type { PostsWithAuthorResolverByPostIds, PostWithAuthor } from '../domain/post/post.ts';
 import { PostId } from '../domain/post/postId.ts';
 import { Visibility } from '../domain/post/visibility.ts';
+import type { UserId } from '../domain/user/userId.ts';
 import { createPluginContextFactoryOf, createPluginScheduledProcessPorts } from '../runtime/pluginRuntime.ts';
 import { isBlockedBy } from '../useCase/helper/isBlockedBy.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
@@ -229,6 +230,17 @@ const deliver = async (
     return enabled ? { actorId } : undefined;
   };
 
+  const blockedByUser = new Map<string, boolean>();
+  const isBlockedByUserOf = async (userId: UserId, actorId: ActorId): Promise<boolean> => {
+    const blockKey = `${userId}:${actorId}`;
+    let blocked = blockedByUser.get(blockKey);
+    if (blocked === undefined) {
+      blocked = await isBlockedBy(eventPorts.blockResolver, userId, actorId);
+      blockedByUser.set(blockKey, blocked);
+    }
+    return blocked;
+  };
+
   const remoteDeliveryOf = async (
     record: PluginEventRecord,
     reaction: RemoteReaction,
@@ -237,7 +249,7 @@ const deliver = async (
     const post = posts.get(reaction.payload.postId);
     if (post === undefined || post.type !== 'local') return undefined;
     const recipient = await recipientOf({ actorId: post.actorId, visibility: null });
-    if (recipient === undefined || await isBlockedBy(eventPorts.blockResolver, post.userId, actor.id)) {
+    if (recipient === undefined || await isBlockedByUserOf(post.userId, actor.id)) {
       return undefined;
     }
     const pluginActor = toPluginActor(actor);
