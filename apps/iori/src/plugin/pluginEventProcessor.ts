@@ -377,7 +377,7 @@ const deliver = async (
     }
     const deliveries: Delivery[] = [];
     for (const target of followTargetsOf(record.eventName)) {
-      if (!subscribes(target.name)) continue;
+      if (!subscribes(target.name) || (target.received && payload.followerId === payload.followingId)) continue;
       const [recipientId, otherId] = target.recipient === 'follower'
         ? [payload.followerId, payload.followingId]
         : [payload.followingId, payload.followerId];

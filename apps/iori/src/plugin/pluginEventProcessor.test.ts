@@ -1453,6 +1453,24 @@ describe('プラグインの events を処理するコンシューマー', () =>
       expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(follow.eventId);
     });
 
+    it(`自分自身へのフォローの${label}は、本人の側だけを届け、受け取った側は届けない`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      const follow = s.addFollowEvent(domain, { followerId: s.author.actorId, followingId: s.author.actorId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, registryOf(handle), [messageOf('alpha', [follow.eventId])]);
+
+      expect(deliveredTo(handle)).toEqual(
+        deliveries.filter((delivery) => !delivery.name.includes('received')).map((
+          delivery,
+        ) => [delivery.name, s.author.actorId, s.author.actorId]),
+      );
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(follow.eventId);
+    });
+
     it(`フォローする側だけがローカルの${label}は、フォローする側に当たるものだけを、リモートの相手の acct で届ける`, async () => {
       quiet();
       const s = setup();
