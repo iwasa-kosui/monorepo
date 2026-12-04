@@ -31,3 +31,7 @@ export type Resolver<TCondition, TResolved> = Readonly<{
 export type Store<T extends AnyDomainEvent> = Readonly<{
   store: (...events: readonly T[]) => RA<void, never>;
 }>;
+
+export type SingleEventStore<T extends AnyDomainEvent> = Readonly<{
+  store: (event: T) => RA<void, never>;
+}>;

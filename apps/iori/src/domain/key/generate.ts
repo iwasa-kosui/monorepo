@@ -31,7 +31,7 @@ export const generate = (now: Instant) => (payload: Payload): KeyGenerated => {
   return KeyEvent.create(keyId, key, eventName, payload, now);
 };
 
-export type KeyGeneratedStore = Agg.Store<KeyGenerated>;
+export type KeyGeneratedStore = Agg.SingleEventStore<KeyGenerated>;
 export type KeyGenerator = Readonly<{
   generate: (
     props: Readonly<{

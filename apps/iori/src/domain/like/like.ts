@@ -112,9 +112,9 @@ const deleteRemoteLike = (like: RemoteLike, now: Instant): RemoteLikeDeleted => 
   );
 };
 
-export type LocalLikeCreatedStore = Agg.Store<LocalLikeCreated>;
+export type LocalLikeCreatedStore = Agg.SingleEventStore<LocalLikeCreated>;
 export type LocalLikeDeletedStore = Agg.Store<LocalLikeDeleted>;
-export type RemoteLikeCreatedStore = Agg.Store<RemoteLikeCreated>;
+export type RemoteLikeCreatedStore = Agg.SingleEventStore<RemoteLikeCreated>;
 export type RemoteLikeDeletedStore = Agg.Store<RemoteLikeDeleted>;
 
 export type LikeResolver = Agg.Resolver<

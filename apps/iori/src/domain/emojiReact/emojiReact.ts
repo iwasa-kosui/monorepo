@@ -67,7 +67,7 @@ const deleteEmojiReact = (emojiReact: EmojiReact, now: Instant): EmojiReactDelet
 };
 
 export type EmojiReactCreatedStore = Readonly<{
-  store: (...events: readonly EmojiReactCreated[]) => RA<void, AlreadyReactedError>;
+  store: (event: EmojiReactCreated) => RA<void, AlreadyReactedError>;
 }>;
 export type EmojiReactDeletedStore = Agg.Store<EmojiReactDeleted>;
 export type EmojiReactResolverByActivityUri = Agg.Resolver<

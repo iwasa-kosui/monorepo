@@ -62,7 +62,7 @@ const deleteRepost = (repost: Repost, now: Instant): RepostDeleted => {
   );
 };
 
-export type RepostCreatedStore = Agg.Store<RepostCreated>;
+export type RepostCreatedStore = Agg.SingleEventStore<RepostCreated>;
 export type RepostDeletedStore = Agg.Store<RepostDeleted>;
 export type RepostResolverByActivityUri = Agg.Resolver<
   { announceActivityUri: string },

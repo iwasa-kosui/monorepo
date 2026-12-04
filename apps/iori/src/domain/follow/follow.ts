@@ -60,11 +60,11 @@ const requestFollow = (payload: Follow, now: Instant): FollowRequested => {
   return FollowEvent.create(toAggregateId(payload), payload, 'follow.followRequested', payload, now);
 };
 
-export type FollowAcceptedStore = Agg.Store<FollowAccepted>;
+export type FollowAcceptedStore = Agg.SingleEventStore<FollowAccepted>;
 export type UndoFollowingProcessedStore = Agg.Store<UndoFollowingProcessed>;
 export type FollowRejectedStore = Agg.Store<FollowRejected>;
 export type FollowRemovedByBlockStore = Agg.Store<FollowRemovedByBlock>;
-export type FollowRequestedStore = Agg.Store<FollowRequested>;
+export type FollowRequestedStore = Agg.SingleEventStore<FollowRequested>;
 export type FollowRequestedAndAcceptedStore = Readonly<{
   store: (requested: FollowRequested, accepted: FollowAccepted) => RA<void, never>;
 }>;

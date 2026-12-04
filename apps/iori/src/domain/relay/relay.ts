@@ -105,7 +105,7 @@ const unsubscribe = (relay: Relay, now: Instant): RelayUnsubscribed => {
 };
 
 export type RelaySubscriptionRequestedStore = Agg.Store<RelaySubscriptionRequested>;
-export type RelaySubscriptionAcceptedStore = Agg.Store<RelaySubscriptionAccepted>;
+export type RelaySubscriptionAcceptedStore = Agg.SingleEventStore<RelaySubscriptionAccepted>;
 export type RelayUnsubscribedStore = Agg.Store<RelayUnsubscribed>;
 
 export type RelayResolver = Agg.Resolver<{ relayId: RelayId }, Relay | undefined>;

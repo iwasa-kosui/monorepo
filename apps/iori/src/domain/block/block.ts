@@ -63,8 +63,8 @@ const deleteBlock = (block: Block, now: Instant): BlockDeleted => {
   );
 };
 
-export type BlockCreatedStore = Agg.Store<BlockCreated>;
-export type BlockDeletedStore = Agg.Store<BlockDeleted>;
+export type BlockCreatedStore = Agg.SingleEventStore<BlockCreated>;
+export type BlockDeletedStore = Agg.SingleEventStore<BlockDeleted>;
 export type BlockResolver = Agg.Resolver<
   { userId: UserId; blockedActorId: ActorId },
   Block | undefined

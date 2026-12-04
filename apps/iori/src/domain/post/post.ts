@@ -339,13 +339,13 @@ export const Post = {
   isVisibleToAnonymous,
 } as const;
 
-export type PostCreatedStore = Agg.Store<PostCreated | RemotePostCreated>;
+export type PostCreatedStore = Agg.SingleEventStore<PostCreated | RemotePostCreated>;
 export type PostUpdatedStore = Agg.Store<PostUpdated>;
 export type RemotePostUpdatedStore = Readonly<{
   store: (event: RemotePostUpdated) => RA<Readonly<{ written: boolean }>, never>;
 }>;
 export type RemotePostPollUpdatedStore = Agg.Store<RemotePostPollUpdated>;
-export type PostDeletedStore = Agg.Store<PostDeleted>;
+export type PostDeletedStore = Agg.SingleEventStore<PostDeleted>;
 export type PostResolver = Agg.Resolver<PostId, Post | undefined>;
 export type PostSourceTextResolver = Agg.Resolver<PostId, string | null>;
 export type PostVersion = Readonly<{

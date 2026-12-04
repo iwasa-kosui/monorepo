@@ -254,7 +254,7 @@ const createLikeNotification = (payload: LikeNotification, now: Instant): LikeNo
   );
 };
 
-export type LikeNotificationCreatedStore = Agg.Store<LikeNotificationCreated>;
+export type LikeNotificationCreatedStore = Agg.SingleEventStore<LikeNotificationCreated>;
 
 // Follow通知作成イベント
 export type FollowNotificationCreated = NotificationEvent<
@@ -273,7 +273,7 @@ const createFollowNotification = (payload: FollowNotification, now: Instant): Fo
   );
 };
 
-export type FollowNotificationCreatedStore = Agg.Store<FollowNotificationCreated>;
+export type FollowNotificationCreatedStore = Agg.SingleEventStore<FollowNotificationCreated>;
 
 // Follow通知をActorIdで検索するリゾルバ（重複防止用）
 export type FollowNotificationResolverByActorId = Agg.Resolver<
@@ -342,7 +342,7 @@ const createEmojiReactNotification = (payload: EmojiReactNotification, now: Inst
   );
 };
 
-export type EmojiReactNotificationCreatedStore = Agg.Store<EmojiReactNotificationCreated>;
+export type EmojiReactNotificationCreatedStore = Agg.SingleEventStore<EmojiReactNotificationCreated>;
 
 // EmojiReact通知削除イベント
 export type EmojiReactNotificationDeletedPayload = Readonly<{
@@ -407,7 +407,7 @@ const createReplyNotification = (payload: ReplyNotification, now: Instant): Repl
   );
 };
 
-export type ReplyNotificationCreatedStore = Agg.Store<ReplyNotificationCreated>;
+export type ReplyNotificationCreatedStore = Agg.SingleEventStore<ReplyNotificationCreated>;
 
 // Reply通知削除イベント
 export type ReplyNotificationDeletedPayload = Readonly<{
@@ -477,7 +477,7 @@ const createMentionNotification = (payload: MentionNotification, now: Instant): 
   );
 };
 
-export type MentionNotificationCreatedStore = Agg.Store<MentionNotificationCreated>;
+export type MentionNotificationCreatedStore = Agg.SingleEventStore<MentionNotificationCreated>;
 
 export type MentionNotificationDeletedPayload = Readonly<{
   notificationId: NotificationId;
@@ -536,7 +536,7 @@ const createRepostNotification = (payload: RepostNotification, now: Instant): Re
   );
 };
 
-export type RepostNotificationCreatedStore = Agg.Store<RepostNotificationCreated>;
+export type RepostNotificationCreatedStore = Agg.SingleEventStore<RepostNotificationCreated>;
 
 export type RepostNotificationResolverByRecipientAndActorIdAndPostId = Agg.Resolver<
   { recipientUserId: UserId; reposterActorId: ActorId; repostedPostId: PostId },
