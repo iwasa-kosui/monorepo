@@ -296,6 +296,13 @@ export const pluginEventNames = [
   'like.receivedLikeDeleted',
   'repost.receivedRepostCreated',
   'repost.receivedRepostDeleted',
+  'follow.localFollowRequested',
+  'follow.receivedFollowRequested',
+  'follow.localFollowAccepted',
+  'follow.receivedFollowAccepted',
+  'follow.receivedFollowRejected',
+  'follow.localFollowUndone',
+  'follow.receivedFollowUndone',
 ] as const;
 
 export type PluginEventName = typeof pluginEventNames[number];
@@ -339,6 +346,34 @@ export type PluginReceivedRepostDeletedEvent =
   & PluginEventBase
   & Readonly<{ name: 'repost.receivedRepostDeleted'; postId: string; actor: PluginActor }>;
 
+export type PluginLocalFollowRequestedEvent =
+  & PluginEventBase
+  & Readonly<{ name: 'follow.localFollowRequested'; actor: PluginActor }>;
+
+export type PluginReceivedFollowRequestedEvent =
+  & PluginEventBase
+  & Readonly<{ name: 'follow.receivedFollowRequested'; actor: PluginActor }>;
+
+export type PluginLocalFollowAcceptedEvent =
+  & PluginEventBase
+  & Readonly<{ name: 'follow.localFollowAccepted'; actor: PluginActor }>;
+
+export type PluginReceivedFollowAcceptedEvent =
+  & PluginEventBase
+  & Readonly<{ name: 'follow.receivedFollowAccepted'; actor: PluginActor }>;
+
+export type PluginReceivedFollowRejectedEvent =
+  & PluginEventBase
+  & Readonly<{ name: 'follow.receivedFollowRejected'; actor: PluginActor }>;
+
+export type PluginLocalFollowUndoneEvent =
+  & PluginEventBase
+  & Readonly<{ name: 'follow.localFollowUndone'; actor: PluginActor }>;
+
+export type PluginReceivedFollowUndoneEvent =
+  & PluginEventBase
+  & Readonly<{ name: 'follow.receivedFollowUndone'; actor: PluginActor }>;
+
 export type PluginEvent =
   | PluginPostCreatedEvent
   | PluginPostUpdatedEvent
@@ -350,7 +385,14 @@ export type PluginEvent =
   | PluginReceivedLikeCreatedEvent
   | PluginReceivedLikeDeletedEvent
   | PluginReceivedRepostCreatedEvent
-  | PluginReceivedRepostDeletedEvent;
+  | PluginReceivedRepostDeletedEvent
+  | PluginLocalFollowRequestedEvent
+  | PluginReceivedFollowRequestedEvent
+  | PluginLocalFollowAcceptedEvent
+  | PluginReceivedFollowAcceptedEvent
+  | PluginReceivedFollowRejectedEvent
+  | PluginLocalFollowUndoneEvent
+  | PluginReceivedFollowUndoneEvent;
 
 export type PluginEventContext<
   TSettings = PluginSettings,

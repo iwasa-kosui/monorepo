@@ -34,6 +34,8 @@ afterEach(() => {
 
 const NOW = Date.UTC(2026, 11, 2, 12, 0, 0);
 const MINUTE = 60 * 1000;
+const FOLLOW_FLOOR = Date.UTC(2026, 11, 4, 17, 23, 49);
+const FOLLOW_AT = FOLLOW_FLOOR + MINUTE;
 const env = { ORIGIN: SEED_ORIGIN } as IoriWorkerEnv;
 
 type Handle = (event: PluginEvent, ctx: PluginEventContext) => Promise<void>;
@@ -153,6 +155,27 @@ const setup = () => {
     });
     return { eventId };
   };
+  const addFollowEvent = (
+    name:
+      | 'follow.followRequested'
+      | 'follow.followAccepted'
+      | 'follow.followRejected'
+      | 'follow.undoFollowingProcessed'
+      | 'follow.followRemovedByBlock',
+    payload: Readonly<{ followerId: string; followingId: string }>,
+    options: Readonly<{ occurredAt?: number }> = {},
+  ) => {
+    counter += 1;
+    const eventId = `f${counter}`;
+    events.addEvent({
+      eventId,
+      aggregateId: JSON.stringify(payload),
+      eventName: name,
+      eventPayload: JSON.stringify(payload),
+      occurredAt: options.occurredAt ?? FOLLOW_AT + counter,
+    });
+    return { eventId };
+  };
   const startCursor = (pluginId: string, columns: { generation?: number; failures?: number } = {}) =>
     events.putCursor(pluginId, 'on-post', {
       sent: [NOW, 'zzz'],
@@ -178,6 +201,7 @@ const setup = () => {
     addDeletedEvent,
     addReactionEvent,
     addUndoEvent,
+    addFollowEvent,
     startCursor,
     enableForActor,
     installation,
@@ -1357,6 +1381,311 @@ describe('プラグインの events を処理するコンシューマー', () =>
         confirmed_event_id: reaction.eventId,
         consecutive_failures: 0,
       });
+    });
+  });
+
+  describe.each(
+    [
+      {
+        domain: 'follow.followRequested',
+        label: 'フォローの依頼',
+        deliveries: [
+          { name: 'follow.localFollowRequested', recipient: 'follower' },
+          { name: 'follow.receivedFollowRequested', recipient: 'following' },
+        ],
+      },
+      {
+        domain: 'follow.followAccepted',
+        label: 'フォローの承認',
+        deliveries: [
+          { name: 'follow.localFollowAccepted', recipient: 'following' },
+          { name: 'follow.receivedFollowAccepted', recipient: 'follower' },
+        ],
+      },
+      {
+        domain: 'follow.followRejected',
+        label: 'フォローの拒否',
+        deliveries: [{ name: 'follow.receivedFollowRejected', recipient: 'follower' }],
+      },
+      {
+        domain: 'follow.undoFollowingProcessed',
+        label: 'フォローの解除',
+        deliveries: [
+          { name: 'follow.localFollowUndone', recipient: 'follower' },
+          { name: 'follow.receivedFollowUndone', recipient: 'following' },
+        ],
+      },
+    ] as const,
+  )('フォローのイベントをローカルのアクターに届ける: $domain', ({ domain, label, deliveries }) => {
+    const names = deliveries.map((delivery) => delivery.name);
+    const registryOf = (
+      handle: Handle,
+      subscribed: readonly PluginEventName[] = names,
+      scope: 'actor' | 'instance' = 'actor',
+    ) => PluginRegistry.build([pluginOf('alpha', handle, scope, subscribed)]);
+    const deliveredTo = (handle: ReturnType<typeof vi.fn<Handle>>) =>
+      handle.mock.calls.map((
+        [event, ctx],
+      ) => [event.name, ctx.actor?.id, 'actor' in event ? event.actor.actorId : undefined]);
+
+    it(`ローカル同士の${label}は、本人の側、受け取った側の順に、それぞれの ctx で相手のアクターを渡して届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.enableForActor('alpha', s.other.actorId);
+      const follow = s.addFollowEvent(domain, { followerId: s.author.actorId, followingId: s.other.actorId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, registryOf(handle), [messageOf('alpha', [follow.eventId])]);
+
+      expect(deliveredTo(handle)).toEqual(
+        deliveries.map((delivery) =>
+          delivery.recipient === 'follower'
+            ? [delivery.name, s.author.actorId, s.other.actorId]
+            : [delivery.name, s.other.actorId, s.author.actorId]
+        ),
+      );
+      expect(handle.mock.calls[0]![0]).toMatchObject({
+        id: follow.eventId,
+        occurredAt: new Date(FOLLOW_AT + 1).toISOString(),
+      });
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(follow.eventId);
+    });
+
+    it(`自分自身へのフォローの${label}は、本人の側だけを届け、受け取った側は届けない`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      const follow = s.addFollowEvent(domain, { followerId: s.author.actorId, followingId: s.author.actorId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, registryOf(handle), [messageOf('alpha', [follow.eventId])]);
+
+      expect(deliveredTo(handle)).toEqual(
+        deliveries.filter((delivery) => !delivery.name.includes('received')).map((
+          delivery,
+        ) => [delivery.name, s.author.actorId, s.author.actorId]),
+      );
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(follow.eventId);
+    });
+
+    it(`フォローする側だけがローカルの${label}は、フォローする側に当たるものだけを、リモートの相手の acct で届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      const remote = s.seed.addRemoteActor('carol');
+      const follow = s.addFollowEvent(domain, { followerId: s.author.actorId, followingId: remote.actorId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, registryOf(handle), [messageOf('alpha', [follow.eventId])]);
+
+      expect(deliveredTo(handle)).toEqual(
+        deliveries.filter((delivery) => delivery.recipient === 'follower').map((
+          delivery,
+        ) => [delivery.name, s.author.actorId, remote.actorId]),
+      );
+      if (deliveries.some((delivery) => delivery.recipient === 'follower')) {
+        expect(handle.mock.calls[0]![0]).toMatchObject({
+          actor: {
+            actorId: remote.actorId,
+            username: 'carol',
+            uri: 'https://remote.example/users/carol',
+            acct: 'carol@remote.example',
+          },
+        });
+      }
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(follow.eventId);
+    });
+
+    it(`フォローされる側だけがローカルの${label}は、フォローされる側に当たるものだけを届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.other.actorId);
+      const remote = s.seed.addRemoteActor('carol');
+      const follow = s.addFollowEvent(domain, { followerId: remote.actorId, followingId: s.other.actorId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, registryOf(handle), [messageOf('alpha', [follow.eventId])]);
+
+      expect(deliveredTo(handle)).toEqual(
+        deliveries.filter((delivery) => delivery.recipient === 'following').map((
+          delivery,
+        ) => [delivery.name, s.other.actorId, remote.actorId]),
+      );
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(follow.eventId);
+    });
+
+    it(`名前を取得できていないリモートの相手の${label}は、username と acct を null にして届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.enableForActor('alpha', s.other.actorId);
+      const remote = s.seed.addRemoteActor('carol', 'remote.example', null);
+      const follow = s.addFollowEvent(domain, {
+        followerId: deliveries[0]!.recipient === 'follower' ? s.author.actorId : remote.actorId,
+        followingId: deliveries[0]!.recipient === 'follower' ? remote.actorId : s.other.actorId,
+      });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, registryOf(handle), [messageOf('alpha', [follow.eventId])]);
+
+      expect(handle.mock.calls[0]![0]).toMatchObject({
+        actor: { actorId: remote.actorId, username: null, uri: 'https://remote.example/users/carol', acct: null },
+      });
+    });
+
+    it(`受け取る側がプラグインを有効にしていなければ、その側には${label}を届けず、確定位置を進める`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.enableForActor('alpha', s.other.actorId, false);
+      const follow = s.addFollowEvent(domain, { followerId: s.author.actorId, followingId: s.other.actorId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, registryOf(handle), [messageOf('alpha', [follow.eventId])]);
+
+      expect(deliveredTo(handle)).toEqual(
+        deliveries.filter((delivery) => delivery.recipient === 'follower').map((
+          delivery,
+        ) => [delivery.name, s.author.actorId, s.other.actorId]),
+      );
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(follow.eventId);
+    });
+
+    it(`受け取った側が相手をブロックしているときは、受け取った側への${label}を届けず、本人の側は届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.enableForActor('alpha', s.other.actorId);
+      const receivedRecipient = deliveries.find((delivery) => delivery.name.includes('received'))!.recipient;
+      const [blocker, blocked] = receivedRecipient === 'follower' ? [s.author, s.other] : [s.other, s.author];
+      s.seed.addBlock(blocker.userId, blocked.actorId);
+      const follow = s.addFollowEvent(domain, { followerId: s.author.actorId, followingId: s.other.actorId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, registryOf(handle), [messageOf('alpha', [follow.eventId])]);
+
+      expect(deliveredTo(handle).map(([name]) => name)).toEqual(
+        deliveries.filter((delivery) => !delivery.name.includes('received')).map((delivery) => delivery.name),
+      );
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(follow.eventId);
+    });
+
+    it(`相手のアクターが見つからない${label}は、届けずに確定位置を進める`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.enableForActor('alpha', s.other.actorId);
+      const missing = '00000000-0000-4000-8000-0000000000ff';
+      const follow = s.addFollowEvent(domain, { followerId: s.author.actorId, followingId: missing });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, registryOf(handle), [messageOf('alpha', [follow.eventId])]);
+
+      expect(handle).not.toHaveBeenCalled();
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(follow.eventId);
+    });
+
+    it(`下限より前に起きた${label}は届けずに確定位置を進め、下限ちょうどの${label}から届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.enableForActor('alpha', s.other.actorId);
+      const payload = { followerId: s.author.actorId, followingId: s.other.actorId };
+      const before = s.addFollowEvent(domain, payload, { occurredAt: FOLLOW_FLOOR - 1 });
+      const atFloor = s.addFollowEvent(domain, payload, { occurredAt: FOLLOW_FLOOR });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, registryOf(handle), [messageOf('alpha', [before.eventId, atFloor.eventId])]);
+
+      expect(new Set(handle.mock.calls.map(([event]) => event.id))).toEqual(new Set([atFloor.eventId]));
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(atFloor.eventId);
+    });
+
+    it(`scope が instance のプラグインには${label}を届けず、確定位置を進める`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.enableForActor('alpha', s.other.actorId);
+      const follow = s.addFollowEvent(domain, { followerId: s.author.actorId, followingId: s.other.actorId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, registryOf(handle, names, 'instance'), [messageOf('alpha', [follow.eventId])]);
+
+      expect(handle).not.toHaveBeenCalled();
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(follow.eventId);
+    });
+  });
+
+  describe('フォローのイベントの購読の選び方', () => {
+    const bothSides = (s: ReturnType<typeof setup>) => {
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.enableForActor('alpha', s.other.actorId);
+      return { followerId: s.author.actorId, followingId: s.other.actorId };
+    };
+
+    it('本人の側の名前だけを購読するハンドラには、受け取った側を届けない', async () => {
+      quiet();
+      const s = setup();
+      const follow = s.addFollowEvent('follow.followRequested', bothSides(s));
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, PluginRegistry.build([pluginOf('alpha', handle, 'actor', ['follow.localFollowRequested'])]), [
+        messageOf('alpha', [follow.eventId]),
+      ]);
+
+      expect(handle.mock.calls.map(([event, ctx]) => [event.name, ctx.actor?.id])).toEqual([
+        ['follow.localFollowRequested', s.author.actorId],
+      ]);
+    });
+
+    it('受け取った側の名前だけを購読するハンドラには、本人の側を届けない', async () => {
+      quiet();
+      const s = setup();
+      const follow = s.addFollowEvent('follow.followRequested', bothSides(s));
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, PluginRegistry.build([pluginOf('alpha', handle, 'actor', ['follow.receivedFollowRequested'])]), [
+        messageOf('alpha', [follow.eventId]),
+      ]);
+
+      expect(handle.mock.calls.map(([event, ctx]) => [event.name, ctx.actor?.id])).toEqual([
+        ['follow.receivedFollowRequested', s.other.actorId],
+      ]);
+    });
+
+    it('ブロックによるフォローの解除は、どの名前を購読していても届けず、確定位置を進める', async () => {
+      quiet();
+      const s = setup();
+      const follow = s.addFollowEvent('follow.followRemovedByBlock', bothSides(s));
+      const handle = vi.fn<Handle>(async () => undefined);
+      const allFollowNames = [
+        'follow.localFollowRequested',
+        'follow.receivedFollowRequested',
+        'follow.localFollowAccepted',
+        'follow.receivedFollowAccepted',
+        'follow.receivedFollowRejected',
+        'follow.localFollowUndone',
+        'follow.receivedFollowUndone',
+      ] as const;
+
+      await process(s, PluginRegistry.build([pluginOf('alpha', handle, 'actor', allFollowNames)]), [
+        messageOf('alpha', [follow.eventId]),
+      ]);
+
+      expect(handle).not.toHaveBeenCalled();
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(follow.eventId);
     });
   });
 
