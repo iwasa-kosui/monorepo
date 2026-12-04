@@ -6,6 +6,7 @@ import {
   type PluginInstallationStatesResolver,
 } from '../domain/pluginInstallation/pluginInstallation.ts';
 import { installedPluginRegistry } from '../plugin/installedPluginRegistry.ts';
+import { domainEventNamesOf } from '../plugin/pluginEventCatalog.ts';
 import {
   PLUGIN_EVENT_DELIVERY_DELAY_MS,
   PLUGIN_EVENT_IN_FLIGHT_TIMEOUT_MS,
@@ -96,7 +97,7 @@ export const createEnqueuePluginEventsTask = (
         const events = await ports.source.readAfter({
           after: cursor.confirmed,
           occurredBefore,
-          eventNames: handler.events,
+          eventNames: domainEventNamesOf(handler.events),
           limit: PLUGIN_EVENT_BATCH_SIZE,
         });
         const last = events.at(-1);

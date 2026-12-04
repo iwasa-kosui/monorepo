@@ -8,6 +8,7 @@ import {
   defineConfig,
   defineEventHandler,
   definePlugin,
+  type PluginActor,
   PluginDbError,
   pluginDbErrorOf,
   PluginFetchError,
@@ -351,6 +352,43 @@ describe('defineEventHandler', () => {
     defineEventHandler({
       name: 'on-undo',
       events: ['like.localLikeDeleted', 'repost.repostDeleted'],
+      handle: async (event) => {
+        // @ts-expect-error 取り消しのイベントには post が無い
+        void event.post;
+      },
+    });
+  });
+
+  it('like.receivedLikeCreated と repost.receivedRepostCreated のハンドラの event は、投稿の本体と反応したアクターを持つ', () => {
+    defineEventHandler({
+      name: 'on-remote-reaction',
+      events: ['like.receivedLikeCreated', 'repost.receivedRepostCreated'],
+      handle: async (event) => {
+        expectTypeOf(event.name).toEqualTypeOf<'like.receivedLikeCreated' | 'repost.receivedRepostCreated'>();
+        expectTypeOf(event.post).toEqualTypeOf<PluginPost>();
+        expectTypeOf(event.actor).toEqualTypeOf<PluginActor>();
+        expectTypeOf(event).not.toHaveProperty('postId');
+      },
+    });
+  });
+
+  it('like.receivedLikeDeleted と repost.receivedRepostDeleted のハンドラの event は、投稿の ID と反応したアクターを持つ', () => {
+    defineEventHandler({
+      name: 'on-remote-undo',
+      events: ['like.receivedLikeDeleted', 'repost.receivedRepostDeleted'],
+      handle: async (event) => {
+        expectTypeOf(event.name).toEqualTypeOf<'like.receivedLikeDeleted' | 'repost.receivedRepostDeleted'>();
+        expectTypeOf(event.postId).toEqualTypeOf<string>();
+        expectTypeOf(event.actor).toEqualTypeOf<PluginActor>();
+        expectTypeOf(event).not.toHaveProperty('post');
+      },
+    });
+  });
+
+  it('like.receivedLikeDeleted と repost.receivedRepostDeleted のハンドラが event.post を読むと、型エラーになる', () => {
+    defineEventHandler({
+      name: 'on-remote-undo',
+      events: ['like.receivedLikeDeleted', 'repost.receivedRepostDeleted'],
       handle: async (event) => {
         // @ts-expect-error 取り消しのイベントには post が無い
         void event.post;

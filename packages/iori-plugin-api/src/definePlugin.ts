@@ -141,21 +141,23 @@ export type PluginPost = Readonly<{
   repostCount: number;
 }>;
 
+export type PluginActor = Readonly<{
+  actorId: string;
+  /** ドメインを含まない名前。名前を取得できていないリモートのアクターでは null。アクターの区別には uri を使う */
+  username: string | null;
+  /** アクターの ActivityPub の id。全アクターにあり一意 */
+  uri: string;
+  /** 表示用の名前。ローカルのアクターは名前、リモートのアクターは名前@サーバー名。サーバー名は url か uri のホストなので WebFinger の acct と異なることがある。名前かサーバー名を取得できていないときは null */
+  acct: string | null;
+}>;
+
 export type PluginTimelineItem =
   | Readonly<{ type: 'post'; cursor: string; post: PluginPost }>
   | Readonly<{
     type: 'repost';
     cursor: string;
     post: PluginPost;
-    repostedBy: Readonly<{
-      actorId: string;
-      /** ドメインを含まない名前。名前を取得できていないリモートのアクターでは null。アクターの区別には uri を使う */
-      username: string | null;
-      /** アクターの ActivityPub の id。全アクターにあり一意 */
-      uri: string;
-      /** 表示用の名前。ローカルのアクターは名前、リモートのアクターは名前@サーバー名。サーバー名は url か uri のホストなので WebFinger の acct と異なることがある。名前かサーバー名を取得できていないときは null */
-      acct: string | null;
-    }>;
+    repostedBy: PluginActor;
   }>;
 
 export type PluginCore = Readonly<{
@@ -288,6 +290,10 @@ export const pluginEventNames = [
   'repost.repostCreated',
   'like.localLikeDeleted',
   'repost.repostDeleted',
+  'like.receivedLikeCreated',
+  'like.receivedLikeDeleted',
+  'repost.receivedRepostCreated',
+  'repost.receivedRepostDeleted',
 ] as const;
 
 export type PluginEventName = typeof pluginEventNames[number];
@@ -315,6 +321,22 @@ export type PluginLikeDeletedEvent = PluginEventBase & Readonly<{ name: 'like.lo
 
 export type PluginRepostDeletedEvent = PluginEventBase & Readonly<{ name: 'repost.repostDeleted'; postId: string }>;
 
+export type PluginReceivedLikeCreatedEvent =
+  & PluginEventBase
+  & Readonly<{ name: 'like.receivedLikeCreated'; post: PluginPost; actor: PluginActor }>;
+
+export type PluginReceivedLikeDeletedEvent =
+  & PluginEventBase
+  & Readonly<{ name: 'like.receivedLikeDeleted'; postId: string; actor: PluginActor }>;
+
+export type PluginReceivedRepostCreatedEvent =
+  & PluginEventBase
+  & Readonly<{ name: 'repost.receivedRepostCreated'; post: PluginPost; actor: PluginActor }>;
+
+export type PluginReceivedRepostDeletedEvent =
+  & PluginEventBase
+  & Readonly<{ name: 'repost.receivedRepostDeleted'; postId: string; actor: PluginActor }>;
+
 export type PluginEvent =
   | PluginPostCreatedEvent
   | PluginPostUpdatedEvent
@@ -322,7 +344,11 @@ export type PluginEvent =
   | PluginLikeCreatedEvent
   | PluginRepostCreatedEvent
   | PluginLikeDeletedEvent
-  | PluginRepostDeletedEvent;
+  | PluginRepostDeletedEvent
+  | PluginReceivedLikeCreatedEvent
+  | PluginReceivedLikeDeletedEvent
+  | PluginReceivedRepostCreatedEvent
+  | PluginReceivedRepostDeletedEvent;
 
 export type PluginEventContext<
   TSettings = PluginSettings,

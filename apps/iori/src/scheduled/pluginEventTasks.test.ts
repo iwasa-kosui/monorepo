@@ -100,6 +100,25 @@ describe('プラグインの events を配送するタスク', () => {
     expect(messages).toMatchObject([{ eventIds: ['e1'] }]);
   });
 
+  it('他のサーバーの人のリポストの名前を購読するハンドラには、ドメインイベントの名前 repost.repostCreated のイベントを届ける', async () => {
+    const s = setup();
+    s.seed.putCursor('alpha', 'on-post', { sent: [0, ''], confirmed: [0, ''] });
+    s.seed.addEvent({ eventId: 'repost', eventName: 'repost.repostCreated', occurredAt: NOW - 5 * MINUTE });
+    s.seed.addEvent({ eventId: 'post', occurredAt: NOW - 4 * MINUTE });
+    const remoteRepost = definePlugin({
+      id: 'alpha',
+      apiVersion: '^0.1.0',
+      scope: 'actor',
+      extensions: {
+        events: [{ name: 'on-post', events: ['repost.receivedRepostCreated'], handle: async () => undefined }],
+      },
+    });
+
+    const { messages } = await run(PluginRegistry.build([remoteRepost]), s);
+
+    expect(messages).toMatchObject([{ pluginId: 'alpha', handlerName: 'on-post', eventIds: ['repost'] }]);
+  });
+
   it('読み取りが0件のとき、送信済みの位置と確定位置を、読み終えた境界まで進め、世代番号は増やさない', async () => {
     const s = setup();
     s.seed.putCursor('alpha', 'on-post', { sent: [0, ''], confirmed: [0, ''], generation: 3 });

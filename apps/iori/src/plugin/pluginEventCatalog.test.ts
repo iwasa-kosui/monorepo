@@ -2,14 +2,23 @@ import { pluginEventNames } from '@iwasa-kosui/iori-plugin-api';
 import { describe, expect, it } from 'vitest';
 
 import { ARCHIVE_PLAIN_EVENT_NAMES } from '../domain/domainEvent/domainEventArchive.ts';
-import { parsePostReactionPayload, parsePostReactionUndoPayload } from './pluginEventCatalog.ts';
+import { domainEventNamesOf, parsePostReactionPayload, parsePostReactionUndoPayload } from './pluginEventCatalog.ts';
 import type { PluginEventRecord } from './pluginEventCursor.ts';
 
 describe('プラグインのイベントのカタログ', () => {
-  it('カタログの名前はすべて、アーカイブで伏せ字にしない名前に含まれる', () => {
+  it('カタログの名前に対応するドメインイベントの名前はすべて、アーカイブで伏せ字にしない名前に含まれる', () => {
     const plain: readonly string[] = ARCHIVE_PLAIN_EVENT_NAMES;
 
-    expect(pluginEventNames.filter((name) => !plain.includes(name))).toEqual([]);
+    expect(domainEventNamesOf(pluginEventNames).filter((name) => !plain.includes(name))).toEqual([]);
+  });
+
+  it('他のサーバーの人のリポストのイベント名は、ローカルの人のリポストと同じドメインイベントの名前に読み替え、重複を除く', () => {
+    expect(domainEventNamesOf(['repost.receivedRepostCreated', 'repost.receivedRepostDeleted'])).toEqual([
+      'repost.repostCreated',
+      'repost.repostDeleted',
+    ]);
+    expect(domainEventNamesOf(['repost.repostCreated', 'repost.receivedRepostCreated', 'like.receivedLikeCreated']))
+      .toEqual(['repost.repostCreated', 'like.remoteLikeCreated']);
   });
 });
 
@@ -41,8 +50,22 @@ describe('いいねとリポストの payload の読み取り', () => {
     ['投稿の ID が UUID ではない', recordOf('repost.repostCreated', { actorId, postId: 'x' })],
     ['リモートのいいね', recordOf('like.localLikeCreated', { type: 'remote', actorId, postId })],
     ['type が無いいいね', recordOf('like.localLikeCreated', { actorId, postId })],
+    ['type が local の like.remoteLikeCreated', recordOf('like.remoteLikeCreated', { type: 'local', actorId, postId })],
+    ['type が無い like.remoteLikeCreated', recordOf('like.remoteLikeCreated', { actorId, postId })],
   ])('読めない payload は undefined を返す: %s', (_name, record) => {
     expect(parsePostReactionPayload(record)).toBeUndefined();
+  });
+
+  it('like.remoteLikeCreated の payload は、type が remote のときだけ、アクターと投稿の ID を読む', () => {
+    const like = recordOf('like.remoteLikeCreated', {
+      type: 'remote',
+      likeId: 'x',
+      actorId,
+      postId,
+      likeActivityUri: 'https://remote.example/likes/1',
+    });
+
+    expect(parsePostReactionPayload(like)).toEqual({ actorId, postId });
   });
 });
 
@@ -73,6 +96,10 @@ describe('いいねとリポストの取り消しの payload の読み取り', (
     ['項目の無い古い行', recordOf('like.localLikeDeleted', { likeId: 'x' })],
     ['アクターの ID が UUID ではない', recordOf('like.localLikeDeleted', { actorId: 'x', postId })],
     ['投稿の ID が無い', recordOf('repost.repostDeleted', { repostId: 'x', actorId })],
+    [
+      '足した項目が無い古い like.remoteLikeDeleted',
+      recordOf('like.remoteLikeDeleted', { likeId: 'x', likeActivityUri: 'https://remote.example/likes/1' }),
+    ],
   ])('読めない payload は undefined を返す: %s', (_name, record) => {
     expect(parsePostReactionUndoPayload(record)).toBeUndefined();
   });

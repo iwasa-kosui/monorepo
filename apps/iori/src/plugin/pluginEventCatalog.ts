@@ -1,20 +1,46 @@
 import type {
+  PluginActor,
+  PluginEventName,
   PluginLikeCreatedEvent,
   PluginLikeDeletedEvent,
   PluginPostCreatedEvent,
   PluginPostDeletedEvent,
   PluginPostUpdatedEvent,
+  PluginReceivedLikeCreatedEvent,
+  PluginReceivedLikeDeletedEvent,
+  PluginReceivedRepostCreatedEvent,
+  PluginReceivedRepostDeletedEvent,
   PluginRepostCreatedEvent,
   PluginRepostDeletedEvent,
 } from '@iwasa-kosui/iori-plugin-api';
 import z from 'zod/v4';
 
+import { remoteAcctOf } from '../domain/actor/acct.ts';
+import type { RemoteActor } from '../domain/actor/actor.ts';
 import { ActorId } from '../domain/actor/actorId.ts';
 import type { PostWithAuthor } from '../domain/post/post.ts';
 import { PostId } from '../domain/post/postId.ts';
 import { Visibility } from '../domain/post/visibility.ts';
 import { toPluginPost } from './pluginContext.ts';
 import type { PluginEventRecord } from './pluginEventCursor.ts';
+
+const domainEventNameOf: Readonly<Record<PluginEventName, string>> = {
+  'post.created': 'post.created',
+  'post.updated': 'post.updated',
+  'post.deleted': 'post.deleted',
+  'like.localLikeCreated': 'like.localLikeCreated',
+  'like.localLikeDeleted': 'like.localLikeDeleted',
+  'like.receivedLikeCreated': 'like.remoteLikeCreated',
+  'like.receivedLikeDeleted': 'like.remoteLikeDeleted',
+  'repost.repostCreated': 'repost.repostCreated',
+  'repost.repostDeleted': 'repost.repostDeleted',
+  'repost.receivedRepostCreated': 'repost.repostCreated',
+  'repost.receivedRepostDeleted': 'repost.repostDeleted',
+};
+
+export const domainEventNamesOf = (names: readonly PluginEventName[]): readonly string[] => [
+  ...new Set(names.map((name) => domainEventNameOf[name])),
+];
 
 const postDeletedPayloadSchema = z.object({
   postId: PostId.zodType,
@@ -44,13 +70,19 @@ export type PostReactionPayload = z.infer<typeof postReactionPayloadSchema>;
 
 const likeCreatedPayloadSchema = postReactionPayloadSchema.extend({ type: z.string() });
 
+const likeTypeOf: Readonly<Record<string, string>> = {
+  'like.localLikeCreated': 'local',
+  'like.remoteLikeCreated': 'remote',
+};
+
 export const parsePostReactionPayload = (record: PluginEventRecord): PostReactionPayload | undefined => {
   if (record.eventPayload === null) return undefined;
   try {
     const json: unknown = JSON.parse(record.eventPayload);
-    if (record.eventName === 'like.localLikeCreated') {
+    const likeType = likeTypeOf[record.eventName];
+    if (likeType !== undefined) {
       const parsed = likeCreatedPayloadSchema.safeParse(json);
-      return parsed.success && parsed.data.type === 'local'
+      return parsed.success && parsed.data.type === likeType
         ? { actorId: parsed.data.actorId, postId: parsed.data.postId }
         : undefined;
     }
@@ -117,4 +149,36 @@ export const toPluginPostReactionUndoEvent = (
   ...baseOf(record),
   name,
   postId: payload.postId,
+});
+
+export const toPluginActor = (actor: RemoteActor): PluginActor => ({
+  actorId: actor.id,
+  username: actor.username === undefined || actor.username.length === 0 ? null : actor.username,
+  uri: actor.uri,
+  acct: remoteAcctOf({ username: actor.username, url: actor.url, uri: actor.uri }),
+});
+
+export const toPluginReceivedReactionEvent = (
+  origin: string,
+  name: 'like.receivedLikeCreated' | 'repost.receivedRepostCreated',
+  record: PluginEventRecord,
+  post: PostWithAuthor,
+  actor: PluginActor,
+): PluginReceivedLikeCreatedEvent | PluginReceivedRepostCreatedEvent => ({
+  ...baseOf(record),
+  name,
+  post: toPluginPost(origin, post),
+  actor,
+});
+
+export const toPluginReceivedReactionUndoEvent = (
+  name: 'like.receivedLikeDeleted' | 'repost.receivedRepostDeleted',
+  record: PluginEventRecord,
+  payload: PostReactionPayload,
+  actor: PluginActor,
+): PluginReceivedLikeDeletedEvent | PluginReceivedRepostDeletedEvent => ({
+  ...baseOf(record),
+  name,
+  postId: payload.postId,
+  actor,
 });
