@@ -220,11 +220,36 @@ const splitIntoBatches = (
   return batches;
 };
 
+const resolveTargetBeforeListener = async (
+  deps: PluginInboxDeliveryDeps,
+  ctx: InboxContext<unknown>,
+  activityType: PluginInboxActivityType,
+  activity: InboxActivity,
+): Promise<PluginInboxTarget | undefined> => {
+  if (bearsPost(activityType) || PluginRegistry.inboxHandlersOf(deps.registry, activityType).length === 0) {
+    return undefined;
+  }
+  try {
+    let target: PluginInboxTarget | undefined;
+    await runWithTimeout(async () => {
+      target = await pluginInboxTargetOf(deps, ctx, activity);
+    }, deps.timeoutMs);
+    return target;
+  } catch (error) {
+    console.warn('iori plugin inbox: failed to resolve the target before the listener, the target skipped.', {
+      activityId: activity.id?.href,
+      error: summarizeError(error),
+    });
+    return undefined;
+  }
+};
+
 const deliver = async (
   deps: PluginInboxDeliveryDeps,
   ctx: InboxContext<unknown>,
   activityType: PluginInboxActivityType,
   activity: InboxActivity,
+  resolvedTarget: PluginInboxTarget | undefined,
 ): Promise<void> => {
   const handlers = PluginRegistry.inboxHandlersOf(deps.registry, activityType);
   if (handlers.length === 0) return;
@@ -266,8 +291,7 @@ const deliver = async (
       receivedAt,
     });
   const messages: PluginInboxMessage[] = [];
-  let target: Promise<PluginInboxTarget | undefined> | undefined;
-  const targetOf = () => (target ??= pluginInboxTargetOf(deps, ctx, activity));
+  const targetOf = async () => resolvedTarget;
 
   if (
     Visibility.isVisibleToAnonymous(visibilityOf(json, undefined, activityType))
@@ -310,9 +334,10 @@ export const withPluginInboxDelivery = <TActivity extends InboxActivity, TResult
   deps: PluginInboxDeliveryDeps,
 ) =>
 async (ctx: InboxContext<unknown>, activity: TActivity): Promise<TResult> => {
+  const target = await resolveTargetBeforeListener(deps, ctx, activityType, activity);
   const result = await listener(ctx, activity);
   try {
-    await runWithTimeout(() => deliver(deps, ctx, activityType, activity), deps.timeoutMs);
+    await runWithTimeout(() => deliver(deps, ctx, activityType, activity, target), deps.timeoutMs);
   } catch (error) {
     if (error instanceof PluginTimeoutError) {
       console.warn('iori plugin inbox: delivery timed out, given up.', {

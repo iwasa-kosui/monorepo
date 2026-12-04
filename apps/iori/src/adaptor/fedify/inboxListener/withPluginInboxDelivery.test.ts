@@ -761,6 +761,7 @@ describe('Create と Update 以外の受信にプラグインの inbox ハンド
     activity: Activity,
     listener: () => Promise<unknown> = async () => undefined,
     getDocumentLoader: () => Promise<unknown> = async () => vi.fn(),
+    overrides: Partial<PluginInboxDeliveryDeps> = {},
   ) => {
     const sent = vi.fn(async (_messages: Iterable<{ body: PluginInboxMessage; contentType: 'json' }>) => undefined);
     const ctx = { recipient: null, getDocumentLoader: vi.fn(getDocumentLoader), parseUri: vi.fn(parseUriOf) } as never;
@@ -771,6 +772,7 @@ describe('Create と Update 以外の受信にプラグインの inbox ハンド
       queue: { sendBatch: sent },
       now: () => NOW,
       timeoutMs: 30_000,
+      ...overrides,
     })(ctx, activity);
     const bodies = sent.mock.calls.flatMap(([messages]) => [...messages].map((message) => message.body));
     return { result, bodies };
@@ -1032,6 +1034,111 @@ describe('Create と Update 以外の受信にプラグインの inbox ハンド
       ['Reject', (object: Follow) => new Reject({ id: REMOTE_ACTIVITY_ID, actor: author, object })],
     ] as const;
     const followOf = (actor: URL, object: URL) => new Follow({ id: localUri('follows/1'), actor, object });
+
+    it.each(acceptLike)(
+      'コアの listener が follows の行を消しても、%s を、listener の前に求めた受け手に積む',
+      async (name, build) => {
+        quiet();
+        const s = setup();
+        const alice = s.seed.addLocalActor('alice');
+        s.seed.addFollow(alice.actorId, s.author.actorId);
+        s.enableForActor('personal', alice.actorId);
+        const registry = PluginRegistry.build([pluginOf('personal', 'actor', [name])]);
+        const removeFollows = async () => {
+          s.fixture.sqlite.prepare('DELETE FROM follows').run();
+        };
+
+        const { bodies } = await deliverActivity(
+          s,
+          registry,
+          name,
+          build(followOf(localUri('users/alice'), author)),
+          removeFollows,
+        );
+
+        expect(bodies.map((body) => [body.activityType, body.actorId])).toEqual([[name, alice.actorId]]);
+      },
+    );
+
+    it('listener の前の受け手の解決が失敗しても、listener は実行し、受け手なしとして積まない', async () => {
+      const { warn } = quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      s.seed.addFollow(alice.actorId, s.author.actorId);
+      s.enableForActor('personal', alice.actorId);
+      const registry = PluginRegistry.build([pluginOf('personal', 'actor', ['Reject'])]);
+      const listener = vi.fn(async () => 'rejected');
+      const failing = { resolve: () => Promise.reject(new Error('db down')) } as never;
+
+      const { result, bodies } = await deliverActivity(
+        s,
+        registry,
+        'Reject',
+        new Reject({ id: REMOTE_ACTIVITY_ID, actor: author, object: followOf(localUri('users/alice'), author) }),
+        listener,
+        undefined,
+        { followResolver: failing },
+      );
+
+      expect(result).toBe('rejected');
+      expect(listener).toHaveBeenCalledOnce();
+      expect(bodies).toEqual([]);
+      expect(warn).toHaveBeenCalledWith(
+        'iori plugin inbox: failed to resolve the target before the listener, the target skipped.',
+        expect.objectContaining({ activityId: REMOTE_ACTIVITY_ID.href }),
+      );
+    });
+
+    it('listener の前の受け手の解決が打ち切り時間を超えても、listener は実行する', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      s.enableForActor('personal', alice.actorId);
+      const registry = PluginRegistry.build([pluginOf('personal', 'actor', ['Reject'])]);
+      const listener = vi.fn(async () => 'rejected');
+
+      const { result, bodies } = await deliverActivity(
+        s,
+        registry,
+        'Reject',
+        new Reject({ id: REMOTE_ACTIVITY_ID, actor: author, object: followOf(localUri('users/alice'), author) }),
+        listener,
+        () => new Promise(() => undefined),
+        { timeoutMs: 10 },
+      );
+
+      expect(result).toBe('rejected');
+      expect(listener).toHaveBeenCalledOnce();
+      expect(bodies).toEqual([]);
+    });
+
+    it('この種類を宣言したハンドラが無いときは、listener の前に受け手を解決しない', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      s.enableForActor('personal', alice.actorId);
+      const registry = PluginRegistry.build([pluginOf('personal', 'actor', ['Create'])]);
+      const ports = createPluginInboxDeliveryPorts(s.fixture.db);
+      const follows = vi.spyOn(ports.followResolver, 'resolve');
+      const actors = vi.spyOn(ports.actorResolverByUri, 'resolve');
+      const getDocumentLoader = vi.fn(async () => vi.fn());
+      const listener = vi.fn(async () => undefined);
+
+      await deliverActivity(
+        s,
+        registry,
+        'Reject',
+        new Reject({ id: REMOTE_ACTIVITY_ID, actor: author, object: followOf(localUri('users/alice'), author) }),
+        listener,
+        getDocumentLoader,
+        ports,
+      );
+
+      expect(listener).toHaveBeenCalledOnce();
+      expect(getDocumentLoader).not.toHaveBeenCalled();
+      expect(follows).not.toHaveBeenCalled();
+      expect(actors).not.toHaveBeenCalled();
+    });
 
     it.each(acceptLike)('%s の object の Follow が別のアクターへのフォローなら、積まない', async (name, build) => {
       quiet();
