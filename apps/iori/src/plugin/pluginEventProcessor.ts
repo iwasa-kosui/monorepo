@@ -22,6 +22,7 @@ import { PluginInstallation } from '../domain/pluginInstallation/pluginInstallat
 import type { PostsWithAuthorResolverByPostIds, PostWithAuthor } from '../domain/post/post.ts';
 import { PostId } from '../domain/post/postId.ts';
 import { Visibility } from '../domain/post/visibility.ts';
+import type { User } from '../domain/user/user.ts';
 import type { UserId } from '../domain/user/userId.ts';
 import { createPluginContextFactoryOf, createPluginScheduledProcessPorts } from '../runtime/pluginRuntime.ts';
 import { isBlockedBy } from '../useCase/helper/isBlockedBy.ts';
@@ -254,9 +255,16 @@ const deliver = async (
     return blocked;
   };
 
+  const userByUserId = new Map<UserId, User | undefined>();
+  const userOf = async (userId: UserId): Promise<User | undefined> => {
+    if (!userByUserId.has(userId)) {
+      userByUserId.set(userId, (await ports.userResolver.resolve(userId)).val);
+    }
+    return userByUserId.get(userId);
+  };
   const pluginActorOf = async (actor: Actor): Promise<PluginActor | undefined> => {
     if (actor.type === 'remote') return toPluginActor(actor);
-    const user = (await ports.userResolver.resolve(actor.userId)).val;
+    const user = await userOf(actor.userId);
     return user === undefined ? undefined : toPluginLocalActor(actor, user.username);
   };
 
@@ -271,7 +279,15 @@ const deliver = async (
     const recipient = await recipientOf({ actorId: post.actorId, visibility: null });
     if (recipient === undefined || await isBlockedByUserOf(post.userId, actor.id)) return undefined;
     const pluginActor = await pluginActorOf(actor);
-    if (pluginActor === undefined) return undefined;
+    if (pluginActor === undefined) {
+      console.warn('iori plugin events: the reacting actor\'s user was not found, delivery to the author skipped.', {
+        pluginId: plugin.id,
+        handlerName: handler.name,
+        eventId: record.eventId,
+        actorId: actor.id,
+      });
+      return undefined;
+    }
     return {
       recipient,
       event: reaction.name === 'like.receivedLikeCreated' || reaction.name === 'repost.receivedRepostCreated'

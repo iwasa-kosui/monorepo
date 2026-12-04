@@ -1299,6 +1299,37 @@ describe('プラグインの events を処理するコンシューマー', () =>
         [fromMuted.eventId, received, s.author.actorId],
       ]);
     });
+
+    it(`本人への${label}の後で残り時間が 5 秒を下回ったら、投稿者へ届けず、失敗に数えず、確定位置を進めず、次の実行で本人と投稿者の両方に届けて確定位置を進める`, async () => {
+      quiet();
+      const s = setup();
+      const { reaction } = sources(s);
+      let clock = NOW;
+      const handle = vi.fn<Handle>(async () => {
+        clock += 26_000;
+      });
+      const registry = handlerOf(handle, [own, received]);
+
+      await process(s, registry, [messageOf('alpha', [reaction.eventId])], { now: () => clock });
+      const interrupted = s.events.cursor('alpha', 'on-post');
+      const interruptedCalls = handle.mock.calls.map(([event, ctx]) => [event.name, ctx.actor?.id]);
+      s.fixture.sqlite.prepare(
+        'UPDATE plugin_event_cursors SET in_flight_since = ?, generation = 2 WHERE plugin_id = ?',
+      ).run(NOW, 'alpha');
+      await process(s, registry, [messageOf('alpha', [reaction.eventId], 2)]);
+
+      expect(interruptedCalls).toEqual([[own, s.other.actorId]]);
+      expect(interrupted).toMatchObject({ confirmed_event_id: '', consecutive_failures: 0 });
+      expect(handle.mock.calls.map(([event, ctx]) => [event.name, ctx.actor?.id])).toEqual([
+        [own, s.other.actorId],
+        [own, s.other.actorId],
+        [received, s.author.actorId],
+      ]);
+      expect(s.events.cursor('alpha', 'on-post')).toMatchObject({
+        confirmed_event_id: reaction.eventId,
+        consecutive_failures: 0,
+      });
+    });
   });
 
   it('ローカルのアクターの取り消しの payload に項目が無い古い行は、投稿者にも届けずに確定位置を進める', async () => {
