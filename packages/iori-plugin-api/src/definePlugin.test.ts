@@ -454,6 +454,36 @@ describe('defineEventHandler', () => {
     });
   });
 
+  it('フォローの7つのイベント名のハンドラの event は、相手のアクターだけを持つ', () => {
+    defineEventHandler({
+      name: 'on-follow',
+      events: [
+        'follow.localFollowRequested',
+        'follow.receivedFollowRequested',
+        'follow.localFollowAccepted',
+        'follow.receivedFollowAccepted',
+        'follow.receivedFollowRejected',
+        'follow.localFollowUndone',
+        'follow.receivedFollowUndone',
+      ],
+      handle: async (event) => {
+        expectTypeOf(event.actor).toEqualTypeOf<PluginActor>();
+        expectTypeOf(event).not.toHaveProperty('post');
+        expectTypeOf(event).not.toHaveProperty('followerId');
+      },
+    });
+  });
+
+  it('フォローのイベント名を events に宣言した definePlugin を受け付ける', () => {
+    const followed = defineEventHandler({
+      name: 'on-follow',
+      events: ['follow.localFollowRequested', 'follow.receivedFollowRejected'],
+      handle: async () => undefined,
+    });
+
+    expect(() => definePlugin({ ...valid, extensions: { events: [followed] } })).not.toThrow();
+  });
+
   it('events に書いた名前が違う複数のハンドラを、definePlugin に並べて渡せる', () => {
     const created = defineEventHandler({ name: 'on-created', events: ['post.created'], handle: async () => undefined });
     const deleted = defineEventHandler({ name: 'on-deleted', events: ['post.deleted'], handle: async () => undefined });

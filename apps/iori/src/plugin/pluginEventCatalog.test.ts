@@ -2,7 +2,12 @@ import { pluginEventNames } from '@iwasa-kosui/iori-plugin-api';
 import { describe, expect, it } from 'vitest';
 
 import { ARCHIVE_PLAIN_EVENT_NAMES } from '../domain/domainEvent/domainEventArchive.ts';
-import { domainEventNamesOf, parsePostReactionPayload, parsePostReactionUndoPayload } from './pluginEventCatalog.ts';
+import {
+  domainEventNamesOf,
+  parseFollowPayload,
+  parsePostReactionPayload,
+  parsePostReactionUndoPayload,
+} from './pluginEventCatalog.ts';
 import type { PluginEventRecord } from './pluginEventCursor.ts';
 
 describe('プラグインのイベントのカタログ', () => {
@@ -33,6 +38,45 @@ describe('プラグインのイベントのカタログ', () => {
       'like.localLikeCreated',
       'like.remoteLikeCreated',
     ]);
+  });
+
+  it('フォローのイベント名は、行為をした側の名前も受け取った側の名前も同じドメインイベントの名前に読み替え、重複を除く。ブロックによる解除は読み替え先に含めない', () => {
+    expect(domainEventNamesOf(['follow.localFollowRequested', 'follow.receivedFollowRequested'])).toEqual([
+      'follow.followRequested',
+    ]);
+    expect(domainEventNamesOf(['follow.localFollowAccepted', 'follow.receivedFollowRejected'])).toEqual([
+      'follow.followAccepted',
+      'follow.followRejected',
+    ]);
+    expect(domainEventNamesOf(['follow.localFollowUndone', 'follow.receivedFollowUndone'])).toEqual([
+      'follow.undoFollowingProcessed',
+    ]);
+    expect(domainEventNamesOf(pluginEventNames)).not.toContain('follow.followRemovedByBlock');
+  });
+});
+
+describe('フォローの payload の読み取り', () => {
+  const followerId = '00000000-0000-4000-8000-000000000001';
+  const followingId = '00000000-0000-4000-8000-000000000002';
+  const recordOf = (payload: unknown): PluginEventRecord => ({
+    eventId: 'e1',
+    aggregateId: '{}',
+    eventName: 'follow.followRequested',
+    eventPayload: typeof payload === 'string' || payload === null ? payload : JSON.stringify(payload),
+    occurredAt: 0,
+  });
+
+  it('フォローの payload から、フォローする側とされる側のアクターの ID だけを読む', () => {
+    expect(parseFollowPayload(recordOf({ followerId, followingId, extra: 1 }))).toEqual({ followerId, followingId });
+  });
+
+  it.each([
+    ['payload が無い', recordOf(null)],
+    ['JSON ではない', recordOf('{')],
+    ['フォローされる側が無い', recordOf({ followerId })],
+    ['フォローする側が UUID ではない', recordOf({ followerId: 'x', followingId })],
+  ])('読めない payload は undefined を返す: %s', (_name, record) => {
+    expect(parseFollowPayload(record)).toBeUndefined();
   });
 });
 

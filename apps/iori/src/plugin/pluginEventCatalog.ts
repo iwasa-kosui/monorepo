@@ -3,9 +3,16 @@ import type {
   PluginEventName,
   PluginLikeCreatedEvent,
   PluginLikeDeletedEvent,
+  PluginLocalFollowAcceptedEvent,
+  PluginLocalFollowRequestedEvent,
+  PluginLocalFollowUndoneEvent,
   PluginPostCreatedEvent,
   PluginPostDeletedEvent,
   PluginPostUpdatedEvent,
+  PluginReceivedFollowAcceptedEvent,
+  PluginReceivedFollowRejectedEvent,
+  PluginReceivedFollowRequestedEvent,
+  PluginReceivedFollowUndoneEvent,
   PluginReceivedLikeCreatedEvent,
   PluginReceivedLikeDeletedEvent,
   PluginReceivedRepostCreatedEvent,
@@ -36,7 +43,45 @@ const domainEventNamesByPluginEventName: Readonly<Record<PluginEventName, readon
   'repost.repostDeleted': ['repost.repostDeleted'],
   'repost.receivedRepostCreated': ['repost.repostCreated'],
   'repost.receivedRepostDeleted': ['repost.repostDeleted'],
+  'follow.localFollowRequested': ['follow.followRequested'],
+  'follow.receivedFollowRequested': ['follow.followRequested'],
+  'follow.localFollowAccepted': ['follow.followAccepted'],
+  'follow.receivedFollowAccepted': ['follow.followAccepted'],
+  'follow.receivedFollowRejected': ['follow.followRejected'],
+  'follow.localFollowUndone': ['follow.undoFollowingProcessed'],
+  'follow.receivedFollowUndone': ['follow.undoFollowingProcessed'],
 };
+
+export const FOLLOW_EVENTS_DELIVERED_FROM_MS = Date.UTC(2026, 11, 4, 17, 23, 49);
+
+export type PluginFollowEventName = Extract<PluginEventName, `follow.${string}`>;
+
+export type FollowTarget = Readonly<{
+  name: PluginFollowEventName;
+  recipient: 'follower' | 'following';
+  received: boolean;
+}>;
+
+const followTargetsByDomainName: ReadonlyMap<string, readonly FollowTarget[]> = new Map([
+  ['follow.followRequested', [
+    { name: 'follow.localFollowRequested', recipient: 'follower', received: false },
+    { name: 'follow.receivedFollowRequested', recipient: 'following', received: true },
+  ]],
+  ['follow.followAccepted', [
+    { name: 'follow.localFollowAccepted', recipient: 'following', received: false },
+    { name: 'follow.receivedFollowAccepted', recipient: 'follower', received: true },
+  ]],
+  ['follow.followRejected', [
+    { name: 'follow.receivedFollowRejected', recipient: 'follower', received: true },
+  ]],
+  ['follow.undoFollowingProcessed', [
+    { name: 'follow.localFollowUndone', recipient: 'follower', received: false },
+    { name: 'follow.receivedFollowUndone', recipient: 'following', received: true },
+  ]],
+]);
+
+export const followTargetsOf = (domainName: string): readonly FollowTarget[] =>
+  followTargetsByDomainName.get(domainName) ?? [];
 
 export const domainEventNamesOf = (names: readonly PluginEventName[]): readonly string[] => [
   ...new Set(names.flatMap((name) => domainEventNamesByPluginEventName[name])),
@@ -111,6 +156,23 @@ export const parsePostReactionUndoPayload = (record: PluginEventRecord): PostRea
   if (record.eventPayload === null) return undefined;
   try {
     const parsed = postReactionPayloadSchema.safeParse(JSON.parse(record.eventPayload));
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+const followPayloadSchema = z.object({
+  followerId: ActorId.zodType,
+  followingId: ActorId.zodType,
+});
+
+export type FollowPayload = z.infer<typeof followPayloadSchema>;
+
+export const parseFollowPayload = (record: PluginEventRecord): FollowPayload | undefined => {
+  if (record.eventPayload === null) return undefined;
+  try {
+    const parsed = followPayloadSchema.safeParse(JSON.parse(record.eventPayload));
     return parsed.success ? parsed.data : undefined;
   } catch {
     return undefined;
@@ -203,3 +265,20 @@ export const toPluginReceivedReactionUndoEvent = (
   postId: payload.postId,
   actor,
 });
+
+export const toPluginFollowEvent = (
+  name: PluginFollowEventName,
+  record: PluginEventRecord,
+  actor: PluginActor,
+):
+  | PluginLocalFollowRequestedEvent
+  | PluginReceivedFollowRequestedEvent
+  | PluginLocalFollowAcceptedEvent
+  | PluginReceivedFollowAcceptedEvent
+  | PluginReceivedFollowRejectedEvent
+  | PluginLocalFollowUndoneEvent
+  | PluginReceivedFollowUndoneEvent => ({
+    ...baseOf(record),
+    name,
+    actor,
+  });

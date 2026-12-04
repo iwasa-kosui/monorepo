@@ -32,12 +32,16 @@ import { installedPluginRegistry } from './installedPluginRegistry.ts';
 import type { PluginContextFactory } from './pluginContext.ts';
 import {
   domainEventNamesOf,
+  FOLLOW_EVENTS_DELIVERED_FROM_MS,
+  followTargetsOf,
+  parseFollowPayload,
   parseParticipantActorUris,
   parsePostDeletedPayload,
   parsePostReactionPayload,
   parsePostReactionUndoPayload,
   type PostReactionPayload,
   toPluginActor,
+  toPluginFollowEvent,
   toPluginLocalActor,
   toPluginPostDeletedEvent,
   toPluginPostEvent,
@@ -366,8 +370,41 @@ const deliver = async (
     return [...deliveries.values()];
   };
 
+  const followDeliveriesOf = async (record: PluginEventRecord): Promise<readonly Delivery[]> => {
+    const payload = parseFollowPayload(record);
+    if (plugin.scope !== 'actor' || record.occurredAt < FOLLOW_EVENTS_DELIVERED_FROM_MS || payload === undefined) {
+      return [];
+    }
+    const deliveries: Delivery[] = [];
+    for (const target of followTargetsOf(record.eventName)) {
+      if (!subscribes(target.name)) continue;
+      const [recipientId, otherId] = target.recipient === 'follower'
+        ? [payload.followerId, payload.followingId]
+        : [payload.followingId, payload.followerId];
+      const recipientActor = await actorOf(recipientId);
+      if (recipientActor?.type !== 'local') continue;
+      const recipient = await recipientOf({ actorId: recipientActor.id, visibility: null });
+      const other = await actorOf(otherId);
+      if (recipient === undefined || other === undefined) continue;
+      if (target.received && await isBlockedByUserOf(recipientActor.userId, other.id)) continue;
+      const pluginActor = await pluginActorOf(other);
+      if (pluginActor === undefined) {
+        console.warn('iori plugin events: the other actor\'s user was not found, follow delivery skipped.', {
+          pluginId: plugin.id,
+          handlerName: handler.name,
+          eventId: record.eventId,
+          actorId: other.id,
+        });
+        continue;
+      }
+      deliveries.push({ recipient, event: toPluginFollowEvent(target.name, record, pluginActor) });
+    }
+    return deliveries;
+  };
+
   const deliveryOf = async (record: PluginEventRecord): Promise<readonly Delivery[]> => {
     if (!subscribedDomainNames.includes(record.eventName)) return [];
+    if (followTargetsOf(record.eventName).length > 0) return followDeliveriesOf(record);
     const own = await ownDeliveryOf(record);
     const participants = await participantDeliveriesOf(record);
     const received = await receivedDeliveryOf(record);
