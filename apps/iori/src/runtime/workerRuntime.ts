@@ -66,7 +66,8 @@ import {
   createD1ActorIdsResolverByFollowerIdWithPagination,
   createD1ActorIdsResolverByFollowingIdWithPagination,
 } from '../adaptor/d1/follow/actorIdsResolverByFollowsWithPagination.ts';
-import { createD1FollowAcceptedStore } from '../adaptor/d1/follow/followAcceptedStore.ts';
+import { createD1FollowRemovedByBlockStore } from '../adaptor/d1/follow/followRemovedByBlockStore.ts';
+import { createD1FollowRequestedAndAcceptedStore } from '../adaptor/d1/follow/followRequestedAndAcceptedStore.ts';
 import { createD1FollowRequestedStore } from '../adaptor/d1/follow/followRequestedStore.ts';
 import { createD1FollowResolver } from '../adaptor/d1/follow/followResolver.ts';
 import { createD1UndoFollowingProcessedStore } from '../adaptor/d1/follow/undoFollowingProcessedStore.ts';
@@ -411,9 +412,10 @@ export const createWorkerRuntimePorts = async (
     followResolver: createD1FollowResolver(db),
     followRequestedStore: createD1FollowRequestedStore(db),
     undoFollowingProcessedStore: createD1UndoFollowingProcessedStore(db),
+    followRemovedByBlockStore: createD1FollowRemovedByBlockStore(db),
     blockResolver: createD1BlockResolver(db),
     acceptFollowRequestUseCase: AcceptFollowRequestUseCase.create({
-      followedStore: createD1FollowAcceptedStore(db),
+      followRequestedAndAcceptedStore: createD1FollowRequestedAndAcceptedStore(db),
       followResolver: createD1FollowResolver(db),
       actorResolverByUri: createD1ActorResolverByUri(db),
       actorResolverByUserId,
@@ -445,7 +447,7 @@ export const createWorkerRuntimePorts = async (
     actorResolverByUserId,
     actorResolverById: createD1ActorResolverById(db),
     followResolver: createD1FollowResolver(db),
-    undoFollowingProcessedStore: createD1UndoFollowingProcessedStore(db),
+    followRemovedByBlockStore: createD1FollowRemovedByBlockStore(db),
     blockResolver: createD1BlockResolver(db),
     createBlockUseCase: CreateBlockUseCase.create({
       sessionResolver,
@@ -460,7 +462,7 @@ export const createWorkerRuntimePorts = async (
       blockDeletedStore: createD1BlockDeletedStore(db),
       blockResolver: createD1BlockResolver(db),
     }),
-    unfollowActor: followActions.unfollowActor,
+    unfollowActorByBlock: followActions.unfollowActorByBlock,
   });
 
   const deletePostUseCase = DeletePostUseCase.create({

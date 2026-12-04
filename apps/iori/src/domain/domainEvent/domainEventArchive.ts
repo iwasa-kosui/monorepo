@@ -78,6 +78,7 @@ export const ARCHIVE_PLAIN_EVENT_NAMES = [
   'feedSource.fetched',
   'follow.followAccepted',
   'follow.followRejected',
+  'follow.followRemovedByBlock',
   'follow.followRequested',
   'follow.undoFollowingProcessed',
   'instanceSettings.saved',

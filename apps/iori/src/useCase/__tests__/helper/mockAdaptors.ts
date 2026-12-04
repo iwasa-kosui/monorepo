@@ -37,6 +37,7 @@ import type {
   FollowAcceptedStore,
   FollowAggregateId,
   FollowRequested,
+  FollowRequestedAndAcceptedStore,
   FollowRequestedStore,
   FollowResolver,
   UndoFollowingProcessed,
@@ -480,6 +481,23 @@ export const createMockFollowRequestedStore = (): FollowRequestedStore & InMemor
     store: vi.fn(inMemoryStore.store) as unknown as
       & FollowRequestedStore['store']
       & InMemoryStore<FollowRequested>['store'],
+  };
+};
+
+export const createMockFollowRequestedAndAcceptedStore = (): FollowRequestedAndAcceptedStore & {
+  items: (FollowRequested | FollowAccepted)[];
+  clear: () => void;
+} => {
+  const items: (FollowRequested | FollowAccepted)[] = [];
+  return {
+    items,
+    store: vi.fn((requested: FollowRequested, accepted: FollowAccepted) => {
+      items.push(requested, accepted);
+      return RAImpl.ok(undefined) as RA<void, never>;
+    }),
+    clear: () => {
+      items.length = 0;
+    },
   };
 };
 

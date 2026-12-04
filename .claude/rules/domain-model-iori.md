@@ -42,7 +42,7 @@ Post → Image [1:N], TimelineItem, Repost [1:N], Notification [1:N], RemotePost
 | Repost | `repost.repostCreated` / `repost.repostDeleted` | `Repost` / `undefined` |
 | Notification | `notification.likeNotificationCreated` / `notification.likeNotificationDeleted` | `LikeNotification` / `undefined` |
 | TimelineItem | `timelineItem.created` / `timelineItem.deleted` | `TimelineItem` / `undefined` |
-| Follow | `follow.followAccepted` / `follow.undoFollowingProcessed` / `follow.followRejected` | `Follow` / `undefined` / `undefined` |
+| Follow | `follow.followAccepted` / `follow.undoFollowingProcessed` / `follow.followRejected` / `follow.followRemovedByBlock` | `Follow` / `undefined` / `undefined` / `undefined` |
 | PasskeyCredential | `passkeyCredential.registered` / `passkeyCredential.used` / `passkeyCredential.deleted` | `PasskeyCredential` / `PasskeyCredential` / `undefined` |
 | WebAuthnChallenge | `webAuthnChallenge.issued` / `webAuthnChallenge.consumed` | `WebAuthnChallenge` / `undefined` |
 

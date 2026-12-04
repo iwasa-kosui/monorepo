@@ -2,18 +2,19 @@ import { Block as ActivityPubBlock, Follow as ActivityPubFollow, Reject, Undo } 
 import { RA } from '@iwasa-kosui/result';
 
 import type { ActorResolverById } from '../adaptor/d1/actor/actorResolverById.ts';
-import type { ActorResolverByUserId } from '../domain/actor/actor.ts';
+import type { Actor, ActorResolverByUserId } from '../domain/actor/actor.ts';
 import type { ActorId } from '../domain/actor/actorId.ts';
 import type { LocalActor } from '../domain/actor/localActor.ts';
 import type { BlockResolver } from '../domain/block/block.ts';
 import {
   Follow as DomainFollow,
+  type FollowRemovedByBlockStore,
   type FollowRequestedStore,
   type FollowResolver,
   type UndoFollowingProcessedStore,
 } from '../domain/follow/follow.ts';
 import { Instant } from '../domain/instant/instant.ts';
-import type { UserResolver } from '../domain/user/user.ts';
+import type { User, UserResolver } from '../domain/user/user.ts';
 import type { AcceptFollowRequestUseCase } from '../useCase/acceptFollowRequest.ts';
 import type { AcceptUnfollowUseCase } from '../useCase/acceptUnfollow.ts';
 import type { CreateBlockUseCase } from '../useCase/createBlock.ts';
@@ -31,6 +32,7 @@ type WorkerFollowActionsDeps = Readonly<{
   followResolver: FollowResolver;
   followRequestedStore: FollowRequestedStore;
   undoFollowingProcessedStore: UndoFollowingProcessedStore;
+  followRemovedByBlockStore: FollowRemovedByBlockStore;
   blockResolver: BlockResolver;
   acceptFollowRequestUseCase: ReturnType<typeof AcceptFollowRequestUseCase.create>;
   acceptUnfollowUseCase: ReturnType<typeof AcceptUnfollowUseCase.create>;
@@ -90,11 +92,48 @@ const unfollowLocalActor = async (
   return unfollowed.ok ? RA.ok(undefined) : RA.err({ message: unfollowed.err.message });
 };
 
+type RemoveFollow = (follow: DomainFollow, now: Instant) => ReturnType<UndoFollowingProcessedStore['store']>;
+
+const unfollowRemoteActor = async (
+  deps: WorkerFollowActionsDeps,
+  input: WorkerRemoteActorActionInput,
+  actors: { user: User; follower: LocalActor; following: Actor },
+  removeFollow: RemoveFollow,
+) => {
+  const { user, follower, following } = actors;
+  const existing = await deps.followResolver.resolve({
+    followerId: follower.id,
+    followingId: following.id,
+  });
+  if (!existing.ok || existing.val === undefined) {
+    return RA.err({ message: `Follow not found: ${follower.id} -> ${following.id}` });
+  }
+  const stored = await removeFollow({ followerId: follower.id, followingId: following.id }, Instant.now());
+  if (!stored.ok) return RA.err({ message: String(stored.err) });
+  const followActivityId = new URL(`${follower.uri}#follows/${following.id}`);
+  await input.ctx.sendActivity(
+    { username: user.username },
+    { id: new URL(following.uri), inboxId: new URL(following.inboxUrl) },
+    new Undo({
+      id: new URL(`${follower.uri}#undo-follows/${following.id}`),
+      actor: input.ctx.getActorUri(user.username),
+      object: new ActivityPubFollow({
+        id: followActivityId,
+        actor: input.ctx.getActorUri(user.username),
+        object: new URL(following.uri),
+      }),
+      to: new URL(following.uri),
+    }),
+  );
+  return RA.ok(undefined);
+};
+
 export const createWorkerFollowActions = (
   deps: WorkerFollowActionsDeps,
 ): Readonly<{
   followActor: WorkerRemoteActorAction;
   unfollowActor: WorkerRemoteActorAction;
+  unfollowActorByBlock: WorkerRemoteActorAction;
 }> => ({
   followActor: async (input) => {
     const actors = await actionActors(deps, input);
@@ -124,39 +163,30 @@ export const createWorkerFollowActions = (
   unfollowActor: async (input) => {
     const actors = await actionActors(deps, input);
     if (!actors.ok) return actors;
-    const { user, follower, following } = actors.val;
+    const { follower, following } = actors.val;
     if (following.type === 'local') {
       return unfollowLocalActor(deps, follower, following);
     }
-    const existing = await deps.followResolver.resolve({
-      followerId: follower.id,
-      followingId: following.id,
-    });
-    if (!existing.ok || existing.val === undefined) {
-      return RA.err({ message: `Follow not found: ${follower.id} -> ${following.id}` });
-    }
-    const unfollowed = DomainFollow.undoFollow({
-      followerId: follower.id,
-      followingId: following.id,
-    }, Instant.now());
-    const stored = await deps.undoFollowingProcessedStore.store(unfollowed);
-    if (!stored.ok) return RA.err({ message: String(stored.err) });
-    const followActivityId = new URL(`${follower.uri}#follows/${following.id}`);
-    await input.ctx.sendActivity(
-      { username: user.username },
-      { id: new URL(following.uri), inboxId: new URL(following.inboxUrl) },
-      new Undo({
-        id: new URL(`${follower.uri}#undo-follows/${following.id}`),
-        actor: input.ctx.getActorUri(user.username),
-        object: new ActivityPubFollow({
-          id: followActivityId,
-          actor: input.ctx.getActorUri(user.username),
-          object: new URL(following.uri),
-        }),
-        to: new URL(following.uri),
-      }),
+    return unfollowRemoteActor(
+      deps,
+      input,
+      actors.val,
+      (follow, now) => deps.undoFollowingProcessedStore.store(DomainFollow.undoFollow(follow, now)),
     );
-    return RA.ok(undefined);
+  },
+  unfollowActorByBlock: async (input) => {
+    const actors = await actionActors(deps, input);
+    if (!actors.ok) return actors;
+    const { follower, following } = actors.val;
+    if (following.type === 'local') {
+      return unfollowLocalActor(deps, follower, following);
+    }
+    return unfollowRemoteActor(
+      deps,
+      input,
+      actors.val,
+      (follow, now) => deps.followRemovedByBlockStore.store(DomainFollow.removeFollowByBlock(follow, now)),
+    );
   },
 });
 
@@ -165,11 +195,11 @@ type WorkerBlockActionsDeps = Readonly<{
   actorResolverByUserId: ActorResolverByUserId;
   actorResolverById: ActorResolverById;
   followResolver: FollowResolver;
-  undoFollowingProcessedStore: UndoFollowingProcessedStore;
+  followRemovedByBlockStore: FollowRemovedByBlockStore;
   blockResolver: BlockResolver;
   createBlockUseCase: CreateBlockUseCase;
   deleteBlockUseCase: DeleteBlockUseCase;
-  unfollowActor: WorkerRemoteActorAction;
+  unfollowActorByBlock: WorkerRemoteActorAction;
 }>;
 
 const blockActors = async (deps: WorkerBlockActionsDeps, input: WorkerRemoteActorActionInput) => {
@@ -195,7 +225,7 @@ export const createWorkerBlockActions = (
     return follow.ok && follow.val !== undefined;
   };
   const removeFollow = (followerId: ActorId, followingId: ActorId) =>
-    deps.undoFollowingProcessedStore.store(DomainFollow.undoFollow({ followerId, followingId }, Instant.now()));
+    deps.followRemovedByBlockStore.store(DomainFollow.removeFollowByBlock({ followerId, followingId }, Instant.now()));
 
   return {
     blockActor: async (input) => {
@@ -210,7 +240,7 @@ export const createWorkerBlockActions = (
       const blockId = block.val.blockId;
       if (await hasFollow(blocker.id, target.id)) {
         const unfollowed = target.type === 'remote'
-          ? await deps.unfollowActor(input)
+          ? await deps.unfollowActorByBlock(input)
           : await removeFollow(blocker.id, target.id);
         if (!unfollowed.ok) return RA.err({ message: unfollowed.err.message });
       }

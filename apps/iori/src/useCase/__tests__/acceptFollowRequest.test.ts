@@ -9,8 +9,8 @@ import { AcceptFollowRequestUseCase } from '../acceptFollowRequest.ts';
 import {
   createMockActorResolverByUri,
   createMockActorResolverByUserId,
-  createMockFollowAcceptedStore,
   createMockFollowNotificationCreatedStore,
+  createMockFollowRequestedAndAcceptedStore,
   createMockFollowResolver,
   createMockLogoUriUpdatedStore,
   createMockPushSubscriptionsResolverByUserId,
@@ -26,7 +26,7 @@ describe('AcceptFollowRequestUseCase', () => {
     const userResolverByUsername = createMockUserResolverByUsername();
     const remoteActorCreatedStore = createMockRemoteActorCreatedStore();
     const logoUriUpdatedStore = createMockLogoUriUpdatedStore();
-    const followedStore = createMockFollowAcceptedStore();
+    const followRequestedAndAcceptedStore = createMockFollowRequestedAndAcceptedStore();
     const followResolver = createMockFollowResolver();
     const followNotificationCreatedStore = createMockFollowNotificationCreatedStore();
     const pushSubscriptionsResolver = createMockPushSubscriptionsResolverByUserId();
@@ -37,7 +37,7 @@ describe('AcceptFollowRequestUseCase', () => {
       userResolverByUsername,
       remoteActorCreatedStore,
       logoUriUpdatedStore,
-      followedStore,
+      followRequestedAndAcceptedStore,
       followResolver,
       followNotificationCreatedStore,
       pushSubscriptionsResolver,
@@ -87,7 +87,7 @@ describe('AcceptFollowRequestUseCase', () => {
       const { deps, result } = await run({ resolve: vi.fn(() => RA.ok({} as never)) });
 
       expect(result.ok).toBe(true);
-      expect(deps.followedStore.store).toHaveBeenCalledTimes(1);
+      expect(deps.followRequestedAndAcceptedStore.store).toHaveBeenCalledTimes(1);
       expect(deps.followNotificationCreatedStore.store).not.toHaveBeenCalled();
       expect(deps.webPushSender.send).not.toHaveBeenCalled();
     });
@@ -98,6 +98,60 @@ describe('AcceptFollowRequestUseCase', () => {
       expect(result.ok).toBe(true);
       expect(deps.followNotificationCreatedStore.store).toHaveBeenCalledTimes(1);
       expect(deps.webPushSender.send).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('フォローの記録', () => {
+    const localUser: User = { id: crypto.randomUUID() as User['id'], username: 'kosui' as Username, role: 'member' };
+    const remoteFollower = {
+      uri: 'https://remote.example.com/users/remote',
+      inboxUrl: 'https://remote.example.com/inbox',
+      url: 'https://remote.example.com/@remote',
+      username: 'remote',
+    };
+    const setup = () => {
+      const deps = createDeps();
+      const localActor: LocalActor = {
+        id: crypto.randomUUID() as LocalActor['id'],
+        userId: localUser.id,
+        uri: 'https://example.com/users/kosui',
+        inboxUrl: 'https://example.com/inbox',
+        type: 'local',
+        logoUri: undefined,
+      };
+      setupLocalUser(deps, localUser, localActor);
+      return { deps, localActor };
+    };
+
+    it('新規のフォローは、follow.followRequested、follow.followAccepted の順に記録する', async () => {
+      const { deps } = setup();
+
+      const result = await AcceptFollowRequestUseCase.create(deps).run({
+        username: localUser.username,
+        follower: remoteFollower,
+      });
+
+      expect(result.ok).toBe(true);
+      expect(deps.followRequestedAndAcceptedStore.store).toHaveBeenCalledTimes(1);
+      expect(deps.followRequestedAndAcceptedStore.items.map((event) => event.eventName)).toEqual([
+        'follow.followRequested',
+        'follow.followAccepted',
+      ]);
+      const [requested, accepted] = deps.followRequestedAndAcceptedStore.items;
+      expect(requested?.eventPayload).toEqual(accepted?.eventPayload);
+    });
+
+    it('すでにフォローがあるときは、どちらのイベントも記録しない', async () => {
+      const { deps } = setup();
+      const existing = { resolve: vi.fn(() => RA.ok({} as never)) };
+
+      const result = await AcceptFollowRequestUseCase.create({ ...deps, followResolver: existing } as never).run({
+        username: localUser.username,
+        follower: remoteFollower,
+      });
+
+      expect(result.ok).toBe(true);
+      expect(deps.followRequestedAndAcceptedStore.store).not.toHaveBeenCalled();
     });
   });
 
@@ -116,7 +170,7 @@ describe('AcceptFollowRequestUseCase', () => {
       });
 
       expect(result).toMatchObject({ ok: false, err: { type: 'UserNotFoundError' } });
-      expect(deps.followedStore.store).not.toHaveBeenCalled();
+      expect(deps.followRequestedAndAcceptedStore.store).not.toHaveBeenCalled();
     });
   });
 });
