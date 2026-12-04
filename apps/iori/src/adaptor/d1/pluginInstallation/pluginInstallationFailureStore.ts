@@ -1,5 +1,5 @@
 import { RA } from '@iwasa-kosui/result';
-import { and, eq, gte, ne, sql } from 'drizzle-orm';
+import { and, eq, exists, gte, ne, sql } from 'drizzle-orm';
 
 import {
   PLUGIN_FAILURE_SUSPEND_THRESHOLD,
@@ -8,6 +8,8 @@ import {
 } from '../../../domain/pluginInstallation/pluginInstallation.ts';
 import type { IoriD1Db } from '../client.ts';
 import { toD1DomainEventRow } from '../eventRow.ts';
+import { guardedInsert } from '../guardedInsert.ts';
+import { runBatch } from '../runBatch.ts';
 import { domainEventsTable, pluginInstallationsTable } from '../schema.ts';
 
 export const createD1PluginFailureCounter = (db: IoriD1Db): PluginFailureCounter => ({
@@ -31,21 +33,30 @@ export const createD1PluginFailureCounter = (db: IoriD1Db): PluginFailureCounter
 
 export const createD1PluginInstallationSuspendedStore = (db: IoriD1Db): PluginInstallationSuspendedStore => ({
   store: async (...events) => {
-    for (const event of events) {
-      const suspended = await db.update(pluginInstallationsTable)
-        .set({
-          consecutiveFailures: 0,
-          suspendedUntil: new Date(event.eventPayload.suspendedUntil),
-          updatedAt: new Date(event.aggregateState.updatedAt),
-        })
-        .where(and(
+    await runBatch(
+      db,
+      events.flatMap((event) => {
+        const reachedThreshold = and(
           eq(pluginInstallationsTable.pluginId, event.aggregateId),
           gte(pluginInstallationsTable.consecutiveFailures, PLUGIN_FAILURE_SUSPEND_THRESHOLD),
-        ))
-        .returning({ pluginId: pluginInstallationsTable.pluginId });
-      if (suspended.length === 0) continue;
-      await db.insert(domainEventsTable).values(toD1DomainEventRow(event));
-    }
+        );
+        return [
+          guardedInsert(
+            db,
+            domainEventsTable,
+            toD1DomainEventRow(event),
+            exists(db.select({ n: sql`1` }).from(pluginInstallationsTable).where(reachedThreshold)),
+          ),
+          db.update(pluginInstallationsTable)
+            .set({
+              consecutiveFailures: 0,
+              suspendedUntil: new Date(event.eventPayload.suspendedUntil),
+              updatedAt: new Date(event.aggregateState.updatedAt),
+            })
+            .where(reachedThreshold),
+        ];
+      }),
+    );
     return RA.ok(undefined);
   },
 });
