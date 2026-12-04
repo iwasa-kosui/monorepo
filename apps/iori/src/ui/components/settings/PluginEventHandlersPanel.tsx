@@ -44,13 +44,13 @@ export const PluginEventHandlersPanel = ({ state }: Props) => {
                     <span class='block text-charcoal-light dark:text-gray-400'>{handler.events.join('、')}</span>
                   </td>
                   <td class={cellClass}>
-                    {handler.confirmed === null ? 'カーソルなし' : formatTime(handler.confirmed.occurredAt)}
+                    {handler.confirmed === null ? '配送開始前' : formatTime(handler.confirmed.occurredAt)}
                   </td>
                   <td class={cellClass}>{handler.delayMs === null ? '-' : formatDelay(handler.delayMs)}</td>
                   <td class={cellClass}>{handler.consecutiveFailures}</td>
                   <td class={cellClass}>
                     {handler.inFlightSince === null
-                      ? (handler.hasCursor ? '待機' : '-')
+                      ? (handler.hasCursor ? '待機中' : '-')
                       : `処理中（${formatTime(handler.inFlightSince)} から）`}
                   </td>
                 </tr>
