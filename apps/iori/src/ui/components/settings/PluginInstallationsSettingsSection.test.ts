@@ -34,9 +34,11 @@ const baseProps: Parameters<typeof PluginInstallationsSettingsView>[0] = {
   rejected: [{ id: 'gamma', reasons: ['apiVersion "^9.0.0" does not accept the plugin API version of this iori'] }],
   loadFailed: false,
   togglingIds: [],
+  resumingIds: [],
   openSettingsIds: [],
   errorText: undefined,
   onToggle: () => {},
+  onResume: () => {},
   onToggleSettings: () => {},
   onSettingsSaved: () => {},
 };
@@ -239,5 +241,29 @@ describe('PluginInstallationsSettingsView', () => {
 
     expect(text).toContain('プラグインの連続失敗回数: 3');
     expect(text).toContain('プラグインの連続失敗回数: 0');
+  });
+
+  it('停止中のプラグインにだけ停止の解除ボタンを置き、操作で解除を依頼する', () => {
+    const onResume = vi.fn();
+    const [alpha, beta] = baseProps.plugins!;
+    const plugins = [{ ...alpha!, suspendedUntil: '2026-12-05T10:00:00.000Z' }, beta!];
+
+    const buttons = collect(PluginInstallationsSettingsView({ ...baseProps, plugins, onResume }), 'button');
+
+    expect(buttons.map((button) => button.disabled)).toEqual([false, undefined]);
+    (buttons[0]!.onClick as () => void)();
+    expect(onResume).toHaveBeenCalledWith(expect.objectContaining({ id: 'alpha' }));
+  });
+
+  it('解除中のプラグインの停止の解除ボタンを無効にする', () => {
+    const [alpha, beta] = baseProps.plugins!;
+    const plugins = [{ ...alpha!, suspendedUntil: '2026-12-05T10:00:00.000Z' }, beta!];
+
+    const buttons = collect(
+      PluginInstallationsSettingsView({ ...baseProps, plugins, resumingIds: ['alpha'] }),
+      'button',
+    );
+
+    expect(buttons[0]!.disabled).toBe(true);
   });
 });

@@ -18,6 +18,7 @@ import type {
   InstancePluginState,
   ListPluginInstallationsUseCase,
 } from '../../useCase/listPluginInstallations.ts';
+import type { ResumePluginInstallationUseCase } from '../../useCase/resumePluginInstallation.ts';
 import { handleInternalError } from './helper/mastodonErrors.ts';
 import { readRequestBody } from './helper/requestBody.ts';
 import { getMastodonPrincipal, type MastodonAuthEnv, type MastodonAuthn } from './mastodonAuthn.ts';
@@ -27,6 +28,7 @@ export type WorkerIoriPluginInstallationsRouterDeps = Readonly<{
   isInstanceAdmin: IsInstanceAdmin;
   listPluginInstallationsUseCase: ListPluginInstallationsUseCase;
   changePluginInstallationUseCase: ChangePluginInstallationUseCase;
+  resumePluginInstallationUseCase: ResumePluginInstallationUseCase;
   getPluginInstallationSettingsUseCase: GetPluginInstallationSettingsUseCase;
   changePluginInstallationSettingsUseCase: ChangePluginInstallationSettingsUseCase;
   getPluginInstanceSecretsUseCase: GetPluginInstanceSecretsUseCase;
@@ -48,6 +50,7 @@ const write = Scope.orThrow('write');
 const invalidToken = { error: 'The access token is invalid' } as const;
 const forbidden = { error: 'Forbidden' } as const;
 const pluginNotFound = { error: 'Plugin not found' } as const;
+const pluginNotSuspended = { error: 'Plugin is not suspended' } as const;
 
 const putBodySchema = z.object({ enabled: z.boolean() });
 const putSettingsBodySchema = z.object({ values: z.record(z.string(), z.unknown()) });
@@ -57,6 +60,7 @@ export const createWorkerIoriPluginInstallationsRouter = ({
   isInstanceAdmin,
   listPluginInstallationsUseCase,
   changePluginInstallationUseCase,
+  resumePluginInstallationUseCase,
   getPluginInstallationSettingsUseCase,
   changePluginInstallationSettingsUseCase,
   getPluginInstanceSecretsUseCase,
@@ -92,6 +96,21 @@ export const createWorkerIoriPluginInstallationsRouter = ({
       });
       if (changed.ok) return c.json(changed.val satisfies IoriAdminPluginInstallationResponse);
       return changed.err.type === 'PluginNotRegisteredError' ? c.json(pluginNotFound, 404) : c.json(forbidden, 403);
+    })
+    .post('/iori/v1/admin/plugins/:pluginId/installation/resume', authn.requireUser(write), async (c) => {
+      const actorUserId = getMastodonPrincipal(c)?.userId ?? undefined;
+      if (actorUserId === undefined) return c.json(invalidToken, 401);
+      if (!await isInstanceAdmin(actorUserId)) return c.json(forbidden, 403);
+      const resumed = await resumePluginInstallationUseCase.run({ actorUserId, pluginId: c.req.param('pluginId') });
+      if (resumed.ok) return c.json(resumed.val satisfies IoriAdminPluginInstallationResponse);
+      switch (resumed.err.type) {
+        case 'PluginNotRegisteredError':
+          return c.json(pluginNotFound, 404);
+        case 'PluginNotSuspendedError':
+          return c.json(pluginNotSuspended, 409);
+        default:
+          return c.json(forbidden, 403);
+      }
     })
     .get('/iori/v1/admin/plugins/:pluginId/settings', authn.requireUser(read), async (c) => {
       const actorUserId = getMastodonPrincipal(c)?.userId ?? undefined;

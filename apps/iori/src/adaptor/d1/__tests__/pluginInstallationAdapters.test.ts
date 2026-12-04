@@ -6,6 +6,7 @@ import {
   PLUGIN_FAILURE_SUSPEND_THRESHOLD,
   PluginInstallation,
 } from '../../../domain/pluginInstallation/pluginInstallation.ts';
+import { UserId } from '../../../domain/user/userId.ts';
 import { createD1PluginInstallationChangedStore } from '../pluginInstallation/pluginInstallationChangedStore.ts';
 import {
   createD1PluginFailureCounter,
@@ -19,6 +20,7 @@ import {
   createD1PluginInstallationResolver,
   createD1PluginInstallationsResolver,
 } from '../pluginInstallation/pluginInstallationResolver.ts';
+import { createD1PluginInstallationResumedStore } from '../pluginInstallation/pluginInstallationResumedStore.ts';
 import { createD1PluginInstallationSettingsChangedStore } from '../pluginInstallation/pluginInstallationSettingsChangedStore.ts';
 import {
   createD1PluginInstallationSettingsValuesListResolver,
@@ -283,6 +285,97 @@ describe('プラグインの連続の失敗の数え方', () => {
       fixture.sqlite.prepare('SELECT enabled, consecutive_failures, suspended_until FROM plugin_installations').all(),
     )
       .toEqual([{ enabled: 0, consecutive_failures: 1, suspended_until: 3_610_000 }]);
+  });
+});
+
+describe('プラグインの停止の解除', () => {
+  const one = PluginId.orThrow('one');
+  const admin = UserId.orThrow('00000000-0000-4000-8000-000000000001');
+  const setupResume = async () => {
+    const base = setup();
+    const counter = createD1PluginFailureCounter(base.fixture.db);
+    for (let index = 0; index < PLUGIN_FAILURE_SUSPEND_THRESHOLD; index += 1) {
+      await counter.recordFailure(one, Instant.orThrow(1_000 + index));
+    }
+    const suspendedEvent = PluginInstallation.suspend({ pluginId: one, lastError: 'boom' }, Instant.orThrow(10_000));
+    await createD1PluginInstallationSuspendedStore(base.fixture.db).store(suspendedEvent);
+    base.fixture.sqlite.prepare('UPDATE plugin_installations SET settings = ?, enabled = 0').run('{"region":"jp"}');
+    return {
+      ...base,
+      resumedStore: createD1PluginInstallationResumedStore(base.fixture.db),
+      suspended: PluginInstallation.suspendedHealthOf(suspendedEvent),
+    };
+  };
+  const resumeAt = (suspended: Parameters<typeof PluginInstallation.resume>[1], at: number) => {
+    const disabled =
+      PluginInstallation.change({ pluginId: one, enabled: false }, Instant.orThrow(1_000)).aggregateState;
+    const resumed = PluginInstallation.resume(disabled, suspended, { resumedBy: admin }, Instant.orThrow(at));
+    if (!resumed.ok) throw new Error('resume failed');
+    return resumed.val.event;
+  };
+  const resumedEvents = (fixture: ReturnType<typeof createSqliteD1Fixture>) =>
+    fixture.sqlite.prepare('SELECT eventPayload FROM domain_events WHERE eventName = ?').all(
+      'pluginInstallation.resumed',
+    );
+
+  it('停止中の行は、停止の期限を消して回数を 0 にし、有効状態と設定を保ち、解除のイベントを残す', async () => {
+    const { fixture, resumedStore, suspended } = await setupResume();
+
+    await resumedStore.store(resumeAt(suspended, 20_000));
+
+    expect(
+      fixture.sqlite.prepare(
+        'SELECT enabled, settings, updated_at, consecutive_failures, suspended_until FROM plugin_installations',
+      ).all(),
+    )
+      .toEqual([{
+        enabled: 0,
+        settings: '{"region":"jp"}',
+        updated_at: 20_000,
+        consecutive_failures: 0,
+        suspended_until: null,
+      }]);
+    expect(resumedEvents(fixture)).toEqual([{
+      eventPayload: JSON.stringify({
+        pluginId: 'one',
+        resumedBy: admin,
+        resumedAt: 20_000,
+        previousSuspendedUntil: 3_610_000,
+      }),
+    }]);
+  });
+
+  it('既に解除した行と行が無いプラグインには、何も書かず、2 件目のイベントも残さない', async () => {
+    const { fixture, resumedStore, suspended } = await setupResume();
+    const event = resumeAt(suspended, 20_000);
+    await resumedStore.store(event);
+
+    await resumedStore.store(event);
+
+    expect(resumedEvents(fixture)).toHaveLength(1);
+
+    fixture.sqlite.prepare('DELETE FROM plugin_installations').run();
+    fixture.sqlite.prepare('DELETE FROM domain_events').run();
+    await resumedStore.store(event);
+
+    expect(fixture.sqlite.prepare('SELECT * FROM plugin_installations').all()).toEqual([]);
+    expect(resumedEvents(fixture)).toEqual([]);
+  });
+
+  it('解除の準備の後に別の停止が記録された行には、古い停止の解除を書かない', async () => {
+    const { fixture, resumedStore, suspended } = await setupResume();
+    const event = resumeAt(suspended, 20_000);
+    fixture.sqlite.prepare('UPDATE plugin_installations SET suspended_until = ?, consecutive_failures = 1').run(
+      9_000_000,
+    );
+
+    await resumedStore.store(event);
+
+    expect(
+      fixture.sqlite.prepare('SELECT consecutive_failures, suspended_until FROM plugin_installations').all(),
+    )
+      .toEqual([{ consecutive_failures: 1, suspended_until: 9_000_000 }]);
+    expect(resumedEvents(fixture)).toEqual([]);
   });
 });
 

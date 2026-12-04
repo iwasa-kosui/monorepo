@@ -114,6 +114,7 @@ export const ARCHIVE_PLAIN_EVENT_NAMES = [
   'pluginActorSetting.enabled',
   'pluginInstallation.disabled',
   'pluginInstallation.enabled',
+  'pluginInstallation.resumed',
   'pluginInstallation.suspended',
   'post.created',
   'post.deleted',

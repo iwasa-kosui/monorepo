@@ -1,4 +1,4 @@
-import type { RA } from '@iwasa-kosui/result';
+import { type RA, Result } from '@iwasa-kosui/result';
 import z from 'zod/v4';
 
 import { Schema } from '../../helper/schema.ts';
@@ -6,6 +6,7 @@ import { AggregateEvent, type DomainEvent } from '../aggregate/event.ts';
 import type { Agg } from '../aggregate/index.ts';
 import { Instant } from '../instant/instant.ts';
 import { PluginId, PluginSettingsValues } from '../pluginActorSetting/pluginActorSetting.ts';
+import type { UserId } from '../user/userId.ts';
 
 const zodType = z
   .object({
@@ -42,10 +43,22 @@ export type PluginInstallationSuspended = PluginInstallationEvent<
   Readonly<{ suspendedUntil: Instant; lastError: string }>
 >;
 
+export type PluginInstallationResumed = PluginInstallationEvent<
+  'pluginInstallation.resumed',
+  Readonly<{ pluginId: PluginId; resumedBy: UserId; resumedAt: Instant; previousSuspendedUntil: Instant }>
+>;
+
 export type PluginInstallationHealth = Readonly<{
   pluginId: PluginId;
   consecutiveFailures: number;
   suspendedUntil: Instant | undefined;
+}>;
+
+export type SuspendedPluginInstallationHealth = PluginInstallationHealth & Readonly<{ suspendedUntil: Instant }>;
+
+export type PluginInstallationResumption = Readonly<{
+  health: PluginInstallationHealth;
+  event: PluginInstallationResumed;
 }>;
 
 const change = (
@@ -101,8 +114,56 @@ const suspend = (
   );
 };
 
+export type PluginNotSuspendedError = Readonly<{
+  type: 'PluginNotSuspendedError';
+  message: string;
+  detail: { pluginId: string };
+}>;
+
+export const PluginNotSuspendedError = {
+  create: (pluginId: string): PluginNotSuspendedError => ({
+    type: 'PluginNotSuspendedError',
+    message: `The plugin "${pluginId}" is not suspended.`,
+    detail: { pluginId },
+  }),
+} as const;
+
+const suspendedHealthOf = (event: PluginInstallationSuspended): SuspendedPluginInstallationHealth => ({
+  pluginId: event.aggregateId,
+  consecutiveFailures: 0,
+  suspendedUntil: event.eventPayload.suspendedUntil,
+});
+
+const asSuspended = (health: PluginInstallationHealth | undefined): SuspendedPluginInstallationHealth | undefined =>
+  health?.suspendedUntil === undefined ? undefined : { ...health, suspendedUntil: health.suspendedUntil };
+
 const isSuspended = (health: PluginInstallationHealth | undefined, now: Instant): boolean =>
   health?.suspendedUntil !== undefined && health.suspendedUntil > now;
+
+const resume = (
+  current: PluginInstallation,
+  suspended: SuspendedPluginInstallationHealth,
+  input: Readonly<{ resumedBy: UserId }>,
+  now: Instant,
+): Result<PluginInstallationResumption, PluginNotSuspendedError> => {
+  if (!isSuspended(suspended, now)) return Result.err(PluginNotSuspendedError.create(suspended.pluginId));
+  const installation = schema.orThrow({ pluginId: suspended.pluginId, enabled: current.enabled, updatedAt: now });
+  return Result.ok({
+    health: { pluginId: suspended.pluginId, consecutiveFailures: 0, suspendedUntil: undefined },
+    event: PluginInstallationEvent.create(
+      installation.pluginId,
+      installation,
+      'pluginInstallation.resumed',
+      {
+        pluginId: installation.pluginId,
+        resumedBy: input.resumedBy,
+        resumedAt: now,
+        previousSuspendedUntil: suspended.suspendedUntil,
+      },
+      now,
+    ),
+  });
+};
 
 const isEnabled = (installation: PluginInstallation | undefined): boolean => installation?.enabled ?? true;
 
@@ -135,6 +196,7 @@ export type PluginInstallationStatesResolver = Agg.Resolver<void, readonly Plugi
 export type PluginInstallationHealthResolver = Agg.Resolver<PluginId, PluginInstallationHealth | undefined>;
 export type PluginInstallationHealthsResolver = Agg.Resolver<void, readonly PluginInstallationHealth[]>;
 export type PluginInstallationSuspendedStore = Agg.Store<PluginInstallationSuspended>;
+export type PluginInstallationResumedStore = Agg.Store<PluginInstallationResumed>;
 export type PluginFailureCounter = Readonly<{
   recordSuccess: (pluginId: PluginId) => RA<void, never>;
   recordFailure: (pluginId: PluginId, now: Instant) => RA<number, never>;
@@ -145,6 +207,9 @@ export const PluginInstallation = {
   change,
   changeSettings,
   suspend,
+  suspendedHealthOf,
+  resume,
+  asSuspended,
   isEnabled,
   isSuspended,
 } as const;

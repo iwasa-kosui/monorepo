@@ -44,6 +44,7 @@ import {
   createD1PluginInstallationResolver,
   createD1PluginInstallationsResolver,
 } from '../adaptor/d1/pluginInstallation/pluginInstallationResolver.ts';
+import { createD1PluginInstallationResumedStore } from '../adaptor/d1/pluginInstallation/pluginInstallationResumedStore.ts';
 import { createD1PluginInstallationSettingsChangedStore } from '../adaptor/d1/pluginInstallation/pluginInstallationSettingsChangedStore.ts';
 import {
   createD1PluginInstallationSettingsValuesListResolver,
@@ -83,6 +84,7 @@ import {
   GetPluginActorSecretsUseCase,
   SetPluginActorSecretUseCase,
 } from '../useCase/pluginActorSealedValues.ts';
+import { ResumePluginInstallationUseCase } from '../useCase/resumePluginInstallation.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
 
 const createActorSecretCipherSource = (env: IoriWorkerEnv): PluginActorSecretCipherSource => {
@@ -179,6 +181,14 @@ export const createPluginRuntimePorts = (db: IoriD1Db, registry: PluginRegistry,
       pluginRegistry: registry,
       pluginInstallationResolver,
       pluginInstallationChangedStore: createD1PluginInstallationChangedStore(db),
+      now: Instant.now,
+    }),
+    resumePluginInstallationUseCase: ResumePluginInstallationUseCase.create({
+      isInstanceAdmin,
+      pluginRegistry: registry,
+      pluginInstallationResolver,
+      pluginInstallationHealthResolver: createD1PluginInstallationHealthResolver(db),
+      pluginInstallationResumedStore: createD1PluginInstallationResumedStore(db),
       now: Instant.now,
     }),
     getPluginInstallationSettingsUseCase: GetPluginInstallationSettingsUseCase.create({
