@@ -589,7 +589,7 @@ describe('プラグインの events を処理するコンシューマー', () =>
       expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(unknown.eventId);
     });
 
-    it(`ローカルのアクターのリモートの投稿への${label}は、届けずに確定位置を進める`, async () => {
+    it(`ローカルのアクターのリモートの投稿への${label}を、本人の ctx で、リモートの投稿者の uri と acct を持つ投稿を渡して届ける`, async () => {
       quiet();
       const s = setup();
       s.startCursor('alpha');
@@ -601,8 +601,72 @@ describe('プラグインの events を処理するコンシューマー', () =>
 
       await process(s, subscribe(handle), [messageOf('alpha', [reaction.eventId])]);
 
-      expect(handle).not.toHaveBeenCalled();
+      expect(calledWith(handle)).toEqual([reaction.eventId]);
+      const [event, ctx] = handle.mock.calls[0]!;
+      expect(event).toMatchObject({
+        name,
+        post: {
+          id: remotePost.postId,
+          author: { actorId: remote.actorId, uri: 'https://remote.example/users/carol', acct: 'carol@remote.example' },
+        },
+      });
+      expect(ctx.actor).toEqual({ id: s.author.actorId, username: 'alice' });
       expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(reaction.eventId);
+    });
+
+    it(`本人が見られないリモートの投稿への${label}は届けず、見られるリモートの投稿への${label}は、同じメッセージの中でも届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      const remote = s.seed.addRemoteActor('carol');
+      const hidden = s.seed.addRemotePost(remote, NOW - 20 * MINUTE, { visibility: 'private' });
+      const visible = s.seed.addRemotePost(remote, NOW - 19 * MINUTE, { visibility: 'public' });
+      const toHidden = s.addReactionEvent(name, { actorId: s.author.actorId, postId: hidden.postId });
+      const toVisible = s.addReactionEvent(name, { actorId: s.author.actorId, postId: visible.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [toHidden.eventId, toVisible.eventId])]);
+
+      expect(calledWith(handle)).toEqual([toVisible.eventId]);
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(toVisible.eventId);
+    });
+
+    it(`本人がフォローしているリモートの投稿者の、フォロワー限定の投稿への${label}は届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      const remote = s.seed.addRemoteActor('carol');
+      const followersOnly = s.seed.addRemotePost(remote, NOW - 20 * MINUTE, { visibility: 'private' });
+      s.seed.addFollow(s.author.actorId, remote.actorId);
+      const reaction = s.addReactionEvent(name, { actorId: s.author.actorId, postId: followersOnly.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [reaction.eventId])]);
+
+      expect(calledWith(handle)).toEqual([reaction.eventId]);
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(reaction.eventId);
+    });
+
+    it(`ローカルのアクターのリモートの投稿への${label}は、受け取った反応のイベントも購読するハンドラに、本人のイベントだけを届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      const remote = s.seed.addRemoteActor('carol');
+      s.enableForActor('alpha', remote.actorId);
+      const remotePost = s.seed.addRemotePost(remote, NOW - 20 * MINUTE, { visibility: 'public' });
+      const reaction = s.addReactionEvent(name, { actorId: s.author.actorId, postId: remotePost.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+      const received = name === 'like.localLikeCreated' ? 'like.receivedLikeCreated' : 'repost.receivedRepostCreated';
+      const registry = PluginRegistry.build([pluginOf('alpha', handle, 'actor', [name, received])]);
+
+      await process(s, registry, [messageOf('alpha', [reaction.eventId])]);
+
+      expect(handle.mock.calls.map(([event, ctx]) => [event.name, ctx.actor?.id])).toEqual([
+        [name, s.author.actorId],
+      ]);
     });
 
     it(`本人が見られない投稿への${label}は届けず、本人が見られる投稿への${label}は、同じメッセージの中でも届ける`, async () => {
@@ -785,7 +849,7 @@ describe('プラグインの events を処理するコンシューマー', () =>
       expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(unknown.eventId);
     });
 
-    it(`ローカルのアクターのリモートの投稿への${label}は、届けずに確定位置を進める`, async () => {
+    it(`ローカルのアクターのリモートの投稿への${label}を、本人の ctx で、投稿の ID だけを渡して届ける`, async () => {
       quiet();
       const s = setup();
       s.startCursor('alpha');
@@ -797,8 +861,36 @@ describe('プラグインの events を処理するコンシューマー', () =>
 
       await process(s, subscribe(handle), [messageOf('alpha', [undo.eventId])]);
 
-      expect(handle).not.toHaveBeenCalled();
+      expect(calledWith(handle)).toEqual([undo.eventId]);
+      const [event, ctx] = handle.mock.calls[0]!;
+      expect(event).toEqual({
+        id: undo.eventId,
+        name,
+        occurredAt: expect.any(String),
+        postId: remotePost.postId,
+      });
+      expect(ctx.actor).toEqual({ id: s.author.actorId, username: 'alice' });
       expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(undo.eventId);
+    });
+
+    it(`ローカルのアクターのリモートの投稿への${label}は、受け取った反応のイベントも購読するハンドラに、本人のイベントだけを届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      const remote = s.seed.addRemoteActor('carol');
+      s.enableForActor('alpha', remote.actorId);
+      const remotePost = s.seed.addRemotePost(remote, NOW - 20 * MINUTE, { visibility: 'public' });
+      const undo = s.addUndoEvent(name, { actorId: s.author.actorId, postId: remotePost.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+      const received = name === 'like.localLikeDeleted' ? 'like.receivedLikeDeleted' : 'repost.receivedRepostDeleted';
+      const registry = PluginRegistry.build([pluginOf('alpha', handle, 'actor', [name, received])]);
+
+      await process(s, registry, [messageOf('alpha', [undo.eventId])]);
+
+      expect(handle.mock.calls.map(([event, ctx]) => [event.name, ctx.actor?.id])).toEqual([
+        [name, s.author.actorId],
+      ]);
     });
 
     it(`ブロックしている投稿者の投稿への${label}も届ける`, async () => {

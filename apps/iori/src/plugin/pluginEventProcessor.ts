@@ -309,7 +309,7 @@ const deliver = async (
       const recipient = await recipientOf({ actorId: payload.actorId, visibility: null });
       if (recipient === undefined) return undefined;
       const post = (await visiblePostsOf(payload.actorId)).get(payload.postId);
-      return post === undefined || post.type !== 'local'
+      return post === undefined
         ? undefined
         : { recipient, event: toPluginPostReactionEvent(env.ORIGIN, record.eventName, record, post) };
     }
@@ -317,7 +317,7 @@ const deliver = async (
       const payload = undos.get(record);
       if (payload === undefined || !await isLocalActor(payload.actorId)) return undefined;
       const recipient = await recipientOf({ actorId: payload.actorId, visibility: null });
-      return recipient === undefined || posts.get(payload.postId)?.type !== 'local'
+      return recipient === undefined || !posts.has(payload.postId)
         ? undefined
         : { recipient, event: toPluginPostReactionUndoEvent(record.eventName, record, payload) };
     }
