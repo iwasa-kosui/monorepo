@@ -632,6 +632,23 @@ describe('プラグインの events を処理するコンシューマー', () =>
       expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(toVisible.eventId);
     });
 
+    it(`本人がフォローしているリモートの投稿者の、フォロワー限定の投稿への${label}は届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      const remote = s.seed.addRemoteActor('carol');
+      const followersOnly = s.seed.addRemotePost(remote, NOW - 20 * MINUTE, { visibility: 'private' });
+      s.seed.addFollow(s.author.actorId, remote.actorId);
+      const reaction = s.addReactionEvent(name, { actorId: s.author.actorId, postId: followersOnly.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, subscribe(handle), [messageOf('alpha', [reaction.eventId])]);
+
+      expect(calledWith(handle)).toEqual([reaction.eventId]);
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(reaction.eventId);
+    });
+
     it(`ローカルのアクターのリモートの投稿への${label}は、受け取った反応のイベントも購読するハンドラに、本人のイベントだけを届ける`, async () => {
       quiet();
       const s = setup();
