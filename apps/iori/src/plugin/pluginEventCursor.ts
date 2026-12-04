@@ -1,3 +1,5 @@
+import type { Agg } from '../domain/aggregate/index.ts';
+
 export const PLUGIN_EVENT_DELIVERY_DELAY_MS = 60 * 1000;
 
 export const PLUGIN_EVENT_IN_FLIGHT_TIMEOUT_MS = 10 * 60 * 1000;
@@ -57,6 +59,21 @@ const skippedByArchive = (
 export const PluginFailure = {
   skippedByArchive,
 } as const;
+
+export type PluginFailureRecord =
+  & PluginEventCursorKey
+  & Readonly<{
+    id: string;
+    reason: string;
+    skippedFrom: PluginEventPosition;
+    skippedTo: PluginEventPosition;
+    recordedAt: number;
+  }>;
+
+export type PluginFailuresResolver = Agg.Resolver<
+  Readonly<{ pluginId: string; limit: number }>,
+  readonly PluginFailureRecord[]
+>;
 
 export type PluginEventRecord = Readonly<{
   eventId: string;

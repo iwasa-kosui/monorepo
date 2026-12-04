@@ -36,6 +36,7 @@ import type {
   IoriBlueskyTimelineResponse,
 } from '../../adaptor/routes/workerIoriBlueskyRouter.ts';
 import type {
+  IoriAdminPluginEventHandlersResponse,
   IoriAdminPluginInstallationResponse,
   IoriAdminPluginSecretsResponse,
   IoriAdminPluginSettingsInvalidResponse,
@@ -809,6 +810,13 @@ export const fetchInstancePluginSecrets = async (pluginId: string): Promise<read
   (await request<IoriAdminPluginSecretsResponse>(
     `/api/iori/v1/admin/plugins/${encodeURIComponent(pluginId)}/secrets`,
   )).body.secrets;
+
+export type InstancePluginEventHandlersBody = IoriAdminPluginEventHandlersResponse;
+
+export const fetchInstancePluginEventHandlers = async (pluginId: string): Promise<InstancePluginEventHandlersBody> =>
+  (await request<IoriAdminPluginEventHandlersResponse>(
+    `/api/iori/v1/admin/plugins/${encodeURIComponent(pluginId)}/event-handlers`,
+  )).body;
 
 export type SummarizeTimelineBody = Readonly<{ q?: string; since?: string; until?: string }>;
 

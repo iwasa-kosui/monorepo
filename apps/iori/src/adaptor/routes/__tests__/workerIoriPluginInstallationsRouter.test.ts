@@ -87,6 +87,7 @@ describe('GET /api/iori/v1/admin/plugins', () => {
         instanceSettingsValid: true,
         hasInstanceSecrets: false,
         hasActorSecrets: false,
+        hasEventHandlers: false,
         capabilities: [],
       },
       {
@@ -99,6 +100,7 @@ describe('GET /api/iori/v1/admin/plugins', () => {
         instanceSettingsValid: true,
         hasInstanceSecrets: false,
         hasActorSecrets: false,
+        hasEventHandlers: false,
         capabilities: [],
       },
       {
@@ -111,6 +113,7 @@ describe('GET /api/iori/v1/admin/plugins', () => {
         instanceSettingsValid: true,
         hasInstanceSecrets: false,
         hasActorSecrets: false,
+        hasEventHandlers: false,
         capabilities: [],
       },
     ]);
@@ -158,6 +161,7 @@ describe('GET /api/iori/v1/admin/plugins', () => {
       instanceSettingsValid: true,
       hasInstanceSecrets: false,
       hasActorSecrets: false,
+      hasEventHandlers: false,
       capabilities: [],
     });
   });

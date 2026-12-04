@@ -30,6 +30,7 @@ export type InstancePluginListItem =
     instanceSettingsValid: boolean;
     hasInstanceSecrets: boolean;
     hasActorSecrets: boolean;
+    hasEventHandlers: boolean;
     capabilities: readonly PluginCapability[];
   }>;
 
@@ -86,6 +87,7 @@ const create = ({
             instanceSettingsValid: PluginSettings.parse(plugin, 'instance', settingsById.get(plugin.id) ?? {}).ok,
             hasInstanceSecrets: PluginSealedValues.hasDeclared(plugin, 'instance'),
             hasActorSecrets: PluginSealedValues.hasDeclared(plugin, 'actor'),
+            hasEventHandlers: (plugin.extensions.events ?? []).length > 0,
             capabilities: plugin.capabilities ?? [],
           };
         }),

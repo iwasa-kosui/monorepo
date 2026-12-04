@@ -121,6 +121,7 @@ describe('ListPluginInstallations と ChangePluginInstallation', () => {
         instanceSettingsValid: true,
         hasInstanceSecrets: false,
         hasActorSecrets: false,
+        hasEventHandlers: false,
         capabilities: [],
       },
       {
@@ -133,6 +134,7 @@ describe('ListPluginInstallations と ChangePluginInstallation', () => {
         instanceSettingsValid: true,
         hasInstanceSecrets: false,
         hasActorSecrets: false,
+        hasEventHandlers: false,
         capabilities: [],
       },
     ]);
@@ -158,6 +160,7 @@ describe('ListPluginInstallations と ChangePluginInstallation', () => {
         instanceSettingsValid: true,
         hasInstanceSecrets: false,
         hasActorSecrets: false,
+        hasEventHandlers: false,
         capabilities: [],
       },
       {
@@ -170,6 +173,7 @@ describe('ListPluginInstallations と ChangePluginInstallation', () => {
         instanceSettingsValid: true,
         hasInstanceSecrets: false,
         hasActorSecrets: false,
+        hasEventHandlers: false,
         capabilities: [],
       },
     ]);

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'hono/jsx';
 
 import {
+  fetchInstancePluginEventHandlers,
   fetchInstancePlugins,
   fetchInstancePluginSecrets,
   fetchInstancePluginSettings,
@@ -12,6 +13,8 @@ import {
 } from '../../api/mastodonClient.ts';
 import { describePluginCapabilities } from './pluginCapabilities.ts';
 import { PluginInstanceSecretsPanel } from './PluginCredentials.tsx';
+import { PluginEventHandlersPanel, type PluginEventHandlersState } from './PluginEventHandlersPanel.tsx';
+import { pluginEventOperationTexts } from './pluginEventOperations.ts';
 import { PluginSettingsEditor } from './PluginSettingsForm.tsx';
 import { SettingsSection } from './SettingsSection.tsx';
 
@@ -22,6 +25,7 @@ type Props = Readonly<{
   togglingIds: readonly string[];
   openSettingsIds: readonly string[];
   errorText: string | undefined;
+  eventHandlers?: Readonly<Record<string, PluginEventHandlersState>>;
   onToggle: (plugin: InstancePluginBody) => void;
   onToggleSettings: (plugin: InstancePluginBody) => void;
   onSettingsSaved: () => void;
@@ -38,6 +42,7 @@ export const PluginInstallationsSettingsView = (
     togglingIds,
     openSettingsIds,
     errorText,
+    eventHandlers = {},
     onToggle,
     onToggleSettings,
     onSettingsSaved,
@@ -82,6 +87,9 @@ export const PluginInstallationsSettingsView = (
                   連続して失敗したため停止中です（{formatSuspendedUntil(plugin.suspendedUntil)} まで）
                 </span>
               )}
+              <span class='block text-xs text-charcoal-light dark:text-gray-400'>
+                {`${pluginEventOperationTexts.pluginConsecutiveFailures}: ${plugin.consecutiveFailures}`}
+              </span>
               {plugin.hasInstanceSettings && !plugin.instanceSettingsValid && (
                 <span class='block text-xs text-terracotta dark:text-terracotta-light'>
                   設定が検証に通らないため、このプラグインは止まっています
@@ -110,6 +118,11 @@ export const PluginInstallationsSettingsView = (
               {plugin.hasInstanceSecrets && openSettingsIds.includes(plugin.id) && (
                 <div class='pt-3'>
                   <PluginInstanceSecretsPanel load={() => fetchInstancePluginSecrets(plugin.id)} />
+                </div>
+              )}
+              {plugin.hasEventHandlers && eventHandlers[plugin.id] !== undefined && (
+                <div class='pt-2'>
+                  <PluginEventHandlersPanel state={eventHandlers[plugin.id]!} />
                 </div>
               )}
             </li>
@@ -142,11 +155,23 @@ export const PluginInstallationsSettingsSection = () => {
   const [togglingIds, setTogglingIds] = useState<readonly string[]>([]);
   const [openSettingsIds, setOpenSettingsIds] = useState<readonly string[]>([]);
   const [errorText, setErrorText] = useState<string | undefined>(undefined);
+  const [eventHandlers, setEventHandlers] = useState<Readonly<Record<string, PluginEventHandlersState>>>({});
+
+  const loadEventHandlers = (pluginId: string) =>
+    fetchInstancePluginEventHandlers(pluginId).then((body): PluginEventHandlersState => ({ status: 'loaded', body }), (
+      error,
+    ): PluginEventHandlersState => {
+      if (isUnauthorizedError(error)) {
+        window.location.href = '/sign-in';
+      }
+      return { status: 'failed' };
+    }).then((state) => setEventHandlers((current) => ({ ...current, [pluginId]: state })));
 
   useEffect(() => {
     fetchInstancePlugins().then((loaded) => {
       setPlugins(loaded.plugins);
       setRejected(loaded.rejected);
+      for (const plugin of loaded.plugins) if (plugin.hasEventHandlers) void loadEventHandlers(plugin.id);
     }, (error) => {
       if (isUnauthorizedError(error)) {
         window.location.href = '/sign-in';
@@ -181,6 +206,7 @@ export const PluginInstallationsSettingsSection = () => {
       setPlugins((current) =>
         current?.map((item) => item.id === saved.id ? { ...item, enabled: saved.enabled } : item)
       );
+      if (plugin.hasEventHandlers) void loadEventHandlers(plugin.id);
     } catch (error) {
       if (isUnauthorizedError(error)) {
         window.location.href = '/sign-in';
@@ -200,6 +226,7 @@ export const PluginInstallationsSettingsSection = () => {
       togglingIds={togglingIds}
       openSettingsIds={openSettingsIds}
       errorText={errorText}
+      eventHandlers={eventHandlers}
       onToggle={handleToggle}
       onToggleSettings={handleToggleSettings}
       onSettingsSaved={handleSettingsSaved}

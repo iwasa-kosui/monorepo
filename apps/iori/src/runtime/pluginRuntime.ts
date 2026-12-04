@@ -30,6 +30,7 @@ import {
   createD1PluginEventCursorStore,
   createD1PluginEventSource,
 } from '../adaptor/d1/pluginEventCursor/pluginEventCursorStore.ts';
+import { createD1PluginFailuresResolver } from '../adaptor/d1/pluginEventCursor/pluginFailuresResolver.ts';
 import { createD1PluginInstallationChangedStore } from '../adaptor/d1/pluginInstallation/pluginInstallationChangedStore.ts';
 import {
   createD1PluginFailureCounter,
@@ -71,6 +72,7 @@ import { ChangePluginActorSettingsUseCase } from '../useCase/changePluginActorSe
 import { ChangePluginInstallationUseCase } from '../useCase/changePluginInstallation.ts';
 import { ChangePluginInstallationSettingsUseCase } from '../useCase/changePluginInstallationSettings.ts';
 import { GetPluginActorSettingsUseCase } from '../useCase/getPluginActorSettings.ts';
+import { GetPluginEventHandlersUseCase } from '../useCase/getPluginEventHandlers.ts';
 import { GetPluginInstallationSettingsUseCase } from '../useCase/getPluginInstallationSettings.ts';
 import { GetPluginInstanceSecretsUseCase } from '../useCase/getPluginInstanceSealedValues.ts';
 import { IsInstanceAdmin } from '../useCase/isInstanceAdmin.ts';
@@ -220,6 +222,13 @@ export const createPluginRuntimePorts = (db: IoriD1Db, registry: PluginRegistry,
       isInstanceAdmin,
       pluginRegistry: registry,
       isInstanceSecretSet: (pluginId, name) => PluginSealedValues.instanceValueOf(env, pluginId, name) !== undefined,
+    }),
+    getPluginEventHandlersUseCase: GetPluginEventHandlersUseCase.create({
+      isInstanceAdmin,
+      pluginRegistry: registry,
+      cursorStore: createD1PluginEventCursorStore(db),
+      source: createD1PluginEventSource(db),
+      pluginFailuresResolver: createD1PluginFailuresResolver(db),
     }),
   };
 };
