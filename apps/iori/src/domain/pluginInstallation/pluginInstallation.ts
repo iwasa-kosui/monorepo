@@ -196,7 +196,9 @@ export type PluginInstallationStatesResolver = Agg.Resolver<void, readonly Plugi
 export type PluginInstallationHealthResolver = Agg.Resolver<PluginId, PluginInstallationHealth | undefined>;
 export type PluginInstallationHealthsResolver = Agg.Resolver<void, readonly PluginInstallationHealth[]>;
 export type PluginInstallationSuspendedStore = Agg.Store<PluginInstallationSuspended>;
-export type PluginInstallationResumedStore = Agg.Store<PluginInstallationResumed>;
+export type PluginInstallationResumedStore = Readonly<{
+  store: (event: PluginInstallationResumed) => RA<boolean, never>;
+}>;
 export type PluginFailureCounter = Readonly<{
   recordSuccess: (pluginId: PluginId) => RA<void, never>;
   recordFailure: (pluginId: PluginId, now: Instant) => RA<number, never>;

@@ -23,6 +23,7 @@ import { createD1PluginInstallationSettingsValuesListResolver } from '../../adap
 import { createD1UserResolver } from '../../adaptor/d1/user/userResolver.ts';
 import { actorScopedPlugin, instanceScopedPlugin } from '../../adaptor/routes/__tests__/helper/samplePlugins.ts';
 import { Instant } from '../../domain/instant/instant.ts';
+import type { PluginInstallationResumedStore } from '../../domain/pluginInstallation/pluginInstallation.ts';
 import { UserId } from '../../domain/user/userId.ts';
 import { PluginRegistry } from '../../plugin/pluginRegistry.ts';
 import { ChangePluginActorSettingUseCase } from '../changePluginActorSetting.ts';
@@ -37,7 +38,12 @@ afterEach(() => {
   for (const fixture of fixtures.splice(0)) fixture.sqlite.close();
 });
 
-const setup = () => {
+const setup = (
+  wrapResumedStore: (
+    store: PluginInstallationResumedStore,
+    fixture: ReturnType<typeof createSqliteD1Fixture>,
+  ) => PluginInstallationResumedStore = (store) => store,
+) => {
   const fixture = createSqliteD1Fixture();
   fixtures.push(fixture);
   const { db } = fixture;
@@ -77,7 +83,7 @@ const setup = () => {
       pluginRegistry,
       pluginInstallationResolver,
       pluginInstallationHealthResolver: createD1PluginInstallationHealthResolver(db),
-      pluginInstallationResumedStore: createD1PluginInstallationResumedStore(db),
+      pluginInstallationResumedStore: wrapResumedStore(createD1PluginInstallationResumedStore(db), fixture),
       now,
     }),
     listActorPlugins: ListActorPluginsUseCase.create({
@@ -339,6 +345,26 @@ describe('ResumePluginInstallation', () => {
     expect(await resume.run({ actorUserId: admin, pluginId: 'sample-instance' })).toMatchObject(notSuspended);
     expect(fixture.sqlite.prepare('SELECT consecutive_failures, suspended_until FROM plugin_installations').all())
       .toEqual([{ consecutive_failures: 3, suspended_until: null }, { consecutive_failures: 0, suspended_until: 500 }]);
+    expect(eventNames()).toEqual([]);
+  });
+
+  it('解除の準備の後に別の停止が記録されたときは、PluginNotSuspendedError にして、新しい停止を保ち、イベントを残さない', async () => {
+    const { fixture, admin, resume, eventNames } = setup((store, base) => ({
+      store: (event) => {
+        base.sqlite.prepare('UPDATE plugin_installations SET suspended_until = ?, consecutive_failures = 1').run(
+          9_000_000,
+        );
+        return store.store(event);
+      },
+    }));
+    insertHealth(fixture, 'sample-instance', 2, 2_000_000);
+
+    expect(await resume.run({ actorUserId: admin, pluginId: 'sample-instance' })).toMatchObject({
+      ok: false,
+      err: { type: 'PluginNotSuspendedError' },
+    });
+    expect(fixture.sqlite.prepare('SELECT consecutive_failures, suspended_until FROM plugin_installations').all())
+      .toEqual([{ consecutive_failures: 1, suspended_until: 9_000_000 }]);
     expect(eventNames()).toEqual([]);
   });
 });

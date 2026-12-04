@@ -321,8 +321,9 @@ describe('プラグインの停止の解除', () => {
   it('停止中の行は、停止の期限を消して回数を 0 にし、有効状態と設定を保ち、解除のイベントを残す', async () => {
     const { fixture, resumedStore, suspended } = await setupResume();
 
-    await resumedStore.store(resumeAt(suspended, 20_000));
+    const stored = await resumedStore.store(resumeAt(suspended, 20_000));
 
+    expect(stored).toEqual({ ok: true, val: true });
     expect(
       fixture.sqlite.prepare(
         'SELECT enabled, settings, updated_at, consecutive_failures, suspended_until FROM plugin_installations',
@@ -350,14 +351,13 @@ describe('プラグインの停止の解除', () => {
     const event = resumeAt(suspended, 20_000);
     await resumedStore.store(event);
 
-    await resumedStore.store(event);
-
+    expect(await resumedStore.store(event)).toEqual({ ok: true, val: false });
     expect(resumedEvents(fixture)).toHaveLength(1);
 
     fixture.sqlite.prepare('DELETE FROM plugin_installations').run();
     fixture.sqlite.prepare('DELETE FROM domain_events').run();
-    await resumedStore.store(event);
 
+    expect(await resumedStore.store(event)).toEqual({ ok: true, val: false });
     expect(fixture.sqlite.prepare('SELECT * FROM plugin_installations').all()).toEqual([]);
     expect(resumedEvents(fixture)).toEqual([]);
   });
@@ -369,8 +369,9 @@ describe('プラグインの停止の解除', () => {
       9_000_000,
     );
 
-    await resumedStore.store(event);
+    const stored = await resumedStore.store(event);
 
+    expect(stored).toEqual({ ok: true, val: false });
     expect(
       fixture.sqlite.prepare('SELECT consecutive_failures, suspended_until FROM plugin_installations').all(),
     )

@@ -52,7 +52,8 @@ const create = ({
     const resumption = PluginInstallation.resume(current, suspended, { resumedBy: actorUserId }, now());
     if (!resumption.ok) return RA.err(resumption.err);
 
-    await pluginInstallationResumedStore.store(resumption.val.event);
+    const stored = (await pluginInstallationResumedStore.store(resumption.val.event)).val;
+    if (!stored) return RA.err(PluginNotSuspendedError.create(plugin.id));
     return RA.ok({ id: plugin.id, scope: plugin.scope, enabled: current.enabled } satisfies InstancePluginState);
   };
 

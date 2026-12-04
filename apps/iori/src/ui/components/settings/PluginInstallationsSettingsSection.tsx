@@ -200,7 +200,7 @@ export const PluginInstallationsSettingsSection = () => {
   const handleToggleSettings = (plugin: InstancePluginBody) =>
     setOpenSettingsIds((ids) => ids.includes(plugin.id) ? ids.filter((id) => id !== plugin.id) : [...ids, plugin.id]);
 
-  const reloadPlugins = () => {
+  const reloadPlugins = () =>
     fetchInstancePlugins().then((loaded) => {
       setPlugins(loaded.plugins);
       setRejected(loaded.rejected);
@@ -211,7 +211,6 @@ export const PluginInstallationsSettingsSection = () => {
       }
       setErrorText(error instanceof Error ? error.message : String(error));
     });
-  };
 
   const handleToggle = async (plugin: InstancePluginBody) => {
     if (togglingIds.includes(plugin.id)) return;
@@ -240,13 +239,14 @@ export const PluginInstallationsSettingsSection = () => {
     setErrorText(undefined);
     try {
       await resumeInstancePlugin(plugin.id);
-      reloadPlugins();
+      await reloadPlugins();
     } catch (error) {
       if (isUnauthorizedError(error)) {
         window.location.href = '/sign-in';
         return;
       }
       setErrorText('停止を解除できませんでした');
+      await reloadPlugins();
     } finally {
       setResumingIds((ids) => ids.filter((id) => id !== plugin.id));
     }
