@@ -35,6 +35,7 @@ const FollowEvent = AggregateEvent.createFactory<FollowAggregate>('follow');
 
 export type FollowAccepted = FollowEvent<Follow, 'follow.followAccepted', Follow>;
 export type UndoFollowingProcessed = FollowEvent<undefined, 'follow.undoFollowingProcessed', Follow>;
+export type FollowRejected = FollowEvent<undefined, 'follow.followRejected', Follow>;
 export type FollowRequested = FollowEvent<Follow, 'follow.followRequested', Follow>;
 
 const acceptFollow = (payload: Follow, now: Instant): FollowAccepted => {
@@ -45,12 +46,17 @@ const undoFollow = (payload: Follow, now: Instant): UndoFollowingProcessed => {
   return FollowEvent.create(toAggregateId(payload), undefined, 'follow.undoFollowingProcessed', payload, now);
 };
 
+const rejectFollow = (payload: Follow, now: Instant): FollowRejected => {
+  return FollowEvent.create(toAggregateId(payload), undefined, 'follow.followRejected', payload, now);
+};
+
 const requestFollow = (payload: Follow, now: Instant): FollowRequested => {
   return FollowEvent.create(toAggregateId(payload), payload, 'follow.followRequested', payload, now);
 };
 
 export type FollowAcceptedStore = Agg.Store<FollowAccepted>;
 export type UndoFollowingProcessedStore = Agg.Store<UndoFollowingProcessed>;
+export type FollowRejectedStore = Agg.Store<FollowRejected>;
 export type FollowRequestedStore = Agg.Store<FollowRequested>;
 export type FollowResolver = Agg.Resolver<FollowAggregateId, Follow | undefined>;
 export type FollowedByLocalActorResolverByActorUri = Agg.Resolver<{ actorUri: string }, boolean>;
@@ -59,6 +65,7 @@ export const Follow = {
   ...schema,
   acceptFollow,
   undoFollow,
+  rejectFollow,
   requestFollow,
   toAggregateId,
   fromAggregateId,

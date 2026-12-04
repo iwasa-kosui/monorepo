@@ -656,11 +656,12 @@ erDiagram
 
 ### 4.6 Follow関連イベント
 
-| イベント名                      | トリガー               | aggregateState |
-| ------------------------------- | ---------------------- | -------------- |
-| `follow.followRequested`        | フォローリクエスト送信 | `Follow`       |
-| `follow.followAccepted`         | フォロー承認           | `Follow`       |
-| `follow.undoFollowingProcessed` | フォロー解除           | `undefined`    |
+| イベント名                      | トリガー                                                                                                       | aggregateState |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------- |
+| `follow.followRequested`        | フォローリクエスト送信                                                                                         | `Follow`       |
+| `follow.followAccepted`         | フォロー承認                                                                                                   | `Follow`       |
+| `follow.undoFollowingProcessed` | ローカルのアクターがフォローを解除した、リモートのアクターが Undo を送った、ブロックでフォローを解除した       | `undefined`    |
+| `follow.followRejected`         | リモートのアクターが、ローカルのアクターのフォローの依頼を拒否した、または承認済みのフォローを Reject で外した | `undefined`    |
 
 ### 4.7 Notification関連イベント
 

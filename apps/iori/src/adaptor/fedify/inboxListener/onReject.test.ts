@@ -16,7 +16,7 @@ const createCtx = () =>
   }) as never;
 
 const createDeps = (followExists = true) => {
-  const undoFollowingProcessedStore = { store: vi.fn(async () => RA.ok(undefined)) };
+  const followRejectedStore = { store: vi.fn(async () => RA.ok(undefined)) };
   const follow = followExists ? { followerId: 'actor:local', followingId: 'actor:remote' } : undefined;
   const followResolver = { resolve: vi.fn(async () => RA.ok(follow)) };
   const deps = {
@@ -27,9 +27,9 @@ const createDeps = (followExists = true) => {
       resolve: vi.fn(async (uri: string) => RA.ok({ id: uri === LOCAL_ACTOR_URI ? 'actor:local' : 'actor:remote' })),
     },
     followResolver,
-    undoFollowingProcessedStore,
+    followRejectedStore,
   };
-  return { deps: deps as never, followResolver, undoFollowingProcessedStore };
+  return { deps: deps as never, followResolver, followRejectedStore };
 };
 
 const createReject = (followActor = LOCAL_ACTOR_URI, followObject = REMOTE_ACTOR_URI) =>
@@ -45,22 +45,22 @@ const createReject = (followActor = LOCAL_ACTOR_URI, followObject = REMOTE_ACTOR
 
 describe('createOnReject', () => {
   it('removes the follow when the rejected Follow exists', async () => {
-    const { deps, followResolver, undoFollowingProcessedStore } = createDeps();
+    const { deps, followResolver, followRejectedStore } = createDeps();
 
     await createOnReject(deps)(createCtx(), createReject());
 
     expect(followResolver.resolve).toHaveBeenCalledWith({ followerId: 'actor:local', followingId: 'actor:remote' });
-    expect(undoFollowingProcessedStore.store).toHaveBeenCalledOnce();
-    expect(undoFollowingProcessedStore.store).toHaveBeenCalledWith(
+    expect(followRejectedStore.store).toHaveBeenCalledOnce();
+    expect(followRejectedStore.store).toHaveBeenCalledWith(
       expect.objectContaining({
-        eventName: 'follow.undoFollowingProcessed',
+        eventName: 'follow.followRejected',
         eventPayload: { followerId: 'actor:local', followingId: 'actor:remote' },
       }),
     );
   });
 
   it('removes the follow when the embedded Follow id has a different origin from the Reject id', async () => {
-    const { deps, followResolver, undoFollowingProcessedStore } = createDeps();
+    const { deps, followResolver, followRejectedStore } = createDeps();
     const followId = `${ORIGIN}/users/alice#follows/abc`;
     const documentLoader = vi.fn(async (url: string) => ({
       contextUrl: null,
@@ -88,28 +88,28 @@ describe('createOnReject', () => {
     await createOnReject(deps)(createCtx(), reject as Reject);
 
     expect(followResolver.resolve).toHaveBeenCalledWith({ followerId: 'actor:local', followingId: 'actor:remote' });
-    expect(undoFollowingProcessedStore.store).toHaveBeenCalledOnce();
+    expect(followRejectedStore.store).toHaveBeenCalledOnce();
   });
 
   it('does nothing when the follow does not exist', async () => {
-    const { deps, undoFollowingProcessedStore } = createDeps(false);
+    const { deps, followRejectedStore } = createDeps(false);
 
     await createOnReject(deps)(createCtx(), createReject());
 
-    expect(undoFollowingProcessedStore.store).not.toHaveBeenCalled();
+    expect(followRejectedStore.store).not.toHaveBeenCalled();
   });
 
   it('rejects when the follow resolver fails so that the queue retries', async () => {
-    const { deps, followResolver, undoFollowingProcessedStore } = createDeps();
+    const { deps, followResolver, followRejectedStore } = createDeps();
     followResolver.resolve.mockResolvedValueOnce(RA.err(new Error('db down')) as never);
 
     await expect(createOnReject(deps)(createCtx(), createReject())).rejects.toThrow();
 
-    expect(undoFollowingProcessedStore.store).not.toHaveBeenCalled();
+    expect(followRejectedStore.store).not.toHaveBeenCalled();
   });
 
   it('does nothing when the object is not a Follow', async () => {
-    const { deps, followResolver, undoFollowingProcessedStore } = createDeps();
+    const { deps, followResolver, followRejectedStore } = createDeps();
     const reject = new Reject({
       id: new URL('https://remote.example/activities/2'),
       actor: new URL(REMOTE_ACTOR_URI),
@@ -120,29 +120,29 @@ describe('createOnReject', () => {
     await createOnReject(deps)(createCtx(), reject);
 
     expect(followResolver.resolve).not.toHaveBeenCalled();
-    expect(undoFollowingProcessedStore.store).not.toHaveBeenCalled();
+    expect(followRejectedStore.store).not.toHaveBeenCalled();
   });
 
   it('does nothing when the Follow actor is not a local actor', async () => {
-    const { deps, followResolver, undoFollowingProcessedStore } = createDeps();
+    const { deps, followResolver, followRejectedStore } = createDeps();
 
     await createOnReject(deps)(createCtx(), createReject('https://other.example/users/carol'));
 
     expect(followResolver.resolve).not.toHaveBeenCalled();
-    expect(undoFollowingProcessedStore.store).not.toHaveBeenCalled();
+    expect(followRejectedStore.store).not.toHaveBeenCalled();
   });
 
   it('does nothing when the Follow object differs from the sender', async () => {
-    const { deps, followResolver, undoFollowingProcessedStore } = createDeps();
+    const { deps, followResolver, followRejectedStore } = createDeps();
 
     await createOnReject(deps)(createCtx(), createReject(LOCAL_ACTOR_URI, 'https://remote.example/users/dave'));
 
     expect(followResolver.resolve).not.toHaveBeenCalled();
-    expect(undoFollowingProcessedStore.store).not.toHaveBeenCalled();
+    expect(followRejectedStore.store).not.toHaveBeenCalled();
   });
 
   it('does nothing when the Reject has no actorId', async () => {
-    const { deps, followResolver, undoFollowingProcessedStore } = createDeps();
+    const { deps, followResolver, followRejectedStore } = createDeps();
     const reject = new Reject({
       id: new URL('https://remote.example/activities/3'),
       object: new Follow({
@@ -155,6 +155,6 @@ describe('createOnReject', () => {
     await createOnReject(deps)(createCtx(), reject);
 
     expect(followResolver.resolve).not.toHaveBeenCalled();
-    expect(undoFollowingProcessedStore.store).not.toHaveBeenCalled();
+    expect(followRejectedStore.store).not.toHaveBeenCalled();
   });
 });

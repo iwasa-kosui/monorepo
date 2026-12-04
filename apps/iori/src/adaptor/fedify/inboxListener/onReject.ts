@@ -3,7 +3,7 @@ import { Follow, type Reject } from '@fedify/vocab';
 import { getLogger } from '@logtape/logtape';
 
 import type { ActorResolverByUri } from '../../../domain/actor/actor.ts';
-import type { FollowResolver, UndoFollowingProcessedStore } from '../../../domain/follow/follow.ts';
+import type { FollowRejectedStore, FollowResolver } from '../../../domain/follow/follow.ts';
 import { Follow as AppFollow } from '../../../domain/follow/follow.ts';
 import { Instant } from '../../../domain/instant/instant.ts';
 import type { InboxActorResolver } from '../inboxActorResolver.ts';
@@ -12,7 +12,7 @@ export type OnRejectDeps = Readonly<{
   inboxActorResolver: InboxActorResolver;
   actorResolverByUri: ActorResolverByUri;
   followResolver: FollowResolver;
-  undoFollowingProcessedStore: UndoFollowingProcessedStore;
+  followRejectedStore: FollowRejectedStore;
 }>;
 
 export const createOnReject = (deps: OnRejectDeps) => async (ctx: InboxContext<unknown>, activity: Reject) => {
@@ -103,8 +103,8 @@ export const createOnReject = (deps: OnRejectDeps) => async (ctx: InboxContext<u
 
   const follow = followResult.val;
   const now = Instant.now();
-  const event = AppFollow.undoFollow(follow, now);
+  const event = AppFollow.rejectFollow(follow, now);
 
-  await deps.undoFollowingProcessedStore.store(event);
+  await deps.followRejectedStore.store(event);
   getLogger().info(`Follow rejected: ${follower.id} -> ${rejectingActor.id}`);
 };

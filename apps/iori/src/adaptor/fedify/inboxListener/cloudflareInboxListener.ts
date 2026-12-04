@@ -34,6 +34,7 @@ import { createD1FederatedTimelineItemResolverByPostId } from '../../d1/federate
 import { createD1FederatedTimelineItemsResolverByPostId } from '../../d1/federatedTimeline/federatedTimelineItemsResolverByPostId.ts';
 import { createD1FollowAcceptedStore } from '../../d1/follow/followAcceptedStore.ts';
 import { createD1FollowedByLocalActorResolverByActorUri } from '../../d1/follow/followedByLocalActorResolverByActorUri.ts';
+import { createD1FollowRejectedStore } from '../../d1/follow/followRejectedStore.ts';
 import { createD1FollowResolver } from '../../d1/follow/followResolver.ts';
 import { createD1UndoFollowingProcessedStore } from '../../d1/follow/undoFollowingProcessedStore.ts';
 import { createD1PostImageCreatedStore } from '../../d1/image/postImageCreatedStore.ts';
@@ -194,7 +195,7 @@ export const createCloudflareInboxListener = (db: IoriD1Db, config: CloudflareIn
       inboxActorResolver,
       actorResolverByUri,
       followResolver: createD1FollowResolver(db),
-      undoFollowingProcessedStore: createD1UndoFollowingProcessedStore(db),
+      followRejectedStore: createD1FollowRejectedStore(db),
     },
     onFollow: {
       inboxActorResolver,
