@@ -132,6 +132,8 @@ type ReceivedReaction =
 
 type DeliveryOutcome = 'delivered' | 'failed' | 'interrupted';
 
+type DeliverResult = 'superseded' | 'ended';
+
 const receivedCreatedNameOf = (
   domainName: string,
 ): 'like.receivedLikeCreated' | 'repost.receivedRepostCreated' | undefined =>
@@ -163,7 +165,7 @@ const deliver = async (
   deps: PluginEventDeps,
   eventPorts: PluginEventProcessPorts,
   confirmedAtStart: PluginEventPosition,
-): Promise<void> => {
+): Promise<DeliverResult> => {
   const key: PluginEventCursorKey = { pluginId: message.pluginId, handlerName: message.handlerName };
   const { generation } = message;
   const pluginId = PluginId.orThrow(plugin.id);
@@ -493,9 +495,9 @@ const deliver = async (
       });
     }
     const outcome: DeliveryOutcome = attempted.ok ? attempted.val : 'failed';
-    if (outcome === 'interrupted') return;
+    if (outcome === 'interrupted') return 'ended';
     if (outcome === 'delivered') {
-      if (!await advance()) return;
+      if (!await advance()) return 'superseded';
       confirmed = position;
       continue;
     }
@@ -509,7 +511,7 @@ const deliver = async (
         id: deps.generateId(),
         at: deps.now(),
       });
-      if (!failure.ok) return;
+      if (!failure.ok) return 'ended';
       console.error('iori plugin events: gave up on the event after consecutive failures, skipped.', {
         pluginId: plugin.id,
         handlerName: handler.name,
@@ -520,8 +522,9 @@ const deliver = async (
       });
       await eventPorts.cursorStore.skipAfterConsecutiveFailures(failure.val);
     }
-    return;
+    return 'ended';
   }
+  return 'ended';
 };
 
 const processMessage = async (env: IoriWorkerEnv, body: unknown, deps: PluginEventDeps): Promise<void> => {
@@ -547,10 +550,13 @@ const processMessage = async (env: IoriWorkerEnv, body: unknown, deps: PluginEve
     console.info('iori plugin events: stale message dropped.', { ...key, generation: message.generation });
     return;
   }
+  let result: DeliverResult = 'ended';
   try {
-    await deliver(env, message, plugin, handler, deps, eventPorts, cursor.confirmed);
+    result = await deliver(env, message, plugin, handler, deps, eventPorts, cursor.confirmed);
   } finally {
-    await eventPorts.cursorStore.finish({ key, generation: message.generation, at: deps.now() });
+    if (result !== 'superseded') {
+      await eventPorts.cursorStore.finish({ key, generation: message.generation, at: deps.now() });
+    }
   }
 };
 
