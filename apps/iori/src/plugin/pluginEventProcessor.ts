@@ -6,6 +6,7 @@ import type {
   PluginLogger,
 } from '@iwasa-kosui/iori-plugin-api';
 
+import { createD1ActorResolverByUri } from '../adaptor/d1/actor/actorResolverByUri.ts';
 import { createD1BlockResolver } from '../adaptor/d1/block/blockResolver.ts';
 import { createD1Db } from '../adaptor/d1/client.ts';
 import {
@@ -13,7 +14,7 @@ import {
   createD1PluginEventSource,
 } from '../adaptor/d1/pluginEventCursor/pluginEventCursorStore.ts';
 import { createD1PostsWithAuthorResolverByPostIds } from '../adaptor/d1/post/postWithAuthorBatch.ts';
-import type { Actor } from '../domain/actor/actor.ts';
+import type { Actor, ActorResolverByUri } from '../domain/actor/actor.ts';
 import type { ActorId } from '../domain/actor/actorId.ts';
 import type { BlockResolver } from '../domain/block/block.ts';
 import { Instant } from '../domain/instant/instant.ts';
@@ -31,6 +32,7 @@ import { installedPluginRegistry } from './installedPluginRegistry.ts';
 import type { PluginContextFactory } from './pluginContext.ts';
 import {
   domainEventNamesOf,
+  parseParticipantActorUris,
   parsePostDeletedPayload,
   parsePostReactionPayload,
   parsePostReactionUndoPayload,
@@ -72,6 +74,7 @@ export type PluginEventProcessPorts = Readonly<{
   source: PluginEventSource;
   postsResolver: PostsWithAuthorResolverByPostIds;
   blockResolver: BlockResolver;
+  actorResolverByUri: ActorResolverByUri;
 }>;
 
 export type PluginEventDeps = Readonly<{
@@ -94,6 +97,7 @@ const defaultDeps: PluginEventDeps = {
       source: createD1PluginEventSource(db),
       postsResolver: createD1PostsWithAuthorResolverByPostIds(db),
       blockResolver: createD1BlockResolver(db),
+      actorResolverByUri: createD1ActorResolverByUri(db),
     };
   },
   createContext: createPluginContextFactoryOf,
@@ -215,6 +219,13 @@ const deliver = async (
     }
     return actorByActorId.get(actorId);
   };
+  const actorByUri = new Map<string, Actor | undefined>();
+  const actorOfUri = async (uri: string): Promise<Actor | undefined> => {
+    if (!actorByUri.has(uri)) {
+      actorByUri.set(uri, (await eventPorts.actorResolverByUri.resolve(uri)).val);
+    }
+    return actorByUri.get(uri);
+  };
   const isLocalActor = async (actorId: ActorId): Promise<boolean> => (await actorOf(actorId))?.type === 'local';
   const visiblePostsOf = (actorId: ActorId): Promise<ReadonlyMap<PostId, PostWithAuthor>> => {
     let visible = visiblePostsByActor.get(actorId);
@@ -331,11 +342,37 @@ const deliver = async (
       : { recipient, event: toPluginPostEvent(env.ORIGIN, record.eventName, record, post) };
   };
 
+  const participantDeliveriesOf = async (record: PluginEventRecord): Promise<readonly Delivery[]> => {
+    if (plugin.scope !== 'actor' || (record.eventName !== 'post.created' && record.eventName !== 'post.updated')) {
+      return [];
+    }
+    const postId = postIdOf(record);
+    const post = postId === undefined ? undefined : posts.get(postId);
+    if (post === undefined || post.type !== 'local' || post.visibility !== 'direct') return [];
+    const eventName = record.eventName;
+    const event = toPluginPostEvent(env.ORIGIN, eventName, record, post);
+    const deliveries = new Map<ActorId, Delivery>();
+    for (const uri of parseParticipantActorUris(record)) {
+      const participant = await actorOfUri(uri);
+      if (
+        participant === undefined || participant.type !== 'local' || participant.id === post.actorId
+        || deliveries.has(participant.id)
+      ) {
+        continue;
+      }
+      const recipient = await recipientOf({ actorId: participant.id, visibility: null });
+      if (recipient === undefined || await isBlockedByUserOf(participant.userId, post.actorId)) continue;
+      deliveries.set(participant.id, { recipient, event });
+    }
+    return [...deliveries.values()];
+  };
+
   const deliveryOf = async (record: PluginEventRecord): Promise<readonly Delivery[]> => {
     if (!subscribedDomainNames.includes(record.eventName)) return [];
     const own = await ownDeliveryOf(record);
+    const participants = await participantDeliveriesOf(record);
     const received = await receivedDeliveryOf(record);
-    return [own, received].flatMap((delivery) => delivery === undefined ? [] : [delivery]);
+    return [...own === undefined ? [] : [own], ...participants, ...received === undefined ? [] : [received]];
   };
 
   const send = async (record: PluginEventRecord, { recipient, event }: Delivery): Promise<DeliveryOutcome> => {

@@ -11,6 +11,7 @@ import z from 'zod/v4';
 import { createMastodonSeed, SEED_ORIGIN } from '../adaptor/d1/__tests__/mastodonSeed.ts';
 import { createPluginEventSeed } from '../adaptor/d1/__tests__/pluginEventSeed.ts';
 import { createSqliteD1Fixture } from '../adaptor/d1/__tests__/sqliteFixture.ts';
+import { createD1ActorResolverByUri } from '../adaptor/d1/actor/actorResolverByUri.ts';
 import { createD1BlockResolver } from '../adaptor/d1/block/blockResolver.ts';
 import {
   createD1PluginEventCursorStore,
@@ -61,7 +62,13 @@ const setup = () => {
   const addPostEvent = (
     postAuthor: typeof author,
     options: Readonly<
-      { visibility?: string; deletedAt?: number; occurredAt?: number; eventName?: 'post.created' | 'post.updated' }
+      {
+        visibility?: string;
+        deletedAt?: number;
+        occurredAt?: number;
+        eventName?: 'post.created' | 'post.updated';
+        participantActorUris?: readonly string[];
+      }
     > = {},
   ) => {
     counter += 1;
@@ -74,6 +81,9 @@ const setup = () => {
       eventId,
       aggregateId: post.postId,
       eventName: options.eventName,
+      eventPayload: options.participantActorUris === undefined
+        ? undefined
+        : JSON.stringify({ participantActorUris: options.participantActorUris }),
       occurredAt: options.occurredAt ?? NOW - 10 * MINUTE + counter,
     });
     return { eventId, postId: post.postId };
@@ -196,6 +206,7 @@ const process = async (
         source: createD1PluginEventSource(s.fixture.db),
         postsResolver: createD1PostsWithAuthorResolverByPostIds(s.fixture.db),
         blockResolver: createD1BlockResolver(s.fixture.db),
+        actorResolverByUri: createD1ActorResolverByUri(s.fixture.db),
       }),
       createContext: () =>
         createPluginContextFactory({
@@ -1346,6 +1357,177 @@ describe('プラグインの events を処理するコンシューマー', () =>
         confirmed_event_id: reaction.eventId,
         consecutive_failures: 0,
       });
+    });
+  });
+
+  describe.each(['post.created', 'post.updated'] as const)('DM の宛先のローカルのアクターに届ける: %s', (name) => {
+    const uriOf = (actor: { username: string }) => `https://iori.test/users/${actor.username}`;
+    const handlerOf = (handle: Handle, scope: 'actor' | 'instance' = 'actor') =>
+      PluginRegistry.build([pluginOf('alpha', handle, scope, [name])]);
+    const sources = (s: ReturnType<typeof setup>, uris: readonly string[] = [uriOf(s.author), uriOf(s.other)]) => {
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.enableForActor('alpha', s.other.actorId);
+      return s.addPostEvent(s.author, { visibility: 'direct', eventName: name, participantActorUris: uris });
+    };
+    const deliveredTo = (handle: ReturnType<typeof vi.fn<Handle>>) =>
+      handle.mock.calls.map(([event, ctx]) => [event.name, ctx.actor?.id]);
+
+    it('投稿者に加えて宛先に、宛先の ctx で届け、payload に投稿者の URI が含まれていても投稿者への配送は1回だけにする', async () => {
+      quiet();
+      const s = setup();
+      const dm = sources(s);
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, handlerOf(handle), [messageOf('alpha', [dm.eventId])]);
+
+      expect(deliveredTo(handle)).toEqual([[name, s.author.actorId], [name, s.other.actorId]]);
+      const [event, ctx] = handle.mock.calls[1]!;
+      expect(event).toMatchObject({ id: dm.eventId, name, post: { id: dm.postId, visibility: 'direct' } });
+      expect(ctx.actor).toEqual({ id: s.other.actorId, username: 'bob' });
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(dm.eventId);
+    });
+
+    it('宛先が複数でも、payload の順に1人ずつ届け、同じ宛先が重複していても1回だけにする', async () => {
+      quiet();
+      const s = setup();
+      const carol = s.seed.addLocalActor('carol');
+      s.enableForActor('alpha', carol.actorId);
+      const dm = sources(s, [uriOf(carol), uriOf(s.other), uriOf(carol)]);
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, handlerOf(handle), [messageOf('alpha', [dm.eventId])]);
+
+      expect(deliveredTo(handle)).toEqual([
+        [name, s.author.actorId],
+        [name, carol.actorId],
+        [name, s.other.actorId],
+      ]);
+    });
+
+    it('instance のプラグインには DM を届けない', async () => {
+      quiet();
+      const s = setup();
+      const dm = sources(s);
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, handlerOf(handle, 'instance'), [messageOf('alpha', [dm.eventId])]);
+
+      expect(handle).not.toHaveBeenCalled();
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(dm.eventId);
+    });
+
+    it('宛先が投稿者をブロックしていれば宛先に届けず、ミュートしていても届ける', async () => {
+      quiet();
+      const s = setup();
+      const carol = s.seed.addLocalActor('carol');
+      s.enableForActor('alpha', carol.actorId);
+      s.seed.addBlock(s.other.userId, s.author.actorId);
+      s.seed.addMute(carol.userId, s.author.actorId);
+      const dm = sources(s, [uriOf(s.other), uriOf(carol)]);
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, handlerOf(handle), [messageOf('alpha', [dm.eventId])]);
+
+      expect(deliveredTo(handle)).toEqual([[name, s.author.actorId], [name, carol.actorId]]);
+    });
+
+    it('宛先がプラグインを無効にしていれば宛先に届けない', async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.enableForActor('alpha', s.other.actorId, false);
+      const dm = s.addPostEvent(s.author, {
+        visibility: 'direct',
+        eventName: name,
+        participantActorUris: [uriOf(s.other)],
+      });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, handlerOf(handle), [messageOf('alpha', [dm.eventId])]);
+
+      expect(deliveredTo(handle)).toEqual([[name, s.author.actorId]]);
+    });
+
+    it('リモートの宛先と、URI で引けない宛先には届けない', async () => {
+      quiet();
+      const s = setup();
+      const remote = s.seed.addRemoteActor('dave');
+      const dm = sources(s, [
+        `https://${remote.host}/users/${remote.username}`,
+        'https://iori.test/users/nobody',
+      ]);
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, handlerOf(handle), [messageOf('alpha', [dm.eventId])]);
+
+      expect(deliveredTo(handle)).toEqual([[name, s.author.actorId]]);
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(dm.eventId);
+    });
+
+    it('宛先への配送が失敗したら、確定位置を進めず、次の実行で投稿者と宛先の両方に配送し直す', async () => {
+      quiet();
+      const s = setup();
+      const dm = sources(s);
+      let broken = true;
+      const handle = vi.fn<Handle>(async (_event, ctx) => {
+        if (broken && ctx.actor?.id === s.other.actorId) throw new Error('boom');
+      });
+      const registry = handlerOf(handle);
+
+      await process(s, registry, [messageOf('alpha', [dm.eventId])]);
+      const failed = s.events.cursor('alpha', 'on-post');
+      broken = false;
+      s.fixture.sqlite.prepare(
+        'UPDATE plugin_event_cursors SET in_flight_since = ?, generation = 2 WHERE plugin_id = ?',
+      ).run(NOW, 'alpha');
+      await process(s, registry, [messageOf('alpha', [dm.eventId], 2)]);
+
+      expect(failed).toMatchObject({ confirmed_event_id: '', consecutive_failures: 1 });
+      expect(deliveredTo(handle)).toEqual([
+        [name, s.author.actorId],
+        [name, s.other.actorId],
+        [name, s.author.actorId],
+        [name, s.other.actorId],
+      ]);
+      expect(s.events.cursor('alpha', 'on-post')).toMatchObject({
+        confirmed_event_id: dm.eventId,
+        consecutive_failures: 0,
+      });
+    });
+
+    it('payload に宛先の無い DM は、投稿者にだけ届ける', async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.enableForActor('alpha', s.other.actorId);
+      const noPayload = s.addPostEvent(s.author, { visibility: 'direct', eventName: name });
+      const empty = s.addPostEvent(s.author, { visibility: 'direct', eventName: name, participantActorUris: [] });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, handlerOf(handle), [messageOf('alpha', [noPayload.eventId, empty.eventId])]);
+
+      expect(deliveredTo(handle)).toEqual([[name, s.author.actorId], [name, s.author.actorId]]);
+    });
+
+    it('公開の投稿は、payload に宛先があっても宛先に届けない', async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.enableForActor('alpha', s.other.actorId);
+      const post = s.addPostEvent(s.author, {
+        visibility: 'public',
+        eventName: name,
+        participantActorUris: [uriOf(s.other)],
+      });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, handlerOf(handle), [messageOf('alpha', [post.eventId])]);
+
+      expect(deliveredTo(handle)).toEqual([[name, s.author.actorId]]);
     });
   });
 

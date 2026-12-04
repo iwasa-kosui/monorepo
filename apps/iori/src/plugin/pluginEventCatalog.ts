@@ -61,6 +61,20 @@ export const parsePostDeletedPayload = (record: PluginEventRecord): PostDeletedP
   }
 };
 
+const postParticipantsPayloadSchema = z.object({
+  participantActorUris: z.array(z.string()),
+});
+
+export const parseParticipantActorUris = (record: PluginEventRecord): readonly string[] => {
+  if (record.eventPayload === null) return [];
+  try {
+    const parsed = postParticipantsPayloadSchema.safeParse(JSON.parse(record.eventPayload));
+    return parsed.success ? parsed.data.participantActorUris : [];
+  } catch {
+    return [];
+  }
+};
+
 const postReactionPayloadSchema = z.object({
   actorId: ActorId.zodType,
   postId: PostId.zodType,
