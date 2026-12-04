@@ -97,7 +97,10 @@ export const createD1PluginEventCursorStore = (db: IoriD1Db): PluginEventCursorS
         consecutiveFailures: 0,
         updatedAt: new Date(at),
       })
-      .where(matches(key, generation))
+      .where(and(
+        matches(key, generation),
+        sql`(${table.confirmedOccurredAt}, ${table.confirmedEventId}) < (${confirmed.occurredAt}, ${confirmed.eventId})`,
+      ))
       .returning({ pluginId: table.pluginId });
     return rows.length > 0;
   },

@@ -326,6 +326,50 @@ describe('プラグインの events を処理するコンシューマー', () =>
     expect(acks[0]).toHaveBeenCalledOnce();
   });
 
+  it('同じ世代番号のメッセージが処理を終えた後にもう一度届いても、ハンドラを呼ばず、確定位置を後ろに戻さない', async () => {
+    quiet();
+    const s = setup();
+    s.startCursor('alpha');
+    const first = s.addPostEvent(s.author);
+    const second = s.addPostEvent(s.other);
+    const handle = vi.fn<Handle>(async () => undefined);
+    const registry = PluginRegistry.build([pluginOf('alpha', handle)]);
+    const message = messageOf('alpha', [first.eventId, second.eventId]);
+
+    await process(s, registry, [message]);
+    const afterFirst = s.events.cursor('alpha', 'on-post');
+    const { acks } = await process(s, registry, [message]);
+
+    expect(calledWith(handle)).toEqual([first.eventId, second.eventId]);
+    expect(s.events.cursor('alpha', 'on-post')).toEqual(afterFirst);
+    expect(afterFirst).toMatchObject({ confirmed_event_id: second.eventId, in_flight_since: null });
+    expect(acks[0]).toHaveBeenCalledOnce();
+  });
+
+  it('確定位置まで進んで打ち切られた処理と同じ世代番号のメッセージが届いたら、確定位置より後のイベントだけをハンドラに渡す', async () => {
+    quiet();
+    const s = setup();
+    s.startCursor('alpha');
+    const first = s.addPostEvent(s.author, { occurredAt: NOW - 10 * MINUTE });
+    const second = s.addPostEvent(s.other, { occurredAt: NOW - 10 * MINUTE });
+    const third = s.addPostEvent(s.author);
+    s.fixture.sqlite.prepare(
+      'UPDATE plugin_event_cursors SET confirmed_occurred_at = ?, confirmed_event_id = ? WHERE plugin_id = ?',
+    ).run(NOW - 10 * MINUTE, first.eventId, 'alpha');
+    const handle = vi.fn<Handle>(async () => undefined);
+
+    await process(s, PluginRegistry.build([pluginOf('alpha', handle)]), [
+      messageOf('alpha', [first.eventId, second.eventId, third.eventId]),
+    ]);
+
+    expect(calledWith(handle)).toEqual([second.eventId, third.eventId]);
+    expect(s.events.cursor('alpha', 'on-post')).toMatchObject({
+      confirmed_event_id: third.eventId,
+      sent_event_id: third.eventId,
+      in_flight_since: null,
+    });
+  });
+
   it('失敗したイベントで止まり、確定位置を進めず、連続失敗回数を1増やし、残りのイベントを処理しない', async () => {
     quiet();
     const s = setup();
