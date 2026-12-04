@@ -1032,23 +1032,250 @@ describe('プラグインの events を処理するコンシューマー', () =>
     });
   });
 
-  it('repost.receivedRepostCreated を購読するハンドラには、ローカルのアクターのリポストを届けずに確定位置を進める', async () => {
+  describe.each(
+    [
+      {
+        received: 'like.receivedLikeCreated',
+        own: 'like.localLikeCreated',
+        label: 'いいね',
+        add: (s: ReturnType<typeof setup>, payload: Readonly<Record<string, unknown>>) =>
+          s.addReactionEvent('like.localLikeCreated', payload),
+      },
+      {
+        received: 'repost.receivedRepostCreated',
+        own: 'repost.repostCreated',
+        label: 'リポスト',
+        add: (s: ReturnType<typeof setup>, payload: Readonly<Record<string, unknown>>) =>
+          s.addReactionEvent('repost.repostCreated', payload),
+      },
+      {
+        received: 'like.receivedLikeDeleted',
+        own: 'like.localLikeDeleted',
+        label: 'いいねの取り消し',
+        add: (s: ReturnType<typeof setup>, payload: Readonly<Record<string, unknown>>) =>
+          s.addUndoEvent('like.localLikeDeleted', payload),
+      },
+      {
+        received: 'repost.receivedRepostDeleted',
+        own: 'repost.repostDeleted',
+        label: 'リポストの取り消し',
+        add: (s: ReturnType<typeof setup>, payload: Readonly<Record<string, unknown>>) =>
+          s.addUndoEvent('repost.repostDeleted', payload),
+      },
+    ] as const,
+  )('ローカルのアクターの反応を投稿者に届ける: $received', ({ received, own, label, add }) => {
+    const handlerOf = (handle: Handle, events: readonly PluginEventName[]) =>
+      PluginRegistry.build([pluginOf('alpha', handle, 'actor', events)]);
+    const sources = (s: ReturnType<typeof setup>) => {
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.enableForActor('alpha', s.other.actorId);
+      const target = s.addPostEvent(s.author);
+      return { target, reaction: add(s, { actorId: s.other.actorId, postId: target.postId }) };
+    };
+
+    it(`ローカルのアクターのローカルの投稿への${label}を、${received} で投稿者の ctx に、ローカルのアクターを名前で表して届け、本人には届けない`, async () => {
+      quiet();
+      const s = setup();
+      const { reaction } = sources(s);
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, handlerOf(handle, [received]), [messageOf('alpha', [reaction.eventId])]);
+
+      expect(calledWith(handle)).toEqual([reaction.eventId]);
+      const [event, ctx] = handle.mock.calls[0]!;
+      expect(event).toMatchObject({
+        id: reaction.eventId,
+        name: received,
+        actor: { actorId: s.other.actorId, username: 'bob', uri: 'https://iori.test/users/bob', acct: 'bob' },
+      });
+      expect(ctx.actor).toEqual({ id: s.author.actorId, username: 'alice' });
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(reaction.eventId);
+    });
+
+    it(`${own} だけを購読するハンドラには、投稿者への${label}を届けず、本人の${label}だけを届ける`, async () => {
+      quiet();
+      const s = setup();
+      const { reaction } = sources(s);
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, handlerOf(handle, [own]), [messageOf('alpha', [reaction.eventId])]);
+
+      expect(handle.mock.calls.map(([event, ctx]) => [event.name, ctx.actor?.id])).toEqual([
+        [own, s.other.actorId],
+      ]);
+    });
+
+    it(`${own} と ${received} の両方を購読するハンドラには、本人と投稿者の両方が有効にしているとき、本人、投稿者の順に2回届ける`, async () => {
+      quiet();
+      const s = setup();
+      const { reaction } = sources(s);
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, handlerOf(handle, [own, received]), [messageOf('alpha', [reaction.eventId])]);
+
+      expect(handle.mock.calls.map(([event, ctx]) => [event.id, event.name, ctx.actor?.id])).toEqual([
+        [reaction.eventId, own, s.other.actorId],
+        [reaction.eventId, received, s.author.actorId],
+      ]);
+      expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(reaction.eventId);
+    });
+
+    it(`投稿者への${label}が失敗したら、確定位置を進めず、次の実行で本人と投稿者の両方にもう一度届ける`, async () => {
+      quiet();
+      const s = setup();
+      const { reaction } = sources(s);
+      let broken = true;
+      const handle = vi.fn<Handle>(async (_event, ctx) => {
+        if (broken && ctx.actor?.id === s.author.actorId) throw new Error('boom');
+      });
+      const registry = handlerOf(handle, [own, received]);
+
+      await process(s, registry, [messageOf('alpha', [reaction.eventId])]);
+      const failed = s.events.cursor('alpha', 'on-post');
+      broken = false;
+      s.fixture.sqlite.prepare(
+        'UPDATE plugin_event_cursors SET in_flight_since = ?, generation = 2 WHERE plugin_id = ?',
+      ).run(NOW, 'alpha');
+      await process(s, registry, [messageOf('alpha', [reaction.eventId], 2)]);
+
+      expect(failed).toMatchObject({ confirmed_event_id: '', consecutive_failures: 1 });
+      expect(handle.mock.calls.map(([event, ctx]) => [event.name, ctx.actor?.id])).toEqual([
+        [own, s.other.actorId],
+        [received, s.author.actorId],
+        [own, s.other.actorId],
+        [received, s.author.actorId],
+      ]);
+      expect(s.events.cursor('alpha', 'on-post')).toMatchObject({
+        confirmed_event_id: reaction.eventId,
+        consecutive_failures: 0,
+      });
+    });
+
+    it(`投稿者への${label}の失敗が上限回数に達したら、そのイベントを飛ばして確定位置を進める`, async () => {
+      const error = quiet();
+      const s = setup();
+      s.startCursor('alpha', { failures: 4 });
+      s.enableForActor('alpha', s.author.actorId);
+      s.enableForActor('alpha', s.other.actorId);
+      const target = s.addPostEvent(s.author);
+      const reaction = add(s, { actorId: s.other.actorId, postId: target.postId });
+      const handle = vi.fn<Handle>(async (_event, ctx) => {
+        if (ctx.actor?.id === s.author.actorId) throw new Error('boom');
+      });
+
+      await process(s, handlerOf(handle, [own, received]), [messageOf('alpha', [reaction.eventId])]);
+
+      expect(s.events.cursor('alpha', 'on-post')).toMatchObject({
+        confirmed_event_id: reaction.eventId,
+        consecutive_failures: 0,
+      });
+      expect(error).toHaveBeenCalledWith(
+        expect.stringContaining('gave up'),
+        expect.objectContaining({ eventId: reaction.eventId, failures: 5 }),
+      );
+    });
+
+    it(`自分の投稿への自分の${label}は、本人には届け、投稿者への ${received} は届けない`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.startCursor('beta');
+      s.enableForActor('alpha', s.author.actorId);
+      s.enableForActor('beta', s.author.actorId);
+      const target = s.addPostEvent(s.author);
+      const mine = add(s, { actorId: s.author.actorId, postId: target.postId });
+      const both = vi.fn<Handle>(async () => undefined);
+      const receivedOnly = vi.fn<Handle>(async () => undefined);
+      const registry = PluginRegistry.build([
+        pluginOf('alpha', both, 'actor', [own, received]),
+        pluginOf('beta', receivedOnly, 'actor', [received]),
+      ]);
+
+      await process(s, registry, [messageOf('alpha', [mine.eventId]), messageOf('beta', [mine.eventId])]);
+
+      expect(both.mock.calls.map(([event, ctx]) => [event.name, ctx.actor?.id])).toEqual([[own, s.author.actorId]]);
+      expect(receivedOnly).not.toHaveBeenCalled();
+      expect(s.events.cursor('beta', 'on-post')?.confirmed_event_id).toBe(mine.eventId);
+    });
+
+    it(`投稿者が反応したローカルのアクターをブロックしているときは、${label}の ${received} を届けずに本人の${label}だけを届け、ミュートしているときは届ける`, async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      s.enableForActor('alpha', s.author.actorId);
+      s.enableForActor('alpha', s.other.actorId);
+      const muted = s.seed.addLocalActor('carol');
+      s.enableForActor('alpha', muted.actorId);
+      s.seed.addBlock(s.author.userId, s.other.actorId);
+      s.seed.addMute(s.author.userId, muted.actorId);
+      const target = s.addPostEvent(s.author);
+      const fromBlocked = add(s, { actorId: s.other.actorId, postId: target.postId });
+      const fromMuted = add(s, { actorId: muted.actorId, postId: target.postId });
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      await process(s, handlerOf(handle, [own, received]), [
+        messageOf('alpha', [fromBlocked.eventId, fromMuted.eventId]),
+      ]);
+
+      expect(handle.mock.calls.map(([event, ctx]) => [event.id, event.name, ctx.actor?.id])).toEqual([
+        [fromBlocked.eventId, own, s.other.actorId],
+        [fromMuted.eventId, own, muted.actorId],
+        [fromMuted.eventId, received, s.author.actorId],
+      ]);
+    });
+
+    it(`本人への${label}の後で残り時間が 5 秒を下回ったら、投稿者へ届けず、失敗に数えず、確定位置を進めず、次の実行で本人と投稿者の両方に届けて確定位置を進める`, async () => {
+      quiet();
+      const s = setup();
+      const { reaction } = sources(s);
+      let clock = NOW;
+      const handle = vi.fn<Handle>(async () => {
+        clock += 26_000;
+      });
+      const registry = handlerOf(handle, [own, received]);
+
+      await process(s, registry, [messageOf('alpha', [reaction.eventId])], { now: () => clock });
+      const interrupted = s.events.cursor('alpha', 'on-post');
+      const interruptedCalls = handle.mock.calls.map(([event, ctx]) => [event.name, ctx.actor?.id]);
+      s.fixture.sqlite.prepare(
+        'UPDATE plugin_event_cursors SET in_flight_since = ?, generation = 2 WHERE plugin_id = ?',
+      ).run(NOW, 'alpha');
+      await process(s, registry, [messageOf('alpha', [reaction.eventId], 2)]);
+
+      expect(interruptedCalls).toEqual([[own, s.other.actorId]]);
+      expect(interrupted).toMatchObject({ confirmed_event_id: '', consecutive_failures: 0 });
+      expect(handle.mock.calls.map(([event, ctx]) => [event.name, ctx.actor?.id])).toEqual([
+        [own, s.other.actorId],
+        [own, s.other.actorId],
+        [received, s.author.actorId],
+      ]);
+      expect(s.events.cursor('alpha', 'on-post')).toMatchObject({
+        confirmed_event_id: reaction.eventId,
+        consecutive_failures: 0,
+      });
+    });
+  });
+
+  it('ローカルのアクターの取り消しの payload に項目が無い古い行は、投稿者にも届けずに確定位置を進める', async () => {
     quiet();
     const s = setup();
     s.startCursor('alpha');
     s.enableForActor('alpha', s.author.actorId);
-    const target = s.addPostEvent(s.author);
-    const local = s.addReactionEvent('repost.repostCreated', { actorId: s.other.actorId, postId: target.postId });
+    const oldLike = s.addUndoEvent('like.localLikeDeleted', { actorId: undefined, postId: undefined });
+    const oldRepost = s.addUndoEvent('repost.repostDeleted', { actorId: undefined, postId: undefined });
     const handle = vi.fn<Handle>(async () => undefined);
-    const registry = PluginRegistry.build([pluginOf('alpha', handle, 'actor', ['repost.receivedRepostCreated'])]);
+    const registry = PluginRegistry.build([
+      pluginOf('alpha', handle, 'actor', ['like.receivedLikeDeleted', 'repost.receivedRepostDeleted']),
+    ]);
 
-    await process(s, registry, [messageOf('alpha', [local.eventId])]);
+    await process(s, registry, [messageOf('alpha', [oldLike.eventId, oldRepost.eventId])]);
 
     expect(handle).not.toHaveBeenCalled();
-    expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(local.eventId);
+    expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(oldRepost.eventId);
   });
 
-  it('repost.repostCreated と repost.receivedRepostCreated の両方を購読するハンドラには、反応したアクターがローカルなら前者、リモートなら後者の名前で届ける', async () => {
+  it('本人の名前と受け取った名前の両方を購読するハンドラには、ローカルのアクターの反応を本人、投稿者の順に、リモートのアクターの反応を投稿者にだけ届ける', async () => {
     quiet();
     const s = setup();
     s.startCursor('alpha');
@@ -1068,6 +1295,7 @@ describe('プラグインの events を処理するコンシューマー', () =>
 
     expect(handle.mock.calls.map(([event, ctx]) => [event.id, event.name, ctx.actor?.id])).toEqual([
       [byLocal.eventId, 'repost.repostCreated', s.author.actorId],
+      [byLocal.eventId, 'repost.receivedRepostCreated', s.other.actorId],
       [byRemote.eventId, 'repost.receivedRepostCreated', s.author.actorId],
     ]);
   });
@@ -1193,22 +1421,6 @@ describe('プラグインの events を処理するコンシューマー', () =>
 
       expect(calledWith(handle)).toEqual([undo.eventId]);
     });
-  });
-
-  it('repost.receivedRepostDeleted を購読するハンドラには、ローカルのアクターのリポストの取り消しを届けずに確定位置を進める', async () => {
-    quiet();
-    const s = setup();
-    s.startCursor('alpha');
-    s.enableForActor('alpha', s.author.actorId);
-    const target = s.addPostEvent(s.author);
-    const local = s.addUndoEvent('repost.repostDeleted', { actorId: s.other.actorId, postId: target.postId });
-    const handle = vi.fn<Handle>(async () => undefined);
-    const registry = PluginRegistry.build([pluginOf('alpha', handle, 'actor', ['repost.receivedRepostDeleted'])]);
-
-    await process(s, registry, [messageOf('alpha', [local.eventId])]);
-
-    expect(handle).not.toHaveBeenCalled();
-    expect(s.events.cursor('alpha', 'on-post')?.confirmed_event_id).toBe(local.eventId);
   });
 
   it('プラグインが無効になっていたら、ハンドラを呼ばず、確定位置を進めず、処理中だけを解く', async () => {

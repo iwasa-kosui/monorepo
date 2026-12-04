@@ -1,4 +1,10 @@
-import type { IoriPlugin, PluginEvent, PluginEventHandler, PluginLogger } from '@iwasa-kosui/iori-plugin-api';
+import type {
+  IoriPlugin,
+  PluginActor,
+  PluginEvent,
+  PluginEventHandler,
+  PluginLogger,
+} from '@iwasa-kosui/iori-plugin-api';
 
 import { createD1BlockResolver } from '../adaptor/d1/block/blockResolver.ts';
 import { createD1Db } from '../adaptor/d1/client.ts';
@@ -7,7 +13,7 @@ import {
   createD1PluginEventSource,
 } from '../adaptor/d1/pluginEventCursor/pluginEventCursorStore.ts';
 import { createD1PostsWithAuthorResolverByPostIds } from '../adaptor/d1/post/postWithAuthorBatch.ts';
-import type { Actor, RemoteActor } from '../domain/actor/actor.ts';
+import type { Actor } from '../domain/actor/actor.ts';
 import type { ActorId } from '../domain/actor/actorId.ts';
 import type { BlockResolver } from '../domain/block/block.ts';
 import { Instant } from '../domain/instant/instant.ts';
@@ -16,6 +22,7 @@ import { PluginInstallation } from '../domain/pluginInstallation/pluginInstallat
 import type { PostsWithAuthorResolverByPostIds, PostWithAuthor } from '../domain/post/post.ts';
 import { PostId } from '../domain/post/postId.ts';
 import { Visibility } from '../domain/post/visibility.ts';
+import type { User } from '../domain/user/user.ts';
 import type { UserId } from '../domain/user/userId.ts';
 import { createPluginContextFactoryOf, createPluginScheduledProcessPorts } from '../runtime/pluginRuntime.ts';
 import { isBlockedBy } from '../useCase/helper/isBlockedBy.ts';
@@ -29,6 +36,7 @@ import {
   parsePostReactionUndoPayload,
   type PostReactionPayload,
   toPluginActor,
+  toPluginLocalActor,
   toPluginPostDeletedEvent,
   toPluginPostEvent,
   toPluginPostReactionEvent,
@@ -104,23 +112,25 @@ const isPostReactionName = (name: string): name is 'like.localLikeCreated' | 're
 const isPostReactionUndoName = (name: string): name is 'like.localLikeDeleted' | 'repost.repostDeleted' =>
   name === 'like.localLikeDeleted' || name === 'repost.repostDeleted';
 
-type RemoteReaction =
+type ReceivedReaction =
   | Readonly<{ name: 'like.receivedLikeCreated' | 'repost.receivedRepostCreated'; payload: PostReactionPayload }>
   | Readonly<{ name: 'like.receivedLikeDeleted' | 'repost.receivedRepostDeleted'; payload: PostReactionPayload }>;
 
-const remoteCreatedNameOf = (
+type DeliveryOutcome = 'delivered' | 'failed' | 'interrupted';
+
+const receivedCreatedNameOf = (
   domainName: string,
 ): 'like.receivedLikeCreated' | 'repost.receivedRepostCreated' | undefined =>
-  domainName === 'like.remoteLikeCreated'
+  domainName === 'like.remoteLikeCreated' || domainName === 'like.localLikeCreated'
     ? 'like.receivedLikeCreated'
     : domainName === 'repost.repostCreated'
     ? 'repost.receivedRepostCreated'
     : undefined;
 
-const remoteDeletedNameOf = (
+const receivedDeletedNameOf = (
   domainName: string,
 ): 'like.receivedLikeDeleted' | 'repost.receivedRepostDeleted' | undefined =>
-  domainName === 'like.remoteLikeDeleted'
+  domainName === 'like.remoteLikeDeleted' || domainName === 'like.localLikeDeleted'
     ? 'like.receivedLikeDeleted'
     : domainName === 'repost.repostDeleted'
     ? 'repost.receivedRepostDeleted'
@@ -152,18 +162,18 @@ const deliver = async (
   const subscribedDomainNames = domainEventNamesOf(handler.events);
   const subscribes = (name: string): boolean => handler.events.some((subscribed) => subscribed === name);
   const undos = new Map<PluginEventRecord, PostReactionPayload>();
-  const remoteReactions = new Map<PluginEventRecord, RemoteReaction>();
+  const receivedReactions = new Map<PluginEventRecord, ReceivedReaction>();
   if (plugin.scope === 'actor') {
     for (const record of records) {
-      const createdName = remoteCreatedNameOf(record.eventName);
+      const createdName = receivedCreatedNameOf(record.eventName);
       if (createdName !== undefined && subscribes(createdName)) {
         const payload = parsePostReactionPayload(record);
-        if (payload !== undefined) remoteReactions.set(record, { name: createdName, payload });
+        if (payload !== undefined) receivedReactions.set(record, { name: createdName, payload });
       }
-      const deletedName = remoteDeletedNameOf(record.eventName);
+      const deletedName = receivedDeletedNameOf(record.eventName);
       if (deletedName !== undefined && subscribes(deletedName)) {
         const payload = parsePostReactionUndoPayload(record);
-        if (payload !== undefined) remoteReactions.set(record, { name: deletedName, payload });
+        if (payload !== undefined) receivedReactions.set(record, { name: deletedName, payload });
       }
     }
     for (const record of records) {
@@ -178,7 +188,7 @@ const deliver = async (
     postIds: [
       ...postIds,
       ...[...undos.values()].map((payload) => payload.postId),
-      ...[...remoteReactions.values()].map(({ payload }) => payload.postId),
+      ...[...receivedReactions.values()].map(({ payload }) => payload.postId),
     ],
     currentActorId: undefined,
   })).val;
@@ -245,18 +255,39 @@ const deliver = async (
     return blocked;
   };
 
-  const remoteDeliveryOf = async (
-    record: PluginEventRecord,
-    reaction: RemoteReaction,
-    actor: RemoteActor,
-  ): Promise<Delivery | undefined> => {
+  const userByUserId = new Map<UserId, User | undefined>();
+  const userOf = async (userId: UserId): Promise<User | undefined> => {
+    if (!userByUserId.has(userId)) {
+      userByUserId.set(userId, (await ports.userResolver.resolve(userId)).val);
+    }
+    return userByUserId.get(userId);
+  };
+  const pluginActorOf = async (actor: Actor): Promise<PluginActor | undefined> => {
+    if (actor.type === 'remote') return toPluginActor(actor);
+    const user = await userOf(actor.userId);
+    return user === undefined ? undefined : toPluginLocalActor(actor, user.username);
+  };
+
+  const receivedDeliveryOf = async (record: PluginEventRecord): Promise<Delivery | undefined> => {
+    const reaction = receivedReactions.get(record);
+    if (reaction === undefined) return undefined;
+    const actor = await actorOf(reaction.payload.actorId);
     const post = posts.get(reaction.payload.postId);
-    if (post === undefined || post.type !== 'local') return undefined;
-    const recipient = await recipientOf({ actorId: post.actorId, visibility: null });
-    if (recipient === undefined || await isBlockedByUserOf(post.userId, actor.id)) {
+    if (actor === undefined || post === undefined || post.type !== 'local' || post.actorId === actor.id) {
       return undefined;
     }
-    const pluginActor = toPluginActor(actor);
+    const recipient = await recipientOf({ actorId: post.actorId, visibility: null });
+    if (recipient === undefined || await isBlockedByUserOf(post.userId, actor.id)) return undefined;
+    const pluginActor = await pluginActorOf(actor);
+    if (pluginActor === undefined) {
+      console.warn('iori plugin events: the reacting actor\'s user was not found, delivery to the author skipped.', {
+        pluginId: plugin.id,
+        handlerName: handler.name,
+        eventId: record.eventId,
+        actorId: actor.id,
+      });
+      return undefined;
+    }
     return {
       recipient,
       event: reaction.name === 'like.receivedLikeCreated' || reaction.name === 'repost.receivedRepostCreated'
@@ -265,13 +296,7 @@ const deliver = async (
     };
   };
 
-  const deliveryOf = async (record: PluginEventRecord): Promise<Delivery | undefined> => {
-    if (!subscribedDomainNames.includes(record.eventName)) return undefined;
-    const remoteReaction = remoteReactions.get(record);
-    if (remoteReaction !== undefined) {
-      const actor = await actorOf(remoteReaction.payload.actorId);
-      if (actor?.type === 'remote') return remoteDeliveryOf(record, remoteReaction, actor);
-    }
+  const ownDeliveryOf = async (record: PluginEventRecord): Promise<Delivery | undefined> => {
     if (record.eventName === 'post.deleted') {
       const payload = parsePostDeletedPayload(record);
       if (payload === undefined || payload.type !== 'local') return undefined;
@@ -306,18 +331,16 @@ const deliver = async (
       : { recipient, event: toPluginPostEvent(env.ORIGIN, record.eventName, record, post) };
   };
 
-  for (const record of records) {
-    const position = { occurredAt: record.occurredAt, eventId: record.eventId };
-    const advance = () => eventPorts.cursorStore.advance({ key, generation, confirmed: position, at: deps.now() });
-    const delivery = await deliveryOf(record);
-    if (delivery === undefined) {
-      if (!await advance()) return;
-      continue;
-    }
-    const { recipient, event } = delivery;
+  const deliveryOf = async (record: PluginEventRecord): Promise<readonly Delivery[]> => {
+    if (!subscribedDomainNames.includes(record.eventName)) return [];
+    const own = await ownDeliveryOf(record);
+    const received = await receivedDeliveryOf(record);
+    return [own, received].flatMap((delivery) => delivery === undefined ? [] : [delivery]);
+  };
 
+  const send = async (record: PluginEventRecord, { recipient, event }: Delivery): Promise<DeliveryOutcome> => {
     const remaining = deadline - deps.now();
-    if (remaining < PLUGIN_EVENT_MIN_REMAINING_MS) return;
+    if (remaining < PLUGIN_EVENT_MIN_REMAINING_MS) return 'interrupted';
     const prepared = await preparePluginInvocation(ports, deps, {
       plugin,
       actorId: recipient.actorId,
@@ -331,7 +354,7 @@ const deliver = async (
         !PluginInstallation.isEnabled(installation)
         || PluginInstallation.isSuspended(health, Instant.orThrow(deps.now()))
       ) {
-        return;
+        return 'interrupted';
       }
       console.error('iori plugin events: the invocation could not be prepared, event skipped.', {
         pluginId: plugin.id,
@@ -339,8 +362,7 @@ const deliver = async (
         eventId: record.eventId,
         actorId: recipient.actorId,
       });
-      if (!await advance()) return;
-      continue;
+      return 'delivered';
     }
 
     const ctx = deps.createContext(env)({
@@ -360,7 +382,23 @@ const deliver = async (
         fields: { pluginId: plugin.id, handlerName: handler.name, eventId: record.eventId, actorId: recipient.actorId },
       },
     );
-    if (succeeded) {
+    return succeeded ? 'delivered' : 'failed';
+  };
+
+  const sendAll = async (record: PluginEventRecord, deliveries: readonly Delivery[]): Promise<DeliveryOutcome> => {
+    for (const delivery of deliveries) {
+      const outcome = await send(record, delivery);
+      if (outcome !== 'delivered') return outcome;
+    }
+    return 'delivered';
+  };
+
+  for (const record of records) {
+    const position = { occurredAt: record.occurredAt, eventId: record.eventId };
+    const advance = () => eventPorts.cursorStore.advance({ key, generation, confirmed: position, at: deps.now() });
+    const outcome = await sendAll(record, await deliveryOf(record));
+    if (outcome === 'interrupted') return;
+    if (outcome === 'delivered') {
       if (!await advance()) return;
       continue;
     }
