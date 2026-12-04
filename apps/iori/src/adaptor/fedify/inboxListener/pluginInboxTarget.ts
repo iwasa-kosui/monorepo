@@ -1,17 +1,29 @@
 import type { InboxContext } from '@fedify/fedify';
-import { Accept, type Activity, Announce, Block, EmojiReact, Follow, Like, Reject, Undo } from '@fedify/vocab';
+import { Accept, type Activity, Announce, EmojiReact, Follow, Like, Reject, Undo } from '@fedify/vocab';
 
+import type { ActorResolverByUri } from '../../../domain/actor/actor.ts';
 import type { ActorId } from '../../../domain/actor/actorId.ts';
+import type { FollowResolver } from '../../../domain/follow/follow.ts';
 import type { PostResolver } from '../../../domain/post/post.ts';
 import { PostId } from '../../../domain/post/postId.ts';
+import type { Visibility } from '../../../domain/post/visibility.ts';
 import { summarizeError } from '../../../plugin/pluginInvocation.ts';
 import { INSTANCE_ACTOR_IDENTIFIER } from '../sharedKeyDispatcher.ts';
 
-export type PluginInboxTarget = Readonly<{ actorUri: string }> | Readonly<{ actorId: ActorId }>;
+type LocalActorTarget = Readonly<{ actorUri: string }>;
 
-export type PluginInboxTargetDeps = Readonly<{ postResolver: PostResolver }>;
+export type PluginInboxTarget = LocalActorTarget | Readonly<{ actorId: ActorId; postVisibility: Visibility }>;
 
-const localActorOf = (ctx: InboxContext<unknown>, uri: URL | null): PluginInboxTarget | undefined => {
+export type PluginInboxTargetDeps = Readonly<{
+  origin: string;
+  postResolver: PostResolver;
+  actorResolverByUri: ActorResolverByUri;
+  followResolver: FollowResolver;
+}>;
+
+class LocalObjectFetchRefused extends Error {}
+
+const localActorOf = (ctx: InboxContext<unknown>, uri: URL | null): LocalActorTarget | undefined => {
   const parsed = ctx.parseUri(uri);
   return uri !== null && parsed?.type === 'actor' && parsed.identifier !== INSTANCE_ACTOR_IDENTIFIER
     ? { actorUri: uri.href }
@@ -28,18 +40,23 @@ const localPostAuthorOf = async (
   const postId = PostId.parse(parsed.values['id']);
   if (!postId.ok) return undefined;
   const post = (await deps.postResolver.resolve(postId.val)).val;
-  return post?.type === 'local' ? { actorId: post.actorId } : undefined;
+  return post?.type === 'local' ? { actorId: post.actorId, postVisibility: post.visibility } : undefined;
 };
 
 const objectOf = async (
   ctx: InboxContext<unknown>,
   activity: Accept | Reject | Undo,
-  crossOrigin: 'ignore' | 'trust',
+  options: Readonly<{ crossOrigin: 'ignore' | 'trust'; refuseOrigin?: string }>,
 ) => {
   try {
-    const documentLoader = await ctx.getDocumentLoader({ identifier: ctx.recipient ?? INSTANCE_ACTOR_IDENTIFIER });
-    return await activity.getObject({ documentLoader, crossOrigin });
+    const loader = await ctx.getDocumentLoader({ identifier: ctx.recipient ?? INSTANCE_ACTOR_IDENTIFIER });
+    const documentLoader: typeof loader = async (url, loadOptions) => {
+      if (new URL(url).origin === options.refuseOrigin) throw new LocalObjectFetchRefused();
+      return loader(url, loadOptions);
+    };
+    return await activity.getObject({ documentLoader, crossOrigin: options.crossOrigin });
   } catch (error) {
+    if (error instanceof LocalObjectFetchRefused) return null;
     console.warn('iori plugin inbox: failed to resolve the object of the activity, the target skipped.', {
       activityId: activity.id?.href,
       error: summarizeError(error),
@@ -48,25 +65,46 @@ const objectOf = async (
   }
 };
 
+const followedSenderTargetOf = async (
+  deps: PluginInboxTargetDeps,
+  ctx: InboxContext<unknown>,
+  activity: Accept | Reject,
+): Promise<LocalActorTarget | undefined> => {
+  const object = await objectOf(ctx, activity, { crossOrigin: 'trust', refuseOrigin: new URL(deps.origin).origin });
+  const senderUri = activity.actorId;
+  if (!(object instanceof Follow) || senderUri === null || object.objectId?.href !== senderUri.href) return undefined;
+  const target = localActorOf(ctx, object.actorId);
+  if (target === undefined) return undefined;
+  const [follower, sender] = await Promise.all([
+    deps.actorResolverByUri.resolve(target.actorUri),
+    deps.actorResolverByUri.resolve(senderUri.href),
+  ]);
+  if (follower.val === undefined || sender.val === undefined) return undefined;
+  const follow = (await deps.followResolver.resolve({ followerId: follower.val.id, followingId: sender.val.id })).val;
+  return follow === undefined ? undefined : target;
+};
+
 export const pluginInboxTargetOf = async (
   deps: PluginInboxTargetDeps,
   ctx: InboxContext<unknown>,
   activity: Activity,
 ): Promise<PluginInboxTarget | undefined> => {
-  if (activity instanceof Follow || activity instanceof Block) return localActorOf(ctx, activity.objectId);
+  if (activity instanceof Follow) return localActorOf(ctx, activity.objectId);
   if (activity instanceof Like || activity instanceof EmojiReact || activity instanceof Announce) {
     return localPostAuthorOf(deps, ctx, activity.objectId);
   }
-  if (activity instanceof Accept || activity instanceof Reject) {
-    const object = await objectOf(ctx, activity, 'trust');
-    return object instanceof Follow ? localActorOf(ctx, object.actorId) : undefined;
-  }
+  if (activity instanceof Accept || activity instanceof Reject) return followedSenderTargetOf(deps, ctx, activity);
   if (activity instanceof Undo) {
-    const object = await objectOf(ctx, activity, 'ignore');
-    if (object instanceof Follow || object instanceof Block) return localActorOf(ctx, object.objectId);
-    if (object instanceof Like || object instanceof EmojiReact || object instanceof Announce) {
-      return localPostAuthorOf(deps, ctx, object.objectId);
-    }
+    const object = await objectOf(ctx, activity, { crossOrigin: 'ignore' });
+    const senderUri = activity.actorId?.href;
+    if (
+      senderUri === undefined || !(object instanceof Follow || object instanceof Like || object instanceof EmojiReact
+        || object instanceof Announce)
+      || object.actorId?.href !== senderUri
+    ) return undefined;
+    return object instanceof Follow
+      ? localActorOf(ctx, object.objectId)
+      : localPostAuthorOf(deps, ctx, object.objectId);
   }
   return undefined;
 };

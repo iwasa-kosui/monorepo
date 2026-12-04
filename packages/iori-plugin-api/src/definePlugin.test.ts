@@ -126,7 +126,7 @@ describe('activityPub.inbox の宣言', () => {
     expect(() => definePlugin(declared as never)).not.toThrow();
   });
 
-  it.each(['Follow', 'Accept', 'Reject', 'Undo', 'Block', 'Like', 'EmojiReact', 'Announce'])(
+  it.each(['Follow', 'Accept', 'Reject', 'Undo', 'Like', 'EmojiReact', 'Announce'])(
     '%s を受け取る inbox ハンドラを宣言した宣言を受け付ける',
     (type) => {
       expect(() => definePlugin(declaredWith([{ ...inboxHandler, types: [type] }]) as never)).not.toThrow();
@@ -139,8 +139,9 @@ describe('activityPub.inbox の宣言', () => {
 
   it.each([
     ['types が空', [{ ...inboxHandler, types: [] }]],
-    ['types が未対応の種類', [{ ...inboxHandler, types: ['Delete'] }]],
-    ['types に未対応の種類が混じる', [{ ...inboxHandler, types: ['Create', 'Delete'] }]],
+    ['types が未対応の種類 Delete', [{ ...inboxHandler, types: ['Delete'] }]],
+    ['types が未対応の種類 Block', [{ ...inboxHandler, types: ['Block'] }]],
+    ['types に未対応の種類が混じる', [{ ...inboxHandler, types: ['Create', 'Block'] }]],
     ['types に同じ型が重複する', [{ ...inboxHandler, types: ['Create', 'Create'] }]],
     ['types に Update が重複する', [{ ...inboxHandler, types: ['Update', 'Update'] }]],
     ['types に Like が重複する', [{ ...inboxHandler, types: ['Like', 'Like'] }]],

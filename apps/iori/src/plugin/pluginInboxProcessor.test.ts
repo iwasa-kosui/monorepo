@@ -177,7 +177,7 @@ describe('プラグインの inbox ハンドラを処理するコンシューマ
     expect(acks[0]).toHaveBeenCalledOnce();
   });
 
-  it.each(['Follow', 'Accept', 'Reject', 'Undo', 'Block', 'Like', 'EmojiReact', 'Announce'] as const)(
+  it.each(['Follow', 'Accept', 'Reject', 'Undo', 'Like', 'EmojiReact', 'Announce'] as const)(
     '%s を宣言したハンドラの observe の ctx.activityType に、メッセージの種類をそのまま渡す',
     async (type) => {
       quiet();

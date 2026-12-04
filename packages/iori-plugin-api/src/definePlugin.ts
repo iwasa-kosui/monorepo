@@ -264,7 +264,6 @@ export const pluginInboxActivityTypes = [
   'Accept',
   'Reject',
   'Undo',
-  'Block',
   'Like',
   'EmojiReact',
   'Announce',
