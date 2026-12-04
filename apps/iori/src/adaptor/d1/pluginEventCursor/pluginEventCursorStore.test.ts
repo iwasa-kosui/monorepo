@@ -44,6 +44,36 @@ describe('プラグインのイベントのカーソルのストア', () => {
     expect(seed.cursor('alpha', 'on-post')).toEqual(before);
   });
 
+  it('確定位置の更新は、新しい位置が確定位置より後のときだけ効き、同じ位置と前の位置では何も書き換えず、失敗を知らせる', async () => {
+    const { seed, store } = setup();
+    seed.putCursor('alpha', 'on-post', {
+      sent: [200, 'b'],
+      confirmed: [200, 'b'],
+      generation: 3,
+      inFlightSince: 50,
+      failures: 2,
+    });
+    const advance = (occurredAt: number, eventId: string) =>
+      store.advance({ key, generation: 3, confirmed: { occurredAt, eventId }, at: 9 });
+    const before = seed.cursor('alpha', 'on-post');
+
+    const same = await advance(200, 'b');
+    const earlierEventId = await advance(200, 'a');
+    const earlierTime = await advance(100, 'z');
+    const unchanged = seed.cursor('alpha', 'on-post');
+    const laterEventId = await advance(200, 'c');
+    const laterTime = await advance(300, 'a');
+
+    expect([same, earlierEventId, earlierTime]).toEqual([false, false, false]);
+    expect(unchanged).toEqual(before);
+    expect([laterEventId, laterTime]).toEqual([true, true]);
+    expect(seed.cursor('alpha', 'on-post')).toMatchObject({
+      confirmed_occurred_at: 300,
+      confirmed_event_id: 'a',
+      consecutive_failures: 0,
+    });
+  });
+
   it('アーカイブのための読み飛ばしは、確定位置が新しい位置より前のときだけ効き、失敗を1行記録する', async () => {
     const { seed, store } = setup();
     seed.putCursor('alpha', 'on-post', { sent: [200, 'b'], confirmed: [100, 'a'], generation: 3, inFlightSince: 50 });

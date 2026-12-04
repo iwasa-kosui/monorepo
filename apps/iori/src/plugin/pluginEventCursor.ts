@@ -31,6 +31,7 @@ const isBehind = (cursor: PluginEventCursor, position: PluginEventPosition): boo
 
 export const PluginEventCursor = {
   cutoffPositionOf,
+  isBefore,
   isBehind,
 } as const;
 

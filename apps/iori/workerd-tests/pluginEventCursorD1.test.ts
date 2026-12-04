@@ -37,6 +37,29 @@ beforeEach(async () => {
   await env.DB.prepare('DELETE FROM plugin_failures').run();
 });
 
+describe('advance on workerd D1', () => {
+  const advance = (occurredAt: number, eventId: string) =>
+    store.advance({ key, generation: 3, confirmed: { occurredAt, eventId }, at: 9 });
+
+  it('新しい位置が確定位置より後のときだけ true を返して確定位置を進め、同じ位置と前の位置では false を返して何も更新しない', async () => {
+    await putCursor([200, 'b']);
+    const before = await cursorRow();
+
+    const same = await advance(200, 'b');
+    const earlier = await advance(100, 'z');
+    const unchanged = await cursorRow();
+    const later = await advance(200, 'c');
+
+    expect([same, earlier, later]).toEqual([false, false, true]);
+    expect(unchanged).toEqual(before);
+    expect(await cursorRow()).toMatchObject({
+      confirmed_occurred_at: 200,
+      confirmed_event_id: 'c',
+      consecutive_failures: 0,
+    });
+  });
+});
+
 describe('skipForArchive on workerd D1', () => {
   it('遅れたカーソルでは true を返し、カーソルの1行を更新し、plugin_failures に1行を記録する', async () => {
     await putCursor([100, 'a']);

@@ -53,6 +53,7 @@ import {
 } from './pluginEventCatalog.ts';
 import {
   PLUGIN_EVENT_MAX_FAILURES,
+  PluginEventCursor,
   type PluginEventCursorKey,
   type PluginEventCursorStore,
   type PluginEventPosition,
@@ -169,7 +170,8 @@ const deliver = async (
   const deadline = deps.now() + deps.timeoutMs;
   const ports = deps.createPorts(env);
 
-  const records = await eventPorts.source.readByIds(message.eventIds);
+  const records = (await eventPorts.source.readByIds(message.eventIds))
+    .filter((record) => PluginEventCursor.isBefore(confirmedAtStart, record));
   const postIds = records.flatMap((record) =>
     record.eventName === 'post.created' || record.eventName === 'post.updated' ? postIdOf(record) ?? [] : []
   );
