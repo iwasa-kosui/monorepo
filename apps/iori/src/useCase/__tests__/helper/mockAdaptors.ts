@@ -84,11 +84,7 @@ import type {
   ReplyNotificationsResolverByReplyPostId,
 } from '../../../domain/notification/notification.ts';
 import type { HashedPassword } from '../../../domain/password/password.ts';
-import type {
-  UserPassword,
-  UserPasswordResolver,
-  UserPasswordSetStore,
-} from '../../../domain/password/userPassword.ts';
+import type { UserPassword, UserPasswordResolver } from '../../../domain/password/userPassword.ts';
 import type {
   LocalPost,
   LocalPostResolverByUri,
@@ -212,14 +208,6 @@ export const createMockLocalActorCreatedStore = (): LocalActorCreatedStore & InM
   return {
     ...inMemoryStore,
     store: vi.fn(inMemoryStore.store) as unknown as LocalActorCreatedStore['store'] & InMemoryStore<unknown>['store'],
-  };
-};
-
-export const createMockUserPasswordSetStore = (): UserPasswordSetStore & InMemoryStore<unknown> => {
-  const inMemoryStore = createInMemoryStore<unknown>();
-  return {
-    ...inMemoryStore,
-    store: vi.fn(inMemoryStore.store) as unknown as UserPasswordSetStore['store'] & InMemoryStore<unknown>['store'],
   };
 };
 
