@@ -1405,6 +1405,27 @@ describe('プラグインの events を処理するコンシューマー', () =>
       ]);
     });
 
+    it('宛先が複数のとき、先の宛先のハンドラが event.post.content を書き換えても、後の宛先には元の値を届ける', async () => {
+      quiet();
+      const s = setup();
+      const carol = s.seed.addLocalActor('carol');
+      s.enableForActor('alpha', carol.actorId);
+      const dm = sources(s, [uriOf(carol), uriOf(s.other)]);
+      const seen: Array<readonly [string | undefined, string]> = [];
+      const handle = vi.fn<Handle>(async (event, ctx) => {
+        if (event.name !== name) return;
+        seen.push([ctx.actor?.id, event.post.content]);
+        if (ctx.actor?.id === carol.actorId) (event.post as { content: string }).content = 'tampered';
+      });
+
+      await process(s, handlerOf(handle), [messageOf('alpha', [dm.eventId])]);
+
+      const [authorSeen, carolSeen, otherSeen] = seen;
+      expect(seen.map(([actorId]) => actorId)).toEqual([s.author.actorId, carol.actorId, s.other.actorId]);
+      expect(carolSeen![1]).not.toBe('tampered');
+      expect(otherSeen![1]).toBe(authorSeen![1]);
+    });
+
     it('instance のプラグインには DM を届けない', async () => {
       quiet();
       const s = setup();

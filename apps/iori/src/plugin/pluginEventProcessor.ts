@@ -350,7 +350,6 @@ const deliver = async (
     const post = postId === undefined ? undefined : posts.get(postId);
     if (post === undefined || post.type !== 'local' || post.visibility !== 'direct') return [];
     const eventName = record.eventName;
-    const event = toPluginPostEvent(env.ORIGIN, eventName, record, post);
     const deliveries = new Map<ActorId, Delivery>();
     for (const uri of parseParticipantActorUris(record)) {
       const participant = await actorOfUri(uri);
@@ -362,7 +361,7 @@ const deliver = async (
       }
       const recipient = await recipientOf({ actorId: participant.id, visibility: null });
       if (recipient === undefined || await isBlockedByUserOf(participant.userId, post.actorId)) continue;
-      deliveries.set(participant.id, { recipient, event });
+      deliveries.set(participant.id, { recipient, event: toPluginPostEvent(env.ORIGIN, eventName, record, post) });
     }
     return [...deliveries.values()];
   };
