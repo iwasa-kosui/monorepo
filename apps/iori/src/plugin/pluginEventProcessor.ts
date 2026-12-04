@@ -5,6 +5,7 @@ import type {
   PluginEventHandler,
   PluginLogger,
 } from '@iwasa-kosui/iori-plugin-api';
+import { RA } from '@iwasa-kosui/result';
 
 import { createD1ActorResolverByUri } from '../adaptor/d1/actor/actorResolverByUri.ts';
 import { createD1BlockResolver } from '../adaptor/d1/block/blockResolver.ts';
@@ -466,10 +467,24 @@ const deliver = async (
     return 'delivered';
   };
 
+  const attemptOf = RA.try(
+    async (record: PluginEventRecord): Promise<DeliveryOutcome> => sendAll(record, await deliveryOf(record)),
+    summarizeError,
+  );
+
   for (const record of records) {
     const position = { occurredAt: record.occurredAt, eventId: record.eventId };
     const advance = () => eventPorts.cursorStore.advance({ key, generation, confirmed: position, at: deps.now() });
-    const outcome = await sendAll(record, await deliveryOf(record));
+    const attempted = await attemptOf(record);
+    if (!attempted.ok) {
+      console.error('iori plugin events: processing the event threw.', {
+        pluginId: plugin.id,
+        handlerName: handler.name,
+        eventId: record.eventId,
+        error: attempted.err,
+      });
+    }
+    const outcome: DeliveryOutcome = attempted.ok ? attempted.val : 'failed';
     if (outcome === 'interrupted') return;
     if (outcome === 'delivered') {
       if (!await advance()) return;

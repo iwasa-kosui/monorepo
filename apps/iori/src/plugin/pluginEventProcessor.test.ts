@@ -23,7 +23,11 @@ import { createPluginScheduledProcessPorts } from '../runtime/pluginRuntime.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
 import { createPluginContextFactory } from './pluginContext.ts';
 import { PluginEventMessage } from './pluginEventMessage.ts';
-import { type PluginEventDeps, processPluginEventMessages } from './pluginEventProcessor.ts';
+import {
+  type PluginEventDeps,
+  type PluginEventProcessPorts,
+  processPluginEventMessages,
+} from './pluginEventProcessor.ts';
 import { PluginRegistry } from './pluginRegistry.ts';
 
 const fixtures: Array<ReturnType<typeof createSqliteD1Fixture>> = [];
@@ -251,6 +255,18 @@ const quiet = () => {
   vi.spyOn(console, 'info').mockImplementation(() => undefined);
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   return vi.spyOn(console, 'error').mockImplementation(() => undefined);
+};
+
+const realEventPorts = (s: ReturnType<typeof setup>): PluginEventProcessPorts => ({
+  cursorStore: createD1PluginEventCursorStore(s.fixture.db),
+  source: createD1PluginEventSource(s.fixture.db),
+  postsResolver: createD1PostsWithAuthorResolverByPostIds(s.fixture.db),
+  blockResolver: createD1BlockResolver(s.fixture.db),
+  actorResolverByUri: createD1ActorResolverByUri(s.fixture.db),
+});
+
+const throwingContext: PluginEventDeps['createContext'] = () => () => {
+  throw new Error('context boom');
 };
 
 const calledWith = (handle: ReturnType<typeof vi.fn<Handle>>) => handle.mock.calls.map(([event]) => event.id);
@@ -2044,6 +2060,125 @@ describe('プラグインの events を処理するコンシューマー', () =>
       await process(s, subscribe(handle), [messageOf('alpha', [undo.eventId])]);
 
       expect(calledWith(handle)).toEqual([undo.eventId]);
+    });
+  });
+
+  describe('プラグインの呼び出しの外で例外が出たとき', () => {
+    it('そのイベントの連続失敗回数を1増やし、確定位置を進めず、残りのイベントを処理せず、プラグイン単位の失敗回数を増やさない', async () => {
+      const error = quiet();
+      const s = setup();
+      s.startCursor('alpha');
+      const first = s.addPostEvent(s.author);
+      const second = s.addPostEvent(s.author);
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      const { acks } = await process(s, PluginRegistry.build([pluginOf('alpha', handle)]), [
+        messageOf('alpha', [first.eventId, second.eventId]),
+      ], { createContext: throwingContext });
+
+      expect(handle).not.toHaveBeenCalled();
+      expect(s.events.cursor('alpha', 'on-post')).toMatchObject({
+        confirmed_event_id: '',
+        sent_event_id: '',
+        in_flight_since: null,
+        consecutive_failures: 1,
+      });
+      expect(s.installation('alpha')?.consecutive_failures ?? 0).toBe(0);
+      expect(error).toHaveBeenCalledWith(
+        expect.stringContaining('threw'),
+        expect.objectContaining({ eventId: first.eventId, error: 'context boom' }),
+      );
+      expect(acks[0]).toHaveBeenCalledOnce();
+    });
+
+    it('同じイベントで 5 回目に例外が出たら、そのイベントを飛ばして確定位置を進め、連続失敗回数を 0 に戻す', async () => {
+      const error = quiet();
+      const s = setup();
+      s.startCursor('alpha', { failures: 4 });
+      const first = s.addPostEvent(s.author);
+      const second = s.addPostEvent(s.author);
+
+      await process(s, PluginRegistry.build([pluginOf('alpha', async () => undefined)]), [
+        messageOf('alpha', [first.eventId, second.eventId]),
+      ], { createContext: throwingContext });
+
+      expect(s.events.cursor('alpha', 'on-post')).toMatchObject({
+        confirmed_event_id: first.eventId,
+        sent_event_id: first.eventId,
+        in_flight_since: null,
+        consecutive_failures: 0,
+      });
+      expect(s.installation('alpha')?.consecutive_failures ?? 0).toBe(0);
+      expect(error).toHaveBeenCalledWith(
+        expect.stringContaining('gave up'),
+        expect.objectContaining({ eventId: first.eventId, failures: 5 }),
+      );
+    });
+
+    it('イベントを読む前の例外は、どのイベントの失敗にも数えず、処理中を解く', async () => {
+      quiet();
+      const s = setup();
+      s.startCursor('alpha', { failures: 2 });
+      const posted = s.addPostEvent(s.author);
+      const handle = vi.fn<Handle>(async () => undefined);
+
+      const { acks } = await process(s, PluginRegistry.build([pluginOf('alpha', handle)]), [
+        messageOf('alpha', [posted.eventId]),
+      ], {
+        createEventPorts: () => ({
+          ...realEventPorts(s),
+          source: {
+            ...createD1PluginEventSource(s.fixture.db),
+            readByIds: async () => {
+              throw new Error('read boom');
+            },
+          },
+        }),
+      });
+
+      expect(handle).not.toHaveBeenCalled();
+      expect(s.events.cursor('alpha', 'on-post')).toMatchObject({
+        confirmed_event_id: '',
+        in_flight_since: null,
+        consecutive_failures: 2,
+      });
+      expect(acks[0]).toHaveBeenCalledOnce();
+    });
+
+    it('失敗の記録そのものが例外で失敗しても、ログを出して終え、処理中を解く', async () => {
+      const error = quiet();
+      const s = setup();
+      s.startCursor('alpha', { failures: 1 });
+      const posted = s.addPostEvent(s.author);
+
+      const { acks } = await process(s, PluginRegistry.build([pluginOf('alpha', async () => undefined)]), [
+        messageOf('alpha', [posted.eventId]),
+      ], {
+        createContext: throwingContext,
+        createEventPorts: () => {
+          const ports = realEventPorts(s);
+          return {
+            ...ports,
+            cursorStore: {
+              ...ports.cursorStore,
+              recordFailure: async () => {
+                throw new Error('record boom');
+              },
+            },
+          };
+        },
+      });
+
+      expect(s.events.cursor('alpha', 'on-post')).toMatchObject({
+        confirmed_event_id: '',
+        in_flight_since: null,
+        consecutive_failures: 1,
+      });
+      expect(error).toHaveBeenCalledWith(
+        expect.stringContaining('failed.'),
+        expect.objectContaining({ error: 'record boom' }),
+      );
+      expect(acks[0]).toHaveBeenCalledOnce();
     });
   });
 
