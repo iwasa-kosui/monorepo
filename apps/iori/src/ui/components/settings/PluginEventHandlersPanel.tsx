@@ -1,5 +1,5 @@
 import type { InstancePluginEventHandlersBody } from '../../api/mastodonClient.ts';
-import { describeSkipReason, formatDelay } from './pluginEventOperations.ts';
+import { describeSkipReason, formatDelay, pluginEventOperationTexts as texts } from './pluginEventOperations.ts';
 
 export type PluginEventHandlersState =
   | Readonly<{ status: 'loaded'; body: InstancePluginEventHandlersBody }>
@@ -8,50 +8,54 @@ export type PluginEventHandlersState =
 type Props = Readonly<{ state: PluginEventHandlersState }>;
 
 const formatTime = (iso: string): string =>
-  new Intl.DateTimeFormat('ja-JP', { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(iso));
+  new Intl.DateTimeFormat('ja-JP', { dateStyle: 'medium', timeStyle: 'medium' }).format(new Date(iso)).replace(
+    ' ',
+    '\u00a0',
+  );
 
-const headerClass = 'text-left font-normal pr-3 py-0.5';
+const headerClass = 'text-left font-normal pr-3 py-0.5 whitespace-nowrap';
 const cellClass = 'pr-3 py-0.5 align-top';
+const nowrapCellClass = 'pr-3 py-0.5 align-top whitespace-nowrap';
 
 export const PluginEventHandlersPanel = ({ state }: Props) => {
   if (state.status === 'failed') {
-    return (
-      <p role='alert' class='text-xs text-terracotta dark:text-terracotta-light'>運用状態を読み込めませんでした</p>
-    );
+    return <p role='alert' class='text-xs text-terracotta dark:text-terracotta-light'>{texts.loadFailed}</p>;
   }
   const { handlers, failures } = state.body;
   if (handlers.length === 0 && failures.length === 0) return null;
   return (
     <div class='space-y-3 text-xs text-charcoal dark:text-gray-200'>
       <div class='space-y-1'>
-        <p class='text-sm font-medium'>イベントの運用状態</p>
+        <p class='text-sm font-medium'>{texts.operationsHeading}</p>
         <div class='overflow-x-auto'>
           <table class='w-full'>
             <thead class='text-charcoal-light dark:text-gray-400'>
               <tr>
-                <th class={headerClass}>ハンドラ</th>
-                <th class={headerClass}>確定位置</th>
-                <th class={headerClass}>遅延</th>
-                <th class={headerClass}>連続失敗回数</th>
-                <th class={headerClass}>処理状態</th>
+                <th class={headerClass}>{texts.handlerColumns.handler}</th>
+                <th class={headerClass}>{texts.handlerColumns.confirmed}</th>
+                <th class={headerClass}>{texts.handlerColumns.delay}</th>
+                <th class={headerClass}>{texts.handlerColumns.consecutiveFailures}</th>
+                <th class={headerClass}>{texts.handlerColumns.status}</th>
               </tr>
             </thead>
             <tbody>
               {handlers.map((handler) => (
                 <tr key={handler.name}>
                   <td class={cellClass}>
-                    {handler.name}
+                    <span class='whitespace-nowrap'>{handler.name}</span>
                     <span class='block text-charcoal-light dark:text-gray-400'>{handler.events.join('、')}</span>
                   </td>
-                  <td class={cellClass}>
-                    {handler.confirmed === null ? '配送開始前' : formatTime(handler.confirmed.occurredAt)}
+                  <td class={nowrapCellClass}>
+                    {handler.confirmed === null ? texts.beforeDelivery : formatTime(handler.confirmed.occurredAt)}
                   </td>
-                  <td class={cellClass}>{handler.delayMs === null ? '-' : formatDelay(handler.delayMs)}</td>
-                  <td class={cellClass}>{handler.consecutiveFailures}</td>
+                  <td class={nowrapCellClass}>
+                    {handler.delayMs === null ? texts.none : formatDelay(handler.delayMs)}
+                  </td>
+                  <td class={nowrapCellClass}>{handler.consecutiveFailures}</td>
                   <td class={cellClass}>
                     {handler.inFlightSince === null
-                      ? (handler.hasCursor ? '待機中' : '-')
-                      : `処理中（${formatTime(handler.inFlightSince)} から）`}
+                      ? (handler.hasCursor ? texts.waiting : texts.none)
+                      : texts.inFlight(formatTime(handler.inFlightSince))}
                   </td>
                 </tr>
               ))}
@@ -60,31 +64,32 @@ export const PluginEventHandlersPanel = ({ state }: Props) => {
         </div>
       </div>
       <div class='space-y-1'>
-        <p class='text-sm font-medium'>読み飛ばしの記録</p>
+        <p class='text-sm font-medium'>{texts.skipsHeading}</p>
         {failures.length === 0
-          ? <p class='text-charcoal-light dark:text-gray-400'>読み飛ばしの記録はありません</p>
+          ? <p class='text-charcoal-light dark:text-gray-400'>{texts.noSkips}</p>
           : (
             <div class='overflow-x-auto'>
               <table class='w-full'>
                 <thead class='text-charcoal-light dark:text-gray-400'>
                   <tr>
-                    <th class={headerClass}>記録日時</th>
-                    <th class={headerClass}>ハンドラ</th>
-                    <th class={headerClass}>読み飛ばした範囲</th>
-                    <th class={headerClass}>理由</th>
+                    <th class={headerClass}>{texts.skipColumns.recordedAt}</th>
+                    <th class={headerClass}>{texts.skipColumns.handler}</th>
+                    <th class={headerClass}>{texts.skipColumns.range}</th>
+                    <th class={headerClass}>{texts.skipColumns.reason}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {failures.map((failure) => (
                     <tr key={failure.id}>
-                      <td class={cellClass}>{formatTime(failure.recordedAt)}</td>
-                      <td class={cellClass}>{failure.handlerName}</td>
+                      <td class={nowrapCellClass}>{formatTime(failure.recordedAt)}</td>
+                      <td class={nowrapCellClass}>{failure.handlerName}</td>
                       <td class={cellClass}>
-                        {formatTime(failure.skippedFrom.occurredAt)} から {formatTime(failure.skippedTo.occurredAt)}
-                        {' '}
-                        まで
+                        {texts.skipRange(
+                          formatTime(failure.skippedFrom.occurredAt),
+                          formatTime(failure.skippedTo.occurredAt),
+                        )}
                       </td>
-                      <td class={cellClass}>{describeSkipReason(failure.reason)}</td>
+                      <td class={nowrapCellClass}>{describeSkipReason(failure.reason)}</td>
                     </tr>
                   ))}
                 </tbody>

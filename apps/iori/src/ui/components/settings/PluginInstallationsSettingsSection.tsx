@@ -14,6 +14,7 @@ import {
 import { describePluginCapabilities } from './pluginCapabilities.ts';
 import { PluginInstanceSecretsPanel } from './PluginCredentials.tsx';
 import { PluginEventHandlersPanel, type PluginEventHandlersState } from './PluginEventHandlersPanel.tsx';
+import { pluginEventOperationTexts } from './pluginEventOperations.ts';
 import { PluginSettingsEditor } from './PluginSettingsForm.tsx';
 import { SettingsSection } from './SettingsSection.tsx';
 
@@ -87,7 +88,7 @@ export const PluginInstallationsSettingsView = (
                 </span>
               )}
               <span class='block text-xs text-charcoal-light dark:text-gray-400'>
-                {`プラグインの連続失敗回数: ${plugin.consecutiveFailures}`}
+                {`${pluginEventOperationTexts.pluginConsecutiveFailures}: ${plugin.consecutiveFailures}`}
               </span>
               {plugin.hasInstanceSettings && !plugin.instanceSettingsValid && (
                 <span class='block text-xs text-terracotta dark:text-terracotta-light'>
@@ -205,6 +206,7 @@ export const PluginInstallationsSettingsSection = () => {
       setPlugins((current) =>
         current?.map((item) => item.id === saved.id ? { ...item, enabled: saved.enabled } : item)
       );
+      if (plugin.hasEventHandlers) void loadEventHandlers(plugin.id);
     } catch (error) {
       if (isUnauthorizedError(error)) {
         window.location.href = '/sign-in';

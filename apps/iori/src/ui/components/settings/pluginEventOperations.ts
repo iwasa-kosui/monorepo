@@ -14,8 +14,33 @@ export const formatDelay = (delayMs: number): string => {
   return `${Math.floor(delayMs / DAY_MS)}日${hours === 0 ? '' : `${hours}時間`}`;
 };
 
-const skipReasonLabels: Readonly<Record<string, string>> = {
-  skippedByArchive: 'アーカイブによる読み飛ばし',
-};
+export const pluginEventOperationTexts = {
+  operationsHeading: 'イベントの運用状態',
+  skipsHeading: '読み飛ばしの記録',
+  handlerColumns: {
+    handler: 'ハンドラ',
+    confirmed: '確定位置',
+    delay: '遅延',
+    consecutiveFailures: '連続失敗回数',
+    status: '処理状態',
+  },
+  skipColumns: {
+    recordedAt: '記録日時',
+    handler: 'ハンドラ',
+    range: '読み飛ばした範囲',
+    reason: '理由',
+  },
+  beforeDelivery: '配送開始前',
+  waiting: '待機中',
+  none: '-',
+  inFlight: (since: string): string => `処理中（${since} から）`,
+  skipRange: (from: string, to: string): string => `${from} から ${to} まで`,
+  noSkips: '読み飛ばしの記録はありません',
+  loadFailed: '運用状態を読み込めませんでした',
+  pluginConsecutiveFailures: 'プラグインの連続失敗回数',
+  skipReasons: {
+    skippedByArchive: 'アーカイブによる読み飛ばし',
+  } as Readonly<Record<string, string>>,
+} as const;
 
-export const describeSkipReason = (reason: string): string => skipReasonLabels[reason] ?? reason;
+export const describeSkipReason = (reason: string): string => pluginEventOperationTexts.skipReasons[reason] ?? reason;
