@@ -692,9 +692,9 @@ Queue を使い回す理由は、新しい Queue を足すと、Terraform の ap
 宣言の規則は次のとおりである。
 
 - `extensions.activityPub.inbox` は、`{ name, types, observe(activity, ctx) }` の配列である。
-- `types` は、`'Create'`、`'Update'`、`'Follow'`、`'Accept'`、`'Reject'`、`'Undo'`、`'Like'`、`'EmojiReact'`、`'Announce'` の9種類から選ぶ。1個以上を書き、重複させない。`'Delete'` と `'Block'` は選べない。
+- `types` は、`'Create'`、`'Update'`、`'Follow'`、`'Accept'`、`'Reject'`、`'Undo'`、`'Like'`、`'EmojiReact'`、`'Announce'`、`'Delete'` の10種類から選ぶ。1個以上を書き、重複させない。`'Block'` は選べない。
 - コアは、Update を object の種類で絞らない。object がどの種類でも、Update の受け手の規則は Create と同じである。
-- `ctx.activityType` の型は、`definePlugin` が、1つのプラグインの inbox のハンドラ全体の `types` から、1つの型として推論する。この方式は、`events` の `TEventName` と同じである。`definePlugin` の中にハンドラを直接書いたプラグインでは、Create のハンドラだけを持つ限り、`ctx.activityType` の型が `'Create'` のままである。型引数を書かない `PluginInboxContext` と `PluginInboxHandler` では、`activityType` の型が、指定できる9種類すべての union に広がる。このため、ハンドラを `PluginInboxHandler` 型の変数として別に定義したプラグインでは、`ctx.activityType` の型が広がる。同じプラグインに Create のハンドラと Update のハンドラを置いたときは、どちらのハンドラの `ctx.activityType` も `'Create' | 'Update'` になる。
+- `ctx.activityType` の型は、`definePlugin` が、1つのプラグインの inbox のハンドラ全体の `types` から、1つの型として推論する。この方式は、`events` の `TEventName` と同じである。`definePlugin` の中にハンドラを直接書いたプラグインでは、Create のハンドラだけを持つ限り、`ctx.activityType` の型が `'Create'` のままである。型引数を書かない `PluginInboxContext` と `PluginInboxHandler` では、`activityType` の型が、指定できる10種類すべての union に広がる。このため、ハンドラを `PluginInboxHandler` 型の変数として別に定義したプラグインでは、`ctx.activityType` の型が広がる。同じプラグインに Create のハンドラと Update のハンドラを置いたときは、どちらのハンドラの `ctx.activityType` も `'Create' | 'Update'` になる。
 - `name` は、`scheduled` の `name` と同じ規則に従う。同じプラグインの中で、`name` を重複させない。
 - `activity` の型名は `PluginInboxActivity` である。受信した Activity の JSON-LD（Fedify の `toJsonLd()` の結果）を、`Readonly<Record<string, unknown>>` として渡す。
 - `ctx` は、`plugin`、`actor?`、`settings`、`secrets`、`log`、`activityType`、`receivedAt` を持つ。
@@ -733,7 +733,7 @@ Queue を使い回す理由は、新しい Queue を足すと、Terraform の ap
 - consumer は、Queue の再試行を使わず、必ずメッセージを ack する。
 - 冪等性は、Fedify の冪等キー（origin と `activity.id`）に任せる。コアは、メッセージに重複を弾く仕組みを足さない。プラグインは、ハンドラを冪等に書く。
 
-Create と Update 以外の種類の受け手の決め方は、次のとおりである。この決め方は、B18 の分割の5つ目の2本目の PR で入れた。
+Create と Update 以外の種類の受け手の決め方は、次のとおりである。この決め方は、B18 の分割の5つ目の2本目の PR で入れた。Delete の決め方は、3本目の PR で入れた。
 
 - コアの listener は、不正な Activity や処理しない Activity でも、例外を投げずに終わる。このため、コアは、受け手を求めるときに、送り主と対象の一致を自分で検査する。
 - コアは、Create と Update 以外の種類では、受け手を、コアの listener を実行する前に求めて保持する。コアは、listener が例外なく終わった後に、保持した受け手にメッセージを積む。理由は、コアの listener が、Reject を受けたときにフォローの行を消すので、listener の後ではフォローの行を引けないためである。
@@ -755,7 +755,20 @@ Create と Update 以外の種類の受け手の決め方は、次のとおり�
 - 受け手が `scope: 'actor'` のプラグインを有効にしていること、受け手が Activity の actor をブロックしていないこと、無効なプラグインと停止中のプラグインに渡さないことは、Create と同じである。サイズの上限、配送の処理の打ち切り、古さの上限、コアの listener が例外なく終わった後にだけ積む規則も、Create と同じである。
 - `scope: 'instance'` のプラグインには、Create と Update 以外の種類では、コアが Activity 自身の `to` と `cc` だけから公開範囲を求める。コアは、匿名の閲覧者に見える公開範囲のものだけを、アクターなしで渡す。Like、EmojiReact、Announce と、それらの Undo では、対象がローカルの投稿のとき、コアは、その投稿の公開範囲も匿名の閲覧者に見えることを、条件に加える。宛先が無い Activity は、公開範囲を求められないので、届かない。Follow、Accept、Reject、Like の多くが、宛先を持たない。
 - Block は、入れていない。コアは、リモートからのブロックを、本人に知らせない。Block をプラグインに届けると、本人が入れたプラグインが「だれにブロックされたか」を外部に送れるようになる。これは、コアの UI が隠している情報が外に出る経路になる。2026-12-05 に、レビューの指摘を受けて、作業セッションが推奨案で決めた。Block を入れるかどうかは、ユーザーの判断が要る。
-- Delete は、この PR で入れていない。Delete の受け手は、コアの listener が投稿を消した後では、投稿者も公開範囲も引けないので、決められない。受け手を決めるには、コアが listener の前に投稿を引く必要がある。Delete を入れるかどうかは、後で判断する。
+- Delete は、3本目の PR で入れた。2026-12-05 に、管理役が推奨案で決めた。決めた内容は、次の項目に分けて書く。
+  - 届ける対象。コアは、リモートの投稿の Delete だけをプラグインに届ける。コアの listener は、アクターの Delete とローカルの投稿の Delete を処理しない。このため、コアは、この2つの Delete もプラグインに届けない。ローカルの投稿の削除は、events の `post.deleted` が扱う。
+  - 受け手。Delete の受け手は、Create と同じ規則で決める。受け手は、宛先に載ったローカルのアクターと、公開範囲が public、unlisted、private のときの投稿者のローカルのフォロワーである。Delete は、Create と Update 以外の種類の受け手を1人にする規則の例外である。理由は、Delete を受けたプラグインが、Create と Update で受けた投稿を、自分のデータから消せるようにするためである。
+  - 受け手の求め方。コアの listener は、投稿の行を消す。このため、コアは、listener を実行する前に、受け手を DB から求め直す。コアは、宛先に載ったローカルのアクターを、`remote_post_recipients` から求める。コアは、フォロワーを、Delete を受けた時点のフォロー関係から求める。コアは、Delete の Activity 自身の宛先を使わない。Delete の Activity 自身の宛先は、元の投稿の宛先と一致する保証が無いためである。保存した投稿の公開範囲が無いとき、コアは、投稿者のフォロワーを受け手に足さず、instance のプラグインにも Delete を届けない。Create でも、公開範囲を決められない投稿はフォロワーに届けないためである。
+  - 送り主の検査。コアは、listener の前に、object の投稿を引く。コアは、投稿者の URI と Delete の送り主が一致したときだけ、Delete を届ける。コアは、投稿を引けなかったときに、Delete を届けない。
+  - instance のプラグインへの配送。コアは、`scope: 'instance'` のプラグインには、listener の前に引いた投稿の公開範囲が public か unlisted のときだけ、Delete を届ける。コアは、Delete の Activity 自身の `to` と `cc` を使わない。この点が、Activity 自身の宛先から公開範囲を求めるほかの種類の規則と異なる。理由は、Delete の宛先が元の投稿の宛先と一致する保証が無く、Activity 自身の宛先を使うと、フォロワー限定やダイレクトの投稿の Delete が instance のプラグインに届くおそれがあるためである。コアは、送り主と投稿者が一致しないときと、投稿を引けなかったときに、instance のプラグインにも Delete を届けない。
+  - 届かない場合がある。コアは、Create のときの受け手を保存するテーブルを作らない。このため、Delete は、必ず届くものではない。プラグインは、Delete が届かない場合があることと、持っていない投稿の Delete が届く場合があることを、前提にする。受け手が食い違う場面は、次の4つである。
+    - Create の後にフォロー関係が変わったとき。
+    - Update で公開範囲がダイレクトに狭まったとき。
+    - コアが Create を保存しなかった投稿と、刈り込まれた投稿のとき。
+    - Create の後に、受け手が投稿者をブロックしたとき。
+  - 外に出る情報。プラグインに渡す情報は、Delete の JSON-LD である。object は URI か Tombstone で、投稿の本文は載らない。プラグインが知れる内容は、受け手が見られた投稿が消えたことだけである。Block と違い、Delete は、本人が知らなかった他人の行動が外に出る経路にならない。
+  - 却下した案その1は、Delete を届けない案である。この案には、受け手の規則の例外も、listener の前に投稿を引く処理も要らないという利点がある。却下した理由は、プラグインがリモートの投稿の削除を知れず、プラグインが受けた内容が残り続けることである。
+  - 却下した案その2は、受け手を Create のときに保存する案である。この案には、Delete の受け手が Create の受け手と完全に一致するという利点がある。却下した理由は、新しいテーブルと書き込みが要ることと、Update の受け手を受けた時点で求め直している既存の規則と食い違うことである。
 
 Queue は、専用のものを入れず、`FEDIFY_QUEUE` を共用する。専用の Queue は、B18 の最初の PR でも入れない。共用で足りないと分かったときに、承認を得て、別の PR で入れる。この決定は、`scheduled` と同じである。
 
@@ -930,7 +943,7 @@ B17 を複数の PR に分ける。
 - プラグインを `iori.config.ts` から外したときに `plugin_installations` の行を削除済みにする処理と、そのときの `plugin_actor_settings` の行の削除。
 - コア自身の時刻指定のタスク（ダイジェストの作成、ドメインイベントのアーカイブ、`kosui` の関心ソースの同期、週次の radar の検知）を毎時の枠の判定へ移すことと、cron 式を毎分、毎時、3時間ごとの3つに整理すること。4つ目の PR には含めない。オープン中の PR #1029 と #1032 が `scheduledTasks.ts` と `digestTasks.ts` を変更しており、4つ目の PR が同じファイルを変えると衝突するためである。4つ目の PR を merge した後、cron 式は一時的に7本になる。移し替えの PR が、cron 式の本数を減らす。
 - プラグイン専用の Queue。B18 の分割の6つ目の PR で扱う。共用で足りないと分かったときだけ、承認を得てから入れ、Terraform の apply と deploy-worker の読み戻しの検査を、2本の Queue に合わせて変える。
-- Delete の `activityPub.inbox`。B18 の分割の5つ目の3本目の PR で扱う。Delete は、入れるかどうかを後で判断する。Follow、Accept、Reject、Undo、Like、EmojiReact、Announce の `activityPub.inbox` は、5つ目の2本目の PR で入れた。
+- Delete の `activityPub.inbox`。B18 の分割の5つ目の3本目の PR で入れた。2026-12-05 に、管理役が推奨案で決めた。Follow、Accept、Reject、Undo、Like、EmojiReact、Announce の `activityPub.inbox` は、5つ目の2本目の PR で入れた。
 - Block の `activityPub.inbox`。入れるかどうかは、ユーザーの判断が要る。コアがリモートからのブロックを本人に知らせないので、Block を届けると、コアの UI が隠している情報が外に出る経路になる。理由は、「`activityPub.inbox` の呼び出し」の小節に書く。受け手の規則は、「`activityPub.inbox` の呼び出し」の小節に書く。
 - `ctx.core` の書き込み（`'core.write'`）は作らない（2026-12-02 ユーザー決定）。プラグインには、コアの書き込みの操作を開かない。
 - `ctx.core` の検索、通知、プロフィールの読み取り。
@@ -960,7 +973,7 @@ B18 を複数の PR に分ける。
 5. 5つ目の PR は、Create 以外の `activityPub.inbox` を入れる。受け手の決め方を、先に ADR に書く。2026-12-05 に、管理役が、5つ目を次の3本の PR に分けると、推奨案で決めた。どの PR も、単独で merge と配備ができる。
    - 1本目の PR は、ADR に Create 以外の受け手の規則を書き、Update を加える。Update の受け手の規則は、Create と同じである。コアは、Update を object の種類で絞らない。`ctx.activityType` の型は、プラグインのハンドラ全体の `types` から推論する。`definePlugin` の中にハンドラを直接書いたプラグインでは、Create のハンドラだけを持つ限り、型は `'Create'` のままである。型引数を書かない `PluginInboxContext` と `PluginInboxHandler` では、`activityType` の型が `'Create' | 'Update'` に広がるので、ハンドラを `PluginInboxHandler` 型の変数として別に定義したプラグインでは、型が広がる。plugin-api の版は、0.1.17 から 0.1.18 に上げる。`types` に指定できる種類を足す変更は、拡張点への追加にあたり、修正版を上げる。宣言していない種類は届かないので、既存のプラグインに届くものは増えない。
    - 2本目の PR は、対象のローカルのアクターか投稿が決まる種類を加えた。対象は、Follow、Accept、Reject、Undo、Like、EmojiReact、Announce である。Delete と Block は足していない。Block は、コアがリモートからのブロックを本人に知らせないので、2026-12-05 に、レビューの指摘を受けて、作業セッションが推奨案で外した。受け手の規則は、「`activityPub.inbox` の呼び出し」の小節に書く。plugin-api の版は、0.1.19 から 0.1.20 に上げる。`types` に指定できる種類を足す変更は、拡張点への追加にあたり、主版が 0 の間の規則で修正版を上げる。宣言していない種類は届かないので、既存のプラグインに届くものは増えない。
-   - 3本目の PR は、Delete を加える。Delete は、listener の前に投稿を引く仕組みが要る。入れるかどうかは、1本目と2本目の後に判断する。
+   - 3本目の PR は、Delete を加えた。2026-12-05 に、管理役が推奨案で決めた。Delete は、コアの listener が投稿の行を消す前に、受け手を求め直し、投稿者と送り主の一致を検査する。コアは、リモートの投稿の Delete だけを届ける。受け手の規則は、「`activityPub.inbox` の呼び出し」の小節に書く。plugin-api の版は、0.1.20 から 0.1.21 に上げる。`types` に指定できる種類を足す変更は、拡張点への追加にあたり、主版が 0 の間の規則で修正版を上げる。宣言していない種類は届かないので、既存のプラグインに届くものは増えない。
 6. 6つ目の PR は、プラグイン専用の Queue を入れる。共用の `FEDIFY_QUEUE` で足りないときだけ、承認を得てから入れる。
 
 #### 最初の PR に入れるもの

@@ -1,24 +1,39 @@
 import type { InboxContext } from '@fedify/fedify';
-import { Accept, type Activity, Announce, EmojiReact, Follow, Like, Reject, Undo } from '@fedify/vocab';
+import { Accept, type Activity, Announce, Delete, EmojiReact, Follow, Like, Reject, Undo } from '@fedify/vocab';
 
 import type { ActorResolverByUri } from '../../../domain/actor/actor.ts';
 import type { ActorId } from '../../../domain/actor/actorId.ts';
 import type { FollowResolver } from '../../../domain/follow/follow.ts';
-import type { PostResolver } from '../../../domain/post/post.ts';
+import type {
+  PostResolver,
+  PostResolverByUri,
+  RemotePostRecipientsResolverByPostId,
+} from '../../../domain/post/post.ts';
 import { PostId } from '../../../domain/post/postId.ts';
 import type { Visibility } from '../../../domain/post/visibility.ts';
 import { summarizeError } from '../../../plugin/pluginInvocation.ts';
+import type { ActorResolverById } from '../../d1/actor/actorResolverById.ts';
 import { INSTANCE_ACTOR_IDENTIFIER } from '../sharedKeyDispatcher.ts';
 
 type LocalActorTarget = Readonly<{ actorUri: string }>;
 
-export type PluginInboxTarget = LocalActorTarget | Readonly<{ actorId: ActorId; postVisibility: Visibility }>;
+type DeletedPostTarget = Readonly<{
+  deletedPost: Readonly<{ authorUri: string; visibility: Visibility | null; recipientActorUris: readonly string[] }>;
+}>;
+
+export type PluginInboxTarget =
+  | LocalActorTarget
+  | Readonly<{ actorId: ActorId; postVisibility: Visibility }>
+  | DeletedPostTarget;
 
 export type PluginInboxTargetDeps = Readonly<{
   origin: string;
   postResolver: PostResolver;
   actorResolverByUri: ActorResolverByUri;
   followResolver: FollowResolver;
+  remotePostResolverByUri: PostResolverByUri;
+  actorResolverById: ActorResolverById;
+  remotePostRecipientsResolver: RemotePostRecipientsResolverByPostId;
 }>;
 
 class LocalObjectFetchRefused extends Error {}
@@ -84,6 +99,21 @@ const followedSenderTargetOf = async (
   return follow === undefined ? undefined : target;
 };
 
+const deletedPostTargetOf = async (
+  deps: PluginInboxTargetDeps,
+  activity: Delete,
+): Promise<DeletedPostTarget | undefined> => {
+  const objectUri = activity.objectId?.href;
+  const senderUri = activity.actorId?.href;
+  if (objectUri === undefined || senderUri === undefined) return undefined;
+  const post = (await deps.remotePostResolverByUri.resolve({ uri: objectUri })).val;
+  if (post === undefined) return undefined;
+  const author = (await deps.actorResolverById.resolve(post.actorId)).val;
+  if (author === undefined || author.uri !== senderUri) return undefined;
+  const recipientActorUris = (await deps.remotePostRecipientsResolver.resolve(post.postId)).val;
+  return { deletedPost: { authorUri: author.uri, visibility: post.visibility, recipientActorUris } };
+};
+
 export const pluginInboxTargetOf = async (
   deps: PluginInboxTargetDeps,
   ctx: InboxContext<unknown>,
@@ -94,6 +124,7 @@ export const pluginInboxTargetOf = async (
     return localPostAuthorOf(deps, ctx, activity.objectId);
   }
   if (activity instanceof Accept || activity instanceof Reject) return followedSenderTargetOf(deps, ctx, activity);
+  if (activity instanceof Delete) return deletedPostTargetOf(deps, activity);
   if (activity instanceof Undo) {
     const object = await objectOf(ctx, activity, { crossOrigin: 'ignore' });
     const senderUri = activity.actorId?.href;

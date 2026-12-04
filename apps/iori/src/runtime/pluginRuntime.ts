@@ -50,6 +50,8 @@ import {
 } from '../adaptor/d1/pluginInstallation/pluginInstallationSettingsValuesResolver.ts';
 import { createD1PluginInstallationStatesResolver } from '../adaptor/d1/pluginInstallation/pluginInstallationStatesResolver.ts';
 import { createD1PostResolver } from '../adaptor/d1/post/postResolver.ts';
+import { createD1PostResolverByUri } from '../adaptor/d1/post/postResolverByUri.ts';
+import { createD1RemotePostRecipientsResolverByPostId } from '../adaptor/d1/post/remotePostRecipientsResolverByPostId.ts';
 import { createD1UserResolver } from '../adaptor/d1/user/userResolver.ts';
 import { createSafeFetcher } from '../adaptor/http/safeFetch.ts';
 import { InstanceTimeZone } from '../domain/instanceSettings/instanceSettings.ts';
@@ -251,6 +253,9 @@ export const createPluginInboxDeliveryPorts = (db: IoriD1Db) => ({
   blockResolver: createD1BlockResolver(db),
   postResolver: createD1PostResolver(db),
   followResolver: createD1FollowResolver(db),
+  remotePostResolverByUri: createD1PostResolverByUri(db),
+  actorResolverById: createD1ActorResolverById(db),
+  remotePostRecipientsResolver: createD1RemotePostRecipientsResolverByPostId(db),
 });
 
 export const createPluginScheduledProcessPorts = (db: IoriD1Db, env: IoriWorkerEnv) => ({

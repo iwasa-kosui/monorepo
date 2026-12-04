@@ -4,6 +4,7 @@ import {
   Announce,
   Block,
   type Create,
+  Delete,
   EmojiReact,
   Follow,
   Like,
@@ -1274,6 +1275,318 @@ describe('Create と Update 以外の受信にプラグインの inbox ハンド
         'iori plugin inbox: failed to resolve the object of the activity, the target skipped.',
         expect.objectContaining({ activityId: REMOTE_ACTIVITY_ID.href }),
       );
+    });
+  });
+});
+
+describe('Delete の受信にプラグインの inbox ハンドラへの配送を足すラッパー', () => {
+  const DELETE_ACTIVITY_ID = new URL('https://remote.example/activities/delete-1');
+  const localActorUri = (username: string) => `${SEED_ORIGIN}/users/${username}`;
+
+  const deleteOf = (objectUri: string, senderUri = authorUri, addressing: Readonly<{ to?: URL }> = {}) =>
+    new Delete({ id: DELETE_ACTIVITY_ID, actor: new URL(senderUri), object: new URL(objectUri), ...addressing });
+
+  const deliverDelete = async (
+    s: ReturnType<typeof setup>,
+    registry: PluginRegistry,
+    activity: Delete,
+    listener: () => Promise<unknown> = async () => undefined,
+    overrides: Partial<PluginInboxDeliveryDeps> = {},
+  ) => {
+    const sent = vi.fn(async (_messages: Iterable<{ body: PluginInboxMessage; contentType: 'json' }>) => undefined);
+    const ctx = {
+      recipient: null,
+      getDocumentLoader: vi.fn(async () => vi.fn()),
+      parseUri: vi.fn(() => null),
+    } as never;
+    const result = await withPluginInboxDelivery('Delete', listener, {
+      registry,
+      origin: SEED_ORIGIN,
+      ...createPluginInboxDeliveryPorts(s.fixture.db),
+      queue: { sendBatch: sent },
+      now: () => NOW,
+      timeoutMs: 30_000,
+      ...overrides,
+    })(ctx, activity);
+    const bodies = sent.mock.calls.flatMap(([messages]) => [...messages].map((message) => message.body));
+    return { result, bodies };
+  };
+
+  const actorScoped = (s: ReturnType<typeof setup>, ...actorIds: readonly string[]) => {
+    for (const actorId of actorIds) s.enableForActor('personal', actorId);
+    return PluginRegistry.build([pluginOf('personal', 'actor', ['Delete'])]);
+  };
+
+  describe('scope が actor のプラグイン', () => {
+    it('宛先に載ったローカルのアクターと投稿者のローカルのフォロワーの和集合に、1 人 1 通ずつ積む', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      const bob = s.seed.addLocalActor('bob');
+      const carol = s.seed.addLocalActor('carol');
+      const dave = s.seed.addLocalActor('dave');
+      s.seed.addFollow(alice.actorId, s.author.actorId);
+      s.seed.addFollow(bob.actorId, s.author.actorId);
+      const post = s.seed.addRemotePost(s.author, 1, {
+        visibility: 'public',
+        recipientActorUris: [localActorUri('alice'), localActorUri('carol')],
+      });
+      const registry = actorScoped(s, alice.actorId, bob.actorId, carol.actorId, dave.actorId);
+
+      const { bodies } = await deliverDelete(s, registry, deleteOf(post.uri));
+
+      expect(bodies.map((body) => [body.activityType, body.actorId]).sort()).toEqual(
+        [
+          ['Delete', alice.actorId],
+          ['Delete', bob.actorId],
+          ['Delete', carol.actorId],
+        ].sort(),
+      );
+    });
+
+    it.each(['unlisted', 'private'])('%s の投稿の Delete は、投稿者のフォロワーにも積む', async (visibility) => {
+      quiet();
+      const s = setup();
+      const bob = s.seed.addLocalActor('bob');
+      s.seed.addFollow(bob.actorId, s.author.actorId);
+      const post = s.seed.addRemotePost(s.author, 1, { visibility });
+      const registry = actorScoped(s, bob.actorId);
+
+      const { bodies } = await deliverDelete(s, registry, deleteOf(post.uri));
+
+      expect(bodies.map((body) => body.actorId)).toEqual([bob.actorId]);
+    });
+
+    it('ダイレクトの投稿の Delete は、宛先のアクターだけに積み、フォロワーには積まない', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      const bob = s.seed.addLocalActor('bob');
+      s.seed.addFollow(bob.actorId, s.author.actorId);
+      const post = s.seed.addRemotePost(s.author, 1, {
+        visibility: 'direct',
+        recipientActorUris: [localActorUri('alice')],
+      });
+      const registry = actorScoped(s, alice.actorId, bob.actorId);
+
+      const { bodies } = await deliverDelete(s, registry, deleteOf(post.uri, authorUri, { to: new URL(PUBLIC) }));
+
+      expect(bodies.map((body) => body.actorId)).toEqual([alice.actorId]);
+    });
+
+    it('Delete の Activity の宛先ではなく、保存した投稿の宛先で受け手を決める', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      const bob = s.seed.addLocalActor('bob');
+      const post = s.seed.addRemotePost(s.author, 1, {
+        visibility: 'direct',
+        recipientActorUris: [localActorUri('alice')],
+      });
+      const registry = actorScoped(s, alice.actorId, bob.actorId);
+
+      const { bodies } = await deliverDelete(
+        s,
+        registry,
+        deleteOf(post.uri, authorUri, { to: new URL(localActorUri('bob')) }),
+      );
+
+      expect(bodies.map((body) => body.actorId)).toEqual([alice.actorId]);
+    });
+
+    it('送り主が投稿者と一致しない Delete は、積まない', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      s.seed.addRemoteActor('other');
+      const post = s.seed.addRemotePost(s.author, 1, {
+        visibility: 'public',
+        recipientActorUris: [localActorUri('alice')],
+      });
+      const registry = actorScoped(s, alice.actorId);
+
+      const { bodies } = await deliverDelete(s, registry, deleteOf(post.uri, 'https://remote.example/users/other'));
+
+      expect(bodies).toEqual([]);
+    });
+
+    it('DB に無い投稿の Delete は、積まない', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      const registry = actorScoped(s, alice.actorId);
+
+      const { bodies } = await deliverDelete(s, registry, deleteOf('https://remote.example/notes/unknown'));
+
+      expect(bodies).toEqual([]);
+    });
+
+    it('アクターの Delete は、積まない', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      s.seed.addFollow(alice.actorId, s.author.actorId);
+      const registry = actorScoped(s, alice.actorId);
+
+      const { bodies } = await deliverDelete(s, registry, deleteOf(authorUri));
+
+      expect(bodies).toEqual([]);
+    });
+
+    it('ローカルの投稿の Delete は、積まない', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      s.seed.addFollow(alice.actorId, s.author.actorId);
+      const local = s.seed.addLocalPost(alice, 1);
+      const registry = actorScoped(s, alice.actorId);
+
+      const { bodies } = await deliverDelete(s, registry, deleteOf(local.uri));
+
+      expect(bodies).toEqual([]);
+    });
+
+    it('投稿者をブロックしているアクターには積まない', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      const bob = s.seed.addLocalActor('bob');
+      s.seed.addFollow(alice.actorId, s.author.actorId);
+      s.seed.addFollow(bob.actorId, s.author.actorId);
+      s.seed.addBlock(alice.userId, s.author.actorId);
+      const post = s.seed.addRemotePost(s.author, 1, { visibility: 'public' });
+      const registry = actorScoped(s, alice.actorId, bob.actorId);
+
+      const { bodies } = await deliverDelete(s, registry, deleteOf(post.uri));
+
+      expect(bodies.map((body) => body.actorId)).toEqual([bob.actorId]);
+    });
+
+    it('types に Delete を選んでいないプラグインには積まない', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      s.enableForActor('personal', alice.actorId);
+      const post = s.seed.addRemotePost(s.author, 1, {
+        visibility: 'public',
+        recipientActorUris: [localActorUri('alice')],
+      });
+      const registry = PluginRegistry.build([pluginOf('personal', 'actor', ['Create', 'Like'])]);
+
+      const { bodies } = await deliverDelete(s, registry, deleteOf(post.uri));
+
+      expect(bodies).toEqual([]);
+    });
+
+    it('listener が投稿と宛先の行を消した後でも、listener の前に求めた受け手に積む', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      const bob = s.seed.addLocalActor('bob');
+      s.seed.addFollow(bob.actorId, s.author.actorId);
+      const post = s.seed.addRemotePost(s.author, 1, {
+        visibility: 'public',
+        recipientActorUris: [localActorUri('alice')],
+      });
+      const registry = actorScoped(s, alice.actorId, bob.actorId);
+      const removePost = async () => {
+        s.fixture.sqlite.prepare('DELETE FROM remote_post_recipients').run();
+        s.fixture.sqlite.prepare('DELETE FROM remote_posts').run();
+        s.fixture.sqlite.prepare('DELETE FROM posts').run();
+      };
+
+      const { bodies } = await deliverDelete(s, registry, deleteOf(post.uri), removePost);
+
+      expect(bodies.map((body) => body.actorId).sort()).toEqual([alice.actorId, bob.actorId].sort());
+    });
+
+    it('キューへの積み込みが失敗しても、listener は実行し、その結果を返す', async () => {
+      const { error } = quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      const post = s.seed.addRemotePost(s.author, 1, {
+        visibility: 'public',
+        recipientActorUris: [localActorUri('alice')],
+      });
+      const registry = actorScoped(s, alice.actorId);
+      const listener = vi.fn(async () => 'deleted');
+      const queue = { sendBatch: () => Promise.reject(new Error('queue down')) };
+
+      const { result } = await deliverDelete(s, registry, deleteOf(post.uri), listener, { queue });
+
+      expect(result).toBe('deleted');
+      expect(listener).toHaveBeenCalledOnce();
+      expect(error).toHaveBeenCalledWith(
+        'iori plugin inbox: delivery failed.',
+        expect.objectContaining({ activityId: DELETE_ACTIVITY_ID.href }),
+      );
+    });
+  });
+
+  describe('scope が instance のプラグイン', () => {
+    const sitewide = PluginRegistry.build([pluginOf('sitewide', 'instance', ['Delete'])]);
+
+    it.each(['public', 'unlisted'])('DB の投稿が %s なら、アクターなしで積む', async (visibility) => {
+      quiet();
+      const s = setup();
+      const post = s.seed.addRemotePost(s.author, 1, { visibility });
+
+      const { bodies } = await deliverDelete(s, sitewide, deleteOf(post.uri));
+
+      expect(bodies.map((body) => [body.pluginId, body.activityType, body.actorId])).toEqual([
+        ['sitewide', 'Delete', undefined],
+      ]);
+    });
+
+    it.each(['private', 'direct'])('DB の投稿が %s なら、積まない', async (visibility) => {
+      quiet();
+      const s = setup();
+      const post = s.seed.addRemotePost(s.author, 1, { visibility });
+
+      const { bodies } = await deliverDelete(s, sitewide, deleteOf(post.uri));
+
+      expect(bodies).toEqual([]);
+    });
+
+    it('Delete の to に Public があっても、DB の投稿が private なら積まない', async () => {
+      quiet();
+      const s = setup();
+      const post = s.seed.addRemotePost(s.author, 1, { visibility: 'private' });
+
+      const { bodies } = await deliverDelete(s, sitewide, deleteOf(post.uri, authorUri, { to: new URL(PUBLIC) }));
+
+      expect(bodies).toEqual([]);
+    });
+
+    it('Delete に宛先が無くても、DB の投稿が public なら積む', async () => {
+      quiet();
+      const s = setup();
+      const post = s.seed.addRemotePost(s.author, 1, { visibility: 'public' });
+
+      const { bodies } = await deliverDelete(s, sitewide, deleteOf(post.uri));
+
+      expect(bodies).toHaveLength(1);
+    });
+
+    it('送り主が投稿者と一致しないときと、投稿が DB に無いときは、積まない', async () => {
+      quiet();
+      const s = setup();
+      s.seed.addRemoteActor('other');
+      const post = s.seed.addRemotePost(s.author, 1, { visibility: 'public' });
+
+      const mismatched = await deliverDelete(
+        s,
+        sitewide,
+        deleteOf(post.uri, 'https://remote.example/users/other', { to: new URL(PUBLIC) }),
+      );
+      const missing = await deliverDelete(
+        s,
+        sitewide,
+        deleteOf('https://remote.example/notes/unknown', authorUri, { to: new URL(PUBLIC) }),
+      );
+
+      expect(mismatched.bodies).toEqual([]);
+      expect(missing.bodies).toEqual([]);
     });
   });
 });

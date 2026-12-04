@@ -16,12 +16,17 @@ import {
   PluginInstallation,
   type PluginInstallationStatesResolver,
 } from '../../../domain/pluginInstallation/pluginInstallation.ts';
-import type { PostResolver } from '../../../domain/post/post.ts';
+import type {
+  PostResolver,
+  PostResolverByUri,
+  RemotePostRecipientsResolverByPostId,
+} from '../../../domain/post/post.ts';
 import { Visibility } from '../../../domain/post/visibility.ts';
 import { PluginInboxMessage } from '../../../plugin/pluginInboxMessage.ts';
 import { PluginTimeoutError, runWithTimeout, summarizeError } from '../../../plugin/pluginInvocation.ts';
 import { PluginRegistry } from '../../../plugin/pluginRegistry.ts';
 import { isBlockedBy } from '../../../useCase/helper/isBlockedBy.ts';
+import type { ActorResolverById } from '../../d1/actor/actorResolverById.ts';
 import { type AddressedRecipients, extractRecipientActorUris } from '../extractRecipients.ts';
 import { INSTANCE_ACTOR_IDENTIFIER } from '../sharedKeyDispatcher.ts';
 import { type PluginInboxTarget, pluginInboxTargetOf } from './pluginInboxTarget.ts';
@@ -45,6 +50,9 @@ export type PluginInboxDeliveryDeps = Readonly<{
   followResolver: FollowResolver;
   blockResolver: BlockResolver;
   postResolver: PostResolver;
+  remotePostResolverByUri: PostResolverByUri;
+  actorResolverById: ActorResolverById;
+  remotePostRecipientsResolver: RemotePostRecipientsResolverByPostId;
   queue: Readonly<{
     sendBatch: (messages: Iterable<{ body: PluginInboxMessage; contentType: 'json' }>) => Promise<unknown>;
   }>;
@@ -135,6 +143,20 @@ const keepsTargetPostVisible = async (
     || Visibility.isVisibleToAnonymous(target.postVisibility);
 };
 
+const visibleToInstancePlugins = async (
+  json: Json,
+  activityType: PluginInboxActivityType,
+  targetOf: () => Promise<PluginInboxTarget | undefined>,
+): Promise<boolean> => {
+  if (activityType === 'Delete') {
+    const target = await targetOf();
+    return target !== undefined && 'deletedPost' in target
+      && Visibility.isVisibleToAnonymous(target.deletedPost.visibility);
+  }
+  return Visibility.isVisibleToAnonymous(visibilityOf(json, undefined, activityType))
+    && await keepsTargetPostVisible(activityType, targetOf);
+};
+
 const reachesFollowers = async (
   ctx: InboxContext<unknown>,
   activity: InboxActivity,
@@ -153,10 +175,39 @@ const targetActors = async (
   enabled: ReadonlyMap<ActorId, PluginEnabledLocalActor>,
 ): Promise<readonly PluginEnabledLocalActor[]> => {
   const target = await targetOf();
-  if (target === undefined) return [];
+  if (target === undefined || 'deletedPost' in target) return [];
   return [...enabled.values()].filter((actor) =>
     'actorUri' in target ? actor.uri === target.actorUri : actor.actorId === target.actorId
   );
+};
+
+const localFollowerIdsOf = async (
+  deps: PluginInboxDeliveryDeps,
+  authorUri: string,
+): Promise<readonly ActorId[]> => (await deps.localFollowerActorIdsResolver.resolve({ actorUri: authorUri })).val;
+
+const actorsAmong = (
+  enabled: ReadonlyMap<ActorId, PluginEnabledLocalActor>,
+  recipientUris: ReadonlySet<string>,
+  followerIds: readonly ActorId[],
+): readonly PluginEnabledLocalActor[] => {
+  const candidateIds = new Set<ActorId>(
+    [...enabled.values()].filter((actor) => recipientUris.has(actor.uri)).map((actor) => actor.actorId),
+  );
+  for (const actorId of followerIds) candidateIds.add(actorId);
+  return [...candidateIds].flatMap((actorId) => enabled.get(actorId) ?? []);
+};
+
+const deletedPostActors = async (
+  deps: PluginInboxDeliveryDeps,
+  targetOf: () => Promise<PluginInboxTarget | undefined>,
+  enabled: ReadonlyMap<ActorId, PluginEnabledLocalActor>,
+): Promise<readonly PluginEnabledLocalActor[]> => {
+  const target = await targetOf();
+  if (target === undefined || !('deletedPost' in target)) return [];
+  const { authorUri, visibility, recipientActorUris } = target.deletedPost;
+  const followerIds = visibility === null || visibility === 'direct' ? [] : await localFollowerIdsOf(deps, authorUri);
+  return actorsAmong(enabled, new Set(recipientActorUris), followerIds);
 };
 
 const candidateActors = async (
@@ -168,18 +219,14 @@ const candidateActors = async (
   enabled: ReadonlyMap<ActorId, PluginEnabledLocalActor>,
   targetOf: () => Promise<PluginInboxTarget | undefined>,
 ): Promise<readonly PluginEnabledLocalActor[]> => {
+  if (activityType === 'Delete') return deletedPostActors(deps, targetOf, enabled);
   if (!bearsPost(activityType)) return targetActors(targetOf, enabled);
   const recipientUris = new Set(extractRecipientActorUris(addressedObjectsOf(json).map(addressedOf), deps.origin));
-  const candidateIds = new Set<ActorId>(
-    [...enabled.values()].filter((actor) => recipientUris.has(actor.uri)).map((actor) => actor.actorId),
-  );
   const authorUri = activity.actorId?.href;
-  if (authorUri !== undefined && await reachesFollowers(ctx, activity, json, activityType)) {
-    for (const actorId of (await deps.localFollowerActorIdsResolver.resolve({ actorUri: authorUri })).val) {
-      candidateIds.add(actorId);
-    }
-  }
-  return [...candidateIds].flatMap((actorId) => enabled.get(actorId) ?? []);
+  const followerIds = authorUri !== undefined && await reachesFollowers(ctx, activity, json, activityType)
+    ? await localFollowerIdsOf(deps, authorUri)
+    : [];
+  return actorsAmong(enabled, recipientUris, followerIds);
 };
 
 const withoutActorsBlockingAuthor = async (
@@ -293,10 +340,7 @@ const deliver = async (
   const messages: PluginInboxMessage[] = [];
   const targetOf = async () => resolvedTarget;
 
-  if (
-    Visibility.isVisibleToAnonymous(visibilityOf(json, undefined, activityType))
-    && await keepsTargetPostVisible(activityType, targetOf)
-  ) {
+  if (await visibleToInstancePlugins(json, activityType, targetOf)) {
     for (const { plugin, handler } of active) {
       if (plugin.scope === 'instance') messages.push(create(plugin.id, handler.name));
     }

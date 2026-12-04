@@ -267,6 +267,7 @@ export const pluginInboxActivityTypes = [
   'Like',
   'EmojiReact',
   'Announce',
+  'Delete',
 ] as const;
 
 export type PluginInboxActivityType = typeof pluginInboxActivityTypes[number];
