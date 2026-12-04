@@ -1,5 +1,10 @@
 import type { D1Database } from '@cloudflare/workers-types';
-import { definePlugin, type PluginInboxContext, type PluginInboxHandler } from '@iwasa-kosui/iori-plugin-api';
+import {
+  definePlugin,
+  type PluginInboxActivityType,
+  type PluginInboxContext,
+  type PluginInboxHandler,
+} from '@iwasa-kosui/iori-plugin-api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import z from 'zod/v4';
 
@@ -89,7 +94,12 @@ const setup = () => {
 const messageOf = (
   pluginId: string,
   options: Readonly<
-    { actorId?: string; receivedAt?: number; activity?: Record<string, unknown>; activityType?: 'Create' | 'Update' }
+    {
+      actorId?: string;
+      receivedAt?: number;
+      activity?: Record<string, unknown>;
+      activityType?: PluginInboxActivityType;
+    }
   > = {},
 ) =>
   PluginInboxMessage.create({
@@ -166,6 +176,22 @@ describe('プラグインの inbox ハンドラを処理するコンシューマ
     expect(observe.mock.calls[0]![1].activityType).toBe('Update');
     expect(acks[0]).toHaveBeenCalledOnce();
   });
+
+  it.each(['Follow', 'Accept', 'Reject', 'Undo', 'Like', 'EmojiReact', 'Announce'] as const)(
+    '%s を宣言したハンドラの observe の ctx.activityType に、メッセージの種類をそのまま渡す',
+    async (type) => {
+      quiet();
+      const s = setup();
+      const observe = vi.fn<(activity: Readonly<Record<string, unknown>>, ctx: PluginInboxContext) => void>();
+      const registry = PluginRegistry.build([pluginOf('alpha', observe, 'instance', [type])]);
+
+      const { acks } = await process(s, registry, [messageOf('alpha', { activityType: type })]);
+
+      expect(observe).toHaveBeenCalledOnce();
+      expect(observe.mock.calls[0]![1].activityType).toBe(type);
+      expect(acks[0]).toHaveBeenCalledOnce();
+    },
+  );
 
   it('Create だけを宣言したハンドラ宛ての Update のメッセージを、observe を呼ばずに捨てて ack する', async () => {
     const { warn } = quiet();

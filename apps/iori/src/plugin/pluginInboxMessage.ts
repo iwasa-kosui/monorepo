@@ -1,3 +1,4 @@
+import { pluginInboxActivityTypes } from '@iwasa-kosui/iori-plugin-api';
 import { z } from 'zod/v4';
 
 import { ActorId } from '../domain/actor/actorId.ts';
@@ -10,7 +11,7 @@ const zodType = z.object({
   pluginId: z.string().min(1),
   handlerName: z.string().min(1),
   actorId: z.optional(ActorId.zodType),
-  activityType: z.enum(['Create', 'Update']),
+  activityType: z.enum(pluginInboxActivityTypes),
   activity: z.record(z.string(), z.unknown()),
   receivedAt: z.number().int().nonnegative(),
 });

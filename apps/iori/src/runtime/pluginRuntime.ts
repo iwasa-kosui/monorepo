@@ -6,6 +6,7 @@ import { createD1ActorResolverByUri } from '../adaptor/d1/actor/actorResolverByU
 import { createD1ActorResolverByUserId } from '../adaptor/d1/actor/actorResolverByUserId.ts';
 import { createD1BlockResolver } from '../adaptor/d1/block/blockResolver.ts';
 import type { IoriD1Db } from '../adaptor/d1/client.ts';
+import { createD1FollowResolver } from '../adaptor/d1/follow/followResolver.ts';
 import { createD1LocalFollowerActorIdsResolverByActorUri } from '../adaptor/d1/follow/localFollowerActorIdsResolverByActorUri.ts';
 import { createD1InstanceSettingsResolver } from '../adaptor/d1/instanceSettings/instanceSettingsResolver.ts';
 import { createD1PluginActorSettingChangedStore } from '../adaptor/d1/pluginActorSetting/pluginActorSettingChangedStore.ts';
@@ -48,6 +49,7 @@ import {
   createD1PluginInstallationSettingsValuesResolver,
 } from '../adaptor/d1/pluginInstallation/pluginInstallationSettingsValuesResolver.ts';
 import { createD1PluginInstallationStatesResolver } from '../adaptor/d1/pluginInstallation/pluginInstallationStatesResolver.ts';
+import { createD1PostResolver } from '../adaptor/d1/post/postResolver.ts';
 import { createD1UserResolver } from '../adaptor/d1/user/userResolver.ts';
 import { createSafeFetcher } from '../adaptor/http/safeFetch.ts';
 import { InstanceTimeZone } from '../domain/instanceSettings/instanceSettings.ts';
@@ -247,6 +249,8 @@ export const createPluginInboxDeliveryPorts = (db: IoriD1Db) => ({
   actorResolverByUri: createD1ActorResolverByUri(db),
   localFollowerActorIdsResolver: createD1LocalFollowerActorIdsResolverByActorUri(db),
   blockResolver: createD1BlockResolver(db),
+  postResolver: createD1PostResolver(db),
+  followResolver: createD1FollowResolver(db),
 });
 
 export const createPluginScheduledProcessPorts = (db: IoriD1Db, env: IoriWorkerEnv) => ({
