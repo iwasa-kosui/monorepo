@@ -152,6 +152,10 @@ pnpm --filter iori exec wrangler secret put BLUESKY_CREDENTIAL_KEY --name <Worke
 
 `wrangler secret put` は、既存の Worker に secret を追加して、新しい版を配備します。登録の後に、再配備は要りません。
 
+`BLUESKY_CREDENTIAL_KEY` は、手動の `wrangler secret put` の代わりに、GitHub Actions の workflow `Put iori Bluesky credential key` でも登録できます。リポジトリの書き込み権限を持つ人が、main の ref を指定して、この workflow を手動で実行します。workflow は承認を待たずに 32 byte の鍵を生成して、値をログに出さずに `wrangler secret put` で本番の Worker に登録します。Environment `production` は main からの実行だけを受け付けるので、main 以外の ref では workflow は本番の secret を使えません。鍵の控えは、どこにも残りません。
+
+本番の Worker に `BLUESKY_CREDENTIAL_KEY` が既にあるとき、workflow は上書きせずに失敗します。鍵を変えると、既存の登録を復号できなくなるためです。鍵を失ったときは、鍵を作り直して、各利用者が設定画面で Bluesky を連携し直します。
+
 ### Queue consumer の扱い
 
 既定では、配備のコマンドが Queue の consumer を wrangler の設定に書きます。設定は、`max_batch_size` が 1、`max_batch_timeout` が 1、`max_retries` が 3、`retry_delay` が 30 です。セルフホストでは、consumer のための追加の操作は要りません。`IORI_QUEUE_CONSUMER` を設定しないでください。
