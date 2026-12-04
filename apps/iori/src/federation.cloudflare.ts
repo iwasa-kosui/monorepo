@@ -288,7 +288,7 @@ export const createCloudflareFederationRuntime = async (
     .on(Block, inboxListener.onBlock)
     .on(Undo, withPluginInboxDelivery('Undo', inboxListener.onUndo, pluginInboxDeliveryDeps))
     .on(Create, withPluginInboxDelivery('Create', inboxListener.onCreate, pluginInboxDeliveryDeps))
-    .on(Delete, inboxListener.onDelete)
+    .on(Delete, withPluginInboxDelivery('Delete', inboxListener.onDelete, pluginInboxDeliveryDeps))
     .on(Update, withPluginInboxDelivery('Update', inboxListener.onUpdate, pluginInboxDeliveryDeps))
     .on(Like, withPluginInboxDelivery('Like', inboxListener.onLike, pluginInboxDeliveryDeps))
     .on(Announce, withPluginInboxDelivery('Announce', inboxListener.onAnnounce, pluginInboxDeliveryDeps))
