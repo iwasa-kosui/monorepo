@@ -2,6 +2,7 @@ import { sha256Hex } from '../adaptor/crypto/sha256Hex.ts';
 import { createD1Db } from '../adaptor/d1/client.ts';
 import { createD1ArchivableDomainEventsResolver } from '../adaptor/d1/domainEvent/archivableDomainEventsResolver.ts';
 import { createD1ArchivedDomainEventsDeleter } from '../adaptor/d1/domainEvent/archivedDomainEventsDeleter.ts';
+import { createD1PluginEventCursorStore } from '../adaptor/d1/pluginEventCursor/pluginEventCursorStore.ts';
 import { createR2DomainEventArchiveWriter } from '../adaptor/r2/domainEventArchiveWriter.ts';
 import { Instant } from '../domain/instant/instant.ts';
 import { ArchiveDomainEventsUseCase } from '../useCase/archiveDomainEvents.ts';
@@ -31,6 +32,8 @@ export const createArchiveDomainEventsUseCase = (env: IoriWorkerEnv): ArchiveDom
     domainEventArchiveWriter: createR2DomainEventArchiveWriter(env.EVENT_ARCHIVE),
     archivedDomainEventsDeleter: createD1ArchivedDomainEventsDeleter(db),
     aggregateIdHasher: sha256Hex,
+    pluginEventCursorStore: createD1PluginEventCursorStore(db),
+    generateId: () => crypto.randomUUID(),
     now: Instant.now,
   });
 };

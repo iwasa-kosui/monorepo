@@ -58,5 +58,8 @@ export const createPluginEventSeed = ({ sqlite }: Fixture) => {
     sqlite.prepare('SELECT * FROM plugin_event_cursors WHERE plugin_id = ? AND handler_name = ?')
       .get(pluginId, handlerName) as CursorRow | undefined;
 
-  return { addEvent, putCursor, cursor };
+  const failureIds = () =>
+    (sqlite.prepare('SELECT id FROM plugin_failures ORDER BY id').all() as { id: string }[]).map((row) => row.id);
+
+  return { addEvent, putCursor, cursor, failureIds };
 };

@@ -8,7 +8,8 @@ import type {
 } from '../../../plugin/pluginEventCursor.ts';
 import type { IoriD1Db } from '../client.ts';
 import { idsJson } from '../idsJson.ts';
-import { domainEventsTable, pluginEventCursorsTable } from '../schema.ts';
+import { runBatchChanges } from '../runBatch.ts';
+import { domainEventsTable, pluginEventCursorsTable, pluginFailuresTable } from '../schema.ts';
 
 const table = pluginEventCursorsTable;
 
@@ -116,6 +117,37 @@ export const createD1PluginEventCursorStore = (db: IoriD1Db): PluginEventCursorS
         updatedAt: new Date(at),
       })
       .where(matches(key, generation));
+  },
+  skipForArchive: async (failure) => {
+    const { skippedTo } = failure;
+    const isBehind = and(
+      eq(table.pluginId, failure.pluginId),
+      eq(table.handlerName, failure.handlerName),
+      sql`(${table.confirmedOccurredAt}, ${table.confirmedEventId}) < (${skippedTo.occurredAt}, ${skippedTo.eventId})`,
+    );
+    const [, updated] = await runBatchChanges(db, [
+      db.insert(pluginFailuresTable).select(sql`
+        select
+          ${failure.id}, ${table.pluginId}, ${table.handlerName}, ${failure.reason},
+          ${table.confirmedOccurredAt}, ${table.confirmedEventId}, ${skippedTo.occurredAt}, ${skippedTo.eventId},
+          ${failure.recordedAt}
+        from ${table}
+        where ${isBehind}
+      `),
+      db.update(table)
+        .set({
+          sentOccurredAt: new Date(skippedTo.occurredAt),
+          sentEventId: skippedTo.eventId,
+          confirmedOccurredAt: new Date(skippedTo.occurredAt),
+          confirmedEventId: skippedTo.eventId,
+          generation: sql`${table.generation} + 1`,
+          inFlightSince: null,
+          consecutiveFailures: 0,
+          updatedAt: new Date(failure.recordedAt),
+        })
+        .where(isBehind),
+    ]);
+    return (updated ?? 0) > 0;
   },
 });
 

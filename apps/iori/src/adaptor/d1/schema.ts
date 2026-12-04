@@ -1024,6 +1024,20 @@ export const pluginEventCursorsTable = sqliteTable('plugin_event_cursors', {
   primaryKey({ columns: [table.pluginId, table.handlerName] }),
 ]);
 
+export const pluginFailuresTable = sqliteTable('plugin_failures', {
+  id: text('id').primaryKey(),
+  pluginId: text('plugin_id').notNull(),
+  handlerName: text('handler_name').notNull(),
+  reason: text('reason').notNull(),
+  skippedFromOccurredAt: integer('skipped_from_occurred_at', { mode: 'timestamp_ms' }).notNull(),
+  skippedFromEventId: text('skipped_from_event_id').notNull(),
+  skippedToOccurredAt: integer('skipped_to_occurred_at', { mode: 'timestamp_ms' }).notNull(),
+  skippedToEventId: text('skipped_to_event_id').notNull(),
+  recordedAt: integer('recorded_at', { mode: 'timestamp_ms' }).notNull(),
+}, (table) => [
+  index('plugin_failures_plugin_handler_recorded_at_idx').on(table.pluginId, table.handlerName, table.recordedAt),
+]);
+
 export const schema = {
   usersTable,
   keysTable,
@@ -1113,4 +1127,5 @@ export const schema = {
   pluginActorSettingsTable,
   pluginInstallationsTable,
   pluginEventCursorsTable,
+  pluginFailuresTable,
 } as const;
