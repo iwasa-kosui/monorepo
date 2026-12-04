@@ -62,6 +62,23 @@ describe('POST /api/v1/notifications/clear', () => {
     expect(t.remaining()).toEqual([t.ids.others]);
   });
 
+  it('リポストの通知しかない受信者でも、全件消去でリポストの通知が消える', async () => {
+    const t = setupReadApi();
+    const me = await t.signIn('read write');
+    const alice = t.seed.addRemoteActor('alice');
+    const myPost = t.seed.addLocalPost(me, 1_000);
+    t.seed.addRepostNotification(me.userId, alice.actorId, myPost.postId, 2_000);
+
+    const response = await t.request('/api/v1/notifications/clear', { method: 'POST', headers: me.bearer });
+    const list = await t.request('/api/v1/notifications', { headers: me.bearer });
+
+    expect(response.status).toBe(200);
+    expect(await list.json()).toEqual([]);
+    const count = (table: string) =>
+      Number((t.sqlite.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number | bigint }).n);
+    expect([count('notifications'), count('notification_reposts')]).toEqual([0, 0]);
+  });
+
   it('トークンがないと 401、write:notifications を満たさないスコープは 403 にして消さない', async () => {
     const t = await seedNotifications();
     const readOnly = await t.bearerFor('read');
