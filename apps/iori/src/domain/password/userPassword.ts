@@ -37,5 +37,5 @@ export const UserPassword = {
   setUserPassword,
 } as const;
 
-export type UserPasswordSetStore = Agg.Store<UserPasswordSet>;
+export type UserPasswordSetStore = Agg.SingleEventStore<UserPasswordSet>;
 export type UserPasswordResolver = Agg.Resolver<UserId, UserPassword | undefined>;

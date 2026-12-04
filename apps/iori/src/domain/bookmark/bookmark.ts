@@ -64,7 +64,7 @@ const deleteBookmark = (bookmark: Bookmark, now: Instant): BookmarkDeleted => {
 };
 
 export type BookmarkCreatedStore = Readonly<{
-  store: (...events: readonly BookmarkCreated[]) => RA<void, AlreadyBookmarkedError>;
+  store: (event: BookmarkCreated) => RA<void, AlreadyBookmarkedError>;
 }>;
 export type BookmarkDeletedStore = Agg.Store<BookmarkDeleted>;
 export type BookmarkResolver = Agg.Resolver<

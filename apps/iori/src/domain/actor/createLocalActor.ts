@@ -8,7 +8,7 @@ import { ActorEvent } from './aggregate.ts';
 import type { LocalActor } from './localActor.ts';
 
 export type LocalActorCreated = ActorEvent<LocalActor, 'actor.created', User>;
-export type LocalActorCreatedStore = Agg.Store<LocalActorCreated>;
+export type LocalActorCreatedStore = Agg.SingleEventStore<LocalActorCreated>;
 
 export const createLocalActor = (
   user: User,

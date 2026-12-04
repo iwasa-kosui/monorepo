@@ -9,7 +9,7 @@ export type HeaderUriUpdated = ActorEvent<
   'actor.headerUriUpdated',
   { actorId: ActorId; headerUri: string | undefined }
 >;
-export type HeaderUriUpdatedStore = Agg.Store<HeaderUriUpdated>;
+export type HeaderUriUpdatedStore = Agg.SingleEventStore<HeaderUriUpdated>;
 
 /** ヘッダー画像を差し替える。headerUri が undefined のときは未設定に戻す */
 export const updateHeaderUri = (now: Instant) =>

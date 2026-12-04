@@ -9,7 +9,7 @@ export type RemoteActorProfileUpdated = ActorEvent<
   'actor.profileUpdated',
   { profile: RemoteActorProfile; actorId: ActorId }
 >;
-export type RemoteActorProfileUpdatedStore = Agg.Store<RemoteActorProfileUpdated>;
+export type RemoteActorProfileUpdatedStore = Agg.SingleEventStore<RemoteActorProfileUpdated>;
 
 export const updateRemoteActorProfile = (now: Instant) =>
 (

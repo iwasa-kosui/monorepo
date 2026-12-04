@@ -18,5 +18,5 @@ export const createUser = (now: Instant) => (payload: Payload): UserCreated => {
 };
 
 export type UserCreatedStore = Readonly<{
-  store: (...events: readonly UserCreated[]) => RA<void, RegistrationClosedError>;
+  store: (event: UserCreated) => RA<void, RegistrationClosedError>;
 }>;

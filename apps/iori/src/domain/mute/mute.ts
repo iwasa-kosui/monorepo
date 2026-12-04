@@ -62,8 +62,8 @@ const deleteMute = (mute: Mute, now: Instant): MuteDeleted => {
   );
 };
 
-export type MuteCreatedStore = Agg.Store<MuteCreated>;
-export type MuteDeletedStore = Agg.Store<MuteDeleted>;
+export type MuteCreatedStore = Agg.SingleEventStore<MuteCreated>;
+export type MuteDeletedStore = Agg.SingleEventStore<MuteDeleted>;
 export type MuteResolver = Agg.Resolver<
   { userId: UserId; mutedActorId: ActorId },
   Mute | undefined

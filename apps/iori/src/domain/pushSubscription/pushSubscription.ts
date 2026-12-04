@@ -87,8 +87,8 @@ const deleteSubscription = (
   );
 };
 
-export type PushSubscriptionCreatedStore = Agg.Store<PushSubscriptionCreated>;
-export type PushSubscriptionDeletedStore = Agg.Store<PushSubscriptionDeleted>;
+export type PushSubscriptionCreatedStore = Agg.SingleEventStore<PushSubscriptionCreated>;
+export type PushSubscriptionDeletedStore = Agg.SingleEventStore<PushSubscriptionDeleted>;
 export type PushSubscriptionsResolverByUserId = Agg.Resolver<UserId, PushSubscription[]>;
 export type PushSubscriptionResolverByEndpoint = Agg.Resolver<string, PushSubscription | undefined>;
 

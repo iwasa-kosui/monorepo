@@ -39,7 +39,7 @@ export type WebAuthnChallengeConsumed = WebAuthnChallengeEvent<
   Readonly<{ challengeId: WebAuthnChallengeId }>
 >;
 
-export type WebAuthnChallengeIssuedStore = Agg.Store<WebAuthnChallengeIssued>;
+export type WebAuthnChallengeIssuedStore = Agg.SingleEventStore<WebAuthnChallengeIssued>;
 export type WebAuthnChallengeConsumer = Readonly<{
   consume: (challengeId: WebAuthnChallengeId, now: Instant) => RA<WebAuthnChallenge | undefined, never>;
 }>;

@@ -57,9 +57,9 @@ export type PasskeyDeleted = PasskeyCredentialEvent<
   PasskeyDeletedPayload
 >;
 
-export type PasskeyRegisteredStore = Agg.Store<PasskeyRegistered>;
-export type PasskeyUsedStore = Agg.Store<PasskeyUsed>;
-export type PasskeyDeletedStore = Agg.Store<PasskeyDeleted>;
+export type PasskeyRegisteredStore = Agg.SingleEventStore<PasskeyRegistered>;
+export type PasskeyUsedStore = Agg.SingleEventStore<PasskeyUsed>;
+export type PasskeyDeletedStore = Agg.SingleEventStore<PasskeyDeleted>;
 export type PasskeyCredentialResolverByCredentialId = Agg.Resolver<
   PasskeyCredentialId,
   PasskeyCredential | undefined

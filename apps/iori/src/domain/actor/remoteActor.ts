@@ -44,7 +44,7 @@ export type RemoteActorProfile = Readonly<{
 
 export type RemoteActor = z.output<typeof zodType>;
 export type RemoteActorCreated = ActorEvent<RemoteActor, 'actor.created', Record<never, never>>;
-export type RemoteActorCreatedStore = Agg.Store<RemoteActorCreated>;
+export type RemoteActorCreatedStore = Agg.SingleEventStore<RemoteActorCreated>;
 
 const applyProfile = (profile: RemoteActorProfile): Partial<RemoteActor> => ({
   ...(profile.displayName !== undefined && { displayName: profile.displayName ?? undefined }),

@@ -73,7 +73,7 @@ const deleteTimelineItem = (timelineItemId: TimelineItemId, now: Instant): Timel
   );
 };
 
-export type TimelineItemCreatedStore = Agg.Store<TimelineItemCreated>;
+export type TimelineItemCreatedStore = Agg.SingleEventStore<TimelineItemCreated>;
 export type TimelineItemDeletedStore = Agg.Store<TimelineItemDeleted>;
 export type TimelineItemsResolverByActorIds = Agg.Resolver<
   {

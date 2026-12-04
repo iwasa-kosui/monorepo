@@ -10,7 +10,7 @@ export type LocalActorProfileUpdated = ActorEvent<
   'actor.localProfileUpdated',
   { actorId: ActorId; displayName: string | undefined; bio: string | undefined }
 >;
-export type LocalActorProfileUpdatedStore = Agg.Store<LocalActorProfileUpdated>;
+export type LocalActorProfileUpdatedStore = Agg.SingleEventStore<LocalActorProfileUpdated>;
 
 const apply = (current: string | undefined, next: string | null | undefined): string | undefined =>
   next === undefined ? current : next ?? undefined;

@@ -10,7 +10,7 @@ export type LogoUriUpdated = ActorEvent<
   'actor.logoUriUpdated',
   { logoUri: string; actorId: ActorId }
 >;
-export type LogoUriUpdatedStore = Agg.Store<LogoUriUpdated>;
+export type LogoUriUpdatedStore = Agg.SingleEventStore<LogoUriUpdated>;
 
 export const updateLogoUri = (now: Instant) =>
 (

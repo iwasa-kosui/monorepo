@@ -26,7 +26,7 @@ export type SessionEvent<
 
 export const SessionEvent = AggregateEvent.createFactory<SessionAggregate>('session');
 export type SessionStarted = SessionEvent<Session, 'session.started', Omit<Session, 'sessionId'>>;
-export type SessionStartedStore = Agg.Store<SessionStarted>;
+export type SessionStartedStore = Agg.SingleEventStore<SessionStarted>;
 export type SessionEnded = SessionEvent<undefined, 'session.ended', Pick<Session, 'sessionId' | 'userId'>>;
 export type SessionEndedStore = Agg.Store<SessionEnded>;
 export type SessionResolver = Agg.Resolver<SessionId, Session | undefined>;
