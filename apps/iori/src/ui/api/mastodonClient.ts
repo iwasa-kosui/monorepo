@@ -694,6 +694,16 @@ export const setInstancePluginEnabled = async (
   return await res.json() as IoriAdminPluginInstallationResponse;
 };
 
+export const resumeInstancePlugin = async (pluginId: string): Promise<IoriAdminPluginInstallationResponse> => {
+  const res = await fetch(`/api/iori/v1/admin/plugins/${encodeURIComponent(pluginId)}/installation/resume`, {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+    credentials: 'same-origin',
+  });
+  if (!res.ok) throw await toApiError(res);
+  return await res.json() as IoriAdminPluginInstallationResponse;
+};
+
 export type PluginSettingsBody = IoriAdminPluginSettingsResponse & IoriPluginActorSettingsResponse;
 export type PluginSettingsIssueBody = IoriAdminPluginSettingsInvalidResponse['issues'][number];
 

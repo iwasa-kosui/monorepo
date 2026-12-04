@@ -8,6 +8,7 @@ import {
   type InstancePluginBody,
   isUnauthorizedError,
   type RejectedPluginBody,
+  resumeInstancePlugin,
   saveInstancePluginSettings,
   setInstancePluginEnabled,
 } from '../../api/mastodonClient.ts';
@@ -23,10 +24,12 @@ type Props = Readonly<{
   rejected: readonly RejectedPluginBody[];
   loadFailed: boolean;
   togglingIds: readonly string[];
+  resumingIds: readonly string[];
   openSettingsIds: readonly string[];
   errorText: string | undefined;
   eventHandlers?: Readonly<Record<string, PluginEventHandlersState>>;
   onToggle: (plugin: InstancePluginBody) => void;
+  onResume: (plugin: InstancePluginBody) => void;
   onToggleSettings: (plugin: InstancePluginBody) => void;
   onSettingsSaved: () => void;
 }>;
@@ -40,10 +43,12 @@ export const PluginInstallationsSettingsView = (
     rejected,
     loadFailed,
     togglingIds,
+    resumingIds,
     openSettingsIds,
     errorText,
     eventHandlers = {},
     onToggle,
+    onResume,
     onToggleSettings,
     onSettingsSaved,
   }: Props,
@@ -83,9 +88,19 @@ export const PluginInstallationsSettingsView = (
                 </span>
               )}
               {plugin.suspendedUntil !== null && (
-                <span class='block text-xs text-terracotta dark:text-terracotta-light'>
-                  連続して失敗したため停止中です（{formatSuspendedUntil(plugin.suspendedUntil)} まで）
-                </span>
+                <div class='flex items-center gap-2'>
+                  <span class='block text-xs text-terracotta dark:text-terracotta-light'>
+                    連続して失敗したため停止中です（{formatSuspendedUntil(plugin.suspendedUntil)} まで）
+                  </span>
+                  <button
+                    type='button'
+                    disabled={resumingIds.includes(plugin.id)}
+                    onClick={() => onResume(plugin)}
+                    class='text-xs text-terracotta hover:text-terracotta-dark dark:text-terracotta-light underline'
+                  >
+                    停止を解除
+                  </button>
+                </div>
               )}
               <span class='block text-xs text-charcoal-light dark:text-gray-400'>
                 {`${pluginEventOperationTexts.pluginConsecutiveFailures}: ${plugin.consecutiveFailures}`}
@@ -153,6 +168,7 @@ export const PluginInstallationsSettingsSection = () => {
   const [rejected, setRejected] = useState<readonly RejectedPluginBody[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [togglingIds, setTogglingIds] = useState<readonly string[]>([]);
+  const [resumingIds, setResumingIds] = useState<readonly string[]>([]);
   const [openSettingsIds, setOpenSettingsIds] = useState<readonly string[]>([]);
   const [errorText, setErrorText] = useState<string | undefined>(undefined);
   const [eventHandlers, setEventHandlers] = useState<Readonly<Record<string, PluginEventHandlersState>>>({});
@@ -184,7 +200,7 @@ export const PluginInstallationsSettingsSection = () => {
   const handleToggleSettings = (plugin: InstancePluginBody) =>
     setOpenSettingsIds((ids) => ids.includes(plugin.id) ? ids.filter((id) => id !== plugin.id) : [...ids, plugin.id]);
 
-  const handleSettingsSaved = () => {
+  const reloadPlugins = () =>
     fetchInstancePlugins().then((loaded) => {
       setPlugins(loaded.plugins);
       setRejected(loaded.rejected);
@@ -195,7 +211,6 @@ export const PluginInstallationsSettingsSection = () => {
       }
       setErrorText(error instanceof Error ? error.message : String(error));
     });
-  };
 
   const handleToggle = async (plugin: InstancePluginBody) => {
     if (togglingIds.includes(plugin.id)) return;
@@ -218,18 +233,39 @@ export const PluginInstallationsSettingsSection = () => {
     }
   };
 
+  const handleResume = async (plugin: InstancePluginBody) => {
+    if (resumingIds.includes(plugin.id)) return;
+    setResumingIds((ids) => [...ids, plugin.id]);
+    setErrorText(undefined);
+    try {
+      await resumeInstancePlugin(plugin.id);
+      await reloadPlugins();
+    } catch (error) {
+      if (isUnauthorizedError(error)) {
+        window.location.href = '/sign-in';
+        return;
+      }
+      setErrorText('停止を解除できませんでした');
+      await reloadPlugins();
+    } finally {
+      setResumingIds((ids) => ids.filter((id) => id !== plugin.id));
+    }
+  };
+
   return (
     <PluginInstallationsSettingsView
       plugins={plugins}
       rejected={rejected}
       loadFailed={loadFailed}
       togglingIds={togglingIds}
+      resumingIds={resumingIds}
       openSettingsIds={openSettingsIds}
       errorText={errorText}
       eventHandlers={eventHandlers}
       onToggle={handleToggle}
+      onResume={handleResume}
       onToggleSettings={handleToggleSettings}
-      onSettingsSaved={handleSettingsSaved}
+      onSettingsSaved={reloadPlugins}
     />
   );
 };

@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { Instant } from '../instant/instant.ts';
 import { PluginId } from '../pluginActorSetting/pluginActorSetting.ts';
+import { UserId } from '../user/userId.ts';
 import { PluginInstallation } from './pluginInstallation.ts';
 
 const pluginId = PluginId.orThrow('sample-plugin');
+const admin = UserId.orThrow('00000000-0000-4000-8000-000000000001');
 
 describe('PluginInstallation', () => {
   it('有効にすると enabled のイベントを返し、集約 ID にプラグインの id を使う', () => {
@@ -59,5 +61,81 @@ describe('PluginInstallation', () => {
     expect(PluginInstallation.isSuspended(health(999), now)).toBe(false);
     expect(PluginInstallation.isSuspended(health(undefined), now)).toBe(false);
     expect(PluginInstallation.isSuspended(undefined, now)).toBe(false);
+  });
+
+  describe('resume', () => {
+    const suspendedAt = Instant.orThrow(1_000);
+    const suspendedEvent = PluginInstallation.suspend({ pluginId, lastError: 'boom' }, suspendedAt);
+    const suspendedUntil = suspendedEvent.eventPayload.suspendedUntil;
+    const suspended = PluginInstallation.suspendedHealthOf(suspendedEvent);
+    const enabledInstallation = PluginInstallation.change({ pluginId, enabled: true }, suspendedAt).aggregateState;
+    const disabledInstallation = PluginInstallation.change({ pluginId, enabled: false }, suspendedAt).aggregateState;
+
+    it('停止中なら、停止の期限と連続の失敗の回数を消した状態と、解除のイベントを返す', () => {
+      const resumed = PluginInstallation.resume(
+        enabledInstallation,
+        suspended,
+        { resumedBy: admin },
+        Instant.orThrow(4_000),
+      );
+
+      expect(resumed.ok).toBe(true);
+      expect(resumed.val?.health).toEqual({ pluginId, consecutiveFailures: 0, suspendedUntil: undefined });
+      expect(resumed.val?.event).toMatchObject({
+        eventName: 'pluginInstallation.resumed',
+        aggregateId: pluginId,
+        occurredAt: 4_000,
+        eventPayload: { pluginId, resumedBy: admin, resumedAt: 4_000, previousSuspendedUntil: suspendedUntil },
+      });
+    });
+
+    it('無効なプラグインの停止を解除すると、イベントの状態は無効のまま、更新日時が解除の時刻になる', () => {
+      const resumed = PluginInstallation.resume(
+        disabledInstallation,
+        suspended,
+        { resumedBy: admin },
+        Instant.orThrow(4_000),
+      );
+
+      expect(resumed.val?.event.aggregateState).toEqual({ pluginId, enabled: false, updatedAt: 4_000 });
+    });
+
+    it('有効なプラグインの停止を解除すると、イベントの状態は有効になる', () => {
+      const resumed = PluginInstallation.resume(
+        enabledInstallation,
+        suspended,
+        { resumedBy: admin },
+        Instant.orThrow(4_000),
+      );
+
+      expect(resumed.val?.event.aggregateState).toEqual({ pluginId, enabled: true, updatedAt: 4_000 });
+    });
+
+    it('停止の期限ちょうどと期限後は、停止中ではないので err を返す', () => {
+      for (const at of [suspendedUntil, suspendedUntil + 1]) {
+        const resumed = PluginInstallation.resume(
+          enabledInstallation,
+          suspended,
+          { resumedBy: admin },
+          Instant.orThrow(at),
+        );
+
+        expect(resumed.ok).toBe(false);
+        expect(resumed.err).toMatchObject({ type: 'PluginNotSuspendedError', detail: { pluginId } });
+      }
+    });
+
+    it('停止の期限が無い状態と行なしは、停止中として扱わない', () => {
+      const resumed = PluginInstallation.resume(
+        enabledInstallation,
+        suspended,
+        { resumedBy: admin },
+        Instant.orThrow(4_000),
+      );
+
+      expect(PluginInstallation.asSuspended(suspended)).toEqual(suspended);
+      expect(PluginInstallation.asSuspended(resumed.val?.health)).toBeUndefined();
+      expect(PluginInstallation.asSuspended(undefined)).toBeUndefined();
+    });
   });
 });

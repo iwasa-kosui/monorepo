@@ -10,15 +10,20 @@ import {
 } from '../../adaptor/d1/pluginActorSetting/pluginActorSettingResolver.ts';
 import { createD1PluginActorSettingValuesResolverByActorId } from '../../adaptor/d1/pluginActorSetting/pluginActorSettingValuesResolver.ts';
 import { createD1PluginInstallationChangedStore } from '../../adaptor/d1/pluginInstallation/pluginInstallationChangedStore.ts';
-import { createD1PluginInstallationHealthsResolver } from '../../adaptor/d1/pluginInstallation/pluginInstallationHealthResolver.ts';
+import {
+  createD1PluginInstallationHealthResolver,
+  createD1PluginInstallationHealthsResolver,
+} from '../../adaptor/d1/pluginInstallation/pluginInstallationHealthResolver.ts';
 import {
   createD1PluginInstallationResolver,
   createD1PluginInstallationsResolver,
 } from '../../adaptor/d1/pluginInstallation/pluginInstallationResolver.ts';
+import { createD1PluginInstallationResumedStore } from '../../adaptor/d1/pluginInstallation/pluginInstallationResumedStore.ts';
 import { createD1PluginInstallationSettingsValuesListResolver } from '../../adaptor/d1/pluginInstallation/pluginInstallationSettingsValuesResolver.ts';
 import { createD1UserResolver } from '../../adaptor/d1/user/userResolver.ts';
 import { actorScopedPlugin, instanceScopedPlugin } from '../../adaptor/routes/__tests__/helper/samplePlugins.ts';
 import { Instant } from '../../domain/instant/instant.ts';
+import type { PluginInstallationResumedStore } from '../../domain/pluginInstallation/pluginInstallation.ts';
 import { UserId } from '../../domain/user/userId.ts';
 import { PluginRegistry } from '../../plugin/pluginRegistry.ts';
 import { ChangePluginActorSettingUseCase } from '../changePluginActorSetting.ts';
@@ -26,13 +31,19 @@ import { ChangePluginInstallationUseCase } from '../changePluginInstallation.ts'
 import { IsInstanceAdmin } from '../isInstanceAdmin.ts';
 import { ListActorPluginsUseCase } from '../listActorPlugins.ts';
 import { ListPluginInstallationsUseCase } from '../listPluginInstallations.ts';
+import { ResumePluginInstallationUseCase } from '../resumePluginInstallation.ts';
 
 const fixtures: Array<ReturnType<typeof createSqliteD1Fixture>> = [];
 afterEach(() => {
   for (const fixture of fixtures.splice(0)) fixture.sqlite.close();
 });
 
-const setup = () => {
+const setup = (
+  wrapResumedStore: (
+    store: PluginInstallationResumedStore,
+    fixture: ReturnType<typeof createSqliteD1Fixture>,
+  ) => PluginInstallationResumedStore = (store) => store,
+) => {
   const fixture = createSqliteD1Fixture();
   fixtures.push(fixture);
   const { db } = fixture;
@@ -65,6 +76,14 @@ const setup = () => {
       pluginRegistry,
       pluginInstallationResolver,
       pluginInstallationChangedStore: createD1PluginInstallationChangedStore(db),
+      now,
+    }),
+    resume: ResumePluginInstallationUseCase.create({
+      isInstanceAdmin,
+      pluginRegistry,
+      pluginInstallationResolver,
+      pluginInstallationHealthResolver: createD1PluginInstallationHealthResolver(db),
+      pluginInstallationResumedStore: wrapResumedStore(createD1PluginInstallationResumedStore(db), fixture),
       now,
     }),
     listActorPlugins: ListActorPluginsUseCase.create({
@@ -245,5 +264,107 @@ describe('インスタンスで無効にしたプラグインとアクターの�
       hasActorSecrets: false,
       capabilities: [],
     }]);
+  });
+});
+
+describe('ResumePluginInstallation', () => {
+  const insertHealth = (
+    fixture: ReturnType<typeof createSqliteD1Fixture>,
+    pluginId: string,
+    consecutiveFailures: number,
+    suspendedUntil: number | null,
+  ) =>
+    fixture.sqlite.prepare(
+      'INSERT INTO plugin_installations(plugin_id, enabled, updated_at, consecutive_failures, suspended_until) VALUES (?, 0, 0, ?, ?)',
+    ).run(pluginId, consecutiveFailures, suspendedUntil);
+
+  it('管理者が停止中のプラグインを解除すると、期限と回数を消し、一覧が停止中でなくなり、解除のイベントを 1 件残す', async () => {
+    const { fixture, admin, list, resume, eventNames } = setup();
+    insertHealth(fixture, 'sample-instance', 2, 2_000_000);
+
+    const resumed = await resume.run({ actorUserId: admin, pluginId: 'sample-instance' });
+
+    expect(resumed).toEqual({ ok: true, val: { id: 'sample-instance', scope: 'instance', enabled: false } });
+    expect(fixture.sqlite.prepare('SELECT consecutive_failures, suspended_until FROM plugin_installations').all())
+      .toEqual([{ consecutive_failures: 0, suspended_until: null }]);
+    expect((await list.run({ actorUserId: admin })).val?.plugins.find((plugin) => plugin.id === 'sample-instance'))
+      .toMatchObject({ consecutiveFailures: 0, suspendedUntil: null });
+    expect(eventNames()).toEqual(['pluginInstallation.resumed']);
+    expect(
+      JSON.parse(
+        (fixture.sqlite.prepare('SELECT aggregateState FROM domain_events WHERE eventName = ?').get(
+          'pluginInstallation.resumed',
+        ) as { aggregateState: string }).aggregateState,
+      ),
+    ).toMatchObject({ pluginId: 'sample-instance', enabled: false });
+    expect(
+      fixture.sqlite.prepare('SELECT eventPayload FROM domain_events WHERE aggregateName = ?').all(
+        'pluginInstallation',
+      ).map((row) => JSON.parse((row as { eventPayload: string }).eventPayload)),
+    ).toEqual([
+      { pluginId: 'sample-instance', resumedBy: admin, resumedAt: 1_000, previousSuspendedUntil: 2_000_000 },
+    ]);
+  });
+
+  it('管理者ではないユーザーは解除できず、停止を保つ', async () => {
+    const { fixture, member, resume, eventNames } = setup();
+    insertHealth(fixture, 'sample-instance', 0, 2_000_000);
+
+    expect(await resume.run({ actorUserId: member, pluginId: 'sample-instance' })).toMatchObject({
+      ok: false,
+      err: { type: 'NotInstanceAdminError' },
+    });
+    expect(fixture.sqlite.prepare('SELECT suspended_until FROM plugin_installations').all()).toEqual([
+      { suspended_until: 2_000_000 },
+    ]);
+    expect(eventNames()).toEqual([]);
+  });
+
+  it.each(['missing', 'Bad Id'])(
+    '登録表に無い、または除外された %s はエラーにして、何も保存しない',
+    async (pluginId) => {
+      const { eventNames, admin, resume } = setup();
+
+      expect(await resume.run({ actorUserId: admin, pluginId })).toMatchObject({
+        ok: false,
+        err: { type: 'PluginNotRegisteredError' },
+      });
+      expect(eventNames()).toEqual([]);
+    },
+  );
+
+  it('行が無いプラグイン、停止していないプラグイン、期限が過ぎたプラグインはエラーにして、イベントを残さない', async () => {
+    const { fixture, admin, resume, eventNames } = setup();
+    const notSuspended = { ok: false, err: { type: 'PluginNotSuspendedError' } };
+
+    expect(await resume.run({ actorUserId: admin, pluginId: 'sample-actor' })).toMatchObject(notSuspended);
+    insertHealth(fixture, 'sample-actor', 3, null);
+    insertHealth(fixture, 'sample-instance', 0, 500);
+
+    expect(await resume.run({ actorUserId: admin, pluginId: 'sample-actor' })).toMatchObject(notSuspended);
+    expect(await resume.run({ actorUserId: admin, pluginId: 'sample-instance' })).toMatchObject(notSuspended);
+    expect(fixture.sqlite.prepare('SELECT consecutive_failures, suspended_until FROM plugin_installations').all())
+      .toEqual([{ consecutive_failures: 3, suspended_until: null }, { consecutive_failures: 0, suspended_until: 500 }]);
+    expect(eventNames()).toEqual([]);
+  });
+
+  it('解除の準備の後に別の停止が記録されたときは、PluginNotSuspendedError にして、新しい停止を保ち、イベントを残さない', async () => {
+    const { fixture, admin, resume, eventNames } = setup((store, base) => ({
+      store: (event) => {
+        base.sqlite.prepare('UPDATE plugin_installations SET suspended_until = ?, consecutive_failures = 1').run(
+          9_000_000,
+        );
+        return store.store(event);
+      },
+    }));
+    insertHealth(fixture, 'sample-instance', 2, 2_000_000);
+
+    expect(await resume.run({ actorUserId: admin, pluginId: 'sample-instance' })).toMatchObject({
+      ok: false,
+      err: { type: 'PluginNotSuspendedError' },
+    });
+    expect(fixture.sqlite.prepare('SELECT consecutive_failures, suspended_until FROM plugin_installations').all())
+      .toEqual([{ consecutive_failures: 1, suspended_until: 9_000_000 }]);
+    expect(eventNames()).toEqual([]);
   });
 });

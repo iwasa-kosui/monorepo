@@ -8,6 +8,7 @@ import { actorScopedPlugin, instanceScopedPlugin } from './helper/samplePlugins.
 
 const listPath = '/api/iori/v1/admin/plugins';
 const installationPath = (pluginId: string) => `${listPath}/${pluginId}/installation`;
+const resumePath = (pluginId: string) => `${installationPath(pluginId)}/resume`;
 const actorPluginsPath = '/api/iori/v1/plugins';
 const actorSettingPath = (pluginId: string) => `${actorPluginsPath}/${pluginId}/actor-setting`;
 
@@ -212,6 +213,114 @@ describe('PUT /api/iori/v1/admin/plugins/:pluginId/installation', () => {
 
     expect(response.status).toBe(422);
     expect(t.sqlite.prepare('SELECT * FROM plugin_installations').all()).toEqual([]);
+  });
+});
+
+describe('POST /api/iori/v1/admin/plugins/:pluginId/installation/resume', () => {
+  const post = (headers: Record<string, string>) => ({ method: 'POST', headers });
+  const suspend = (t: Awaited<ReturnType<typeof setup>>, pluginId: string, suspendedUntil: number) =>
+    t.sqlite.prepare(
+      'INSERT INTO plugin_installations(plugin_id, enabled, updated_at, consecutive_failures, suspended_until) VALUES (?, 1, 0, 0, ?)',
+    ).run(pluginId, suspendedUntil);
+
+  it('管理者が停止中のプラグインを解除すると 200 を返し、GET の停止の期限が消え、解除のイベントを残す', async () => {
+    const t = await setup();
+    suspend(t, 'counted', Date.now() + 60 * 60 * 1000);
+
+    const response = await t.request(resumePath('counted'), post(t.admin.bearer));
+    const listed = await t.request(listPath, { headers: t.admin.bearer });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ id: 'counted', scope: 'instance', enabled: true });
+    expect(
+      ((await listed.json()) as { plugins: Array<{ id: string; suspendedUntil: string | null }> }).plugins.find((
+        plugin,
+      ) => plugin.id === 'counted')?.suspendedUntil,
+    ).toBeNull();
+    expect(t.sqlite.prepare('SELECT eventName FROM domain_events WHERE aggregateName = ?').all('pluginInstallation'))
+      .toEqual([{ eventName: 'pluginInstallation.resumed' }]);
+  });
+
+  it('認証なしを 401、read だけの scope を 403、管理者ではないユーザーを 403 にする。どれも停止を保つ', async () => {
+    const t = await setup();
+    const suspendedUntil = Date.now() + 60 * 60 * 1000;
+    suspend(t, 'counted', suspendedUntil);
+    const readOnly = await t.bearerFor('read');
+
+    const anonymous = await t.request(resumePath('counted'), post({}));
+    const outsideScope = await t.request(resumePath('counted'), post(readOnly));
+    const notAdmin = await t.request(resumePath('counted'), post(t.memberBearer));
+
+    expect(anonymous.status).toBe(401);
+    expect(outsideScope.status).toBe(403);
+    expect(notAdmin.status).toBe(403);
+    expect(t.sqlite.prepare('SELECT suspended_until FROM plugin_installations').all()).toEqual([
+      { suspended_until: suspendedUntil },
+    ]);
+  });
+
+  it.each(['missing', 'Bad Id'])('登録表に無い、または除外された %s を 404 にする', async (id) => {
+    const t = await setup();
+
+    const response = await t.request(resumePath(id), post(t.admin.bearer));
+
+    expect(response.status).toBe(404);
+  });
+
+  it('行が無いプラグイン、停止していないプラグイン、期限が過ぎたプラグインを 409 にして、イベントを残さない', async () => {
+    const t = await setup();
+    suspend(t, 'counted', Date.now() - 1_000);
+
+    const noRow = await t.request(resumePath('sample-actor'), post(t.admin.bearer));
+    const expired = await t.request(resumePath('counted'), post(t.admin.bearer));
+
+    expect(noRow.status).toBe(409);
+    expect(expired.status).toBe(409);
+    expect(t.sqlite.prepare('SELECT * FROM domain_events WHERE aggregateName = ?').all('pluginInstallation')).toEqual(
+      [],
+    );
+  });
+
+  it('解除の更新の直前に別の停止が記録されたときは 409 にして、新しい停止を保ち、イベントを残さない', async () => {
+    const t = await setup();
+    suspend(t, 'counted', Date.now() + 60 * 60 * 1000);
+    t.sqlite.exec(`
+      CREATE TRIGGER suspend_again BEFORE UPDATE ON plugin_installations
+      BEGIN
+        UPDATE plugin_installations SET suspended_until = 9000000000000, consecutive_failures = 1
+          WHERE plugin_id = OLD.plugin_id;
+        SELECT RAISE(IGNORE);
+      END
+    `);
+
+    const response = await t.request(resumePath('counted'), post(t.admin.bearer));
+
+    expect(response.status).toBe(409);
+    expect(t.sqlite.prepare('SELECT consecutive_failures, suspended_until FROM plugin_installations').all()).toEqual([
+      { consecutive_failures: 1, suspended_until: 9_000_000_000_000 },
+    ]);
+    expect(t.sqlite.prepare('SELECT * FROM domain_events WHERE aggregateName = ?').all('pluginInstallation')).toEqual(
+      [],
+    );
+  });
+
+  it('別オリジンからのセッション付き POST を 403 にして、停止を保つ', async () => {
+    const t = await setup();
+    const suspendedUntil = Date.now() + 60 * 60 * 1000;
+    suspend(t, 'counted', suspendedUntil);
+
+    const response = await t.request(resumePath('counted'), {
+      method: 'POST',
+      headers: { Origin: 'https://other.example', ...cookie(t.admin.sessionId) },
+    });
+
+    expect(response.status).toBe(403);
+    expect(t.sqlite.prepare('SELECT suspended_until FROM plugin_installations').all()).toEqual([
+      { suspended_until: suspendedUntil },
+    ]);
+    expect(t.sqlite.prepare('SELECT * FROM domain_events WHERE aggregateName = ?').all('pluginInstallation')).toEqual(
+      [],
+    );
   });
 });
 
