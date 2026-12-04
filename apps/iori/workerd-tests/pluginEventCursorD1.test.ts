@@ -76,3 +76,49 @@ describe('skipForArchive on workerd D1', () => {
     expect(await failureRows()).toEqual([]);
   });
 });
+
+describe('skipAfterConsecutiveFailures on workerd D1', () => {
+  const skip = (generation: number, skippedFrom: Readonly<{ occurredAt: number; eventId: string }>) =>
+    store.skipAfterConsecutiveFailures(
+      PluginFailure.skippedAfterConsecutiveFailures({
+        key,
+        generation,
+        skippedFrom,
+        skippedTo: { occurredAt: 150, eventId: 'c' },
+        id: 'f1',
+        at: 9,
+      }),
+    );
+
+  it('世代番号と確定位置が一致するときは true を返し、確定位置を進め、plugin_failures に1行を記録する', async () => {
+    await putCursor([100, 'a']);
+
+    const skipped = await skip(3, { occurredAt: 100, eventId: 'a' });
+
+    expect(skipped).toBe(true);
+    expect(await cursorRow()).toMatchObject({
+      confirmed_occurred_at: 150,
+      confirmed_event_id: 'c',
+      generation: 3,
+      consecutive_failures: 0,
+    });
+    expect(await failureRows()).toEqual([expect.objectContaining({
+      id: 'f1',
+      reason: 'skippedAfterConsecutiveFailures',
+      skipped_from_event_id: 'a',
+      skipped_to_event_id: 'c',
+    })]);
+  });
+
+  it('世代番号か確定位置が違うときは false を返し、何も更新せず、何も記録しない', async () => {
+    await putCursor([100, 'a']);
+    const before = await cursorRow();
+
+    const staleGeneration = await skip(2, { occurredAt: 100, eventId: 'a' });
+    const movedPosition = await skip(3, { occurredAt: 100, eventId: 'z' });
+
+    expect([staleGeneration, movedPosition]).toEqual([false, false]);
+    expect(await cursorRow()).toEqual(before);
+    expect(await failureRows()).toEqual([]);
+  });
+});

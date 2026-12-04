@@ -40,6 +40,7 @@ export const pluginEventOperationTexts = {
   pluginConsecutiveFailures: 'プラグインの連続失敗回数',
   skipReasons: {
     skippedByArchive: 'アーカイブによる読み飛ばし',
+    skippedAfterConsecutiveFailures: '連続失敗による読み飛ばし',
   } as Readonly<Record<string, string>>,
 } as const;
 

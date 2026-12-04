@@ -61,4 +61,26 @@ describe('PluginFailure', () => {
       recordedAt: 2000,
     });
   });
+
+  it('連続失敗の読み飛ばしの失敗は、鍵と世代番号と飛ばす前後の位置を、引数の id と時刻で記録する', () => {
+    const failure = PluginFailure.skippedAfterConsecutiveFailures({
+      key: { pluginId: 'alpha', handlerName: 'on-post' },
+      generation: 3,
+      skippedFrom: { occurredAt: 500, eventId: 'e1' },
+      skippedTo: { occurredAt: 600, eventId: 'e2' },
+      id: 'f1',
+      at: 2000,
+    });
+
+    expect(failure).toEqual({
+      pluginId: 'alpha',
+      handlerName: 'on-post',
+      id: 'f1',
+      reason: 'skippedAfterConsecutiveFailures',
+      generation: 3,
+      skippedFrom: { occurredAt: 500, eventId: 'e1' },
+      skippedTo: { occurredAt: 600, eventId: 'e2' },
+      recordedAt: 2000,
+    });
+  });
 });

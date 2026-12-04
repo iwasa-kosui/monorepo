@@ -28,10 +28,16 @@ const setup = () => {
   const admin = accounts.addLocalActor('admin', undefined, 'admin');
   const member = accounts.addLocalActor('member');
   const seed = createPluginEventSeed(fixture);
-  const addFailure = (id: string, recordedAt: number, handlerName = 'on-post', pluginId = 'sample-events') =>
+  const addFailure = (
+    id: string,
+    recordedAt: number,
+    handlerName = 'on-post',
+    pluginId = 'sample-events',
+    reason = 'skippedByArchive',
+  ) =>
     sqlite.prepare(
       'INSERT INTO plugin_failures(id, plugin_id, handler_name, reason, skipped_from_occurred_at, skipped_from_event_id, skipped_to_occurred_at, skipped_to_event_id, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    ).run(id, pluginId, handlerName, 'skippedByArchive', 100, 'a', 200, '', recordedAt);
+    ).run(id, pluginId, handlerName, reason, 100, 'a', 200, '', recordedAt);
   return {
     seed,
     addFailure,
@@ -137,6 +143,19 @@ describe('GetPluginEventHandlers', () => {
       skippedTo: { occurredAt: new Date(200).toISOString(), eventId: '' },
       recordedAt: new Date(1_022).toISOString(),
     });
+  });
+
+  it('読み飛ばしの記録は、連続失敗による読み飛ばしの理由も、アーカイブによる読み飛ばしと並べて返す', async () => {
+    const { admin, addFailure, get } = setup();
+    addFailure('archive', 1_000);
+    addFailure('consecutive', 2_000, 'on-post', 'sample-events', 'skippedAfterConsecutiveFailures');
+
+    const view = await get.run({ actorUserId: admin, pluginId: 'sample-events' });
+
+    expect(view.ok ? view.val.failures.map(({ id, reason }) => [id, reason]) : []).toEqual([
+      ['consecutive', 'skippedAfterConsecutiveFailures'],
+      ['archive', 'skippedByArchive'],
+    ]);
   });
 
   it('イベントのハンドラを持たないプラグインは、空の一覧を返す', async () => {

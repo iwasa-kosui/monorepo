@@ -55,8 +55,10 @@ import {
   PLUGIN_EVENT_MAX_FAILURES,
   type PluginEventCursorKey,
   type PluginEventCursorStore,
+  type PluginEventPosition,
   type PluginEventRecord,
   type PluginEventSource,
+  PluginFailure,
 } from './pluginEventCursor.ts';
 import { PluginEventMessage } from './pluginEventMessage.ts';
 import {
@@ -89,6 +91,7 @@ export type PluginEventDeps = Readonly<{
   createContext: (env: IoriWorkerEnv) => PluginContextFactory;
   createLogger: (pluginId: string) => PluginLogger;
   now: () => number;
+  generateId: () => string;
   timeoutMs: number;
 }>;
 
@@ -108,6 +111,7 @@ const defaultDeps: PluginEventDeps = {
   createContext: createPluginContextFactoryOf,
   createLogger: createConsolePluginLogger,
   now: Date.now,
+  generateId: () => crypto.randomUUID(),
   timeoutMs: PLUGIN_EVENT_TIMEOUT_MS,
 };
 
@@ -157,6 +161,7 @@ const deliver = async (
   handler: PluginEventHandler,
   deps: PluginEventDeps,
   eventPorts: PluginEventProcessPorts,
+  confirmedAtStart: PluginEventPosition,
 ): Promise<void> => {
   const key: PluginEventCursorKey = { pluginId: message.pluginId, handlerName: message.handlerName };
   const { generation } = message;
@@ -472,6 +477,7 @@ const deliver = async (
     summarizeError,
   );
 
+  let confirmed = confirmedAtStart;
   for (const record of records) {
     const position = { occurredAt: record.occurredAt, eventId: record.eventId };
     const advance = () => eventPorts.cursorStore.advance({ key, generation, confirmed: position, at: deps.now() });
@@ -488,6 +494,7 @@ const deliver = async (
     if (outcome === 'interrupted') return;
     if (outcome === 'delivered') {
       if (!await advance()) return;
+      confirmed = position;
       continue;
     }
     const failures = await eventPorts.cursorStore.recordFailure({ key, generation, at: deps.now() });
@@ -500,7 +507,16 @@ const deliver = async (
         cause: attempted.ok ? 'handler failed' : 'threw',
         error: attempted.ok ? undefined : attempted.err,
       });
-      await advance();
+      await eventPorts.cursorStore.skipAfterConsecutiveFailures(
+        PluginFailure.skippedAfterConsecutiveFailures({
+          key,
+          generation,
+          skippedFrom: confirmed,
+          skippedTo: position,
+          id: deps.generateId(),
+          at: deps.now(),
+        }),
+      );
     }
     return;
   }
@@ -530,7 +546,7 @@ const processMessage = async (env: IoriWorkerEnv, body: unknown, deps: PluginEve
     return;
   }
   try {
-    await deliver(env, message, plugin, handler, deps, eventPorts);
+    await deliver(env, message, plugin, handler, deps, eventPorts, cursor.confirmed);
   } finally {
     await eventPorts.cursorStore.finish({ key, generation: message.generation, at: deps.now() });
   }

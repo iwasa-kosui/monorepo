@@ -215,6 +215,8 @@ const setup = () => {
 const messageOf = (pluginId: string, eventIds: readonly string[], generation = 1) =>
   PluginEventMessage.create({ pluginId, handlerName: 'on-post', generation, eventIds });
 
+let failureCount = 0;
+
 const process = async (
   s: ReturnType<typeof setup>,
   registry: PluginRegistry,
@@ -244,6 +246,7 @@ const process = async (
         }),
       createLogger: () => logs,
       now: () => NOW,
+      generateId: () => `failure-${(failureCount += 1)}`,
       timeoutMs: 30_000,
       ...overrides,
     },
@@ -377,6 +380,17 @@ describe('プラグインの events を処理するコンシューマー', () =>
       expect.stringContaining('gave up'),
       expect.objectContaining({ eventId: first.eventId, failures: 5 }),
     );
+    expect(s.fixture.sqlite.prepare('SELECT * FROM plugin_failures').all()).toEqual([{
+      id: expect.any(String),
+      plugin_id: 'alpha',
+      handler_name: 'on-post',
+      reason: 'skippedAfterConsecutiveFailures',
+      skipped_from_occurred_at: 0,
+      skipped_from_event_id: '',
+      skipped_to_occurred_at: NOW - 10 * MINUTE + 1,
+      skipped_to_event_id: first.eventId,
+      recorded_at: NOW,
+    }]);
   });
 
   it('成功したら、連続失敗回数を 0 に戻す', async () => {
@@ -2115,6 +2129,9 @@ describe('プラグインの events を処理するコンシューマー', () =>
         expect.stringContaining('gave up'),
         expect.objectContaining({ eventId: first.eventId, failures: 5, cause: 'threw', error: 'context boom' }),
       );
+      expect(s.fixture.sqlite.prepare('SELECT reason, skipped_to_event_id FROM plugin_failures').all()).toEqual([
+        { reason: 'skippedAfterConsecutiveFailures', skipped_to_event_id: first.eventId },
+      ]);
 
       s.fixture.sqlite.prepare(
         'UPDATE plugin_event_cursors SET in_flight_since = ?, generation = 2 WHERE plugin_id = ?',

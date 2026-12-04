@@ -34,7 +34,7 @@ export const PluginEventCursor = {
   isBehind,
 } as const;
 
-export type PluginFailureReason = 'skippedByArchive';
+export type PluginFailureReason = 'skippedByArchive' | 'skippedAfterConsecutiveFailures';
 
 export type PluginFailure =
   & PluginEventCursorKey
@@ -56,8 +56,37 @@ const skippedByArchive = (
   recordedAt: input.at,
 });
 
+export type PluginFailureSkippedAfterConsecutiveFailures =
+  & PluginFailure
+  & Readonly<{
+    reason: 'skippedAfterConsecutiveFailures';
+    generation: number;
+    skippedFrom: PluginEventPosition;
+  }>;
+
+const skippedAfterConsecutiveFailures = (
+  input: Readonly<{
+    key: PluginEventCursorKey;
+    generation: number;
+    skippedFrom: PluginEventPosition;
+    skippedTo: PluginEventPosition;
+    id: string;
+    at: number;
+  }>,
+): PluginFailureSkippedAfterConsecutiveFailures => ({
+  pluginId: input.key.pluginId,
+  handlerName: input.key.handlerName,
+  id: input.id,
+  reason: 'skippedAfterConsecutiveFailures',
+  generation: input.generation,
+  skippedFrom: input.skippedFrom,
+  skippedTo: input.skippedTo,
+  recordedAt: input.at,
+});
+
 export const PluginFailure = {
   skippedByArchive,
+  skippedAfterConsecutiveFailures,
 } as const;
 
 export type PluginFailureRecord =
@@ -103,6 +132,7 @@ export type PluginEventCursorStore = Readonly<{
   ) => Promise<number | undefined>;
   finish: (input: Readonly<{ key: PluginEventCursorKey; generation: number; at: number }>) => Promise<void>;
   skipForArchive: (failure: PluginFailure) => Promise<boolean>;
+  skipAfterConsecutiveFailures: (failure: PluginFailureSkippedAfterConsecutiveFailures) => Promise<boolean>;
 }>;
 
 export type PluginEventSource = Readonly<{
