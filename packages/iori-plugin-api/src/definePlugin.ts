@@ -257,7 +257,20 @@ export type PluginScheduledTask<
   )
   | (PluginScheduledTaskBase<TSettings, TSecretName, TSchema> & Readonly<{ slot: 'daily'; hour: number }>);
 
-export type PluginInboxActivityType = 'Create' | 'Update';
+export const pluginInboxActivityTypes = [
+  'Create',
+  'Update',
+  'Follow',
+  'Accept',
+  'Reject',
+  'Undo',
+  'Block',
+  'Like',
+  'EmojiReact',
+  'Announce',
+] as const;
+
+export type PluginInboxActivityType = typeof pluginInboxActivityTypes[number];
 
 export type PluginInboxActivity = Readonly<Record<string, unknown>>;
 
@@ -501,7 +514,7 @@ const scheduledTaskSchema = z.discriminatedUnion('slot', [
 
 const inboxHandlerSchema = z.strictObject({
   name: z.string().regex(PLUGIN_ID_PATTERN, 'name must be lowercase letters, digits and single hyphens between them'),
-  types: z.array(z.enum(['Create', 'Update'])).min(1, 'types must not be empty').refine(
+  types: z.array(z.enum(pluginInboxActivityTypes)).min(1, 'types must not be empty').refine(
     (types) => new Set(types).size === types.length,
     'types must not contain the same type more than once',
   ),

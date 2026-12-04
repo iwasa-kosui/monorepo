@@ -1,5 +1,5 @@
 import type { InboxContext } from '@fedify/fedify';
-import type { Create, Update } from '@fedify/vocab';
+import type { Activity } from '@fedify/vocab';
 import type { PluginInboxActivityType } from '@iwasa-kosui/iori-plugin-api';
 
 import type { ActorResolverByUri } from '../../../domain/actor/actor.ts';
@@ -16,6 +16,7 @@ import {
   PluginInstallation,
   type PluginInstallationStatesResolver,
 } from '../../../domain/pluginInstallation/pluginInstallation.ts';
+import type { PostResolver } from '../../../domain/post/post.ts';
 import { Visibility } from '../../../domain/post/visibility.ts';
 import { PluginInboxMessage } from '../../../plugin/pluginInboxMessage.ts';
 import { PluginTimeoutError, runWithTimeout, summarizeError } from '../../../plugin/pluginInvocation.ts';
@@ -23,8 +24,9 @@ import { PluginRegistry } from '../../../plugin/pluginRegistry.ts';
 import { isBlockedBy } from '../../../useCase/helper/isBlockedBy.ts';
 import { type AddressedRecipients, extractRecipientActorUris } from '../extractRecipients.ts';
 import { INSTANCE_ACTOR_IDENTIFIER } from '../sharedKeyDispatcher.ts';
+import { pluginInboxTargetOf } from './pluginInboxTarget.ts';
 
-type InboxActivity = Create | Update;
+type InboxActivity = Activity;
 
 export const PLUGIN_INBOX_ACTIVITY_MAX_BYTES = 100_000;
 
@@ -41,6 +43,7 @@ export type PluginInboxDeliveryDeps = Readonly<{
   actorResolverByUri: ActorResolverByUri;
   localFollowerActorIdsResolver: LocalFollowerActorIdsResolverByActorUri;
   blockResolver: BlockResolver;
+  postResolver: PostResolver;
   queue: Readonly<{
     sendBatch: (messages: Iterable<{ body: PluginInboxMessage; contentType: 'json' }>) => Promise<unknown>;
   }>;
@@ -76,8 +79,15 @@ const embeddedObjectOf = (json: Json): Json | undefined => {
 
 const hasAddress = (addressed: Json): boolean => idsOf(addressed['to']).length + idsOf(addressed['cc']).length > 0;
 
-const visibilityOf = (json: Json, followersUri: string | undefined): Visibility | null => {
-  const object = embeddedObjectOf(json);
+const bearsPost = (activityType: PluginInboxActivityType): boolean =>
+  activityType === 'Create' || activityType === 'Update';
+
+const visibilityOf = (
+  json: Json,
+  followersUri: string | undefined,
+  activityType: PluginInboxActivityType,
+): Visibility | null => {
+  const object = bearsPost(activityType) ? embeddedObjectOf(json) : undefined;
   const addressed = object !== undefined && hasAddress(object) ? object : json;
   const to = idsOf(addressed['to']);
   const cc = idsOf(addressed['cc']);
@@ -111,27 +121,47 @@ const followersIdOf = async (ctx: InboxContext<unknown>, activity: InboxActivity
   }
 };
 
-const reachesFollowers = async (ctx: InboxContext<unknown>, activity: InboxActivity, json: Json): Promise<boolean> => {
-  const visibility = visibilityOf(json, undefined);
+const reachesFollowers = async (
+  ctx: InboxContext<unknown>,
+  activity: InboxActivity,
+  json: Json,
+  activityType: PluginInboxActivityType,
+): Promise<boolean> => {
+  const visibility = visibilityOf(json, undefined, activityType);
   if (visibility === 'public' || visibility === 'unlisted') return true;
   if (visibility !== 'direct') return false;
   const followersId = await followersIdOf(ctx, activity);
-  return followersId !== undefined && visibilityOf(json, followersId.href) === 'private';
+  return followersId !== undefined && visibilityOf(json, followersId.href, activityType) === 'private';
+};
+
+const targetActors = async (
+  deps: PluginInboxDeliveryDeps,
+  ctx: InboxContext<unknown>,
+  activity: InboxActivity,
+  enabled: ReadonlyMap<ActorId, PluginEnabledLocalActor>,
+): Promise<readonly PluginEnabledLocalActor[]> => {
+  const target = await pluginInboxTargetOf(deps, ctx, activity);
+  if (target === undefined) return [];
+  return [...enabled.values()].filter((actor) =>
+    'actorUri' in target ? actor.uri === target.actorUri : actor.actorId === target.actorId
+  );
 };
 
 const candidateActors = async (
   deps: PluginInboxDeliveryDeps,
   ctx: InboxContext<unknown>,
+  activityType: PluginInboxActivityType,
   activity: InboxActivity,
   json: Json,
   enabled: ReadonlyMap<ActorId, PluginEnabledLocalActor>,
 ): Promise<readonly PluginEnabledLocalActor[]> => {
+  if (!bearsPost(activityType)) return targetActors(deps, ctx, activity, enabled);
   const recipientUris = new Set(extractRecipientActorUris(addressedObjectsOf(json).map(addressedOf), deps.origin));
   const candidateIds = new Set<ActorId>(
     [...enabled.values()].filter((actor) => recipientUris.has(actor.uri)).map((actor) => actor.actorId),
   );
   const authorUri = activity.actorId?.href;
-  if (authorUri !== undefined && await reachesFollowers(ctx, activity, json)) {
+  if (authorUri !== undefined && await reachesFollowers(ctx, activity, json, activityType)) {
     for (const actorId of (await deps.localFollowerActorIdsResolver.resolve({ actorUri: authorUri })).val) {
       candidateIds.add(actorId);
     }
@@ -224,7 +254,7 @@ const deliver = async (
     });
   const messages: PluginInboxMessage[] = [];
 
-  if (Visibility.isVisibleToAnonymous(visibilityOf(json, undefined))) {
+  if (Visibility.isVisibleToAnonymous(visibilityOf(json, undefined, activityType))) {
     for (const { plugin, handler } of active) {
       if (plugin.scope === 'instance') messages.push(create(plugin.id, handler.name));
     }
@@ -239,7 +269,7 @@ const deliver = async (
   }
   const allEnabled = new Map([...enabledByPlugin.values()].flatMap((enabled) => [...enabled]));
   if (allEnabled.size > 0) {
-    const candidates = await candidateActors(deps, ctx, activity, json, allEnabled);
+    const candidates = await candidateActors(deps, ctx, activityType, activity, json, allEnabled);
     const eligible = await withoutActorsBlockingAuthor(deps, candidates, activity.actorId?.href);
     for (const { plugin, handler } of actorScoped) {
       const enabled = enabledByPlugin.get(plugin.id);

@@ -1,5 +1,17 @@
-import type { Create, Update } from '@fedify/vocab';
-import { definePlugin } from '@iwasa-kosui/iori-plugin-api';
+import {
+  Accept,
+  type Activity,
+  Announce,
+  Block,
+  type Create,
+  EmojiReact,
+  Follow,
+  Like,
+  Reject,
+  Undo,
+  type Update,
+} from '@fedify/vocab';
+import { definePlugin, type PluginInboxActivityType } from '@iwasa-kosui/iori-plugin-api';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PluginInboxMessage } from '../../../plugin/pluginInboxMessage.ts';
@@ -23,7 +35,7 @@ const NOW = Date.UTC(2026, 11, 2, 12, 0, 0);
 const PUBLIC = 'https://www.w3.org/ns/activitystreams#Public';
 const authorUri = 'https://remote.example/users/author';
 
-const pluginOf = (id: string, scope: 'actor' | 'instance', types: readonly ('Create' | 'Update')[] = ['Create']) =>
+const pluginOf = (id: string, scope: 'actor' | 'instance', types: readonly PluginInboxActivityType[] = ['Create']) =>
   definePlugin({
     id,
     apiVersion: '^0.1.0',
@@ -622,6 +634,373 @@ describe('Create の受信にプラグインの inbox ハンドラへの配送�
       );
 
       await expect(promise).rejects.toBe(failure);
+    });
+  });
+});
+
+describe('Create と Update 以外の受信にプラグインの inbox ハンドラへの配送を足すラッパー', () => {
+  const REMOTE_ACTIVITY_ID = new URL('https://remote.example/activities/1');
+  const author = new URL(authorUri);
+  const localUri = (path: string) => new URL(`${SEED_ORIGIN}/${path}`);
+
+  type Addressing = Readonly<{ to?: URL }>;
+  type Kind = Readonly<{
+    type: PluginInboxActivityType;
+    targets: 'actor' | 'post';
+    build: (target: URL, addressing: Addressing) => Activity;
+  }>;
+
+  const embedded = (id: string) => new URL(`https://remote.example/activities/${id}`);
+  const kinds: readonly (readonly [string, Kind])[] = [
+    ['Follow', {
+      type: 'Follow',
+      targets: 'actor',
+      build: (target, addressing) =>
+        new Follow({ id: REMOTE_ACTIVITY_ID, actor: author, object: target, ...addressing }),
+    }],
+    ['Block', {
+      type: 'Block',
+      targets: 'actor',
+      build: (target, addressing) => new Block({ id: REMOTE_ACTIVITY_ID, actor: author, object: target, ...addressing }),
+    }],
+    ['Accept', {
+      type: 'Accept',
+      targets: 'actor',
+      build: (target, addressing) =>
+        new Accept({
+          id: REMOTE_ACTIVITY_ID,
+          actor: author,
+          object: new Follow({ id: localUri('follows/1'), actor: target, object: author }),
+          ...addressing,
+        }),
+    }],
+    ['Reject', {
+      type: 'Reject',
+      targets: 'actor',
+      build: (target, addressing) =>
+        new Reject({
+          id: REMOTE_ACTIVITY_ID,
+          actor: author,
+          object: new Follow({ id: localUri('follows/1'), actor: target, object: author }),
+          ...addressing,
+        }),
+    }],
+    ['Undo（Follow の取り消し）', {
+      type: 'Undo',
+      targets: 'actor',
+      build: (target, addressing) =>
+        new Undo({
+          id: REMOTE_ACTIVITY_ID,
+          actor: author,
+          object: new Follow({ id: embedded('follow-1'), actor: author, object: target }),
+          ...addressing,
+        }),
+    }],
+    ['Undo（Block の取り消し）', {
+      type: 'Undo',
+      targets: 'actor',
+      build: (target, addressing) =>
+        new Undo({
+          id: REMOTE_ACTIVITY_ID,
+          actor: author,
+          object: new Block({ id: embedded('block-1'), actor: author, object: target }),
+          ...addressing,
+        }),
+    }],
+    ['Like', {
+      type: 'Like',
+      targets: 'post',
+      build: (target, addressing) => new Like({ id: REMOTE_ACTIVITY_ID, actor: author, object: target, ...addressing }),
+    }],
+    ['EmojiReact', {
+      type: 'EmojiReact',
+      targets: 'post',
+      build: (target, addressing) =>
+        new EmojiReact({ id: REMOTE_ACTIVITY_ID, actor: author, object: target, ...addressing }),
+    }],
+    ['Announce', {
+      type: 'Announce',
+      targets: 'post',
+      build: (target, addressing) =>
+        new Announce({ id: REMOTE_ACTIVITY_ID, actor: author, object: target, ...addressing }),
+    }],
+    ['Undo（Like の取り消し）', {
+      type: 'Undo',
+      targets: 'post',
+      build: (target, addressing) =>
+        new Undo({
+          id: REMOTE_ACTIVITY_ID,
+          actor: author,
+          object: new Like({ id: embedded('like-1'), actor: author, object: target }),
+          ...addressing,
+        }),
+    }],
+    ['Undo（EmojiReact の取り消し）', {
+      type: 'Undo',
+      targets: 'post',
+      build: (target, addressing) =>
+        new Undo({
+          id: REMOTE_ACTIVITY_ID,
+          actor: author,
+          object: new EmojiReact({ id: embedded('react-1'), actor: author, object: target }),
+          ...addressing,
+        }),
+    }],
+    ['Undo（Announce の取り消し）', {
+      type: 'Undo',
+      targets: 'post',
+      build: (target, addressing) =>
+        new Undo({
+          id: REMOTE_ACTIVITY_ID,
+          actor: author,
+          object: new Announce({ id: embedded('announce-1'), actor: author, object: target }),
+          ...addressing,
+        }),
+    }],
+  ];
+
+  const parseUriOf = (uri: URL | null) => {
+    if (uri === null || uri.origin !== SEED_ORIGIN) return null;
+    const post = /^\/users\/([^/]+)\/posts\/([^/]+)$/.exec(uri.pathname);
+    if (post !== null) return { type: 'object', values: { identifier: post[1], id: post[2] } };
+    const actor = /^\/users\/([^/]+)$/.exec(uri.pathname);
+    return actor === null ? null : { type: 'actor', identifier: actor[1] };
+  };
+
+  const deliverActivity = async (
+    s: ReturnType<typeof setup>,
+    registry: PluginRegistry,
+    activityType: PluginInboxActivityType,
+    activity: Activity,
+    listener: () => Promise<unknown> = async () => undefined,
+    getDocumentLoader: () => Promise<unknown> = async () => vi.fn(),
+  ) => {
+    const sent = vi.fn(async (_messages: Iterable<{ body: PluginInboxMessage; contentType: 'json' }>) => undefined);
+    const ctx = { recipient: null, getDocumentLoader: vi.fn(getDocumentLoader), parseUri: vi.fn(parseUriOf) } as never;
+    const result = await withPluginInboxDelivery(activityType, listener, {
+      registry,
+      origin: SEED_ORIGIN,
+      ...createPluginInboxDeliveryPorts(s.fixture.db),
+      queue: { sendBatch: sent },
+      now: () => NOW,
+      timeoutMs: 30_000,
+    })(ctx, activity);
+    const bodies = sent.mock.calls.flatMap(([messages]) => [...messages].map((message) => message.body));
+    return { result, bodies };
+  };
+
+  const deliverKind = async (
+    s: ReturnType<typeof setup>,
+    kind: Kind,
+    registry: PluginRegistry,
+    target: URL,
+    addressing: Addressing = {},
+    listener?: () => Promise<unknown>,
+  ) => {
+    const activity = kind.build(target, addressing);
+    const sent = vi.fn(async (_messages: Iterable<{ body: PluginInboxMessage; contentType: 'json' }>) => undefined);
+    const ctx = {
+      recipient: null,
+      getDocumentLoader: vi.fn(async () => vi.fn()),
+      parseUri: vi.fn(parseUriOf),
+    } as never;
+    await withPluginInboxDelivery(kind.type, listener ?? (async () => undefined), {
+      registry,
+      origin: SEED_ORIGIN,
+      ...createPluginInboxDeliveryPorts(s.fixture.db),
+      queue: { sendBatch: sent },
+      now: () => NOW,
+      timeoutMs: 30_000,
+    })(ctx, activity);
+    return sent.mock.calls.flatMap(([messages]) => [...messages].map((message) => message.body));
+  };
+
+  const targetOf = (s: ReturnType<typeof setup>, kind: Kind, owner: { actorId: string; userId: string; username: string }) =>
+    kind.targets === 'actor'
+      ? localUri(`users/${owner.username}`)
+      : new URL(s.seed.addLocalPost(owner, 1).uri);
+
+  describe.each(kinds)('%s', (_name, kind) => {
+    it('対象のローカルのアクター（投稿なら投稿者）1人だけに、実際の種類のメッセージを積む', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      const bob = s.seed.addLocalActor('bob');
+      s.enableForActor('personal', alice.actorId);
+      s.enableForActor('personal', bob.actorId);
+      const registry = PluginRegistry.build([pluginOf('personal', 'actor', [kind.type])]);
+
+      const bodies = await deliverKind(s, kind, registry, targetOf(s, kind, alice));
+
+      expect(bodies.map((body) => [body.pluginId, body.activityType, body.actorId])).toEqual([
+        ['personal', kind.type, alice.actorId],
+      ]);
+    });
+
+    it('対象のアクターが有効にしていなければ積まない', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      const bob = s.seed.addLocalActor('bob');
+      s.enableForActor('personal', bob.actorId);
+      const registry = PluginRegistry.build([pluginOf('personal', 'actor', [kind.type])]);
+
+      const bodies = await deliverKind(s, kind, registry, targetOf(s, kind, alice));
+
+      expect(bodies).toEqual([]);
+    });
+
+    it('対象がリモートのアクターか投稿なら、有効にしているアクターがいても積まない', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      s.enableForActor('personal', alice.actorId);
+      const registry = PluginRegistry.build([pluginOf('personal', 'actor', [kind.type])]);
+      const remoteTarget = kind.targets === 'actor'
+        ? new URL('https://other.example/users/carol')
+        : new URL(s.seed.addRemotePost(s.author, 1).uri);
+
+      const bodies = await deliverKind(s, kind, registry, remoteTarget);
+
+      expect(bodies).toEqual([]);
+    });
+
+    it('Activity の actor をブロックしているアクターには積まない', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      s.seed.addBlock(alice.userId, s.author.actorId);
+      s.enableForActor('personal', alice.actorId);
+      const registry = PluginRegistry.build([pluginOf('personal', 'actor', [kind.type])]);
+
+      const bodies = await deliverKind(s, kind, registry, targetOf(s, kind, alice));
+
+      expect(bodies).toEqual([]);
+    });
+
+    it('この種類を宣言していないハンドラには積まない', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      s.enableForActor('personal', alice.actorId);
+      const registry = PluginRegistry.build([
+        pluginOf('personal', 'actor', ['Create']),
+        pluginOf('sitewide', 'instance', ['Update']),
+      ]);
+
+      const bodies = await deliverKind(s, kind, registry, targetOf(s, kind, alice), { to: new URL(PUBLIC) });
+
+      expect(bodies).toEqual([]);
+    });
+
+    it('instance スコープには、匿名に見える宛先を持つ Activity だけを、アクターなしで積む', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      const registry = PluginRegistry.build([pluginOf('sitewide', 'instance', [kind.type])]);
+      const target = targetOf(s, kind, alice);
+
+      const visible = await deliverKind(s, kind, registry, target, { to: new URL(PUBLIC) });
+      const withoutAddress = await deliverKind(s, kind, registry, target);
+      const direct = await deliverKind(s, kind, registry, target, { to: localUri('users/alice') });
+
+      expect(visible.map((body) => [body.pluginId, body.activityType, body.actorId])).toEqual([
+        ['sitewide', kind.type, undefined],
+      ]);
+      expect(withoutAddress).toEqual([]);
+      expect(direct).toEqual([]);
+    });
+
+    it('元の listener が失敗したら、何も積まず、元の例外をそのまま投げる', async () => {
+      quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      s.enableForActor('personal', alice.actorId);
+      const registry = PluginRegistry.build([pluginOf('personal', 'actor', [kind.type])]);
+      const failure = new Error('retry me');
+
+      const promise = deliverKind(s, kind, registry, targetOf(s, kind, alice), {}, () => Promise.reject(failure));
+
+      await expect(promise).rejects.toBe(failure);
+    });
+  });
+
+  it.each([
+    ['インスタンスで無効', (s: ReturnType<typeof setup>) => s.insertInstallation('personal', { enabled: false })],
+    ['停止中', (s: ReturnType<typeof setup>) => s.insertInstallation('personal', { suspendedUntil: NOW + 1 })],
+  ])('%s のプラグインには、アクターが有効にしていても積まない', async (_name, prepare) => {
+    quiet();
+    const s = setup();
+    const alice = s.seed.addLocalActor('alice');
+    s.enableForActor('personal', alice.actorId);
+    prepare(s);
+    const registry = PluginRegistry.build([pluginOf('personal', 'actor', ['Follow'])]);
+    const follow = new Follow({ id: REMOTE_ACTIVITY_ID, actor: author, object: localUri('users/alice') });
+
+    const { bodies } = await deliverActivity(s, registry, 'Follow', follow);
+
+    expect(bodies).toEqual([]);
+  });
+
+  it('ローカルの URI でも、存在しない投稿への Like は、積まない', async () => {
+    quiet();
+    const s = setup();
+    const alice = s.seed.addLocalActor('alice');
+    s.enableForActor('personal', alice.actorId);
+    const registry = PluginRegistry.build([pluginOf('personal', 'actor', ['Like'])]);
+    const like = new Like({
+      id: REMOTE_ACTIVITY_ID,
+      actor: author,
+      object: localUri('users/alice/posts/00000000-0000-4000-8000-999999999999'),
+    });
+
+    const { bodies } = await deliverActivity(s, registry, 'Like', like);
+
+    expect(bodies).toEqual([]);
+  });
+
+  it('Undo で取り消した Like の投稿は残っているので、Like の記録が消えた後でも投稿者に積む', async () => {
+    quiet();
+    const s = setup();
+    const alice = s.seed.addLocalActor('alice');
+    const post = s.seed.addLocalPost(alice, 1);
+    s.seed.addLike(s.author.actorId, post.postId);
+    s.enableForActor('personal', alice.actorId);
+    const registry = PluginRegistry.build([pluginOf('personal', 'actor', ['Undo'])]);
+    const undo = new Undo({
+      id: REMOTE_ACTIVITY_ID,
+      actor: author,
+      object: new Like({ id: embedded('like-1'), actor: author, object: new URL(post.uri) }),
+    });
+    const removeLike = async () => {
+      s.fixture.sqlite.prepare('DELETE FROM likes').run();
+    };
+
+    const { bodies } = await deliverActivity(s, registry, 'Undo', undo, removeLike);
+
+    expect(bodies.map((body) => [body.activityType, body.actorId])).toEqual([['Undo', alice.actorId]]);
+  });
+
+  describe('object が URI だけの Accept と Undo', () => {
+    it.each([
+      ['Accept', () => new Accept({ id: REMOTE_ACTIVITY_ID, actor: author, object: embedded('follow-1') })],
+      ['Undo', () => new Undo({ id: REMOTE_ACTIVITY_ID, actor: author, object: embedded('follow-1') })],
+    ] as const)('%s の object の取得が失敗したら、警告を出して受け手なしとして扱い、積まない', async (name, build) => {
+      const { warn } = quiet();
+      const s = setup();
+      const alice = s.seed.addLocalActor('alice');
+      s.enableForActor('personal', alice.actorId);
+      const registry = PluginRegistry.build([pluginOf('personal', 'actor', ['Accept', 'Undo'])]);
+
+      const { bodies } = await deliverActivity(s, registry, name, build(), undefined, async () => async () => {
+        throw new Error('fetch failed');
+      });
+
+      expect(bodies).toEqual([]);
+      expect(warn).toHaveBeenCalledWith(
+        'iori plugin inbox: failed to resolve the object of the activity, the target skipped.',
+        expect.objectContaining({ activityId: REMOTE_ACTIVITY_ID.href }),
+      );
     });
   });
 });

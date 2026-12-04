@@ -12,6 +12,7 @@ import {
   PluginDbError,
   pluginDbErrorOf,
   PluginFetchError,
+  type PluginInboxActivityType,
   type PluginInboxContext,
   pluginInstanceSecretEnvName,
   type PluginPost,
@@ -125,16 +126,24 @@ describe('activityPub.inbox の宣言', () => {
     expect(() => definePlugin(declared as never)).not.toThrow();
   });
 
+  it.each(['Follow', 'Accept', 'Reject', 'Undo', 'Block', 'Like', 'EmojiReact', 'Announce'])(
+    '%s を受け取る inbox ハンドラを宣言した宣言を受け付ける',
+    (type) => {
+      expect(() => definePlugin(declaredWith([{ ...inboxHandler, types: [type] }]) as never)).not.toThrow();
+    },
+  );
+
   it('inbox を省いた activityPub も受け付ける', () => {
     expect(() => definePlugin({ ...valid, extensions: { activityPub: {} } })).not.toThrow();
   });
 
   it.each([
     ['types が空', [{ ...inboxHandler, types: [] }]],
-    ['types が Create 以外', [{ ...inboxHandler, types: ['Like'] }]],
-    ['types に Create 以外が混じる', [{ ...inboxHandler, types: ['Create', 'Announce'] }]],
+    ['types が未対応の種類', [{ ...inboxHandler, types: ['Delete'] }]],
+    ['types に未対応の種類が混じる', [{ ...inboxHandler, types: ['Create', 'Delete'] }]],
     ['types に同じ型が重複する', [{ ...inboxHandler, types: ['Create', 'Create'] }]],
     ['types に Update が重複する', [{ ...inboxHandler, types: ['Update', 'Update'] }]],
+    ['types に Like が重複する', [{ ...inboxHandler, types: ['Like', 'Like'] }]],
     ['types が無い', [{ name: 'observe-posts', observe: () => undefined }]],
     ['observe が関数ではない', [{ ...inboxHandler, observe: 'x' }]],
     ['observe が無い', [{ name: 'observe-posts', types: ['Create'] }]],
@@ -177,7 +186,7 @@ describe('activityPub.inbox の宣言', () => {
 });
 
 describe('activityPub.inbox の ctx.activityType の型', () => {
-  it('宣言した types の要素型に絞られ、型引数を書かない PluginInboxContext は Create と Update の両方を受ける', () => {
+  it('宣言した types の要素型に絞られ、型引数を書かない PluginInboxContext は対応するすべての種類を受ける', () => {
     definePlugin({
       ...valid,
       extensions: {
@@ -220,7 +229,21 @@ describe('activityPub.inbox の ctx.activityType の型', () => {
         },
       },
     });
-    expectTypeOf<PluginInboxContext['activityType']>().toEqualTypeOf<'Create' | 'Update'>();
+    definePlugin({
+      ...valid,
+      extensions: {
+        activityPub: {
+          inbox: [{
+            name: 'reactions',
+            types: ['Like', 'EmojiReact', 'Announce'],
+            observe: (_activity, ctx) => {
+              expectTypeOf(ctx.activityType).toEqualTypeOf<'Like' | 'EmojiReact' | 'Announce'>();
+            },
+          }],
+        },
+      },
+    });
+    expectTypeOf<PluginInboxContext['activityType']>().toEqualTypeOf<PluginInboxActivityType>();
   });
 });
 

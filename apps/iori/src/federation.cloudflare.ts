@@ -17,6 +17,7 @@ import {
   Block,
   Create,
   Delete,
+  EmojiReact,
   Follow,
   Like,
   Note,
@@ -281,16 +282,17 @@ export const createCloudflareFederationRuntime = async (
   federationBuilder.setInboxListeners('/users/{identifier}/inbox', '/inbox')
     .withIdempotency('per-origin')
     .setSharedKeyDispatcher(SharedKeyDispatcher.getInstance().dispatch)
-    .on(Accept, inboxListener.onAccept)
-    .on(Reject, inboxListener.onReject)
-    .on(Follow, inboxListener.onFollow)
-    .on(Block, inboxListener.onBlock)
-    .on(Undo, inboxListener.onUndo)
+    .on(Accept, withPluginInboxDelivery('Accept', inboxListener.onAccept, pluginInboxDeliveryDeps))
+    .on(Reject, withPluginInboxDelivery('Reject', inboxListener.onReject, pluginInboxDeliveryDeps))
+    .on(Follow, withPluginInboxDelivery('Follow', inboxListener.onFollow, pluginInboxDeliveryDeps))
+    .on(Block, withPluginInboxDelivery('Block', inboxListener.onBlock, pluginInboxDeliveryDeps))
+    .on(Undo, withPluginInboxDelivery('Undo', inboxListener.onUndo, pluginInboxDeliveryDeps))
     .on(Create, withPluginInboxDelivery('Create', inboxListener.onCreate, pluginInboxDeliveryDeps))
     .on(Delete, inboxListener.onDelete)
     .on(Update, withPluginInboxDelivery('Update', inboxListener.onUpdate, pluginInboxDeliveryDeps))
-    .on(Like, inboxListener.onLike)
-    .on(Announce, inboxListener.onAnnounce)
+    .on(Like, withPluginInboxDelivery('Like', inboxListener.onLike, pluginInboxDeliveryDeps))
+    .on(Announce, withPluginInboxDelivery('Announce', inboxListener.onAnnounce, pluginInboxDeliveryDeps))
+    .on(EmojiReact, withPluginInboxDelivery('EmojiReact', inboxListener.onActivity, pluginInboxDeliveryDeps))
     .on(Activity, inboxListener.onActivity)
     .onRequestFinished(createOnRequestFinished({
       relayResolverByActorUri,
