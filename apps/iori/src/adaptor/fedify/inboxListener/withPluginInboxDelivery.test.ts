@@ -661,7 +661,8 @@ describe('Create と Update 以外の受信にプラグインの inbox ハンド
     ['Block', {
       type: 'Block',
       targets: 'actor',
-      build: (target, addressing) => new Block({ id: REMOTE_ACTIVITY_ID, actor: author, object: target, ...addressing }),
+      build: (target, addressing) =>
+        new Block({ id: REMOTE_ACTIVITY_ID, actor: author, object: target, ...addressing }),
     }],
     ['Accept', {
       type: 'Accept',
@@ -815,7 +816,11 @@ describe('Create と Update 以外の受信にプラグインの inbox ハンド
     return sent.mock.calls.flatMap(([messages]) => [...messages].map((message) => message.body));
   };
 
-  const targetOf = (s: ReturnType<typeof setup>, kind: Kind, owner: { actorId: string; userId: string; username: string }) =>
+  const targetOf = (
+    s: ReturnType<typeof setup>,
+    kind: Kind,
+    owner: { actorId: string; userId: string; username: string },
+  ) =>
     kind.targets === 'actor'
       ? localUri(`users/${owner.username}`)
       : new URL(s.seed.addLocalPost(owner, 1).uri);
@@ -982,10 +987,12 @@ describe('Create と Update 以外の受信にプラグインの inbox ハンド
   });
 
   describe('object が URI だけの Accept と Undo', () => {
-    it.each([
-      ['Accept', () => new Accept({ id: REMOTE_ACTIVITY_ID, actor: author, object: embedded('follow-1') })],
-      ['Undo', () => new Undo({ id: REMOTE_ACTIVITY_ID, actor: author, object: embedded('follow-1') })],
-    ] as const)('%s の object の取得が失敗したら、警告を出して受け手なしとして扱い、積まない', async (name, build) => {
+    it.each(
+      [
+        ['Accept', () => new Accept({ id: REMOTE_ACTIVITY_ID, actor: author, object: embedded('follow-1') })],
+        ['Undo', () => new Undo({ id: REMOTE_ACTIVITY_ID, actor: author, object: embedded('follow-1') })],
+      ] as const,
+    )('%s の object の取得が失敗したら、警告を出して受け手なしとして扱い、積まない', async (name, build) => {
       const { warn } = quiet();
       const s = setup();
       const alice = s.seed.addLocalActor('alice');
