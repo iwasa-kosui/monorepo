@@ -437,7 +437,7 @@ describe('プラグインの events を処理するコンシューマー', () =>
     }]);
   });
 
-  it('再配送されたメッセージで確定位置以前のイベントが 5 回目の失敗に達しても、飛ばした失敗を記録せず、確定位置を戻さない', async () => {
+  it('再配送されたメッセージに確定位置以前のイベントが含まれても、そのイベントをハンドラに渡さず、連続失敗回数を積み上げず、飛ばした失敗を記録しない', async () => {
     const error = quiet();
     const s = setup();
     const first = s.addPostEvent(s.author);
@@ -458,9 +458,10 @@ describe('プラグインの events を処理するコンシューマー', () =>
       messageOf('alpha', [first.eventId, second.eventId, third.eventId]),
     ]);
 
-    expect(calledWith(handle)).toEqual([first.eventId]);
+    expect(calledWith(handle)).toEqual([third.eventId]);
     expect(s.events.cursor('alpha', 'on-post')).toMatchObject({
-      confirmed_event_id: second.eventId,
+      confirmed_event_id: third.eventId,
+      consecutive_failures: 0,
       in_flight_since: null,
     });
     expect(s.fixture.sqlite.prepare('SELECT * FROM plugin_failures').all()).toEqual([]);
