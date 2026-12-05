@@ -65,6 +65,7 @@ pnpm --filter iori exec wrangler queues create <DLQ の名前>
 | `IORI_DLQ_NAME`                     | 任意                         | DLQ の名前                                                                  |
 | `IORI_QUEUE_CONSUMER`               | 任意                         | `false` のときだけ、consumer を wrangler の設定に書かない                   |
 | `IORI_REQUIRE_EXISTING_WORKER`      | 任意                         | `true` のときだけ、既存の Worker を要求する                                 |
+| `IORI_INTEREST_FEED_URL`            | 任意                         | ダイジェストの推薦に使う興味の情報源にするフィードの URL。`https` で始める  |
 
 必須の変数が1つでも無いか空のとき、配備のコマンドは Cloudflare に触る前に失敗します。空白だけの値も、空として扱います。
 
@@ -75,6 +76,7 @@ pnpm --filter iori exec wrangler queues create <DLQ の名前>
 - `IORI_QUEUE_CONSUMER`: 既定では、配備のコマンドが consumer を wrangler の設定に書きます。`false` 以外の値は、既定と同じ扱いです。
 - `IORI_DLQ_NAME`: 設定すると、配備のコマンドが DLQ の存在を確認します。consumer を書くときは、consumer の `dead_letter_queue` に、この名前を指定します。
 - `IORI_REQUIRE_EXISTING_WORKER`: `true` のとき、配備のコマンドは `wrangler deployments list` で `IORI_WORKER_NAME` の Worker に配備の履歴があることを確認します。履歴が無いとき、配備のコマンドは失敗します。Worker の名前の誤りから、意図しない新しい Worker を作らないための設定です。セルフホストの最初の配備では、Worker がまだ無いので設定しません。
+- `IORI_INTEREST_FEED_URL`: 設定すると、Worker の変数 `IORI_INTEREST_FEED_URL` に書きます。値は「興味の情報源のフィード」の節で説明します。`https` の URL でないときは、配備のコマンドが Cloudflare に触る前に失敗します。
 - `IORI_D1_DATABASE_ID`、`IORI_KV_NAMESPACE_ID`: 設定すると、配備のコマンドは対応するリソースの一覧を取得せず、渡された id をそのまま wrangler の設定に書きます。設定しない場合、配備のコマンドは名前か title が一致するリソースがちょうど1件あることを要求します。
 
 ### 配備する
@@ -174,7 +176,7 @@ wrangler の設定は、route もカスタムドメインも書きません。Wo
 
 配備のコマンドは、失敗の理由を標準エラー出力に出して、終了コード 1 で終わります。次の失敗では、Worker は更新されません。
 
-- 環境変数の不足か不正: 出力は `Missing environment variables: ...`、`DEFAULT_TIME_ZONE must be an IANA time zone name ...`、`ORIGIN must be an https origin ...` のいずれかです。Cloudflare には何も触れていません。環境変数を直して、再実行します。
+- 環境変数の不足か不正: 出力は `Missing environment variables: ...`、`DEFAULT_TIME_ZONE must be an IANA time zone name ...`、`ORIGIN must be an https origin ...`、`IORI_INTEREST_FEED_URL must be an https URL.` のいずれかです。Cloudflare には何も触れていません。環境変数を直して、再実行します。
 - D1 か KV namespace が見つからない、または2件以上ある: 出力は `Expected exactly one ... named "...", but found N.` です。名前か title を直すか、`IORI_D1_DATABASE_ID` か `IORI_KV_NAMESPACE_ID` で id を直接渡します。
 - Worker が無い: `IORI_REQUIRE_EXISTING_WORKER=true` のとき、出力は `The Worker "..." does not exist or has no deployment.` です。`IORI_WORKER_NAME` を直します。
 - リソースが無い: 出力は `These Cloudflare resources do not exist, and deploy does not create them: ...` です。出力に挙がった R2 バケットか Queue を作ります。Queue の確認は `wrangler queues info` が失敗したすべての場合を「無い」に分類します。このため、API トークンに Queues の権限が無いときと、通信が失敗したときも、同じ出力になります。出力に Queue が挙がったときは、Queue が実在するかと、API トークンに Queues の権限があるかの両方を確認します。
@@ -217,15 +219,19 @@ Environment `production` に登録する値は、次のとおりです。
 | variable | `IORI_R2_BUCKET_NAME`               | `IORI_R2_BUCKET_NAME`               |
 | variable | `IORI_R2_EVENT_ARCHIVE_BUCKET_NAME` | `IORI_R2_EVENT_ARCHIVE_BUCKET_NAME` |
 | variable | `DEFAULT_TIME_ZONE`                 | `DEFAULT_TIME_ZONE`                 |
+| variable | `IORI_INTEREST_FEED_URL`            | `IORI_INTEREST_FEED_URL`            |
+| variable | `IORI_QUEUE_CONSUMER`               | `IORI_QUEUE_CONSUMER`               |
+| variable | `IORI_REQUIRE_EXISTING_WORKER`      | `IORI_REQUIRE_EXISTING_WORKER`      |
 | secret   | `CLOUDFLARE_ACCOUNT_ID`             | `CLOUDFLARE_ACCOUNT_ID`             |
 | secret   | `IORI_CLOUDFLARE_DEPLOY_API_TOKEN`  | `CLOUDFLARE_API_TOKEN`              |
 | secret   | `ORIGIN`                            | `ORIGIN`                            |
 | secret   | `VAPID_SUBJECT`                     | `VAPID_SUBJECT`                     |
 
-workflow は、次の2つの環境変数を固定の値で渡します。
+このうち `IORI_INTEREST_FEED_URL`、`IORI_QUEUE_CONSUMER`、`IORI_REQUIRE_EXISTING_WORKER` は任意の variable です。この workflow を自分のリポジトリで使うときは、次のように設定します。
 
-- `IORI_QUEUE_CONSUMER=false`: 本番の Queue と Worker には、以前から存在する consumer と route があります。wrangler の設定に書かれていない consumer と route は、`wrangler deploy` が変えません。この変数を渡して、配備のコマンドが consumer を設定に書かないようにし、以前から存在する consumer と route を使い続けます。
-- `IORI_REQUIRE_EXISTING_WORKER=true`: `IORI_WORKER_NAME` の誤りで、`wrangler deploy` が新しい Worker を作らないようにします。Worker が無いとき、配備は Cloudflare を変更する前に失敗します。
+- `IORI_QUEUE_CONSUMER`: 未設定のときは `false` を渡します。`false` を渡すと、配備のコマンドは consumer を wrangler の設定に書かず、Queue と Worker に以前から存在する consumer と route を使い続けます。wrangler の設定に書かれていない consumer と route は、`wrangler deploy` が変えません。以前から存在する consumer と route が無く、配備のコマンドに consumer を書かせるときは、`true` を設定します。`false` 以外の値は、consumer を書く扱いです。
+- `IORI_REQUIRE_EXISTING_WORKER`: 未設定のときは `true` を渡します。`true` を渡すと、`IORI_WORKER_NAME` の誤りで、`wrangler deploy` が新しい Worker を作らないようにします。Worker が無いとき、配備は Cloudflare を変更する前に失敗します。Worker をまだ配備していない最初の配備では、`false` を設定します。
+- `IORI_INTEREST_FEED_URL`: 未設定のときは空を渡し、フィードの同期は動きません。使うときは、フィードの URL を設定します。
 
 workflow は、Worker の secret を登録も変更もしません。Worker の secret を変えるときは、`wrangler secret put` を使います。
 
@@ -282,6 +288,14 @@ Worker は、未設定の場合と、この2つ以外の値の場合を、`image
 
 - 最初の取り込みでは、過去30日以内の通知を、最大500件（1ページ100件、最大5ページ）保存します。最初の取り込みでは、Web Push を送りません。
 - 2回目以降の取り込みでは、15分より古い通知の Web Push を送りません。1回の実行で個別に送る Web Push は、最大5件です。
+
+### 興味の情報源のフィード
+
+変数 `IORI_INTEREST_FEED_URL` は、ダイジェストの推薦に使う興味の情報源にするフィードの URL を決めます。RSS か Atom の URL を `https` で書きます。
+
+毎日 21:00 UTC の定期実行が、このフィードを取得して、管理者の興味の情報源として保存します。記事の URL がフィードと同じ origin のとき、その URL に `.md` を付けた URL から本文を取得して、推薦の材料にします。取得できないときは、フィードの description を使います。
+
+未設定か空のとき、定期実行はフィードを取得せず、何も保存しません。配備のコマンドは、この変数を Worker の変数に書きます。
 
 ### 監視
 

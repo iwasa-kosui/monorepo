@@ -104,6 +104,23 @@ describe('EnsureAiAgentBotUseCase', () => {
     expect((await service.getImage())?.url?.toString()).toBe(`${ORIGIN}${AiAgentBot.images.headerPath}`);
   });
 
+  it('既存の bot の自己紹介が古ければ新しい自己紹介に直し、フォロワーに Update を送る', async () => {
+    const { useCase, ctx, profileEvents } = setup(
+      botActor({
+        displayName: AiAgentBot.profile.displayName,
+        bio: '古い自己紹介',
+        logoUri: AVATAR_URL,
+      }),
+    );
+
+    const result = await useCase.run({ ctx });
+
+    expect(result.val.actor.bio).toBe(AiAgentBot.profile.bio);
+    expect(profileEvents.map((event) => event.aggregateState.bio)).toEqual([AiAgentBot.profile.bio]);
+    expect(AiAgentBot.profile.bio).not.toContain('blog.kosui.me');
+    expect(ctx.sendActivity).toHaveBeenCalledTimes(1);
+  });
+
   it('プロフィールが定めたとおりなら、何も保存せず Update も送らない', async () => {
     const { useCase, ctx, profileEvents, logoUriUpdatedStore } = setup(
       botActor({ ...AiAgentBot.profile, logoUri: AVATAR_URL }),
