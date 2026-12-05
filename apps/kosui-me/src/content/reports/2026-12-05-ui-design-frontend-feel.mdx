@@ -1,0 +1,352 @@
+---
+title: "フロントエンドの「気持ちよさ」を、動き、文字、デザインの往復から整理する"
+ogTitle: "フロントエンドの\n「気持ちよさ」を\n動き、文字、デザインの\n往復から整理する"
+date: "2026-12-05T12:40:00+09:00"
+slug: "2026/12/05/ui-design-frontend-feel"
+description: "デザインに特化したモデル Juice-1、React の ViewTransition と Motion、混植フォント Gen Interface JP、Claude と Figma の連携を、動く図とコード例で整理します。"
+themes: ["Frontend", "Design"]
+---
+
+生成AIに画面を作らせると、動くものはすぐに出てきます。しかし、触って気持ちのよいものは、なかなか出てきません。余白がそろっていない、動きが唐突、文字の大きさがばらつく、といった小さな違和感が積み重なります。
+
+2026 年には、この「動くが、気持ちよくはない」という差を埋めるための道具が、いくつかの層で出そろいました。デザインに特化したモデル、標準になったアニメーションの API、和文と欧文をそろえたフォント、デザインツールとコードをつなぐ仕組みです。
+
+本レポートは、これらを「動き」「文字」「デザインとコードの往復」「判断」の 4 つに分けて整理したものです。図は、公開されている情報から本レポートが描き起こしたものです。どこまでを一次情報で確認したかは、末尾の「確認できた範囲」に書いています。
+
+## 要点
+
+- 動きの印象は、距離と時間が同じでも、止まり方で変わります。ばねの動きは、CSS の `linear()` で点列として近似でき、`linear()` は 2026 年 6 月に、主要なブラウザで広く使える機能（Baseline Widely available）になりました
+- React の `<ViewTransition>` は、2026 年 9 月の React 19.3 で安定版になりました。Motion は 12 月に 15.0 を公開し、7 月にはアニメーション付きのコンポーネント集 Motion UI を始めています
+- Gen Interface JP は、Inter と Noto Sans JP を組み合わせた UI 向けの混植フォント（和文と欧文の書体を組み合わせたフォント）です。和文を 0.925 倍に縮めるなどの調整を、フォントの側で済ませています
+- Figma の MCP サーバーは、デザインをコードに変える方向と、動いている画面をデザインに戻す方向の、両方のツールを持ちます
+- Juice-1 は、2026 年 12 月 4 日に公開された、デザインに特化したモデルです。公開を告げた投稿では、MagicPath のモデルとして紹介されています。ほかのモデルの代わりではなく、デザインの判断を任せる相手として位置づけられています
+
+## 動き: 止まり方が印象を決める
+
+### 3 つのイージング
+
+ボタンを押してパネルが開く、という 1 つの動きにも、動かし方は何通りもあります。次の図は、同じ距離を同じ時間で動く 3 つの点です。
+
+<Figure name="easing-comparison" />
+
+一定の速さの動きは、機械的に見えます。現実の物は、急に動き出したり、急に止まったりしないからです。減速して止まる動きは、操作にすぐ反応しつつ、落ち着いて終わります。ばねの動きは、目標を少し行き過ぎてから戻るため、物に重さがあるように感じられます。
+
+### ばねを CSS で書く
+
+ばねの曲線は、`cubic-bezier()` では書ききれません。1 回の行き過ぎまでは書けますが、目標を超えて戻り、さらに小さく揺れるという形を、3 次のベジエ曲線 1 本では表せないためです。CSS の `linear()` は、曲線を点の列で指定する関数で、任意の形を近似できます。
+
+次のコードは、減衰するばねの位置を計算し、`linear()` の引数にする関数です。図の 3 行目の曲線は、この関数の出力です。
+
+```js
+// 減衰するばねの動きを標本化して、CSS の linear() の引数にする
+export const springPoints = ({ stiffness = 170, damping = 14, mass = 1, duration = 0.9, points = 24 } = {}) => {
+  const w0 = Math.sqrt(stiffness / mass);
+  const zeta = damping / (2 * Math.sqrt(stiffness * mass));
+  const wd = w0 * Math.sqrt(1 - zeta * zeta);
+  return Array.from({ length: points + 1 }, (_, i) => {
+    const t = (i / points) * duration;
+    const x = 1 - Math.exp(-zeta * w0 * t) * (Math.cos(wd * t) + ((zeta * w0) / wd) * Math.sin(wd * t));
+    return Number(x.toFixed(3));
+  });
+};
+```
+
+既定の引数で実行し、最後の点を 1 にそろえると、次の値になります。最大値は 1.133 で、目標を 13% ほど行き過ぎています。
+
+```css
+:root {
+  --ease-spring: linear(
+    0, 0.099, 0.322, 0.578, 0.806, 0.976, 1.081, 1.129, 1.133, 1.112, 1.079, 1.045,
+    1.016, 0.997, 0.986, 0.982, 0.983, 0.987, 0.991, 0.996, 0.999, 1.001, 1.002, 1.002, 1
+  );
+}
+
+.panel {
+  transition: transform 0.9s var(--ease-spring), opacity 0.2s ease-out;
+
+  /* 表示された瞬間の、動き始めの状態 */
+  @starting-style {
+    transform: translateY(12px) scale(0.96);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    transition: opacity 0.2s ease-out;
+  }
+}
+```
+
+`transition` の時間は、点列を作ったときの `duration` と同じ 0.9 秒にしています。時間を変えると、ばねの硬さが変わって見えます。
+
+`@starting-style` は、要素が表示された瞬間の状態を指定する規則です。これがあると、`display: none` から現れる要素にも、JavaScript なしでトランジションをかけられます。
+
+`prefers-reduced-motion` の分岐は、省けません。動きを減らす設定にしている利用者には、位置の移動をやめ、不透明度の変化だけを残しています。本サイトの図のアニメーションも、この設定では表示されません。
+
+### 使える機能の範囲
+
+CSS の機能がどのブラウザで使えるかは、Baseline という指標で示されます。次の表は、Baseline のもとになっている web-features のデータ（2026 年 12 月 3 日の版）での状態です。
+
+| 機能 | Baseline の状態 |
+|---|---|
+| `linear()` | 広く使える（2026 年 6 月から） |
+| `prefers-reduced-motion` | 広く使える |
+| `@starting-style` | 新しく使える（2024 年 8 月から） |
+| `transition-behavior: allow-discrete` | 新しく使える（2024 年 8 月から） |
+| 同じドキュメント内の View Transitions | 新しく使える（2025 年 10 月から） |
+| スクロール駆動アニメーション（`animation-timeline`） | 新しく使える（2026 年 10 月から） |
+| ドキュメントをまたぐ View Transitions | Baseline ではない |
+| `interpolate-size`、`calc-size()` | Baseline ではない |
+
+「新しく使える」は、主要なブラウザの最新版がすべて対応した状態です。「広く使える」は、そこから 30 か月が経った状態を指します。
+
+### React の ViewTransition
+
+View Transitions は、画面の変化の前後をブラウザが撮影し、その間を補間する仕組みです。React 19.3（2026 年 9 月 9 日）で、これを宣言的に使う `<ViewTransition>` コンポーネントが安定版になりました。
+
+[React 19.3 のブログ記事](https://react.dev/blog/2026/09/09/react-19-3)に載っている使い方は、次のとおりです。
+
+```jsx
+import { ViewTransition } from 'react';
+
+{isShowing && (
+  <ViewTransition>
+    <Component />
+  </ViewTransition>
+)}
+```
+
+進む方向によって動きを変えるには、`addTransitionType` で種類を付けます。
+
+```jsx
+startTransition(() => {
+  addTransitionType('next');
+  setCurrentSlide((c) => c + 1);
+});
+
+<ViewTransition
+  enter={{ next: 'from-right', previous: 'from-left' }}
+  exit={{ next: 'to-left', previous: 'to-right' }}
+>
+  <Page />
+</ViewTransition>
+```
+
+注意が要る点は、発動の条件です。通常の `setState` では、`<ViewTransition>` は動きません。`startTransition`、`<Suspense>`、`useDeferredValue` による更新だけが、アニメーションを起こします。React のブログは、`<Suspense>` のフォールバックについては、アニメーションなしですぐに表示するよう勧めています。
+
+### Motion
+
+`<ViewTransition>` は、変化の前後を画像として撮り、移動、拡大、クロスフェードさせます。指の動きに追従するドラッグや、途中で向きを変える動きには向きません。その領域を担うのが、[Motion](https://motion.dev/docs/react)（旧 Framer Motion）です。
+
+```jsx
+import { AnimatePresence, motion } from 'motion/react';
+
+<motion.button whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.95 }} />
+
+<AnimatePresence>
+  {show ? <motion.div key="box" layout exit={{ opacity: 0 }} /> : null}
+</AnimatePresence>
+```
+
+Motion は、`x` や `scale` のような物理的な値には、既定でばねを使います。`opacity` には、時間で決まる補間を使います。「ばねを CSS で書く」の項で、`transform` と `opacity` に別のイージングを当てた使い分けが、ライブラリの既定になっています。
+
+2026 年 12 月 4 日に公開された 15.0.0 では、`AnimatePresence` が、消えていく途中の要素に `inert` 属性を自動で付けるようになりました。消えかけのボタンを押せてしまう、という違和感がなくなります。
+
+| | `<ViewTransition>` | Motion |
+|---|---|---|
+| 提供元 | React 本体 | ライブラリ（MIT） |
+| 仕組み | ブラウザが前後を撮影し、補間する | JavaScript と Web Animations API で値を動かす |
+| 向く場面 | ページやリストの切り替え、共有要素の移動 | ジェスチャー、ばね、レイアウトの変化、途中での割り込み |
+| 発動の条件 | React の Transition による更新（`startTransition` など） | props の変化 |
+
+### アニメーション付きのコンポーネント集
+
+動きを自分で設計する代わりに、動きの付いた部品を取り込む方法もあります。Motion の作者 Matt Perry 氏は、2026 年 7 月に [Motion UI](https://motion.dev/magazine/introducing-motion-ui) を発表しました。React 向けのアニメーション付きコンポーネントのライブラリで、shadcn のトークンの上に作られています。`motion.theme.ts` というファイルに、snap、ui、gentle、lively、ambient の 5 つのトランジションを定義し、部品全体の動きの性格をそろえる作りです。有料の会員制度 Motion+ に含まれます。
+
+無料で使える部品を持つものには、React Bits、Magic UI、Animate UI があります。React Bits と Magic UI は、shadcn の CLI でコードを自分のリポジトリへ取り込む方式です。Animate UI は、パッケージと独自の CLI を使う方式を案内しています。
+
+```bash
+npx shadcn@latest add @react-bits/SplitText-TS-TW
+pnpm dlx shadcn@latest add @magicui/globe
+```
+
+取り込んだ部品は自分のコードになるため、動きの速さやイージングを、自分のプロダクトに合わせて直せます。直さずに並べると、部品ごとに動きの性格がばらつきます。Motion UI がテーマのファイルを用意しているのは、そのためです。
+
+## 文字: 和文と欧文を 1 つの書体に見せる
+
+### 混植の問題
+
+日本語の UI には、和文と欧文が混じります。CSS の `font-family` に欧文のフォントと和文のフォントを並べれば、文字ごとに別のフォントが使われます。しかし、2 つのフォントは、別々に設計されたものです。そのまま並べると、和文が大きく見えたり、太さがそろわなかったり、行の高さが変わったりします。
+
+[Gen Interface JP](https://github.com/yamatoiizuka/gen-interface-jp) は、Yamato Iizuka 氏が 2026 年 5 月に npm で公開した、UI 向けの混植フォントです。混植は、和文と欧文の書体を組み合わせて組むことを指します。Inter に Noto Sans JP の和文を合わせ、その調整をフォントの側で済ませています。生成したフォントは SIL Open Font License 1.1 で、無償で使えます。
+
+<Figure name="gen-interface-jp-pipeline" />
+
+### 使い方
+
+npm のパッケージとして公開されており、CDN からも読み込めます。README に載っている使い方は、次のとおりです。
+
+```html
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/gen-interface-jp@latest/cdn/400.css" />
+```
+
+```css
+body {
+  font-family: "Gen Interface JP", sans-serif;
+  font-weight: 400; /* 100〜800 */
+}
+
+h1, h2 {
+  font-family: "Gen Interface JP Display", sans-serif;
+  font-weight: 800;
+}
+```
+
+ファミリーは、本文用の Gen Interface JP と、見出し用の Gen Interface JP Display の 2 つです。ウェイトは 100 から 800 までの 8 つで、可変フォントではなく静的なフォントとして配布されています。ファイルは Google Fonts と同じ方式で分割されており、ページで使われている文字を含むファイルだけが読み込まれます。
+
+### フォントの側で済ませる意味
+
+図の 3 枚目の、字幅を詰める調整は、CSS でも指定できます。`font-feature-settings: "palt"` です。しかし、指定を忘れた画面や、指定が届かない部品では、詰まらないまま表示されます。フォントの既定の字幅に焼き込んでおけば、どこで使っても同じ結果になります。
+
+設計の判断を、使う側の注意に任せず、部品の既定の動作にしている点は、Motion がばねを既定にしていることと似ています。
+
+## デザインとコードの往復
+
+### 両方向のツール
+
+画面のデザインは Figma にあり、実装はコードにあります。2 つは、放っておくとずれていきます。Figma の MCP サーバーは、この間を、エージェントに行き来させる仕組みです。
+
+<Figure name="claude-figma-roundtrip" />
+
+Claude Code への追加は、プラグインか、MCP サーバーの登録で行います。[Figma のヘルプ](https://help.figma.com/hc/en-us/articles/39888612464151)に載っているコマンドは、次のとおりです。
+
+```bash
+# プラグインとして入れる（MCP の設定とスキルが同梱される）
+claude plugin install figma@claude-plugins-official
+
+# MCP サーバーだけを登録する
+claude mcp add --transport http figma https://mcp.figma.com/mcp
+```
+
+Figma は、自社がホストするリモートのサーバーを勧めています。デスクトップアプリの Dev Mode から動かす、ローカルのサーバーもあります。
+
+### デザインからコードへ
+
+`get_design_context` は、選んだレイヤーの構造と、それを表すコードを返します。既定では React と Tailwind のコードです。`get_variable_defs` は、色や余白の変数を返します。
+
+エージェントが、Figma の部品を見るたびに新しいコンポーネントを書くと、同じボタンが何種類もできます。Code Connect は、Figma の部品と、コードにすでにある部品を対応づける仕組みです。Figma のガイドは、これが、コードで部品を一貫して再利用させる最良の方法であり、これがなければモデルは推測することになる、と述べています。
+
+### コードからデザインへ
+
+2026 年 2 月 17 日、Figma は [Claude Code to Figma](https://www.figma.com/blog/introducing-claude-code-to-figma/) を発表しました。本番、ステージング、ローカルのいずれかで動いている画面を取り込み、Figma のキャンバス上の編集できるフレームに変えます。ツールの名前は `generate_figma_design` です。
+
+エージェントで先に画面を作り、それを Figma に戻して、デザイナーと並べて検討する、という順序が取れるようになります。ただし、取り込んだレイヤーは平らなもので、Figma のライブラリの部品とはつながりません。取り込んだ後に、ファイルの内容を編集する `use_figma` というツールで、既存の部品を使って組み直させることはできます。
+
+デザインの側を Claude で作る製品もあります。Anthropic は、2026 年 4 月に Claude Design を発表しています。Claude と対話しながら、デザイン、プロトタイプ、スライドを作る製品で、できあがったものを Claude Code に渡すための一式にまとめられます。発表の時点で挙げられていた書き出し先は、Canva、PDF、PPTX、HTML などでした。
+
+## 判断: デザインに特化したモデル
+
+### Juice-1
+
+ここまでの道具は、決めたデザインを実現するためのものです。何をよいデザインとするかの判断は、別に要ります。
+
+[Juice-1](https://tryjuice.ai/) は、2026 年 12 月 4 日に公開されたモデルです。公開を告げた投稿では、MagicPath のモデルとして紹介されています。マニフェストの署名は、Pietro Schirano 氏です。以下では、開発元を「同社」と書きます。同社は、デザイナーのようにふるまい、考えるように訓練した、新しい種類の LLM だと説明しています。
+
+同社のマニフェストは、一般的な LLM がデザインで平凡になる理由を、大量のデータを取り込んだ結果、人の知識の平均へ収束するからだ、と述べています。Juice-1 の訓練については、新しい方法を使い、訓練中に見せたデザインはごくわずかだった、としていますが、サイトとドキュメントには、アーキテクチャの説明は見当たりません。
+
+位置づけは、ふだん使うモデルの代わりではありません。デザインの感覚が要る場面での助言者であり、ほかのモデルのためのデザインのスキルとして使うときに最も力を発揮する、というのが同社の説明です。
+
+```mermaid
+flowchart LR
+  U["依頼"] --> A["コーディングエージェント"]
+  A -- "ページの説明、参考画像" --> J["Juice-1"]
+  J -- "HTML 1 枚と画像" --> A
+  A -- "そのまま組み込む" --> P["プロダクトのコード"]
+```
+
+Claude Code からは、MCP サーバーとスキルとして使えます。[ドキュメント](https://tryjuice.ai/platform/docs/agents.md)に載っている設定は、次のとおりです。
+
+```bash
+claude mcp add --transport http -s user juice https://api.tryjuice.ai/mcp
+mkdir -p ~/.claude/skills/juice
+curl -fsSL https://tryjuice.ai/platform/skills/juice/SKILL.md -o ~/.claude/skills/juice/SKILL.md
+```
+
+入力は、プロンプト、最大 4 枚の画像、過去の生成への参照です。出力は、画像を含む、自己完結した HTML の文書 1 つです。生成には、通常は数分かかります。
+
+スキルの指示には、依頼して得たページは 1 対 1 でそのまま使い、整えたり、リファクタリングしたり、「改善」したりしないこと、という一文があります。図の「そのまま組み込む」は、これを指しています。利用者が頼んだ変更と、価格や名前のような事実の訂正は、別の扱いです。デザインの判断を任せたのなら、受け取った側が手を入れて平均へ戻してはならない、ということです。
+
+### ベンチマークの読み方
+
+同社は、Slop Off という自社のベンチマークの結果を公開しています。ページを 1 回だけ生成させ、同社のモデルが、凡庸な出来でないかどうかを判定します。
+
+| モデル | 凡庸でないと判定されたページ | 欠点の検査に落ちた割合 |
+|---|---|---|
+| Juice | 92% | 17.7% |
+| Gemini 4 Carbon | 67% | 30.7% |
+| GPT-6.2 Astra | 58% | 25.2% |
+| Claude Opus 5.5 | 58% | 28.5% |
+| Muse Spark 1.3 | 38% | 36.1% |
+
+モデルの名前は、同社のページの表記のままです。この数字は、次の点を踏まえて読む必要があります。
+
+- ベンチマークを作ったのも、判定するモデルを作ったのも、Juice-1 の開発元です
+- 判定するモデルが、専門のデザイナーの判断と一致する割合は、同社の説明で 82% です
+- 第三者による追試は、公開の翌日である本レポートの時点では、確認できていません
+
+「気持ちよさ」を数字にする試みとしては興味深いものですが、モデルの優劣の根拠にするには、まだ材料が足りません。
+
+## 4 つの層に共通すること
+
+| 層 | 道具 | 既定にしていること |
+|---|---|---|
+| 動き | Motion、Motion UI | 物理的な値はばねで動かす。部品の動きの性格を、テーマでそろえる |
+| 文字 | Gen Interface JP | 和文の大きさ、太さ、字幅の調整を、フォントに焼き込む |
+| 往復 | Figma の MCP サーバー、Code Connect | すでにある部品を、推測ではなく対応表から選ばせる |
+| 判断 | Juice-1 | 受け取ったデザインを、そのまま使わせる |
+
+どの道具も、「気をつければできること」を、「気をつけなくてもそうなること」に変えています。生成AIに画面を作らせる場合、この違いは大きくなります。エージェントは、指示されなかった調整を行いません。調整が部品の既定の動作に入っていれば、指示が要りません。
+
+## 確認できた範囲
+
+次の項目は、2026 年 12 月に確認しました。
+
+- ばねの計算のコードと `linear()` の値。Node.js で実行し、出力をそのまま載せています
+- React 19.3 の発表、`<ViewTransition>` のリファレンス、Motion のドキュメントと変更履歴、Motion UI の発表
+- web-features 3.49.0（2026 年 12 月 3 日）での、CSS の各機能の Baseline の状態
+- Gen Interface JP のリポジトリの README と docs/ARCHITECTURE.md、npm のパッケージ
+- Figma の Claude Code to Figma の発表、MCP サーバーのドキュメントとヘルプ、Anthropic の Claude Design の発表
+- Juice-1 のサイト、マニフェスト、Slop Off のページ、プラットフォームのドキュメント
+
+次の項目は、確認できていないか、制約があります。
+
+- Juice-1 の公開を告げた X の投稿は、直接は取得できず、ミラーで本文を確認しました。公開日と、MagicPath のモデルであるという点は、この投稿だけが根拠です。Juice のサイトには、日付も MagicPath の名前もありません。パラメーターの数や料金についての報道がありますが、一次情報では確認できていないため、本レポートには書いていません
+- Gen Interface JP の公開を告げた X の投稿は、検索の結果の抜粋でのみ確認しました
+- Motion 15.0.0 の日付は、npm では 2026 年 12 月 4 日、変更履歴では 11 月 18 日となっています。本レポートは npm の日付を採りました
+- CSS のコードは、ブラウザで表示を確認していません。`@starting-style` を規則の中に入れ子で書く形は、仕様に沿ったものですが、対応していないブラウザではトランジションなしで表示されます
+- React Bits、Magic UI、Animate UI は、インストールの手順だけを確認しました。無料で使える範囲は確認していません
+- フォントの図の 2 枚目は模式図で、実際の字形の寸法は表していません
+- 最後の表は、本レポートによる整理です
+
+ライブラリとツールは、頻繁に更新されます。使う際は、公式のドキュメントを確認してください。
+
+## 参考
+
+- [Juice-1](https://tryjuice.ai/)
+- [Juice のプラットフォームのドキュメント（エージェント向け）](https://tryjuice.ai/platform/docs/agents.md)
+- [React 19.3 - React Blog（2026 年 9 月）](https://react.dev/blog/2026/09/09/react-19-3)
+- [ViewTransition - React Reference](https://react.dev/reference/react/ViewTransition)
+- [Motion for React](https://motion.dev/docs/react)
+- [Introducing Motion UI - Motion Magazine（2026 年 7 月）](https://motion.dev/magazine/introducing-motion-ui)
+- [React Bits](https://reactbits.dev/)
+- [Magic UI](https://magicui.design/)
+- [Animate UI](https://animate-ui.com/)
+- [web-platform-dx/web-features - GitHub](https://github.com/web-platform-dx/web-features)
+- [yamatoiizuka/gen-interface-jp - GitHub](https://github.com/yamatoiizuka/gen-interface-jp)
+- [Gen Interface JP](https://gen.typesetting.jp/)
+- [Introducing Claude Code to Figma - Figma Blog（2026 年 2 月）](https://www.figma.com/blog/introducing-claude-code-to-figma/)
+- [Figma MCP server - Figma Developer Docs](https://developers.figma.com/docs/figma-mcp-server/)
+- [Claude and Figma: Set up the MCP server - Figma Help Center](https://help.figma.com/hc/en-us/articles/39888612464151)
+- [Introducing Claude Design by Anthropic Labs - Anthropic（2026 年 4 月）](https://www.anthropic.com/news/claude-design-anthropic-labs)

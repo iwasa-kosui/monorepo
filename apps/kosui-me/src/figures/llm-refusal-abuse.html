@@ -1,0 +1,89 @@
+<figure class="fig">
+<div class="fig-headline">「答えない」ことが、攻撃者の成果になる</div>
+<div class="fig-tabs">
+<input type="radio" name="fig-rfa-tab" id="fig-rfa-tab-1" checked>
+<label for="fig-rfa-tab-1" class="fig-tab-label">拒否を見逃す構成</label>
+<input type="radio" name="fig-rfa-tab" id="fig-rfa-tab-2">
+<label for="fig-rfa-tab-2" class="fig-tab-label">拒否を未検査として扱う構成</label>
+<div class="fig-panel">
+<div class="fig-scroll">
+<svg viewBox="0 0 640 250" role="img" aria-labelledby="fig-rfa-open-title fig-rfa-open-desc">
+<title id="fig-rfa-open-title">拒否を「問題なし」として扱うと、悪性のコードが通過する</title>
+<desc id="fig-rfa-open-desc">左のパッケージには、危険な依頼に見える文を書いたコメントと、難読化したコードが入っています。パッケージは LLM のスキャナーに渡ります。スキャナーはコメントを読んで応答を拒否します。その先の処理は、結果がないことを「問題なし」として扱うため、悪性のコードが通過します。アニメーションでは、この流れを点の移動で示し、9 秒周期でくり返します。</desc>
+<rect class="fig-card" x="8" y="40" width="168" height="116" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-b" x="22" y="64">パッケージ</text>
+<rect class="fig-card-problem" x="20" y="76" width="144" height="30" rx="6"></rect>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-problem" x="92" y="96">危険な依頼に見える文</text>
+<rect class="fig-card-soft" x="20" y="114" width="144" height="30" rx="6"></rect>
+<text class="fig-t fig-t-xs fig-mid" x="92" y="134">難読化したコード</text>
+<path class="fig-line fig-thick" d="M176 98L212 98"></path>
+<path class="fig-mk" d="M220 98L212 102L212 94Z"></path>
+<rect class="fig-card-agent" x="220" y="62" width="150" height="72" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="295" y="94">LLM のスキャナー</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="295" y="113">コメントも読む</text>
+<path class="fig-line-problem fig-thick" d="M370 98L412 98"></path>
+<path class="fig-mk-problem" d="M420 98L412 102L412 94Z"></path>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-problem" x="395" y="84">拒否</text>
+<rect class="fig-card-problem" x="420" y="62" width="212" height="72" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b fig-c-problem" x="526" y="94">結果がない</text>
+<text class="fig-t fig-mid fig-t-xs" x="526" y="113">「問題なし」として扱う</text>
+<path class="fig-line-problem fig-thick" d="M526 134L526 168"></path>
+<path class="fig-mk-problem" d="M526 176L522 168L530 168Z"></path>
+<rect class="fig-card-problem" x="420" y="176" width="212" height="56" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b fig-c-problem" x="526" y="209.5">悪性のコードが通過する</text>
+<text class="fig-t fig-t-xs" x="8" y="196">コメントは、実行には影響しない。</text>
+<text class="fig-t fig-t-xs" x="8" y="218">狙いは、検査する側の安全機構を作動させること。</text>
+<g class="fig-anim">
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M176 98L220 98" keyPoints="0;0;1;1" keyTimes="0;0.04;0.14;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.04;0.05;0.14;0.15;1"></animate></circle>
+<rect class="fig-glow-human" x="220" y="62" width="150" height="72" rx="10" opacity="0"><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.14;0.16;0.34;0.36;1"></animate></rect>
+<circle class="fig-fill-problem fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M370 98L420 98" keyPoints="0;0;1;1" keyTimes="0;0.34;0.44;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.34;0.35;0.44;0.45;1"></animate></circle>
+<rect class="fig-glow-human" x="420" y="62" width="212" height="72" rx="10" opacity="0"><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.44;0.46;0.62;0.64;1"></animate></rect>
+<circle class="fig-fill-problem fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M526 134L526 176" keyPoints="0;0;1;1" keyTimes="0;0.62;0.72;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.62;0.63;0.72;0.73;1"></animate></circle>
+<rect class="fig-glow-human" x="420" y="176" width="212" height="56" rx="10" opacity="0"><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.72;0.73;0.96;0.97;1"></animate></rect>
+</g>
+</svg>
+</div>
+</div>
+<div class="fig-panel">
+<div class="fig-scroll">
+<svg viewBox="0 0 640 250" role="img" aria-labelledby="fig-rfa-closed-title fig-rfa-closed-desc">
+<title id="fig-rfa-closed-title">拒否を「未検査」として扱い、別の検査へ回す</title>
+<desc id="fig-rfa-closed-desc">左のパッケージとスキャナーは 1 つ目のタブと同じです。スキャナーが応答を拒否すると、その先の処理は、結果がないことを「未検査」として扱います。パッケージは、静的解析、サンドボックス、人による確認へ回ります。アニメーションでは、この流れを点の移動で示し、9 秒周期でくり返します。</desc>
+<rect class="fig-card" x="8" y="40" width="168" height="116" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-b" x="22" y="64">パッケージ</text>
+<rect class="fig-card-problem" x="20" y="76" width="144" height="30" rx="6"></rect>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-problem" x="92" y="96">危険な依頼に見える文</text>
+<rect class="fig-card-soft" x="20" y="114" width="144" height="30" rx="6"></rect>
+<text class="fig-t fig-t-xs fig-mid" x="92" y="134">難読化したコード</text>
+<path class="fig-line fig-thick" d="M176 98L212 98"></path>
+<path class="fig-mk" d="M220 98L212 102L212 94Z"></path>
+<rect class="fig-card-agent" x="220" y="62" width="150" height="72" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="295" y="94">LLM のスキャナー</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="295" y="113">コメントも読む</text>
+<path class="fig-line-problem fig-thick" d="M370 98L412 98"></path>
+<path class="fig-mk-problem" d="M420 98L412 102L412 94Z"></path>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-problem" x="395" y="84">拒否</text>
+<rect class="fig-card-agent" x="420" y="62" width="212" height="72" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="526" y="94">結果がない</text>
+<text class="fig-t fig-mid fig-t-xs" x="526" y="113">「未検査」として扱う</text>
+<path class="fig-line-agent fig-thick" d="M526 134L526 168"></path>
+<path class="fig-mk-agent" d="M526 176L522 168L530 168Z"></path>
+<rect class="fig-card" x="420" y="176" width="212" height="56" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-xs fig-b" x="526" y="200">静的解析、サンドボックス、人</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="526" y="219">別の手段で検査する</text>
+<text class="fig-t fig-t-xs" x="8" y="196">コメントは、LLM に渡す前に</text>
+<text class="fig-t fig-t-xs" x="8" y="218">決定的な処理で取り除いておく。</text>
+<g class="fig-anim">
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M176 98L220 98" keyPoints="0;0;1;1" keyTimes="0;0.04;0.14;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.04;0.05;0.14;0.15;1"></animate></circle>
+<rect class="fig-glow-human" x="220" y="62" width="150" height="72" rx="10" opacity="0"><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.14;0.16;0.34;0.36;1"></animate></rect>
+<circle class="fig-fill-problem fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M370 98L420 98" keyPoints="0;0;1;1" keyTimes="0;0.34;0.44;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.34;0.35;0.44;0.45;1"></animate></circle>
+<rect class="fig-glow-agent" x="420" y="62" width="212" height="72" rx="10" opacity="0"><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.44;0.46;0.62;0.64;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M526 134L526 176" keyPoints="0;0;1;1" keyTimes="0;0.62;0.72;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.62;0.63;0.72;0.73;1"></animate></circle>
+<rect class="fig-glow-agent" x="420" y="176" width="212" height="56" rx="10" opacity="0"><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.72;0.73;0.96;0.97;1"></animate></rect>
+</g>
+</svg>
+</div>
+</div>
+</div>
+<figcaption>ESET と Socket が 2026 年に報告した手口を、本レポートが模式的に描いたものです。特定の製品の構成ではありません。</figcaption>
+</figure>

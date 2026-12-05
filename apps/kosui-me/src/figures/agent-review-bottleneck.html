@@ -1,0 +1,121 @@
+<figure class="fig">
+<div class="fig-headline">作る速さに、読む速さが追いつかない</div>
+<div class="fig-tabs">
+<input type="radio" name="fig-rvb-tab" id="fig-rvb-tab-1" checked>
+<label for="fig-rvb-tab-1" class="fig-tab-label">人がすべて読む</label>
+<input type="radio" name="fig-rvb-tab" id="fig-rvb-tab-2">
+<label for="fig-rvb-tab-2" class="fig-tab-label">検証を先に通す</label>
+<div class="fig-panel">
+<div class="fig-scroll">
+<svg viewBox="0 0 640 272" role="img" aria-labelledby="fig-rvb-human-title fig-rvb-human-desc">
+<title id="fig-rvb-human-title">人がすべての変更を読む場合の詰まり</title>
+<desc id="fig-rvb-human-desc">左に 4 つのエージェントが縦に並び、それぞれが変更を右へ送ります。変更は「レビュー待ち」の枠に溜まります。その先に人のレビューが 1 つあり、変更を 1 件ずつ読んでマージへ送ります。エージェントが変更を作る速さに対して、人が読む速さは変わらないため、待ちの枠に変更が溜まり続けます。アニメーションでは、点が枠に溜まっていく様子を 9 秒周期でくり返します。</desc>
+<rect class="fig-card-agent" x="8" y="20" width="96" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-xs fig-b" x="56" y="47.5">エージェント</text>,<rect class="fig-card-agent" x="8" y="78" width="96" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-xs fig-b" x="56" y="105.5">エージェント</text>,<rect class="fig-card-agent" x="8" y="136" width="96" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-xs fig-b" x="56" y="163.5">エージェント</text>,<rect class="fig-card-agent" x="8" y="194" width="96" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-xs fig-b" x="56" y="221.5">エージェント</text>
+<path class="fig-line-agent" d="M104 42L200 42L262 129L292 129"></path>
+<path class="fig-mk-agent" d="M300 129L292 133L292 125Z"></path>,<path class="fig-line-agent" d="M104 100L200 100L262 129L292 129"></path>
+<path class="fig-mk-agent" d="M300 129L292 133L292 125Z"></path>,<path class="fig-line-agent" d="M104 158L200 158L262 129L292 129"></path>
+<path class="fig-mk-agent" d="M300 129L292 133L292 125Z"></path>,<path class="fig-line-agent" d="M104 216L200 216L262 129L292 129"></path>
+<path class="fig-mk-agent" d="M300 129L292 133L292 125Z"></path>
+<rect class="fig-card-human" x="300" y="99" width="120" height="60" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b fig-c-on-human" x="360" y="125">人のレビュー</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted fig-c-on-human" x="360" y="144">1 件ずつ読む</text>
+<rect class="fig-card-problem-dash" x="196" y="20" width="60" height="218" rx="10"></rect>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-problem" x="226" y="258">レビュー待ち</text>
+<path class="fig-line-human fig-thick" d="M420 129L492 129"></path>
+<path class="fig-mk-human" d="M500 129L492 133L492 125Z"></path>
+<rect class="fig-card" x="500" y="99" width="124" height="60" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="562" y="134.5">マージ</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="360" y="190">読む速さは変わらない</text>
+<g class="fig-anim">
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M104 42L208 42" keyPoints="0;0;1;1" keyTimes="0;0.02;0.14;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.02;0.03;0.14;0.15;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M104 42L226 42" keyPoints="0;0;1;1" keyTimes="0;0.32;0.44;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.32;0.33;0.44;0.45;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M104 42L244 42" keyPoints="0;0;1;1" keyTimes="0;0.62;0.74;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.62;0.63;0.74;0.75;1"></animate></circle>
+<circle class="fig-fill-problem fig-ring" cx="212" cy="42" r="5.5" opacity="0"><animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.20;0.22;0.97;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M104 100L226 100" keyPoints="0;0;1;1" keyTimes="0;0.05;0.17;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.05;0.06;0.17;0.18;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M104 100L244 100" keyPoints="0;0;1;1" keyTimes="0;0.35;0.47;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.35;0.36;0.47;0.48;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M104 100L208 100" keyPoints="0;0;1;1" keyTimes="0;0.65;0.77;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.65;0.66;0.77;0.78;1"></animate></circle>
+<circle class="fig-fill-problem fig-ring" cx="240" cy="100" r="5.5" opacity="0"><animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.30;0.32;0.97;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M104 158L244 158" keyPoints="0;0;1;1" keyTimes="0;0.08;0.2;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.08;0.09;0.2;0.21;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M104 158L208 158" keyPoints="0;0;1;1" keyTimes="0;0.38;0.5;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.38;0.39;0.5;0.51;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M104 158L226 158" keyPoints="0;0;1;1" keyTimes="0;0.68;0.8;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.68;0.69;0.8;0.81;1"></animate></circle>
+<circle class="fig-fill-problem fig-ring" cx="212" cy="158" r="5.5" opacity="0"><animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.40;0.42;0.97;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M104 216L208 216" keyPoints="0;0;1;1" keyTimes="0;0.11;0.23;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.11;0.12;0.23;0.24;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M104 216L226 216" keyPoints="0;0;1;1" keyTimes="0;0.41;0.53;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.41;0.42;0.53;0.54;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M104 216L244 216" keyPoints="0;0;1;1" keyTimes="0;0.71;0.83;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.71;0.72;0.83;0.84;1"></animate></circle>
+<circle class="fig-fill-problem fig-ring" cx="240" cy="216" r="5.5" opacity="0"><animate attributeName="opacity" dur="9s" repeatCount="indefinite" values="0;0;1;1;0" keyTimes="0;0.50;0.52;0.97;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M262 129L300 129" keyPoints="0;0;1;1" keyTimes="0;0.2;0.28;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.2;0.21;0.28;0.29;1"></animate></circle>
+<circle class="fig-fill-human fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M420 129L500 129" keyPoints="0;0;1;1" keyTimes="0;0.5;0.6;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.5;0.51;0.6;0.61;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M262 129L300 129" keyPoints="0;0;1;1" keyTimes="0;0.62;0.7;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.62;0.63;0.7;0.71;1"></animate></circle>
+<circle class="fig-fill-human fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M420 129L500 129" keyPoints="0;0;1;1" keyTimes="0;0.88;0.97;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.88;0.89;0.97;0.98;1"></animate></circle>
+</g>
+</svg>
+</div>
+</div>
+<div class="fig-panel">
+<div class="fig-scroll">
+<svg viewBox="0 0 640 272" role="img" aria-labelledby="fig-rvb-auto-title fig-rvb-auto-desc">
+<title id="fig-rvb-auto-title">自動の検証を先に通し、人は例外だけを見る場合の流れ</title>
+<desc id="fig-rvb-auto-desc">左に 4 つのエージェントが縦に並び、それぞれが変更を自動の検証へ送ります。自動の検証は、テスト、ブラウザでの確認、AI によるレビューを行います。検証を通った変更は、そのままマージへ進みます。判断が要る変更だけが、人のレビューへ回ります。検証に失敗した変更は、エージェントへ差し戻されます。アニメーションは 9 秒周期でくり返します。</desc>
+<rect class="fig-card-agent" x="8" y="20" width="96" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-xs fig-b" x="56" y="47.5">エージェント</text>,<rect class="fig-card-agent" x="8" y="78" width="96" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-xs fig-b" x="56" y="105.5">エージェント</text>,<rect class="fig-card-agent" x="8" y="136" width="96" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-xs fig-b" x="56" y="163.5">エージェント</text>,<rect class="fig-card-agent" x="8" y="194" width="96" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-xs fig-b" x="56" y="221.5">エージェント</text>
+<path class="fig-line-agent" d="M104 42L150 42L170 129L188 129"></path>
+<path class="fig-mk-agent" d="M196 129L188 133L188 125Z"></path>,<path class="fig-line-agent" d="M104 100L150 100L170 129L188 129"></path>
+<path class="fig-mk-agent" d="M196 129L188 133L188 125Z"></path>,<path class="fig-line-agent" d="M104 158L150 158L170 129L188 129"></path>
+<path class="fig-mk-agent" d="M196 129L188 133L188 125Z"></path>,<path class="fig-line-agent" d="M104 216L150 216L170 129L188 129"></path>
+<path class="fig-mk-agent" d="M196 129L188 133L188 125Z"></path>
+<rect class="fig-card-agent" x="196" y="64" width="150" height="130" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="271" y="106">自動の検証</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="271" y="125">テスト</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="271" y="144">ブラウザでの確認</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="271" y="163">AI によるレビュー</text>
+<path class="fig-line-agent fig-thick" d="M346 100L492 100"></path>
+<path class="fig-mk-agent" d="M500 100L492 104L492 96Z"></path>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="423" y="90">通ったもの</text>
+<rect class="fig-card" x="500" y="72" width="124" height="56" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="562" y="105.5">マージ</text>
+<path class="fig-line-human fig-thick" d="M346 166L400 166L400 222L408 222"></path>
+<path class="fig-mk-human" d="M416 222L408 226L408 218Z"></path>
+<text class="fig-t fig-t-xs fig-b fig-c-human" x="424" y="160">判断が要るもの</text>
+<rect class="fig-card-human" x="416" y="194" width="120" height="56" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b fig-c-on-human" x="476" y="218">人のレビュー</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted fig-c-on-human" x="476" y="237">例外だけを見る</text>
+<path class="fig-line-human" d="M536 222L562 222L562 136"></path>
+<path class="fig-mk-human" d="M562 128L566 136L558 136Z"></path>
+<path class="fig-line-problem fig-dash" d="M196 180L150 240L112 240"></path>
+<path class="fig-mk-problem" d="M104 240L112 236L112 244Z"></path>
+<text class="fig-t fig-t-xs fig-mid fig-c-problem" x="150" y="262">失敗は差し戻す</text>
+<g class="fig-anim">
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M104 42L150 42L170 129L196 129" keyPoints="0;0;1;1" keyTimes="0;0.03;0.17;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.03;0.04;0.17;0.18;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M346 100L500 100" keyPoints="0;0;1;1" keyTimes="0;0.23;0.36;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.23;0.24;0.36;0.37;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M104 42L150 42L170 129L196 129" keyPoints="0;0;1;1" keyTimes="0;0.48;0.62;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.48;0.49;0.62;0.63;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M346 100L500 100" keyPoints="0;0;1;1" keyTimes="0;0.68;0.81;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.68;0.69;0.81;0.82;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M104 100L150 100L170 129L196 129" keyPoints="0;0;1;1" keyTimes="0;0.07;0.21;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.07;0.08;0.21;0.22;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M346 100L500 100" keyPoints="0;0;1;1" keyTimes="0;0.27;0.4;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.27;0.28;0.4;0.41;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M104 100L150 100L170 129L196 129" keyPoints="0;0;1;1" keyTimes="0;0.52;0.66;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.52;0.53;0.66;0.67;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M346 100L500 100" keyPoints="0;0;1;1" keyTimes="0;0.72;0.85;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.72;0.73;0.85;0.86;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M104 158L150 158L170 129L196 129" keyPoints="0;0;1;1" keyTimes="0;0.11;0.25;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.11;0.12;0.25;0.26;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M346 100L500 100" keyPoints="0;0;1;1" keyTimes="0;0.31;0.44;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.31;0.32;0.44;0.45;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M104 158L150 158L170 129L196 129" keyPoints="0;0;1;1" keyTimes="0;0.56;0.7;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.56;0.57;0.7;0.71;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M346 100L500 100" keyPoints="0;0;1;1" keyTimes="0;0.76;0.89;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.76;0.77;0.89;0.9;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M104 216L150 216L170 129L196 129" keyPoints="0;0;1;1" keyTimes="0;0.15;0.29;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.15;0.16;0.29;0.3;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M346 100L500 100" keyPoints="0;0;1;1" keyTimes="0;0.35;0.48;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.35;0.36;0.48;0.49;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M104 216L150 216L170 129L196 129" keyPoints="0;0;1;1" keyTimes="0;0.6;0.74;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.6;0.61;0.74;0.75;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M346 100L500 100" keyPoints="0;0;1;1" keyTimes="0;0.8;0.93;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.8;0.81;0.93;0.94;1"></animate></circle>
+<rect class="fig-glow-agent" x="196" y="64" width="150" height="130" rx="10" opacity="0"><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.15;0.16;0.9;0.92;1"></animate></rect>
+<circle class="fig-fill-human fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M346 166L400 166L400 222L416 222" keyPoints="0;0;1;1" keyTimes="0;0.4;0.52;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.4;0.41;0.52;0.53;1"></animate></circle>
+<rect class="fig-glow-human" x="416" y="194" width="120" height="56" rx="10" opacity="0"><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.52;0.54;0.7;0.71;1"></animate></rect>
+<circle class="fig-fill-human fig-ring" r="5.5" opacity="0"><animateMotion dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M536 222L562 222L562 128" keyPoints="0;0;1;1" keyTimes="0;0.7;0.8;1"></animateMotion><animate attributeName="opacity" dur="9s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.7;0.71;0.8;0.81;1"></animate></circle>
+</g>
+</svg>
+</div>
+</div>
+</div>
+<figcaption>2 つ目のタブは、Semgrep の記事や Anthropic の事例が述べている方向を、本レポートが 1 枚にまとめたものです。特定の製品の構成図ではありません。</figcaption>
+</figure>

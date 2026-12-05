@@ -1,0 +1,328 @@
+---
+title: "プラットフォームの性能改善を、Lambda、OpenAI、Linux カーネルの 3 つの事例で読む"
+ogTitle: "プラットフォームの性能改善を\nLambda、OpenAI、\nLinux カーネルの事例で読む"
+date: "2026-12-05T12:50:00+09:00"
+slug: "2026/12/05/platform-engineering-performance"
+description: "AWS Lambda のネットワークの内部、OpenAI の Performance Factory、Linux カーネルに入り始めた QUIC の実装を、図とコード例で整理します。性能を、使う側に見えない層で引き受ける 3 つの事例です。"
+themes: ["Platform Engineering", "SRE"]
+---
+
+プラットフォームの仕事の多くは、使う側から見えません。関数が速く起動する、画面が速く返る、通信が速く確立する、といった結果だけが見えます。その裏で、何が作り替えられているかは、提供する側が書かないかぎり分かりません。
+
+2026 年には、その裏側を書いた資料がいくつか公開されました。本レポートは、そのうち 3 つを取り上げます。AWS Lambda のネットワークの内部を説明した Werner Vogels 氏の記事、OpenAI が性能のリグレッションの調査を自動化した Performance Factory の記事、そして Linux カーネルの開発ツリーに入り始めた QUIC の実装です。
+
+図は、それぞれの資料の説明から本レポートが描き起こしたものです。どこまでを一次情報で確認したかは、末尾の「確認できた範囲」に書いています。なお、Lambda については、本レポートの題材として挙がっていた「L3 ネットワークインターフェイス」という名前の発表を見つけられませんでした。この点も、末尾に書いています。
+
+## 要点
+
+- Lambda は、顧客の VPC につなぐ Geneve トンネルを、ダミーの識別子で前もって作っておき、起動のときに eBPF で本物の識別子へ書き換える方式に変えました。トンネルにかかる時間は、150 ミリ秒から 200 マイクロ秒になりました
+- OpenAI の Performance Factory は、性能のリグレッションの調査を、状態と遷移を持つワークフローとしてエージェントに進めさせる仕組みです。3 か月余りで 1,700 件以上の調査を追跡し、600 件以上で原因を特定しています。デプロイの判断は人が行います
+- Linux カーネルの QUIC は、2026 年 11 月 30 日に、最初の 15 個のパッチが net-next ツリーにマージされました。ソケットの API などの残りは、まだ入っていません。実装は、TLS のハンドシェイクだけをユーザー空間に任せる設計です
+- 3 つの事例は、時間のかかる仕事を「前もって済ませる」「機械に進めさせる」「共有の層へ移す」という、別々の方法で引き受けています
+
+## プラットフォームが引き受けるもの
+
+CNCF の [Platforms White Paper](https://tag-app-delivery.cncf.io/whitepapers/platforms/) は、プラットフォームを、利用者の必要に応じて定義され、提示される、能力のまとまりだと説明しています。
+
+性能は、その能力の一つです。使う側は、関数のコードや、画面のコードを書きます。その下でネットワークがどう張られ、リグレッションがどう見つけられ、パケットがどう暗号化されるかは、プラットフォームの側が決めます。以降の 3 つの事例は、その決め方の実例です。
+
+```mermaid
+flowchart TB
+  subgraph U["使う側が書くもの"]
+    F["関数のコード"]
+    W["画面や API のコード"]
+    S["ソケットを使うアプリケーション"]
+  end
+  subgraph P["プラットフォームが引き受けるもの"]
+    N["ネットワークの準備<br/>（Lambda）"]
+    R["リグレッションの調査<br/>（Performance Factory）"]
+    Q["トランスポートの実装<br/>（カーネルの QUIC）"]
+  end
+  F --> N
+  W --> R
+  S --> Q
+```
+
+## Lambda: トンネルを前もって作る
+
+### 2019 年に解いた問題と、残った問題
+
+Lambda の関数を顧客の VPC につなぐ処理は、長いあいだ、コールドスタートを遅くする原因でした。
+
+2019 年までは、実行環境が増えるのに合わせて、コールドスタートの中で、顧客の VPC に ENI（VPC の中の仮想のネットワークインターフェイス）を作って取り付けていました。AWS は 2019 年 9 月の記事 [Announcing improved VPC networking for AWS Lambda functions](https://aws.amazon.com/blogs/compute/announcing-improved-vpc-networking-for-aws-lambda-functions/) で、これを作り替えたと発表しています。ネットワークインターフェイスは、関数を作成したとき、または VPC の設定を変えたときに作られ、実行環境の間で共有されるようになりました。記事に載っている例では、コールドスタートを含む関数の実行時間が、14.8 秒から 933 ミリ秒に縮んでいます。実行環境は、前もって作られたインターフェイスへ、トンネルでつながります。
+
+これは、顧客の VPC の側の話です。Werner Vogels 氏が 2026 年 4 月に公開した [The invisible engineering behind Lambda's network](https://www.allthingsdistributed.com/2026/04/the-invisible-engineering-behind-lambdas-network.html) は、もう一方の側、つまり関数が動くホストの中の話を扱っています。
+
+記事によれば、Firecracker の microVM に移行した後も、VPC につなぐための Geneve トンネルの準備が、DHCP と合わせて 300 ミリ秒を使っていました。
+
+### 識別子が決まるのが遅い
+
+Geneve は、あるネットワークのパケットを、別のネットワークの上で運ぶためのトンネルの方式です。どの仮想ネットワークのパケットかは、VNI という識別子で区別します。
+
+Firecracker の microVM は、ホストの tap デバイスを通して外とつながります。Firecracker の[ドキュメント](https://github.com/firecracker-microvm/firecracker/blob/main/docs/network-setup.md)に載っている、tap デバイスの準備は次のとおりです。
+
+```bash
+sudo ip tuntap add tap0 mode tap user "$(id -u)" group "$(id -g)"
+sudo ip addr add 172.16.0.1/30 dev tap0
+sudo ip link set tap0 up
+```
+
+Lambda では、この先に、顧客の VPC へ向かう Geneve トンネルがつながります。トンネルを作るコマンドは、一般には次の形です。これは iproute2 の一般的な書き方で、Lambda の内部の設定ではありません。
+
+```bash
+# VNI 4242 の Geneve トンネルを作る
+sudo ip link add name gnv0 type geneve id 4242 remote 192.0.2.10 dstport 6081
+sudo ip link set gnv0 up
+```
+
+`id 4242` が VNI です。問題は、この値がいつ決まるかにあります。Vogels 氏の記事によれば、VNI は関数の初期化のときまで分からず、Linux には、作った後のトンネルの VNI を書き換える手段がありませんでした。そのため、トンネルを前もって作っておくことができず、起動のたびに作っていました。
+
+<Figure name="lambda-geneve-vni" />
+
+### eBPF で番号だけを差し替える
+
+Lambda のチームは、トンネルを、ダミーの VNI で前もって作り、プールしておく方式に変えました。関数の初期化のときには、eBPF のプログラムが参照する対応表に、「このダミーの VNI は、本物のこの VNI」という 1 行を入れるだけです。eBPF のプログラムは、送信するパケットの Geneve ヘッダーを本物の VNI へ書き換え、受信するパケットでは逆の書き換えを行います。
+
+eBPF は、カーネルの中で小さなプログラムを動かす仕組みです。記事によれば、検討した選択肢には、DPDK や、独自のカーネルドライバーもありました。選ばれたのは eBPF です。結果として、Geneve トンネルにかかる時間は、150 ミリ秒から 200 マイクロ秒になりました。
+
+この数字は、トンネルにかかる時間であり、コールドスタートの全体の時間ではありません。DHCP の側は、記事の時点でまだ取り組みの途中だと書かれています。
+
+### 4,000 個のネットワークを 3 分で作る
+
+「前もって作る」という方針は、スナップショットから起動する SnapStart にも使われています。スナップショットの複製は、それぞれが、tap、ブリッジ、veth、トンネルを持つ、独立したネットワーク名前空間を必要とします。記事によれば、Lambda は、ワーカー（関数を動かすホスト）がリクエストを受け始める前に、ワーカー 1 台あたり 4,000 個のネットワークをすべて作っておきます。作成にかかる時間は 3 分です。
+
+この規模にするために、いくつかの作り替えが行われました。
+
+| 対象 | 以前 | 以後 |
+|---|---|---|
+| NAT | iptables による状態を持つ 2 重の NAT | eBPF による状態を持たないパケットの書き換え。NAT の準備の時間は 100 分の 1 |
+| ルートの名前空間の iptables | 12 万 5 千以上のルール | 144 の固定のルール |
+| ワーカーあたりのスナップショット用のネットワーク | 200 | 4,000 |
+
+iptables のルールは、microVM を入れる枠（スロット）ごとに約 30 個あり、すべてがルートの名前空間に置かれていました。これを、それぞれの名前空間の中へ移したことで、ルートの側は、枠の数によらない 144 個で済むようになりました。
+
+## OpenAI: リグレッションの調査を工場にする
+
+### 人が代理をしていた
+
+性能のリグレッションは、見つけるより、原因を突き止めるほうに時間がかかります。アラートが鳴ってから、どのデプロイの、どの変更が原因かを特定するまでに、指標、ログ、トレース、プロファイルを行き来します。
+
+OpenAI は 2026 年 11 月 19 日の記事 [How OpenAI's Performance Factory keeps ChatGPT fast](https://openai.com/index/how-openai-performance-factory-keeps-chatgpt-fast/) で、この調査を自動化した経緯を説明しています。記事は、そこへ至る段階を順に挙げています。
+
+1. 人が手で調べる。その過程で、30 個以上の性能のツールを作った
+2. Codex を、調査の相棒として使う
+3. 調査の手順を、共有のスキル（`perf-forensics`）にまとめ、過去のリグレッションを使った評価で確かめる
+4. エンジニアが「人の代理」になる。アラートを Codex に貼り、Codex の結果を Slack に貼る
+5. アラートをきっかけに、クラウドの Codex のセッションを自動で始め、結果を Slack に投稿させる
+6. 状態を持つワークフローとして、最初から最後までを通す。これが Performance Factory
+
+4 番目の段階が、転機になっています。エージェントは調査ができるのに、人が、貼り付けの作業のために間に入っていました。
+
+### 4 つの部品
+
+記事によれば、Performance Factory は 4 つの部品からなります。
+
+| 部品 | 役割 |
+|---|---|
+| タスクのサービス | ワークフローを設定として持つ。状態、許される遷移、どの段階に人が要るか、状態ごとのプロンプトを定義する |
+| ディスパッチのループ | 定期的に、進められるタスクを見つけ、いまの状態の指示で Codex のターンを始める |
+| クラウドの Codex | 社内のネットワークの中で動き、リポジトリと、指標、ログ、トレース、プロファイルに触れられる |
+| サブスクリプション | 待っているタスクが、GitHub のレビューのコメント、CI の失敗、デプロイといった出来事を購読する |
+
+ワークフローの定義は、設定のファイルと、状態ごとの Markdown のプロンプトで書かれます。記事に載っている、コードを変更するタスクの配置は、次のとおりです。
+
+```text
+code-change/
+├── config.toml
+└── work/
+    ├── implementing.md
+    └── reviewing.md
+```
+
+ワークフローを、コードではなく、状態と遷移の定義として持っている点が要点です。次の TypeScript は、その考え方を型で表した、本レポートの例です。OpenAI の実装ではありません。
+
+```ts
+type Actor = 'system' | 'agent' | 'human';
+
+type Workflow<State extends string> = Readonly<{
+  initial: State;
+  states: Readonly<Record<State, Readonly<{
+    actor: Actor;            // この段階を進めるのは誰か
+    prompt?: string;         // エージェントの段階なら、指示の Markdown
+    next: readonly State[];  // 許される遷移
+    waitsFor?: readonly string[]; // 待つ出来事（レビュー、CI、デプロイなど）
+  }>>>;
+}>;
+
+const regression: Workflow<
+  'needsInvestigation' | 'rootCaused' | 'fixProposed' | 'deployed' | 'resolved'
+> = {
+  initial: 'needsInvestigation',
+  states: {
+    needsInvestigation: { actor: 'agent', prompt: 'work/investigating.md', next: ['rootCaused'] },
+    rootCaused: { actor: 'agent', prompt: 'work/proposing.md', next: ['fixProposed', 'needsInvestigation'] },
+    fixProposed: { actor: 'human', next: ['deployed'], waitsFor: ['review', 'deployment'] },
+    deployed: { actor: 'agent', prompt: 'work/verifying.md', next: ['resolved', 'needsInvestigation'] },
+    resolved: { actor: 'system', next: [] },
+  },
+};
+```
+
+`actor` が `human` の状態が 1 つだけある、という形で、人の関わる場所が定義に現れます。なお、記事が挙げる段階は、調査が必要、原因を特定、修正を提案、解決済みの 4 つです。`deployed` は、回復の確認を表すために本レポートが足した状態です。状態は、次の作業を待っている段階を表します。次の図の箱は作業で、状態は箱と箱の間に当たります。
+
+### リグレッションのワークフロー
+
+最初に作られたワークフローは、リグレッションを扱うものです。設定されたアラートが、タスクを作ります。
+
+<Figure name="performance-factory-workflow" />
+
+このワークフローには、エージェントの誤りを前提にした仕組みが 2 つ入っています。
+
+1 つ目は、反証のレビューです。原因を特定したセッションとは別の Codex のセッションが、その診断を崩そうと試みます。記事は、実際の例を挙げています。あるリグレッションで、画像のダウンロードのエラーが原因とされました。しかし、レビューの側が、その元になったサービスはすでに回復していたのに、画像の失敗は続いていたことに気づきました。診断はこれを説明できなかったため、調査がやり直されました。修正の提案にも、同じレビューがかかります。
+
+2 つ目は、回復の確認です。修正をデプロイした後、エージェントが指標を見直します。改善が見られなければ、タスクを調査へ差し戻します。一部だけ回復した場合は、タスクを解決済みにしたうえで、残りの分について新しいタスクを作ります。
+
+### 数字と、その読み方
+
+記事が挙げている数字は、次のとおりです。
+
+- 3 か月余りで、1,700 件以上の調査を追跡した
+- 600 件以上で、原因を特定した
+- 1 日あたり、17 件の調査が自動で行われている
+- 原因の提案から 100 件を選んで人が確かめたところ、70% が正確で、30% は手直しが要るか、因果を示しきれていなかった
+
+70% という数字は、残りの 30% は手直しが要るか、因果を示しきれていなかったという意味でもあります。記事は、人が関わる理由として、修正が必要以上に複雑になったり新しい問題を持ち込んだりしうること、そのサービスを知るエンジニアの助言が要る変更があることを挙げています。また、エンジニアの注意を守ることを教訓に挙げています。エンジニアが、エージェントの作業を再構成することにではなく、判断に注意を使えるようにする、という趣旨です。
+
+エージェント自身の変更を評価する仕組みもあります。過去の障害について、手がかりを取り除いたうえで、新しい調査役に調べ直させるバックテストです。エージェントの指示やツールを変えたときに、調査の質が落ちていないかを確かめられます。
+
+## Linux カーネル: QUIC を共有の層へ移す
+
+### どこで動かすか
+
+QUIC は、UDP の上で動く、暗号化を組み込んだトランスポートのプロトコルです。HTTP/3 の土台になっています。TCP がカーネルに実装されているのに対して、QUIC は、これまでユーザー空間のライブラリとして実装されてきました。
+
+<Figure name="kernel-quic-split" />
+
+ユーザー空間の実装は、アプリケーションと一緒に更新できる利点があります。一方で、カーネルの中のサービス、たとえばファイル共有の SMB や NFS は、ユーザー空間のライブラリを使えません。カーネルの QUIC は、そうした利用者に QUIC を提供します。ユーザー空間のプログラムも、ソケットを通して同じ実装を使えます。
+
+### 2026 年 12 月時点の状態
+
+開発者の Xin Long 氏が進めてきたカーネルの QUIC の実装は、2026 年 11 月 30 日に、最初の 15 個のパッチが net-next ツリーにマージされました。net-next は、次のリリースに向けたネットワーク関連の変更を集めるツリーです。
+
+| 項目 | 状態 |
+|---|---|
+| マージ | net-next に、15 個のパッチ（全 5 部のうち、第 1 部と第 2 部） |
+| メインラインのカーネル | まだ入っていない（7.4-rc5 の時点で `net/quic/` はない） |
+| 入った部分 | 接続 ID、暗号、輻輳制御、パス、パケット、ストリーム、タイマーなどの基盤 |
+| まだ入っていない部分 | フレームの符号化と復号、送受信のキュー、ソケットの送受信の処理（骨組みだけが入り、`sendmsg` と `recvmsg` は未実装）、ドキュメント、セルフテスト |
+| 設定 | `CONFIG_IP_QUIC`。実験的と表示され、既定では無効 |
+
+残りの部分が入るまでは、カーネルの QUIC でデータを送受信することはできません。本レポートは、第 3 部以降がいつマージされるかを確認できていません。
+
+### 設計: ハンドシェイクはユーザー空間に任せる
+
+マージのコミットのメッセージによれば、設計の中心は、QUIC をカーネルの中に実装しつつ、ハンドシェイクをユーザー空間に任せることです。
+
+TLS のハンドシェイクは、証明書の検証を含む、複雑な処理です。カーネルは、TLS のハンドシェイクのメッセージそのものの処理と生成だけを、GnuTLS のような TLS のライブラリに任せます。ハンドシェイクで得られた鍵は、カーネルに渡され、以降の暗号化はカーネルが行います。
+
+アプリケーションから見ると、QUIC は、新しい種類のソケットです。開発用のリポジトリの [README](https://github.com/lxin/quic) に載っている呼び出しの順序は、次のとおりです。
+
+```text
+      Client                             Server
+    ----------------------------------------------------------------------
+    sockfd = socket(IPPROTO_QUIC)      listenfd = socket(IPPROTO_QUIC)
+    bind(sockfd)                       bind(listenfd)
+                                       listen(listenfd)
+    connect(sockfd)
+    quic_client_handshake(sockfd)
+                                       sockfd = accept(listenfd)
+                                       quic_server_handshake(sockfd, cert)
+
+    sendmsg(sockfd)                    recvmsg(sockfd)
+    close(sockfd)                      close(sockfd)
+                                       close(listenfd)
+```
+
+`socket`、`bind`、`connect`、`sendmsg` は、TCP や UDP と同じシステムコールです。違いは、`connect` の後に、ハンドシェイクを行う関数を呼ぶ点です。この関数は、ユーザー空間のライブラリ libquic が提供します。
+
+リポジトリのテストのコードから、クライアントの側の主な呼び出しを抜き出すと、次のようになります。
+
+```c
+#include <netinet/quic.h>
+
+sockfd = socket(ra.ss_family, SOCK_DGRAM, IPPROTO_QUIC);
+/* connect() の後に、ユーザー空間のライブラリでハンドシェイクを行う */
+if (quic_client_handshake(sockfd, psk, host, argv[6])) /* argv[6] は ALPN */
+        return -1;
+/* sid はストリームの ID */
+ret = quic_sendmsg(sockfd, msg, strlen(msg), sid, flags);
+```
+
+これは抜粋で、このままではコンパイルできません。エラーの処理や、`connect` の呼び出しを省いています。
+
+### 性能は、まだ kTLS に届かない
+
+マージされたコミットのメッセージには、iperf による計測の結果が載っています。100G の NIC での、スループット（Gbit/s）です。
+
+| MTU | 1 回に送る大きさ | QUIC | kTLS |
+|---|---|---|---|
+| 1500 | 1,024 バイト | 2.27 | 3.26 |
+| 1500 | 65,536 バイト | 3.48 | 10.8 |
+| 9000 | 1,024 バイト | 3.66 | 3.72 |
+| 9000 | 65,536 バイト | 8.04 | 11.4 |
+
+どの条件でも、カーネルの中で TLS を処理する kTLS（TCP の上）のほうが速く、差は、送る大きさが大きいほど開きます。コミットのメッセージは、差の理由として次の 4 つを挙げています。
+
+- QUIC には、まとめて送って後で分割する仕組み（GSO）がまだない
+- 送信の経路で、データのコピーが 1 回多い
+- ヘッダーの保護のために、追加の暗号化が要る
+- ストリームのデータのヘッダーが長い
+
+カーネルに入れば速くなる、という話ではないことが分かります。TCP と kTLS は、長い時間をかけて、分割の後回しや、ハードウェアへの処理の委譲といった最適化を積み重ねてきました。カーネルの QUIC は、同じ最適化を載せられる場所を、これから得るところです。コミットのメッセージも、今後のハードウェアへの暗号処理の委譲に対応できる構造にした、と述べています。
+
+利用者の側では、ユーザー空間の Samba に、クライアントとサーバーの両方でこの実装が組み込まれたと、コミットのメッセージに書かれています。
+
+## 3 つの事例を並べる
+
+| 事例 | 遅かったもの | 引き受け方 | 残っているもの |
+|---|---|---|---|
+| Lambda のネットワーク | 起動のたびのトンネルの作成 | 前もって作り、起動のときは番号を差し替えるだけにする | DHCP にかかる時間 |
+| Performance Factory | リグレッションの原因の調査 | 状態と遷移を定義し、エージェントに進めさせる | デプロイの判断（人が行う）。原因の提案の 30% は、手直しが要るか、因果を示しきれていない |
+| カーネルの QUIC | カーネルの中の利用者が QUIC を使えないこと | プロトコルの本体を、共有の層へ移す | ソケットの API のマージ、kTLS との性能の差 |
+
+3 つの資料は、「残っているもの」を書いている点で共通しています。Vogels 氏の記事は DHCP がまだ途中だと書き、OpenAI の記事は 30% に手直しが要ったと書き、カーネルのコミットは kTLS より遅い理由を書いています。
+
+性能の数字は、何を測ったものかを確かめないと、読み違えます。150 ミリ秒から 200 マイクロ秒という数字は、コールドスタートの全体ではなく、トンネルの分です。数字の範囲と、残っているものを一緒に書くことが、プラットフォームの側の説明として、最も役に立つ形だと言えます。
+
+## 確認できた範囲
+
+次の項目は、2026 年 12 月に確認しました。
+
+- Werner Vogels 氏の記事、AWS の 2019 年の記事、Firecracker のネットワークの設定のドキュメント
+- OpenAI の Performance Factory の記事
+- Linux の net-next ツリー（2026 年 12 月 4 日の時点）に `net/quic/` があること、マージのコミットとそのメッセージ、メインラインにはまだないこと
+- カーネルの QUIC の開発用のリポジトリの README とテストのコード、パッチの第 11 版（2026 年 3 月）の説明。マージされたのは、これより後の版です
+- CNCF の Platforms White Paper
+
+次の項目は、確認できていないか、制約があります。
+
+- **「AWS Lambda の L3 ネットワークインターフェイス」という名前の発表、ドキュメント、セッションは、見つけられませんでした。** 本レポートは、内容が最も近いと判断した Vogels 氏の記事をもとに書いています。この記事には「L3」「レイヤー 3」という語は出てきません。Lambda の開発者ガイドの全ページ、re:Invent 2026 のサーバーレス分野のセッションの案内記事、Firecracker のリポジトリも調べましたが、該当する記述はありませんでした。セッションの動画は確認していません。2026 年 6 月に発表された Lambda MicroVMs と Lambda Network Connector を指していた可能性もありますが、そのドキュメントにも「L3」に当たる記述はありませんでした。意図された資料が別にある場合、この節の内容はそれと異なります
+- Geneve トンネルを作るコマンドは、iproute2 の一般的な書き方で、今回は実行して確かめていません。Lambda の内部の設定を表すものでもありません
+- OpenAI の記事は、要約を通して読んでいます。本レポートでは原文の引用を避け、言い換えて書いています
+- カーネルの QUIC が、どのバージョンのカーネルに入るかは、確認していません。7.5 になるという報道がありますが、一次情報では確かめられていません。パッチの改訂の回数についての報道も同様です
+- Samba への組み込みが、Samba の本体にマージされているかどうかは、確認していません
+- ワークフローの TypeScript のコードと、3 つの事例を比べた表は、本レポートが作ったものです
+
+カーネルの開発の状態は、週単位で変わります。現在の状態は、net-next とメインラインのツリーで確認してください。
+
+## 参考
+
+- [The invisible engineering behind Lambda's network - All Things Distributed（2026 年 4 月）](https://www.allthingsdistributed.com/2026/04/the-invisible-engineering-behind-lambdas-network.html)
+- [Announcing improved VPC networking for AWS Lambda functions - AWS Compute Blog（2019 年 9 月）](https://aws.amazon.com/blogs/compute/announcing-improved-vpc-networking-for-aws-lambda-functions/)
+- [Lambda MicroVMs のネットワークのドキュメント - AWS Lambda Developer Guide](https://docs.aws.amazon.com/lambda/latest/dg/microvms-networking.html)
+- [Getting Started Firecracker Network Setup - firecracker-microvm/firecracker](https://github.com/firecracker-microvm/firecracker/blob/main/docs/network-setup.md)
+- [How OpenAI's Performance Factory keeps ChatGPT fast - OpenAI（2026 年 11 月）](https://openai.com/index/how-openai-performance-factory-keeps-chatgpt-fast/)
+- [net-next - kernel.org](https://git.kernel.org/pub/scm/linux/kernel/git/netdev/net-next.git)
+- [net: introduce QUIC infrastructure and core subcomponents（v11 のカバーレター）- LWN.net](https://lwn.net/Articles/1064665/)
+- [lxin/quic - GitHub](https://github.com/lxin/quic)
+- [Platforms White Paper - CNCF TAG App Delivery](https://tag-app-delivery.cncf.io/whitepapers/platforms/)

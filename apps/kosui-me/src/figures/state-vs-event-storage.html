@@ -1,0 +1,75 @@
+<figure class="fig">
+<div class="fig-headline">保存するものが変わっても、判断の関数は変わらない</div>
+<div class="fig-tabs">
+<input type="radio" name="fig-sve-tab" id="fig-sve-tab-1" checked>
+<label for="fig-sve-tab-1" class="fig-tab-label">状態を保存する</label>
+<input type="radio" name="fig-sve-tab" id="fig-sve-tab-2">
+<label for="fig-sve-tab-2" class="fig-tab-label">イベントを保存する</label>
+<div class="fig-panel">
+<div class="fig-scroll">
+<svg viewBox="0 0 640 262" role="img" aria-labelledby="fig-sve-state-title fig-sve-state-desc">
+<title id="fig-sve-state-title">状態を保存する場合の、版による競合の検出</title>
+<desc id="fig-sve-state-desc">上段に、コマンドが decide に入り、イベントが出てくる流れがあります。下段には、保存先のテーブルの 1 行があります。行は、ID、版、状態の 3 つの列を持ちます。版は 3 から 4 へ、状態は提出済みから承認済みへ書き換わります。書き換えるときに、版が 3 であることを条件にします。イベントは、同じトランザクションで別のテーブルに記録します。</desc>
+<rect class="fig-card-human" x="8" y="12" width="110" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b fig-c-on-human" x="63" y="39.5">コマンド</text>
+<path class="fig-line-human fig-thick" d="M118 34L152 34"></path>
+<path class="fig-mk-human" d="M160 34L152 38L152 30Z"></path>
+<rect class="fig-card-agent" x="160" y="6" width="150" height="56" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="235" y="30">decide</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="235" y="49">どちらでも同じ関数</text>
+<path class="fig-line-agent fig-thick" d="M310 34L344 34"></path>
+<path class="fig-mk-agent" d="M352 34L344 38L344 30Z"></path>
+<rect class="fig-card" x="352" y="12" width="130" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="417" y="39.5">イベント</text>
+<path class="fig-line-agent fig-thick" d="M417 56L417 88"></path>
+<path class="fig-mk-agent" d="M417 96L413 88L421 88Z"></path>
+<text class="fig-t fig-t-xs fig-c-muted" x="430" y="82">evolve で次の状態を作る</text>
+<rect class="fig-card-soft" x="8" y="100" width="624" height="86" rx="10"></rect>
+<text class="fig-t fig-t-xs fig-c-muted" x="24" y="124">申請のテーブル</text>
+<rect class="fig-card" x="24" y="134" width="120" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm" x="84" y="159.5">id: e1</text>
+<rect class="fig-card-agent" x="156" y="134" width="190" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="251" y="159.5">version: 1 → 2</text>
+<rect class="fig-card" x="358" y="134" width="258" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm" x="487" y="159.5">状態: 提出済み → 承認済み</text>
+<text class="fig-t fig-t-sm fig-mid fig-b fig-c-agent" x="320" y="214">UPDATE … WHERE id = e1 AND version = 1</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="320" y="240">更新できた行が 0 件なら、ほかの誰かが先に書き換えている</text>
+</svg>
+</div>
+</div>
+<div class="fig-panel">
+<div class="fig-scroll">
+<svg viewBox="0 0 640 262" role="img" aria-labelledby="fig-sve-event-title fig-sve-event-desc">
+<title id="fig-sve-event-title">イベントを保存する場合の、版による競合の検出</title>
+<desc id="fig-sve-event-desc">上段は 1 つ目のタブと同じで、コマンドが decide に入り、イベントが出てきます。下段には、申請のイベントの列があります。1 番目は金額の変更、2 番目は提出、3 番目は空いた位置に追記される承認です。追記するときに、列の長さが 2 であることを条件にします。現在の状態は保存せず、イベントを先頭から evolve で畳み込んで求めます。</desc>
+<rect class="fig-card-human" x="8" y="12" width="110" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b fig-c-on-human" x="63" y="39.5">コマンド</text>
+<path class="fig-line-human fig-thick" d="M118 34L152 34"></path>
+<path class="fig-mk-human" d="M160 34L152 38L152 30Z"></path>
+<rect class="fig-card-agent" x="160" y="6" width="150" height="56" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="235" y="30">decide</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="235" y="49">どちらでも同じ関数</text>
+<path class="fig-line-agent fig-thick" d="M310 34L344 34"></path>
+<path class="fig-mk-agent" d="M352 34L344 38L344 30Z"></path>
+<rect class="fig-card" x="352" y="12" width="130" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="417" y="39.5">イベント</text>
+<path class="fig-line-agent fig-thick" d="M417 56L417 88"></path>
+<path class="fig-mk-agent" d="M417 96L413 88L421 88Z"></path>
+<text class="fig-t fig-t-xs fig-c-muted" x="430" y="82">列の末尾に追記する</text>
+<rect class="fig-card-soft" x="8" y="100" width="624" height="86" rx="10"></rect>
+<text class="fig-t fig-t-xs fig-c-muted" x="24" y="124">申請 e1 のイベントの列</text>
+<rect class="fig-card" x="24" y="134" width="138" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm" x="93" y="159.5">1: 金額の変更</text>
+<rect class="fig-card" x="174" y="134" width="138" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm" x="243" y="159.5">2: 提出</text>
+<rect class="fig-card-agent" x="324" y="134" width="138" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="393" y="159.5">3: 承認</text>
+<text class="fig-t fig-t-sm fig-mid fig-c-muted" x="550" y="159">…</text>
+<text class="fig-t fig-t-sm fig-mid fig-b fig-c-agent" x="320" y="214">追記の条件: いまの列の長さ = 2</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="320" y="240">状態は保存せず、列を先頭から evolve で畳み込んで求める</text>
+</svg>
+</div>
+</div>
+</div>
+<figcaption>どちらの方式でも、競合は「読んだときの版」と「書くときの版」の比較で検出します。イベントソーシングでは、イベントの列の長さが版の役割を果たします。番号の数え方は、保存先によって異なります。</figcaption>
+</figure>

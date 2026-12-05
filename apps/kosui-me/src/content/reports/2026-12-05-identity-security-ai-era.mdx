@@ -1,0 +1,389 @@
+---
+title: "生成AIの時代の認証と ID 基盤を、4 つの「結び付け」で整理する"
+ogTitle: "生成AIの時代の\n認証と ID 基盤を\n4 つの「結び付け」で\n整理する"
+date: "2026-12-05T12:30:00+09:00"
+slug: "2026/12/05/identity-security-ai-era"
+description: "Anthropic と OpenAI の暗号技術についての共同声明、LLM の安全拒否を悪用する手口、OpenID Connect、パスキー、Verifiable Credentials の現在地を、図とコード例で整理します。"
+themes: ["Security", "Identity"]
+---
+
+2026 年 12 月 5 日、Anthropic と OpenAI は、暗号技術についての共同声明を公開しました。未公開のモデルを試験する過程で、インターネットを守る暗号の一部に弱点を見つけた、という内容です。同じ年には、LLM の安全機構を逆手に取って、AI による検査を止める手口も報告されました。
+
+生成AIは、認証と ID の基盤に、2 つの方向から関わり始めています。1 つは、基盤が頼ってきた前提（暗号、検査の自動化）を揺らす方向です。もう 1 つは、エージェントという新しい利用者として、基盤に乗ってくる方向です。
+
+本レポートは、この 2 つの出来事と、OpenID Connect、パスキー、Verifiable Credentials の現在地を整理したものです。攻撃の手口は、報告されている内容を概念の水準で説明するにとどめます。図は、公開されている仕様や報告から本レポートが描き起こしたものです。どこまでを一次情報で確認したかは、末尾の「確認できた範囲」に書いています。
+
+## 要点
+
+- Anthropic と OpenAI の共同声明によれば、両社は別々に、広く使われている暗号の一部に数学的な弱点を見つけました。NIST の耐量子暗号の標準には影響せず、ただちに一般の利用者の脅威になるものではない、としています。両社は、自社のシステムの耐量子暗号への移行を 2027 年の前半に前倒しします
+- LLM の安全拒否は、悪用されています。マルウェアのコメントに、危険な依頼に見える文を入れておき、LLM を使った検査に応答を拒否させる手口です。対策の要点は、拒否やタイムアウトを「問題なし」として扱わないことです
+- OpenID Connect と OAuth の周辺では、OpenID Federation 1.0 が 2026 年 2 月に最終版になりました。OAuth 2.1 は、まだ Internet-Draft です。MCP の認可の仕様は、OAuth 2.1 と PKCE を必須にしています
+- WebAuthn Level 3 は、2026 年 8 月に W3C 勧告になりました。FIDO Alliance は、2026 年 10 月に、利用されているパスキーを 70 億と推定しています
+- Verifiable Credentials は、データモデル、発行と提示のプロトコル、選択的な開示の形式が、2025 年に相次いで最終版になりました。日本では、2026 年 10 月に Android のマイナンバーカードが始まっています
+
+## 暗号の前提が動いた
+
+### 共同声明の内容
+
+共同声明は、両社のサイトに同じ日に掲載されました。[Anthropic の掲載](https://www.anthropic.com/news/joint-statement-cryptography)と [OpenAI の掲載](https://openai.com/index/joint-statement-recent-advances-cryptography/)があります。署名は 2 社の名義で、署名者としての個人の名前はありません。
+
+| 声明が述べていること | 声明が述べていないこと |
+|---|---|
+| 未公開のモデルの試験中に、両社の研究者が別々に弱点を見つけた | どのアルゴリズムに弱点があるか |
+| 弱点は基礎になる数学にあり、以前から存在していた | 弱点を見つけた方法と、見つけるまでにかかった時間 |
+| NIST の耐量子暗号の標準には影響しない。耐量子の標準は別の数学に基づき、同じ弱点を持たない | 実際に攻撃が可能になる条件 |
+| ただちに一般の利用者の脅威になるものではない | |
+| 米国政府に速やかに報告した。耐量子暗号への移行を早めるという政府の呼びかけを支持する | |
+| Anthropic が最近公開した格子暗号の論文とは関係がない | |
+
+両社は、対応として次の点を挙げています。
+
+- 自社のシステムの耐量子暗号への移行を、数年先の予定から 2027 年の前半へ前倒しする。重要なシステムは、さらに早める
+- 発見の内容に触れられる人を絞り、最も能力の高いモデルの周りのセキュリティを強める
+- 広く使われている暗号への新しい攻撃の開発をモデルが手伝わないよう、安全策を講じる
+
+米国の CISA、NSA、ONCD は、これに先立つ 12 月 2 日に、[暗号とサイバーセキュリティの能力の進展についての共同声明](https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities)を出しています。こちらは企業の名前を挙げず、進展はただちに広い範囲の脅威になるものではない、と述べています。
+
+### ID 基盤から見た意味
+
+本レポートの以降の節で扱う技術は、どれも公開鍵暗号の署名に頼っています。ID トークンの署名、パスキーの署名、証明書の署名です。
+
+声明は、どのアルゴリズムが影響を受けるかを明らかにしていません。そのため、いま言えるのは、声明が支持している耐量子暗号への移行を早めることと、アルゴリズムを入れ替えられる作りにしておくことの重要性が上がった、という点までです。標準の側は、すでに動いています。FIDO Alliance は 2026 年 2 月に、認証器とブラウザの間のプロトコルである CTAP の 2.3 版を公開しました。これに伴うサーバーの要件は、耐量子の署名アルゴリズム ML-DSA を「推奨」に加えています。
+
+## 安全拒否が攻撃面になる
+
+### 「答えない」ことを狙う
+
+LLM は、危険な内容の依頼には応答を拒否するよう作られています。2026 年に報告されたのは、この性質を、検査をすり抜けるために使う手口です。
+
+<Figure name="llm-refusal-abuse" />
+
+ESET は 2026 年 9 月の記事 [GuardBreaker](https://www.eset.com/blog/en/business-topics/prevention-and-awareness/guardbreaker-derailing-ai-assisted-malware-analysis-code-comment) で、ウクライナの組織を狙った VBScript に、この細工が入っていたと報告しました。スクリプトのコメントに、兵器の製造を手伝ってほしいという、おとりの依頼が書かれていました。コメントなので、実行には何の影響もありません。ESET は、LLM を使ったコードのスキャナーの安全機構を作動させることが狙いだった、とみています。
+
+Socket は 2026 年 6 月に、npm のパッケージで[同じ方向の手口](https://socket.dev/blog/npm-package-uses-prompt-injection-and-token-flooding-to-disrupt-ai-malware-scanners)を報告しています。こちらは 3 つの細工を重ねていました。危険な指示に見せかけたコメント、偽のシステム指示、そして同じコメントの大量のくり返しです。ファイルの全体は、350 万トークンを超えていました。その後ろに、難読化した JavaScript が続きます。Socket は、スキャナー自体が脅威モデルの一部になった、と述べています。
+
+これとは別に、Claude を組み込んだアプリケーションへのサービス妨害に使える手法も報告されました。Anthropic がかつてドキュメントに載せていた、拒否を意図的に起こすための試験用の文字列を、ユーザーの入力や検索の対象の文書に紛れ込ませる手口です。文字列が会話の履歴に残ると、拒否が続きます。[Hacking The Cloud の記事](https://hackingthe.cloud/ai-llm/deprecated/claude_magic_string_denial_of_service/)によれば、この問題は 2026 年 5 月までに修正されています。
+
+### 拒否を「未検査」として扱う
+
+2 つの報告は、同じ方向の対策を挙げています。
+
+- 1 つの LLM に、「このコードは安全だ」と決める権限を持たせない（ESET）
+- 出力がないことも、追加の検査のきっかけにする（ESET）
+- 拒否、タイムアウト、安全機構のエラーを、「問題なし」の結果として扱わない（Socket）
+- コメントは決定的な処理で取り除き、コンテキストを埋め尽くす入力を検出し、静的解析やサンドボックスと組み合わせる（Socket）
+
+Anthropic のドキュメントによれば、拒否はエラーではなく応答です。HTTP のステータスは 200 で、`stop_reason` が `"refusal"` になります。エラーだけを監視していると、見逃します。同じドキュメントは、拒否がほかの形でも現れるとしています。入力の検証で止まった場合は 400 のエラーになり、モデル自身が断った場合は、通常の文章の応答になります。
+
+次のコードは、この対策を型で表した、本レポートの例です。検査の結果を「問題なし」「悪性」の 2 つにせず、「未検査」を独立した値として持ちます。
+
+```ts
+type ScanResult =
+  | Readonly<{ verdict: 'clean' }>
+  | Readonly<{ verdict: 'malicious'; reason: string }>
+  | Readonly<{ verdict: 'unscanned'; cause: 'refusal' | 'unparseable' | 'timeout' | 'too_large' | 'error' }>;
+
+const scanWithLlm = async (source: string, llm: Llm): Promise<ScanResult> => {
+  // コメントは、LLM に渡す前に決定的な処理で取り除く
+  const stripped = stripComments(source);
+  if (countTokens(stripped) > MAX_TOKENS) return { verdict: 'unscanned', cause: 'too_large' };
+
+  const response = await llm.classify(stripped);
+  // 拒否はエラーではなく、正常な応答として返ってくる
+  if (response.stopReason === 'refusal') return { verdict: 'unscanned', cause: 'refusal' };
+  // モデルが文章で断った場合など、判定として読めない応答も「未検査」にする
+  if (response.malicious === undefined) return { verdict: 'unscanned', cause: 'unparseable' };
+
+  return response.malicious
+    ? { verdict: 'malicious', reason: response.reason }
+    : { verdict: 'clean' };
+};
+
+// 「未検査」は「問題なし」ではない
+const nextStep = (result: ScanResult): 'publish' | 'block' | 'escalate' => {
+  switch (result.verdict) {
+    case 'clean':
+      return 'publish';
+    case 'malicious':
+      return 'block';
+    case 'unscanned':
+      return 'escalate'; // 静的解析、サンドボックス、人による確認へ回す
+  }
+};
+```
+
+`unscanned` を型に入れておくと、`nextStep` で扱いを書き忘れたときに、TypeScript の strict の設定ではコンパイルエラーになります。タイムアウトとエラーを捕まえて `unscanned` にする処理は、この例では省いています。拒否の発生率を監視しておけば、細工された入力が増えたことにも気づけます。
+
+## OpenID Connect と OAuth の現在地
+
+### 認可コードフローと PKCE
+
+OpenID Connect（以下 OIDC）は、OAuth 2.0 の上に、「誰がログインしたか」を伝える層を足した仕様です。中心になるのは、認可コードフローです。
+
+```mermaid
+sequenceDiagram
+  participant U as ブラウザ
+  participant C as クライアント
+  participant A as 認可サーバー
+  C->>C: code_verifier を作り、code_challenge を計算する
+  C->>U: 認可エンドポイントへリダイレクト
+  U->>A: 認可リクエスト（code_challenge、S256、state、nonce）
+  U->>A: ログインと同意
+  A->>U: クライアントへリダイレクト（code、state）
+  U->>C: code を渡す
+  C->>A: トークンリクエスト（code、code_verifier）
+  A->>A: code_verifier から code_challenge を計算し直して比べる
+  A->>C: ID トークン、アクセストークン
+  C->>C: ID トークンの署名、iss、aud、exp、nonce を検証する
+```
+
+PKCE は、認可コードを途中で盗まれても、トークンと交換できないようにする仕組みです。クライアントは、最初に乱数 `code_verifier` を作り、そのハッシュ `code_challenge` だけを認可リクエストに載せます。トークンと交換するときに、元の `code_verifier` を示します。コードを盗んだ側は、`code_verifier` を知らないため、交換できません。
+
+次のコードは、ブラウザと Node.js のどちらでも動く、`code_verifier` と `code_challenge` の計算です。RFC 7636 の Appendix B にある値で、結果が一致することを確かめました。
+
+```ts
+const base64url = (bytes: Uint8Array): string =>
+  btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+const createVerifier = (): string => base64url(crypto.getRandomValues(new Uint8Array(32)));
+
+const challengeOf = async (verifier: string): Promise<string> =>
+  base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+```
+
+ID トークンは、署名された JSON です。OIDC Core の仕様に載っている例は、次の内容を持ちます。
+
+```json
+{
+  "iss": "https://server.example.com",
+  "sub": "24400320",
+  "aud": "s6BhdRkqt3",
+  "nonce": "n-0S6_WzA2Mj",
+  "exp": 1311281970,
+  "iat": 1311280970,
+  "auth_time": 1311280969,
+  "acr": "urn:mace:incommon:iap:silver"
+}
+```
+
+`iss` は発行者、`aud` は宛先のクライアント、`sub` は発行者の中でのユーザーの識別子です。クライアントは、署名のほかに、`iss` が期待する発行者か、`aud` に自分の `client_id` が含まれるか、`exp` を過ぎていないか、`nonce` が自分の送った値かを確かめます。これらは主なもので、仕様はほかの確認も定めています。`aud` を確かめないと、ほかのクライアントに向けて発行されたトークンを受け入れてしまいます。
+
+### 仕様の状態
+
+| 仕様 | 状態（2026 年 12 月） |
+|---|---|
+| OpenID Connect Core 1.0 | errata set 2 を取り込んだ版が 2023 年 12 月に公開。ISO/IEC 26131:2024 としても発行されている |
+| OpenID Federation 1.0 | 2026 年 2 月に最終版 |
+| FAPI 2.0 Security Profile | 最終版（仕様の日付は 2025 年 2 月） |
+| RFC 9700（OAuth 2.0 のセキュリティの現行の最良の実践） | 2025 年 1 月に発行 |
+| OAuth 2.1 | Internet-Draft（draft-ietf-oauth-v2-1-17、2026 年 10 月）。RFC にはなっていない |
+
+RFC 9700 は、OAuth 2.0 が出てからの 10 年余りで分かった、避けるべき使い方をまとめています。パブリッククライアント（秘密を安全に持てないクライアント）は PKCE を使わなければならない、インプリシットグラント（トークンをリダイレクトで直接返す方式）は使うべきでない、パスワードグラント（クライアントがユーザーのパスワードを受け取る方式）は使ってはならない、リダイレクト URI は、ネイティブアプリの localhost のポート番号を除いて、文字列の完全一致で比べる、といった内容です。OAuth 2.1 は、これらを 1 つの仕様にまとめ直す作業で、まだ続いています。
+
+### エージェントが乗ってくる
+
+エージェントが外部のツールを呼ぶための Model Context Protocol（MCP）は、認可を OAuth の上に作っています。[2026-07-28 版の認可の仕様](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization)と、そのセキュリティの考慮事項のページの主な要求は、次のとおりです。MCP が参照している OAuth 2.1 は、RFC になる前のドラフトです。
+
+- 認可サーバーは OAuth 2.1 を実装しなければならない
+- MCP サーバーは、RFC 9728（保護されたリソースのメタデータ）を実装しなければならない
+- MCP クライアントは PKCE を実装し、可能なかぎり `S256` を使わなければならない
+- RFC 8707 の `resource` パラメーターを、認可リクエストとトークンリクエストの両方に含めなければならない
+- MCP サーバーは、クライアントから受け取ったトークンを、その先のサービスへそのまま渡してはならない
+
+認可が要る MCP サーバーは、次のような応答で、メタデータの場所を知らせます。
+
+```http
+HTTP/1.1 401 Unauthorized
+WWW-Authenticate: Bearer resource_metadata="https://mcp.example.com/.well-known/oauth-protected-resource",
+                         scope="files:read"
+```
+
+`resource` パラメーターは、「このトークンは、どのサーバーに向けたものか」を固定します。ID トークンの `aud` と同じ役割です。あるサーバーに向けたトークンが、別のサーバーで使い回されるのを防ぎます。
+
+既存の標準でどこまで足りるかについては、OpenID Foundation が 2025 年 10 月にホワイトペーパー [Identity Management for Agentic AI](https://openid.net/new-whitepaper-tackles-ai-agent-identity-challenges/) を出しています。現在の認証と認可の標準は、今日のエージェントの用途の多くをすでに守れる、というのがその評価です。一方で、エージェントがさらに別のエージェントへ権限を渡していく連鎖や、ドメインをまたぐ信頼の伝播は、設計の対象になっていなかった、とも指摘しています。IETF では、エージェントの認証と認可の最良の実践をまとめる draft-ietf-wimse-aims が、作業部会の文書になっています。
+
+## パスキー
+
+### フィッシングで中継できない
+
+パスワードも、SMS やアプリのワンタイムコードも、「ユーザーが見て、打ち込む値」です。偽のサイトに打ち込まれた値は、そのまま正規のサイトへ中継できます。
+
+<Figure name="passkey-phishing-resistance" />
+
+パスキー（FIDO2 の認証情報）は、この中継ができないように作られています。鍵は、登録したサイトのドメイン（RP ID）に結び付いており、ブラウザは、いま開いているページのオリジンを確かめてから、認証器に署名を求めます。署名の対象には、サイトが送ったチャレンジとオリジンが含まれます。ユーザーが偽サイトを見分ける必要がありません。
+
+### コード
+
+登録とログインは、ブラウザの WebAuthn の API で行います。サーバーから受け取った JSON を、`parseCreationOptionsFromJSON` と `parseRequestOptionsFromJSON` で API の引数に変換できます。
+
+```ts
+// 登録: サーバーが作ったオプションで、鍵の組を作る
+const creationOptions = PublicKeyCredential.parseCreationOptionsFromJSON(
+  await (await fetch('/webauthn/register/options', { method: 'POST' })).json(),
+);
+const created = await navigator.credentials.create({ publicKey: creationOptions });
+await fetch('/webauthn/register/verify', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(created),
+});
+
+// ログイン: 入力欄の自動入力の候補に、パスキーを出す
+const requestOptions = PublicKeyCredential.parseRequestOptionsFromJSON(
+  await (await fetch('/webauthn/login/options', { method: 'POST' })).json(),
+);
+const assertion = await navigator.credentials.get({
+  publicKey: requestOptions,
+  mediation: 'conditional',
+});
+```
+
+```html
+<input type="text" name="username" autocomplete="username webauthn" />
+```
+
+`mediation: 'conditional'` を指定すると、ユーザー名の入力欄の自動入力の候補に、パスキーが並びます。ユーザーは、パスワードを自動入力するときと同じ操作でログインできます。
+
+サーバーの側は、署名の検証に加えて、チャレンジが自分の発行したものか、オリジンが自分のものかなどを確かめます。この確認を省くと、図の 2 つ目のタブ（パスキー）の 3 番の守りがなくなります。
+
+### 普及と制度
+
+| 項目 | 内容 |
+|---|---|
+| WebAuthn Level 3 | 2026 年 8 月 25 日に W3C 勧告 |
+| CTAP 2.3 | 2026 年 2 月に Proposed Standard。2.2 からの互換性を壊す変更はない |
+| 利用されているパスキー | FIDO Alliance の推定で、2026 年 5 月に 50 億、10 月に 70 億 |
+| ログインに占める割合 | FIDO Alliance の Passkey Index 2026で、参加した 15 社の単純平均が、成功したログインの 36%。前年は 9 社の平均で 26% であり、同じ集団の変化ではない |
+| NIST SP 800-63B-4 | AAL は認証の強さの段階で、3 が最も強い。AAL2 では、フィッシング耐性のある認証の選択肢を少なくとも 1 つ提供しなければならない。同期されるパスキーは AAL2 まで使えるが、AAL3 には使えない |
+
+FIDO Alliance は、5 月の推定について、公開されているデータと同団体の内部のデータから算出したと説明しています。詳しい方法は公開されていません。Passkey Index の割合は、参加した各社の値の単純平均で、ログインの全体に占める割合ではありません。
+
+日本では、2025 年に証券口座の乗っ取りが相次ぎました。金融庁の公表によれば、2025 年 1 月から 2026 年 10 月までの累計で、不正アクセスは 19,427 件、不正取引は 10,782 件にのぼります。ピークは 2025 年 4 月で、その月だけで不正取引が 3,033 件ありました。2026 年 10 月の不正取引は 139 件で、9 月の 3 件から増えています。数字は発生日を基準にした暫定値です。
+
+日本証券業協会は、2025 年 10 月 15 日に「インターネット取引における不正アクセス等防止に向けたガイドライン」を改正しました。ログイン、出金、出金先の口座の変更といった重要な操作について、フィッシングに耐性のある多要素認証を実装し、必須（初期設定で有効）にすることを求めています。やむを得ず設定を解除する顧客には、代わりの多要素認証を提供する、ともしています。例として挙げられているのは、パスキーによる認証と、PKI をベースとした認証です。
+
+## Verifiable Credentials
+
+### 3 つの役割
+
+OIDC では、ログインのたびに、ID プロバイダーを経由します。ID プロバイダーは、ユーザーがいつ、どのサービスを使ったかを知ることになります。
+
+Verifiable Credentials（以下 VC）は、この関係を組み替えます。発行者が署名した証明書を、本人がウォレットに持ち、必要なときに自分で提示します。
+
+<Figure name="verifiable-credentials-roles" />
+
+検証者は、発行者の公開鍵で署名を確かめます。提示のたびに発行者へ問い合わせる必要がありません。そのため、失効の確認などの方式によりますが、発行者は、証明書がどこで使われたかを知らずに済みます。
+
+W3C の [Verifiable Credentials Data Model 2.0](https://www.w3.org/TR/vc-data-model-2.0/) に載っている例は、次のとおりです。大学が、卒業生であることを証明しています。
+
+```json
+{
+  "@context": [
+    "https://www.w3.org/ns/credentials/v2",
+    "https://www.w3.org/ns/credentials/examples/v2"
+  ],
+  "id": "http://university.example/credentials/58473",
+  "type": ["VerifiableCredential", "ExampleAlumniCredential"],
+  "issuer": "did:example:2g55q912ec3476eba2l9812ecbfe",
+  "validFrom": "2010-01-01T00:00:00Z",
+  "credentialSubject": {
+    "id": "did:example:ebfeb1f712ebc6f1c276e12ec21",
+    "alumniOf": {
+      "id": "did:example:c276e12ec21ebfeb1f712ebc6f1",
+      "name": "Example University"
+    }
+  }
+}
+```
+
+### 選択的な開示
+
+紙の身分証を見せると、年齢を確かめたいだけの相手にも、住所と氏名が伝わります。SD-JWT（RFC 9901）は、証明書の項目を 1 つずつ隠せる形式です。発行者は、各項目の値そのものではなく、ランダムな値（ソルト）、項目の名前、値の組のハッシュに署名します。ソルトがあるため、「18 歳以上」のような候補の少ない値も、ハッシュから総当たりで当てられません。保有者は、見せたい項目についてだけ、元の値を添えて提示します。検証者は、添えられた値のハッシュが、署名された内容に含まれることを確かめます。図の「18 歳以上」だけを示す動きは、こうして実現されます。
+
+### 仕様と制度の状態
+
+| 対象 | 状態（2026 年 12 月） |
+|---|---|
+| W3C VC Data Model 2.0 | 2025 年 5 月 15 日に W3C 勧告 |
+| SD-JWT | 2025 年 11 月に RFC 9901 として発行 |
+| SD-JWT VC | Internet-Draft（draft-ietf-oauth-sd-jwt-vc-28）。RFC の編集の待ち行列に入っている |
+| OpenID for Verifiable Presentations 1.0 | 2025 年 7 月に最終版 |
+| OpenID for Verifiable Credential Issuance 1.0 | 最終版（仕様の日付は 2025 年 9 月） |
+| W3C Digital Credentials API | Working Draft。ブラウザから `navigator.credentials.get` で提示を求める API |
+| EU の Digital Identity Wallet | 欧州委員会は、2026 年の末に提供を始めるとしている |
+| iPhone のマイナンバーカード | 2025 年 6 月 24 日に提供開始 |
+| Android のマイナンバーカード | 2026 年 10 月 20 日に提供開始。2023 年 5 月に始まった電子証明書の搭載サービスを改めたもの |
+
+データモデル、発行と提示のプロトコル、選択的な開示の形式は、2025 年のうちに最終版になりました。ブラウザの API は、まだ草案の段階です。
+
+## 4 つの「結び付け」
+
+ここまでの技術は、それぞれ別の問題を解いていますが、守り方には共通の形があります。認証の結果を、特定の相手や文脈に結び付けて、ほかの場所で使えないようにすることです。次の表は、本レポートによる整理です。
+
+| 技術 | 何を | 何に結び付けるか | 防ぐもの |
+|---|---|---|---|
+| PKCE | 認可コード | それを要求したクライアントの `code_verifier` | 盗んだ認可コードの交換 |
+| ID トークンの `aud`、MCP の `resource` | トークン | 宛先のクライアントやサーバー | 別の宛先でのトークンの使い回し |
+| パスキー | 署名 | サイトのオリジンとチャレンジ | 偽サイトを経由した中継 |
+| Verifiable Credentials | 証明書の項目 | 発行者の署名 | 改ざんと、不要な項目の開示 |
+
+安全拒否の悪用は、この表の外にあります。あれは、結び付けの失敗ではなく、検査の結果の読み違いでした。「応答がない」を「問題がない」と読んだことが、穴になっています。
+
+暗号についての共同声明は、表の全体に関わります。4 つの結び付けは、どれも署名かハッシュで作られています。声明は、どの部品に弱点があるかを述べていません。そのため、部品を入れ替えられるようにしておくことが、表の下に敷く前提になります。
+
+## 確認できた範囲
+
+次の項目は、2026 年 12 月に、それぞれの一次情報のページを取得して確認しました。
+
+- Anthropic と OpenAI の共同声明、CISA・NSA・ONCD の共同声明
+- ESET と Socket の報告、Hacking The Cloud の記事、Anthropic の拒否の扱いについてのドキュメント
+- OpenID Connect Core 1.0、OpenID Federation 1.0 の承認の告知、RFC 9700、OAuth 2.1 のドラフトの状態、MCP の認可の仕様、OpenID Foundation のホワイトペーパー、draft-ietf-wimse-aims
+- WebAuthn Level 3 の勧告、FIDO Alliance の 3 つの発表、NIST SP 800-63B-4、日本証券業協会のガイドラインの改正、金融庁の公表資料
+- W3C VC Data Model 2.0、OpenID4VP 1.0 の承認の告知、SD-JWT VC のドラフトの状態、W3C Digital Credentials API、欧州委員会の EUDI Wallet のページ、デジタル庁のマイナンバーカードのページ
+
+次の項目は、確認できていないか、制約があります。
+
+- NSA のプレスリリースは取得できませんでした
+- ISO/IEC 26131:2024 の発行の時期は、検索の結果での確認にとどまります
+- スマートフォンのマイナンバーカードが、どの証明書の形式を使っているかは、確認していません。表には、デジタルの身分証明の例として並べています
+- NIST SP 800-63B-4 が最終版になった日付は、確認できていません
+- CTAP 2.3 の内容は、仕様の編集者の一人である Mike Jones 氏のブログで確認しました。仕様の本文は取得していません
+- WebAuthn のコードのうち、`mediation: 'conditional'` の例は、今回は MDN のページで照合していません。`parseCreationOptionsFromJSON` は MDN で確認しました
+- 拒否を扱う TypeScript のコードは、本レポートが書いた例で、特定の SDK の API ではありません
+- 「4 つの結び付け」の表は、本レポートによる整理です
+- EU 加盟国ごとのウォレットの提供の状況は、確認していません
+
+仕様の状態は変わります。実装の際は、それぞれの仕様の最新版を確認してください。
+
+## 参考
+
+- [Joint statement from Anthropic and OpenAI on recent advances in cryptography - Anthropic（2026 年 12 月 5 日）](https://www.anthropic.com/news/joint-statement-cryptography)
+- [Joint statement from OpenAI and Anthropic on recent advances in cryptography - OpenAI（2026 年 12 月 5 日）](https://openai.com/index/joint-statement-recent-advances-cryptography/)
+- [Joint Statement on Recent Advances in Cryptographic and Cybersecurity Capabilities - CISA（2026 年 12 月 2 日）](https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities)
+- [GuardBreaker: Derailing AI-assisted malware analysis with a code comment - ESET（2026 年 9 月）](https://www.eset.com/blog/en/business-topics/prevention-and-awareness/guardbreaker-derailing-ai-assisted-malware-analysis-code-comment)
+- [npm Package Uses Prompt Injection and Token Flooding to Disrupt AI Malware Scanners - Socket（2026 年 6 月）](https://socket.dev/blog/npm-package-uses-prompt-injection-and-token-flooding-to-disrupt-ai-malware-scanners)
+- [Embedding Forbidden Text in Spyware to Discourage AI Analysis - Schneier on Security（2026 年 6 月）](https://www.schneier.com/blog/archives/2026/06/embedding-forbidden-text-in-spyware-to-discourage-ai-analysis.html)
+- [Claude Magic String Denial of Service - Hacking The Cloud](https://hackingthe.cloud/ai-llm/deprecated/claude_magic_string_denial_of_service/)
+- [Handle streaming refusals - Claude Docs](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/handle-streaming-refusals)
+- [OpenID Connect Core 1.0 incorporating errata set 2](https://openid.net/specs/openid-connect-core-1_0.html)
+- [OpenID Federation 1.0 Final Specification Approved - OpenID Foundation（2026 年 2 月）](https://openid.net/openid-federation-1-0-final-specification-approved/)
+- [RFC 9700: Best Current Practice for OAuth 2.0 Security](https://www.rfc-editor.org/rfc/rfc9700.html)
+- [The OAuth 2.1 Authorization Framework - IETF Datatracker](https://datatracker.ietf.org/doc/draft-ietf-oauth-v2-1/)
+- [Authorization - Model Context Protocol](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization)
+- [New whitepaper tackles AI agent identity challenges - OpenID Foundation（2025 年 10 月）](https://openid.net/new-whitepaper-tackles-ai-agent-identity-challenges/)
+- [AI Identity Management System（draft-ietf-wimse-aims）- IETF Datatracker](https://datatracker.ietf.org/doc/draft-ietf-wimse-aims/)
+- [Web Authentication: An API for accessing Public Key Credentials Level 3 - W3C](https://www.w3.org/TR/webauthn-3/)
+- [PublicKeyCredential: parseCreationOptionsFromJSON() - MDN](https://developer.mozilla.org/en-US/docs/Web/API/PublicKeyCredential/parseCreationOptionsFromJSON_static)
+- [FIDO Alliance Reports Accelerating Global Passkey Adoption on World Passkey Day 2026](https://fidoalliance.org/fido-alliance-reports-accelerating-global-passkey-adoption-on-world-passkey-day-2026/)
+- [7 billion passkeys and counting - FIDO Alliance（2026 年 10 月）](https://fidoalliance.org/7-billion-passkeys-and-counting-the-next-chapter-of-passwordless-authentication/)
+- [Passkey Index 2026 - FIDO Alliance](https://fidoalliance.org/passkey-index-2026/)
+- [CTAP 2.3 についての Mike Jones 氏のブログ（2026 年 4 月）](https://self-issued.info/?p=2829)
+- [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html)
+- [「インターネット取引における不正アクセス等防止に向けたガイドライン」の改正について - 日本証券業協会（2025 年 10 月）](https://www.jsda.or.jp/houdou/2025/20251015fuseiaccess-guideline.pdf)
+- [インターネット取引サービスへの不正アクセス・不正取引にご注意ください - 金融庁](https://www.fsa.go.jp/ordinary/chuui/chuui_phishing.html)
+- [Verifiable Credentials Data Model v2.0 - W3C](https://www.w3.org/TR/vc-data-model-2.0/)
+- [OpenID for Verifiable Presentations 1.0 Final Specification Approved - OpenID Foundation（2025 年 7 月）](https://openid.net/openid-for-verifiable-presentations-1-0-final-specification-approved/)
+- [SD-JWT-based Verifiable Digital Credentials (SD-JWT VC) - IETF Datatracker](https://datatracker.ietf.org/doc/draft-ietf-oauth-sd-jwt-vc/)
+- [Digital Credentials - W3C](https://www.w3.org/TR/digital-credentials/)
+- [EU Digital Identity Wallet - European Commission](https://ec.europa.eu/digital-building-blocks/sites/spaces/EUDIGITALIDENTITYWALLET/pages/694487738/EU+Digital+Identity+Wallet+Home)
+- [デジタル庁のスマートフォンのマイナンバーカードに関するページ](https://www.digital.go.jp/policies/mynumber/smartphone-certification)

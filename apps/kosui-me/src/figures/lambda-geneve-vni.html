@@ -1,0 +1,83 @@
+<figure class="fig">
+<div class="fig-headline">作るのに時間がかかるものは、前もって作っておく</div>
+<div class="fig-tabs">
+<input type="radio" name="fig-lnv-tab" id="fig-lnv-tab-1" checked>
+<label for="fig-lnv-tab-1" class="fig-tab-label">起動のたびに作る</label>
+<input type="radio" name="fig-lnv-tab" id="fig-lnv-tab-2">
+<label for="fig-lnv-tab-2" class="fig-tab-label">プールして書き換える</label>
+<div class="fig-panel">
+<div class="fig-scroll">
+<svg viewBox="0 0 640 250" role="img" aria-labelledby="fig-lnv-before-title fig-lnv-before-desc">
+<title id="fig-lnv-before-title">関数の初期化のたびに Geneve トンネルを作る構成</title>
+<desc id="fig-lnv-before-desc">左に microVM、右に顧客の VPC があります。その間で、関数の初期化のたびに Geneve トンネルを作ります。トンネルの識別子である VNI が、初期化のときまで決まらないためです。下の棒は、トンネルの作成に 150 ミリ秒かかることを示します。アニメーションは 10 秒周期でくり返します。棒の長さは差を示すための目安で、正確な縮尺ではありません。</desc>
+<text class="fig-t fig-t-sm fig-mid fig-b" x="320" y="26">以前: 起動のたびに作る</text>
+<rect class="fig-card" x="8" y="44" width="112" height="64" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="64" y="72">microVM</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="64" y="91">関数の実行環境</text>
+<path class="fig-line fig-thick" d="M120 76L152 76"></path>
+<path class="fig-mk" d="M160 76L152 80L152 72Z"></path>
+<rect class="fig-card-agent" x="520" y="44" width="112" height="64" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="576" y="72">顧客の VPC</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="576" y="91">本物の VNI</text>
+<rect class="fig-card-problem" x="160" y="44" width="320" height="64" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b fig-c-problem" x="320" y="72">Geneve トンネルを作る</text>
+<text class="fig-t fig-mid fig-t-xs" x="320" y="91">VNI が決まるのは、関数の初期化のとき</text>
+<path class="fig-line fig-thick" d="M480 76L512 76"></path>
+<path class="fig-mk" d="M520 76L512 80L512 72Z"></path>
+<text class="fig-t fig-t-xs fig-b fig-c-muted" x="8" y="150">起動のたびにかかる時間</text>
+<rect class="fig-fill-problem" x="8" y="162" width="420" height="26" rx="6"></rect>
+<text class="fig-t fig-t-xs fig-b fig-c-problem" x="438" y="180">トンネルの時間: 150 ミリ秒</text>
+<text class="fig-t fig-t-xs" x="8" y="216">Linux には、作った後のトンネルの VNI を書き換える手段がなかった。</text>
+<text class="fig-t fig-t-xs" x="8" y="238">そのため、トンネルを前もって作っておくことができなかった。</text>
+<g class="fig-anim">
+<rect class="fig-glow-human" x="160" y="44" width="320" height="64" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.05;0.07;0.6;0.61;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M120 76L160 76" keyPoints="0;0;1;1" keyTimes="0;0.6;0.66;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.6;0.61;0.66;0.67;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M480 76L520 76" keyPoints="0;0;1;1" keyTimes="0;0.7;0.78;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.7;0.71;0.78;0.79;1"></animate></circle>
+<rect class="fig-glow-agent" x="520" y="44" width="112" height="64" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.78;0.8;0.96;0.97;1"></animate></rect>
+</g>
+</svg>
+</div>
+</div>
+<div class="fig-panel">
+<div class="fig-scroll">
+<svg viewBox="0 0 640 250" role="img" aria-labelledby="fig-lnv-after-title fig-lnv-after-desc">
+<title id="fig-lnv-after-title">トンネルをプールし、eBPF で VNI を書き換える構成</title>
+<desc id="fig-lnv-after-desc">左に microVM、右に顧客の VPC があります。その間に、ダミーの VNI で前もって作ったトンネルと、eBPF のプログラムがあります。eBPF は、送信するパケットの VNI を本物の値へ書き換え、受信するパケットでは元に戻します。下の短い棒は、起動のたびに必要なのが対応表の更新だけで、200 マイクロ秒で済むことを示します。アニメーションは 10 秒周期でくり返します。棒の長さは差を示すための目安で、正確な縮尺ではありません。</desc>
+<text class="fig-t fig-t-sm fig-mid fig-b" x="320" y="26">現在: 前もって作り、番号だけを差し替える</text>
+<rect class="fig-card" x="8" y="44" width="112" height="64" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="64" y="72">microVM</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="64" y="91">関数の実行環境</text>
+<path class="fig-line fig-thick" d="M120 76L152 76"></path>
+<path class="fig-mk" d="M160 76L152 80L152 72Z"></path>
+<rect class="fig-card-agent" x="520" y="44" width="112" height="64" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="576" y="72">顧客の VPC</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="576" y="91">本物の VNI</text>
+<rect class="fig-card" x="160" y="44" width="150" height="64" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="235" y="72">プールしたトンネル</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="235" y="91">ダミーの VNI</text>
+<path class="fig-line-agent fig-thick" d="M310 76L332 76"></path>
+<path class="fig-mk-agent" d="M340 76L332 80L332 72Z"></path>
+<rect class="fig-card-agent" x="340" y="44" width="140" height="64" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="410" y="72">eBPF</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="410" y="91">VNI を書き換える</text>
+<path class="fig-line-agent fig-thick" d="M480 76L512 76"></path>
+<path class="fig-mk-agent" d="M520 76L512 80L512 72Z"></path>
+<text class="fig-t fig-t-xs fig-b fig-c-muted" x="8" y="150">起動のたびにかかる時間</text>
+<rect class="fig-fill-agent" x="8" y="162" width="6" height="26" rx="3"></rect>
+<text class="fig-t fig-t-xs fig-b fig-c-agent" x="24" y="180">トンネルの時間: 200 マイクロ秒</text>
+<text class="fig-t fig-t-xs" x="8" y="216">トンネルは、ダミーの VNI で前もって作り、プールしておく。</text>
+<text class="fig-t fig-t-xs" x="8" y="238">eBPF のプログラムが、送信時に本物の VNI へ書き換え、受信時に戻す。</text>
+<g class="fig-anim">
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M120 76L160 76" keyPoints="0;0;1;1" keyTimes="0;0.05;0.15;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.05;0.06;0.15;0.16;1"></animate></circle>
+<rect class="fig-glow-agent" x="160" y="44" width="150" height="64" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.15;0.16;0.3;0.32;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M310 76L340 76" keyPoints="0;0;1;1" keyTimes="0;0.3;0.38;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.3;0.31;0.38;0.39;1"></animate></circle>
+<rect class="fig-glow-agent" x="340" y="44" width="140" height="64" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.38;0.4;0.6;0.61;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M480 76L520 76" keyPoints="0;0;1;1" keyTimes="0;0.6;0.7;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.6;0.61;0.7;0.71;1"></animate></circle>
+<rect class="fig-glow-agent" x="520" y="44" width="112" height="64" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.7;0.71;0.96;0.97;1"></animate></rect>
+</g>
+</svg>
+</div>
+</div>
+</div>
+<figcaption>Werner Vogels 氏の記事の説明から、本レポートが描き起こしました。150 ミリ秒と 200 マイクロ秒は、トンネルにかかる時間で、コールドスタートの全体の時間ではありません。</figcaption>
+</figure>
