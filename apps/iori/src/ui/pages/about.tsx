@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'hono/jsx';
 import { render } from 'hono/jsx/dom';
 
+import { IORI_SOURCE_URL } from '../../helper/sourceRepository.ts';
 import { fetchInstanceSettingsOrThrow, readSiteName } from '../api/instanceSettings.ts';
 import { AboutArchitecture, bodyClass, cardClass, insetClass, listClass } from '../components/AboutArchitecture.tsx';
 
@@ -213,7 +214,7 @@ const AboutView = ({ lang, siteName, siteDescription, aboutText }: AboutViewProp
         <h2 class={h2Class}>{t.source.title}</h2>
         <p class={`${bodyClass} mb-4`}>{t.source.description}</p>
         <a
-          href='https://github.com/iwasa-kosui/monorepo/tree/main/apps/iori'
+          href={IORI_SOURCE_URL}
           target='_blank'
           rel='noopener noreferrer'
           class='inline-flex items-center gap-2 px-5 py-2.5 bg-charcoal hover:bg-charcoal-light text-white font-medium rounded-clay transition-all shadow-clay-btn hover:shadow-clay-btn-hover active:translate-y-0.5 active:scale-[0.98]'

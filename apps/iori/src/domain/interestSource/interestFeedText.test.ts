@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  buildKosuiPostText,
-  classifyKosuiEntry,
+  buildInterestFeedPostText,
+  classifyInterestFeedEntry,
   extractMarkdownBody,
-  KOSUI_POST_TEXT_MAX_CHARS,
-} from './kosuiFeedText.ts';
+  INTEREST_FEED_POST_TEXT_MAX_CHARS,
+} from './interestFeedText.ts';
 
-describe('classifyKosuiEntry', () => {
+describe('classifyInterestFeedEntry', () => {
   it('接頭辞で種別を決め、接頭辞を title から外す', () => {
-    expect(classifyKosuiEntry('[Talk] 登壇')).toEqual({ kind: 'kosui_talk', title: '登壇' });
-    expect(classifyKosuiEntry('[External] 寄稿')).toEqual({ kind: 'kosui_external', title: '寄稿' });
-    expect(classifyKosuiEntry('ふつうの記事')).toEqual({ kind: 'kosui_post', title: 'ふつうの記事' });
-    expect(classifyKosuiEntry('[Talk]登壇')).toEqual({ kind: 'kosui_post', title: '[Talk]登壇' });
+    expect(classifyInterestFeedEntry('[Talk] 登壇')).toEqual({ kind: 'kosui_talk', title: '登壇' });
+    expect(classifyInterestFeedEntry('[External] 寄稿')).toEqual({ kind: 'kosui_external', title: '寄稿' });
+    expect(classifyInterestFeedEntry('ふつうの記事')).toEqual({ kind: 'kosui_post', title: 'ふつうの記事' });
+    expect(classifyInterestFeedEntry('[Talk]登壇')).toEqual({ kind: 'kosui_post', title: '[Talk]登壇' });
   });
 });
 
@@ -43,11 +43,11 @@ describe('extractMarkdownBody', () => {
   });
 });
 
-describe('buildKosuiPostText', () => {
+describe('buildInterestFeedPostText', () => {
   it('title と本文を改行でつなぎ、先頭 2,000 コードポイントに切る', () => {
-    expect(buildKosuiPostText('題', '---\na: b\n---\n本文')).toBe('題\n本文');
-    const text = buildKosuiPostText('題', '😀'.repeat(3000));
-    expect(Array.from(text)).toHaveLength(KOSUI_POST_TEXT_MAX_CHARS);
+    expect(buildInterestFeedPostText('題', '---\na: b\n---\n本文')).toBe('題\n本文');
+    const text = buildInterestFeedPostText('題', '😀'.repeat(3000));
+    expect(Array.from(text)).toHaveLength(INTEREST_FEED_POST_TEXT_MAX_CHARS);
     expect(text.startsWith('題\n😀')).toBe(true);
   });
 });

@@ -19,6 +19,7 @@ export type IoriWorkerEnv = Readonly<{
   IORI_BLUESKY_TIMELINE?: string;
   IORI_AI_AGENT_BOT?: string;
   IORI_BLOCK_AI_CRAWLERS?: string;
+  IORI_INTEREST_FEED_URL?: string;
   BLUESKY_IDENTIFIER?: string;
   BLUESKY_APP_PASSWORD?: string;
   BLUESKY_CREDENTIAL_KEY?: string;

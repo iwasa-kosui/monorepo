@@ -18,7 +18,7 @@ import { pruneFederatedPostsTask } from './federatedPostTasks.ts';
 import { collectFeedsTask, detectRadarVolumeTask } from './feedTasks.ts';
 import {
   embedOwnInterestSourcesTask,
-  syncKosuiInterestSourcesTask,
+  syncInterestFeedSourcesTask,
   syncOwnInterestSourcesTask,
 } from './interestTasks.ts';
 import { enqueuePluginEventsTask } from './pluginEventTasks.ts';
@@ -81,7 +81,7 @@ export const scheduledTasks: ScheduledTaskTable = {
     { ...onlyEvery3Hours(embedOwnInterestSourcesTask), after: syncOwnInterestSourcesTask.name },
     { ...createDailyDigestTask, after: [collectFeedsTask.name, embedOwnInterestSourcesTask.name] },
   ],
-  '0 21 * * *': [syncKosuiInterestSourcesTask, expireDigestsTask],
+  '0 21 * * *': [syncInterestFeedSourcesTask, expireDigestsTask],
   '15 20 * * 1': [detectRadarVolumeTask],
   '0 19 * * *': [archiveDomainEventsTask],
 };

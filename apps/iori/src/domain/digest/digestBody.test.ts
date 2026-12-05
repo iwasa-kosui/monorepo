@@ -79,14 +79,14 @@ describe('buildTopicDmHtml: あなたへのおすすめ', () => {
       url: 'https://example.com/k',
       summary: '要約K',
       fromHatena: false,
-      reason: { scope: 'kosui', label: 'https://kosui.me/posts/a', url: 'https://kosui.me/posts/a' },
+      reason: { scope: 'feed', label: 'https://kosui.me/posts/a', url: 'https://kosui.me/posts/a' },
     },
     {
       title: 'Hatena based',
       url: 'https://example.com/h',
       summary: null,
       fromHatena: true,
-      reason: { scope: 'kosui', label: 'https://kosui.me/posts/b', url: 'https://kosui.me/posts/b' },
+      reason: { scope: 'feed', label: 'https://kosui.me/posts/b', url: 'https://kosui.me/posts/b' },
     },
     {
       title: 'Post based',
@@ -117,7 +117,7 @@ describe('buildTopicDmHtml: あなたへのおすすめ', () => {
           url: 'https://example.com/a',
           summary: null,
           fromHatena: false,
-          reason: { scope: 'kosui', label: '<b>x</b>', url: 'javascript:alert(1)' },
+          reason: { scope: 'feed', label: '<b>x</b>', url: 'javascript:alert(1)' },
         },
       ],
     });

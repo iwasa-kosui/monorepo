@@ -7,7 +7,7 @@ export type LocalCustomEmoji = Readonly<{
 /**
  * iori が自前で配信するカスタム絵文字。
  * 画像は public/emoji/ に置き、ピッカーとリアクションの送信で同じ画像を使う。
- * blobcat: https://github.com/DuckOfDisorder/BlobCats (Apache License 2.0)
+ * blobcat の出所とライセンスは THIRD_PARTY_NOTICES.md を参照する。
  */
 const BLOBCAT_NAMES: readonly string[] = [
   'blobcat',

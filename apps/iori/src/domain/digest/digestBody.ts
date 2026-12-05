@@ -3,7 +3,7 @@ import type { TrendCandidate } from './digestMaterial.ts';
 export type DigestBodyRadar = Readonly<{ title: string; url: string }>;
 
 export type DigestBodyReason = Readonly<{
-  scope: 'kosui' | 'own';
+  scope: 'feed' | 'own';
   label: string;
   url?: string;
 }>;

@@ -9,13 +9,14 @@ import {
   type ReactionGroup,
   type RemotePostInteractionsFetcher,
 } from '../../domain/postInteraction/postInteractions.ts';
+import { IORI_SOURCE_URL } from '../../helper/sourceRepository.ts';
 
 const MASTODON_LIMIT = 80;
 const MISSKEY_LIMIT = 100;
 const MAX_RESPONSE_LENGTH = 2_000_000;
 const MAX_TEXT_LENGTH = 200;
 const DEFAULT_FETCH_TIMEOUT_MS = 5_000;
-const USER_AGENT = 'iori (+https://github.com/iwasa-kosui/monorepo)';
+const USER_AGENT = `iori (+${IORI_SOURCE_URL})`;
 
 export type RemotePostApi =
   | Readonly<{ type: 'mastodon'; origin: string; statusId: string; hasPleromaReactions: boolean }>

@@ -66,6 +66,19 @@ describe('parseDeployEnvironment', () => {
     ]);
   });
 
+  it.each(['http://feed.example.com/feed.xml', 'feed.example.com/feed.xml'])(
+    'https の URL ではない IORI_INTEREST_FEED_URL %s を拒否する',
+    (url) => {
+      expect(errorsOf({ ...validEnv, IORI_INTEREST_FEED_URL: url })).toEqual([
+        'IORI_INTEREST_FEED_URL must be an https URL.',
+      ]);
+    },
+  );
+
+  it.each([undefined, '', '  '])('IORI_INTEREST_FEED_URL が %j のときは、省略として通す', (value) => {
+    expect(errorsOf({ ...validEnv, IORI_INTEREST_FEED_URL: value })).toEqual([]);
+  });
+
   it.each([
     'http://iori.example.com',
     'https://iori.example.com/',
@@ -131,6 +144,12 @@ describe('renderDeployConfig', () => {
       migrations_dir: '/plugins',
       migrations_table: 'plugin_d1_migrations',
     });
+  });
+
+  it('IORI_INTEREST_FEED_URL は、あれば Worker の変数に描画し、無ければ空文字にする', () => {
+    expect(render({ ...validEnv, IORI_INTEREST_FEED_URL: ' https://feed.example.com/feed.xml ' }).vars)
+      .toMatchObject({ IORI_INTEREST_FEED_URL: 'https://feed.example.com/feed.xml' });
+    expect(render(validEnv).vars).toMatchObject({ IORI_INTEREST_FEED_URL: '' });
   });
 
   it('IORI_QUEUE_CONSUMER が false のときだけ consumer を書かない', () => {

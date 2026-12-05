@@ -17,7 +17,7 @@ import { createWorkersAiEmbedder } from '../adaptor/workersAi/workersAiEmbedder.
 import type { WorkersAiRunner } from '../adaptor/workersAi/workersAiRunner.ts';
 import { Instant } from '../domain/instant/instant.ts';
 import { EmbedOwnInterestSourcesUseCase } from '../useCase/embedOwnInterestSources.ts';
-import { SyncKosuiInterestSourcesUseCase } from '../useCase/syncKosuiInterestSources.ts';
+import { SyncInterestFeedSourcesUseCase } from '../useCase/syncInterestFeedSources.ts';
 import { SyncOwnInterestSourcesUseCase } from '../useCase/syncOwnInterestSources.ts';
 import type { IoriWorkerEnv } from '../workerEnv.ts';
 import { runIsolatedPerUser } from './runIsolatedPerUser.ts';
@@ -39,7 +39,7 @@ export const createInterestUseCases = (env: IoriWorkerEnv) => {
   return {
     adminUsersResolver: createD1AdminUsersResolver(db),
     digestSubscriptionsResolverByEnabled: createD1DigestSubscriptionsResolverByEnabled(db),
-    syncKosuiInterestSources: SyncKosuiInterestSourcesUseCase.create({
+    syncInterestFeedSources: SyncInterestFeedSourcesUseCase.create({
       interestSourcesResolverByUserIdAndKindIncludingDeleted,
       interestSourcesResolverByUserIdAndKindsPendingEmbedding,
       interestSourceCreatedStore,
@@ -71,9 +71,14 @@ export const createInterestUseCases = (env: IoriWorkerEnv) => {
   } as const;
 };
 
-export const syncKosuiInterestSourcesTask: ScheduledTask = {
-  name: 'syncKosuiInterestSources',
+export const syncInterestFeedSourcesTask: ScheduledTask = {
+  name: 'syncInterestFeedSources',
   run: async ({ env }) => {
+    const feedUrl = env.IORI_INTEREST_FEED_URL?.trim();
+    if (feedUrl === undefined || feedUrl === '') {
+      console.info('iori interest feed sync is disabled.');
+      return;
+    }
     const useCases = createInterestUseCases(env);
     const admins = await useCases.adminUsersResolver.resolve();
     if (admins.val.length === 0) {
@@ -81,9 +86,9 @@ export const syncKosuiInterestSourcesTask: ScheduledTask = {
       return;
     }
     for (const admin of admins.val) {
-      const result = await useCases.syncKosuiInterestSources.run({ userId: admin.id });
+      const result = await useCases.syncInterestFeedSources.run({ userId: admin.id, feedUrl });
       if (!result.ok) throw new Error(result.err.message);
-      console.info('iori interest sources synced.', { source: 'kosui.me', ...result.val });
+      console.info('iori interest sources synced.', { source: 'feed', ...result.val });
     }
   },
 };
