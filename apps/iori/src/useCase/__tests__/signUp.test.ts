@@ -6,9 +6,10 @@ import { nobleArgon2idDerive } from '../../domain/password/argon2idDerive.ts';
 import type { Password } from '../../domain/password/password.ts';
 import { InviteId } from '../../domain/registration/inviteId.ts';
 import { InviteToken } from '../../domain/registration/inviteToken.ts';
+import { OwnerInviteCode } from '../../domain/registration/ownerInviteCode.ts';
 import { InvalidInviteError, RegistrationInvite } from '../../domain/registration/registrationInvite.ts';
 import type { RegistrationMode } from '../../domain/registration/registrationMode.ts';
-import { RegistrationClosedError, type User } from '../../domain/user/user.ts';
+import { RegistrationClosedError, type User, UsernameAlreadyTakenError } from '../../domain/user/user.ts';
 import { UserId } from '../../domain/user/userId.ts';
 import type { Username } from '../../domain/user/username.ts';
 import { SignUpUseCase } from '../signUp.ts';
@@ -23,11 +24,21 @@ import {
 } from './helper/mockAdaptors.ts';
 
 describe('SignUpUseCase', () => {
-  const createDeps = (adminExists = false, mode?: RegistrationMode, invite?: RegistrationInvite) => {
+  const OWNER_CODE = 'owner-invite-code-for-test';
+
+  const createDeps = (
+    adminExists = false,
+    mode?: RegistrationMode,
+    invite?: RegistrationInvite,
+    ownerCode: string | null = OWNER_CODE,
+  ) => {
     const userResolverByUsername = createMockUserResolverByUsername();
     const localAccountRegisteredStore = createMockLocalAccountRegisteredStore();
     return {
       adminExistsResolver: createMockAdminExistsResolver(adminExists),
+      ownerInviteCodeHashResolver: {
+        resolve: vi.fn(async () => RA.ok(await OwnerInviteCode.hashConfigured(ownerCode ?? undefined))),
+      },
       registrationModeResolver: createMockRegistrationModeResolver(mode),
       userResolverByUsername,
       registrationInviteResolverByTokenHash: createMockRegistrationInviteResolverByTokenHash(invite),
@@ -63,7 +74,7 @@ describe('SignUpUseCase', () => {
         const deps = createDeps(false, mode);
         const useCase = SignUpUseCase.create(deps);
 
-        const result = await useCase.run(input('alice'));
+        const result = await useCase.run(input('alice', OWNER_CODE));
 
         expect(result.ok).toBe(true);
         if (result.ok) {
@@ -92,7 +103,7 @@ describe('SignUpUseCase', () => {
       const deps = createDeps(false);
       const useCase = SignUpUseCase.create(deps);
 
-      const result = await useCase.run(input('alice'));
+      const result = await useCase.run(input('alice', OWNER_CODE));
 
       expect(result.ok).toBe(true);
       const [registered] = vi.mocked(deps.localAccountRegisteredStore.store).mock.calls[0] ?? [];
@@ -144,7 +155,7 @@ describe('SignUpUseCase', () => {
       };
       const useCase = SignUpUseCase.create(deps);
 
-      const result = await useCase.run(input('alice'));
+      const result = await useCase.run(input('alice', OWNER_CODE));
 
       expect(result.ok).toBe(false);
       if (!result.ok) {
@@ -167,7 +178,7 @@ describe('SignUpUseCase', () => {
         deps.userResolverByUsername.setUser(existingUser);
         const useCase = SignUpUseCase.create(deps);
 
-        const result = await useCase.run(input('alice'));
+        const result = await useCase.run(input('alice', OWNER_CODE));
 
         expect(result.ok).toBe(false);
         if (!result.ok) {
@@ -208,11 +219,11 @@ describe('SignUpUseCase', () => {
       expect(deps.registrationInviteResolverByTokenHash.resolve).toHaveBeenCalledWith(await InviteToken.hash(token));
     });
 
-    it('管理者がいなければ、招待を無視して admin として作り、招待を引かない', async () => {
+    it('管理者がいなければ、所有者のコードで admin として作り、招待を引かない', async () => {
       const deps = createDeps(false, 'invite', createInvite());
       const useCase = SignUpUseCase.create(deps);
 
-      const result = await useCase.run(input('alice', token));
+      const result = await useCase.run(input('alice', OWNER_CODE));
 
       expect(result.ok).toBe(true);
       if (result.ok) expect(result.val.user.role).toBe('admin');
@@ -307,6 +318,118 @@ describe('SignUpUseCase', () => {
 
       expect(result).toMatchObject({ ok: false, err: { type: 'UsernameAlreadyTakenError' } });
       expect(deps.invitedLocalAccountRegisteredStore.store).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('所有者の招待コード', () => {
+    it.each([
+      { name: '違う', code: 'another-code' },
+      { name: '正しいコードの一部だけの', code: OWNER_CODE.slice(0, -1) },
+      { name: '空の', code: '' },
+      { name: '無い', code: undefined },
+    ])('管理者がおらず、コードが$nameとき、InvalidInviteError を返して何も作らない', async ({ code }) => {
+      const deps = createDeps(false);
+      const useCase = SignUpUseCase.create(deps);
+
+      const result = await useCase.run(input('alice', code));
+
+      expect(result).toMatchObject({ ok: false, err: { type: 'InvalidInviteError' } });
+      expect(deps.localAccountRegisteredStore.store).not.toHaveBeenCalled();
+      expect(deps.invitedLocalAccountRegisteredStore.store).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { name: '未設定', ownerCode: null },
+      { name: '空文字', ownerCode: '' },
+      { name: '空白だけ', ownerCode: '   ' },
+    ])(
+      '管理者がおらず、コードが$nameなら、入力が何であっても RegistrationClosedError を返して何も作らない',
+      async ({ ownerCode }) => {
+        const deps = createDeps(false, 'invite', undefined, ownerCode);
+        const useCase = SignUpUseCase.create(deps);
+
+        for (const code of [undefined, '', '   ', ownerCode ?? 'anything']) {
+          const result = await useCase.run(input('alice', code));
+
+          expect(result).toMatchObject({ ok: false, err: { type: 'RegistrationClosedError' } });
+        }
+        expect(deps.localAccountRegisteredStore.store).not.toHaveBeenCalled();
+        expect(deps.invitedLocalAccountRegisteredStore.store).not.toHaveBeenCalled();
+      },
+    );
+
+    it('管理者がいれば、所有者のコードでは登録できず、DB の招待として引いて InvalidInviteError を返す', async () => {
+      const deps = createDeps(true, 'invite');
+      const useCase = SignUpUseCase.create(deps);
+
+      const result = await useCase.run(input('bob', OWNER_CODE));
+
+      expect(result).toMatchObject({ ok: false, err: { type: 'InvalidInviteError' } });
+      expect(deps.registrationInviteResolverByTokenHash.resolve).toHaveBeenCalledWith(
+        await InviteToken.hash(OWNER_CODE),
+      );
+      expect(deps.localAccountRegisteredStore.store).not.toHaveBeenCalled();
+      expect(deps.invitedLocalAccountRegisteredStore.store).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { name: 'コードが違う', ownerCode: OWNER_CODE, code: 'another-code', type: 'InvalidInviteError' },
+      { name: 'コードが未設定', ownerCode: null, code: OWNER_CODE, type: 'RegistrationClosedError' },
+    ])(
+      'ユーザー名が既に使われていても、$name なら UsernameAlreadyTakenError ではなく $type を返す',
+      async ({ ownerCode, code, type }) => {
+        const deps = createDeps(false, 'invite', undefined, ownerCode);
+        deps.userResolverByUsername.setUser({
+          id: crypto.randomUUID() as User['id'],
+          username: 'alice' as Username,
+          role: 'member',
+        });
+        const useCase = SignUpUseCase.create(deps);
+
+        const result = await useCase.run(input('alice', code));
+
+        expect(result).toMatchObject({ ok: false, err: { type } });
+      },
+    );
+  });
+
+  describe('予約名', () => {
+    it.each(['agent', 'Agent', 'AGENT', 'iori_bot', 'Iori', 'IOR'])(
+      'ユーザー名 %s は、ユーザー名の重複と同じ UsernameAlreadyTakenError を返して何も作らない',
+      async (reserved) => {
+        for (
+          const deps of [
+            createDeps(false, 'invite', undefined, OWNER_CODE),
+            createDeps(true, 'open'),
+          ]
+        ) {
+          const useCase = SignUpUseCase.create(deps);
+
+          const result = await useCase.run(input(reserved, OWNER_CODE));
+
+          expect(result).toMatchObject({ ok: false, err: UsernameAlreadyTakenError.create(reserved as Username) });
+          expect(deps.localAccountRegisteredStore.store).not.toHaveBeenCalled();
+          expect(deps.invitedLocalAccountRegisteredStore.store).not.toHaveBeenCalled();
+        }
+      },
+    );
+
+    it('招待が無効なら、予約名でも InvalidInviteError を返し、予約名であることを漏らさない', async () => {
+      const deps = createDeps(true, 'invite');
+      const useCase = SignUpUseCase.create(deps);
+
+      const result = await useCase.run(input('agent', 'invalid-token'));
+
+      expect(result).toMatchObject({ ok: false, err: { type: 'InvalidInviteError' } });
+    });
+
+    it('予約名の一部を含むだけのユーザー名は登録できる', async () => {
+      const deps = createDeps(true, 'open');
+      const useCase = SignUpUseCase.create(deps);
+
+      const result = await useCase.run(input('agent007'));
+
+      expect(result.ok).toBe(true);
     });
   });
 });

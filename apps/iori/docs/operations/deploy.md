@@ -117,12 +117,14 @@ pnpm --filter iori run deploy:cloudflare
 | ------------------------ | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `VAPID_PUBLIC_KEY`       | Web Push を使うとき必須                                  | VAPID の公開鍵。パディングなしの base64url で、65 byte の非圧縮形式の P-256 の鍵                                                                                 |
 | `VAPID_PRIVATE_KEY`      | Web Push を使うとき必須                                  | VAPID の秘密鍵。パディングなしの base64url で、32 byte。公開鍵と対の値                                                                                           |
+| `IORI_OWNER_INVITE_CODE` | 最初の管理者を登録するとき必須                           | 最初の管理者を登録するときに入力するコード。URL に使える文字だけの、128 文字以内の乱数                                                                           |
 | `BLUESKY_CREDENTIAL_KEY` | Bluesky 連携とプラグインのアクターの秘密値を使うとき必須 | Bluesky の資格情報とプラグインのアクターの秘密値を D1 に保存するときの暗号鍵。32 byte の値を、パディング付きの base64 にした文字列                               |
 | `BLUESKY_IDENTIFIER`     | 任意                                                     | 管理者の Bluesky の識別子                                                                                                                                        |
 | `BLUESKY_APP_PASSWORD`   | 任意                                                     | 管理者の Bluesky のアプリパスワード                                                                                                                              |
 | `PLUGIN_<ID>__<NAME>`    | プラグインが宣言したとき必須                             | プラグインのインスタンスの秘密値。`<ID>` はプラグインの `id` を英大文字にし、ハイフンをアンダースコアに置き換えた値。`<NAME>` はプラグインが宣言した秘密値の名前 |
 
 - `VAPID_PUBLIC_KEY` と `VAPID_PRIVATE_KEY` が無いとき、Worker は Web Push を送れません。
+- `IORI_OWNER_INVITE_CODE` が無い、または空白だけのとき、管理者がいない Worker は、どのアカウントの登録も受け付けません。管理者が1人いる間、この値は使われません。128 文字を超えるコードは、登録の画面が受け付けません。
 - `BLUESKY_CREDENTIAL_KEY` が無いか不正なとき、Bluesky 連携は動きません。プラグインのアクターの秘密値も使えません。
 - `BLUESKY_IDENTIFIER` と `BLUESKY_APP_PASSWORD` は、毎分の定期実行が、次の条件がすべて揃ったときに1度だけ D1 に取り込みます。取り込んだ後の登録は、この2つの secret に依存しません。
   - 2つの secret が、どちらも空でないこと。
@@ -142,9 +144,16 @@ node -e "const { privateKey } = require('node:crypto').generateKeyPairSync('ec',
 openssl rand -base64 32
 ```
 
+`IORI_OWNER_INVITE_CODE` の値は、次のコマンドで作れます。コマンドは 64 文字の 16 進数を出力します。出力は URL にそのまま使えます。
+
+```bash
+openssl rand -hex 32
+```
+
 secret は、1つずつ登録します。コマンドは値の入力を求めます。
 
 ```bash
+pnpm --filter iori exec wrangler secret put IORI_OWNER_INVITE_CODE --name <Worker の名前>
 pnpm --filter iori exec wrangler secret put VAPID_PUBLIC_KEY --name <Worker の名前>
 pnpm --filter iori exec wrangler secret put VAPID_PRIVATE_KEY --name <Worker の名前>
 pnpm --filter iori exec wrangler secret put BLUESKY_CREDENTIAL_KEY --name <Worker の名前>
@@ -187,7 +196,7 @@ wrangler の設定は、route もカスタムドメインも書きません。Wo
 
 ### 最初のアカウントを作る
 
-配備の後に、ブラウザで `<ORIGIN>/sign-up` を開き、ユーザー名とパスワードを入力して最初のアカウントを作ります。管理者が1人もいない間に作られたアカウントは、登録方式の設定にかかわらず管理者になります。公開した URL に誰でも届くので、配備の直後に自分で作ります。
+`wrangler secret put IORI_OWNER_INVITE_CODE` で、十分に長い乱数のコードを登録します。ブラウザで `<ORIGIN>/sign-up?invite=<コード>` を開き、ユーザー名とパスワードを入力して、最初のアカウントを作ります。管理者が1人もいない間にコードで作ったアカウントは、登録方式の設定にかかわらず管理者になります。コードが未設定のとき、管理者がいない Worker は登録を受け付けません。コードが違うと、登録の画面は招待が無効だと表示します。公開した URL に誰でも届くので、配備の直後に自分で作ります。最初の管理者を作った後、このコードは使われません。secret は削除してかまいません。
 
 2人目以降の登録方式は、`admin_created`、`invite`、`open` の3つです。既定は `invite` で、管理者が発行した招待の URL からだけ登録できます。`open` は、誰でも登録できます。`admin_created` は、`/sign-up` からの登録を受け付けません。管理者は、登録方式を設定画面から変えられます。
 
