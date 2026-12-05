@@ -1,0 +1,12 @@
+title: "もう他人ごとじゃないイベントソーシング：社会を支える既存システムへの部分適用"
+talk:
+  date: "2026-11-28"
+  event: "YAPC::Tokyo 2026"
+  eventUrl: "https://yapcjapan.org/2026tokyo/"
+  description: |
+    YAPC::Tokyo 2026 のライブコーディング・ハンズオン。全体を移行しなくても、既存の更新処理に記録を足せば、足した後の変更を説明できることを確かめます。
+  duration: "40min"
+external:
+  type: website
+  url: "https://es.kosui.workers.dev/"
+  embedUrl: "https://es.kosui.workers.dev/"
