@@ -9,14 +9,14 @@ themes: ["TypeScript", "Architect"]
 
 業務のルールの多くは、「どの状態のときに、何ができるか」という形をしています。下書きの申請は提出でき、提出された申請は承認か却下ができ、承認された申請はもう変えられません。この形を、コードのどこに、どう書くかが、テストのしやすさを決めます。
 
-本サイトには、状態と遷移を Discriminated Union と関数で表す方法を扱った記事「[複雑な状態遷移😭: クラスではなく関数とDiscriminated Unionで状態の定義と遷移を表現する](/posts/2025/02/20/005900)」があります。本レポートは、その先にある 3 つの話題を整理したものです。遷移を純粋関数として書いたときのテスト、複数の人が同時に操作したときの競合、そしてイベントソーシングとの関係です。
+本サイトには、記事「[複雑な状態遷移😭: クラスではなく関数とDiscriminated Unionで状態の定義と遷移を表現する](/posts/2025/02/20/005900)」があります。この記事は、状態と遷移を Discriminated Union と関数で表す方法を扱っています。本レポートは、その先にある 3 つの話題を整理したものです。話題は、遷移を純粋関数として書いたときのテスト、複数の人が同時に操作したときの競合、イベントソーシングとの関係です。
 
 コード例は TypeScript で書き、型検査とテストを実際に実行して確かめました。図は、出典の説明から本レポートが描き起こしたものです。どこまでを一次情報で確認したかは、末尾の「確認できた範囲」に書いています。
 
 ## 要点
 
 - 状態遷移は、`decide`（コマンドと状態から、起きるイベントを決める）と `evolve`（状態にイベントを適用する）の 2 つの純粋関数で書けます。Jérémie Chassaing 氏は、この 2 つを中心とする組を Decider と呼びました
-- 純粋関数のテストには、データベースもモックも要りません。「過去のイベント、コマンド、期待するイベント」の 3 つを並べるだけで書けます
+- 純粋関数のテストに、データベースとモックは要りません。「過去のイベント、コマンド、期待するイベント」の 3 つを並べるだけで書けます
 - 複数の人が同時に操作する場合は、集約に版（version）を持たせます。保存するときに、読んだときの版と比べ、進んでいれば保存を拒みます
 - 競合した側は、読み直して `decide` をやり直します。`decide` が純粋関数であれば、やり直しは安全です
 - イベントソーシングでは、イベントの列の長さが版の役割を果たします。状態を保存する方式でも、イベントを保存する方式でも、`decide` は同じものを使えます
@@ -144,10 +144,15 @@ export const evolve = (state: Expense, event: Event): Expense => {
 
 | | 遷移ごとの関数 | Decider |
 |---|---|---|
-| 形 | `approve(submitted: Submitted, by: string): Approved` | `decide(command, state): Decision` と `evolve(state, event): State` |
+| 形 | `approve(submitted, by): Approved` など、遷移ごとの関数 | `decide` と `evolve` の 2 つ |
 | できない遷移 | 引数の型が合わず、コンパイルエラーになる | `decide` が実行時に拒む |
 | 向く場面 | 呼び出す側が、状態の型をすでに絞っている | コマンドが外から届き、状態は実行時まで分からない |
 | イベント | 関数の戻り値に含めるかどうかを選べる | 必ずイベントを経由する |
+
+各関数の型は次のとおりです。
+
+- 遷移ごとの関数: `approve(submitted: Submitted, by: string): Approved`
+- Decider: `decide(command, state): Decision` と `evolve(state, event): State`
 
 2 つは組み合わせられます。`decide` の `case` の中で状態を絞り込んだ後に、遷移ごとの関数を呼ぶ形です。
 
@@ -247,7 +252,7 @@ it('下書きを出た申請は、必ず 1 円以上の金額を持つ', () => {
 });
 ```
 
-このテストが成り立つのは、`decide` と `evolve` が純粋だからです。既定の設定では、1 回の検査で数百回の呼び出しが起きますが、準備も後片付けも要りません。
+このテストが成り立つのは、`decide` と `evolve` が純粋だからです。既定の設定では、1 回の検査で数百回の呼び出しが起きます。それでも、準備と後片付けは要りません。
 
 fast-check には、実装と、それを単純にしたモデルを並べて動かす[モデルベーステスト](https://v4.fast-check.dev/docs/advanced/model-based-testing/)の仕組み（`fc.commands` と `fc.modelRun`）もあります。ドキュメントは、モデルを実装の写しにしないよう注意しています。コードを、それ自身と比べることになるからです。
 
@@ -261,7 +266,11 @@ fast-check には、実装と、それを単純にしたモデルを並べて動
 
 3 枚目で保存を拒まなければ、Joe の却下が Bill の承認を上書きします。Joe の `decide` は、提出済みの状態に対しては正しい判断でした。誤っていたのは、判断の前提になった状態が古かったことです。
 
-Vaughn Vernon 氏は、2011 年の [Effective Aggregate Design](https://dddcommunity.org/wp-content/uploads/files/pdf_articles/Vernon_2011_1.pdf) で、この仕組みを集約の設計の前提として説明しています。オブジェクトは版の番号を持ち、変更のたびに番号を進め、保存の前に番号を比べます。保存先の番号のほうが大きければ、手元の写しは古いとみなして、更新を拒みます。同氏の Bill と Joe の例は、大きな集約では、互いに関係のない変更まで版の比較で失敗することを示すためのものです。本レポートの図は、登場人物と版の動きだけを借りて、本当に衝突する変更の例に置き換えています。競合を検出して取り消すこの考え方は、Martin Fowler 氏の『Patterns of Enterprise Application Architecture』で、Optimistic Offline Lock と呼ばれています。
+Vaughn Vernon 氏は、2011 年に [Effective Aggregate Design](https://dddcommunity.org/wp-content/uploads/files/pdf_articles/Vernon_2011_1.pdf) を書きました。同氏は、この仕組みを集約の設計の前提として説明しています。オブジェクトは版の番号を持ち、変更のたびに番号を進め、保存の前に番号を比べます。
+
+保存先の番号のほうが大きければ、手元の写しは古いとみなして、更新を拒みます。同氏の Bill と Joe の例は、大きな集約では、互いに関係のない変更まで版の比較で失敗することを示すためのものです。本レポートの図は、登場人物と版の動きだけを借りて、本当に衝突する変更の例に置き換えています。
+
+この考え方は、競合を検出して取り消すものです。Martin Fowler 氏は、これを Optimistic Offline Lock と呼んでいます。出典は、書籍『Patterns of Enterprise Application Architecture』です。
 
 ### 読み直して、判断をやり直す
 
@@ -344,9 +353,11 @@ WHERE id = :id AND version = :expected_version;
 
 | 製品 | 条件の渡し方 | 意味 |
 |---|---|---|
-| KurrentDB（Node.js クライアント） | `appendToStream` の `streamState` | 追記の前の、ストリームの状態。リビジョンの番号のほかに `NO_STREAM`、`STREAM_EXISTS`、`ANY` を指定できる。既定値は `ANY` で、省くと検査されない |
+| KurrentDB（Node.js クライアント） | `appendToStream` の `streamState` | 追記の前の、ストリームの状態。値の種類は表の下に記載 |
 | Emmett | `appendToStream` の `expectedStreamVersion` | 追記の前の、ストリームの版 |
 | Marten | `Append(streamId, expectedVersion, events)` | 追記した**後**に、ストリームがなっているはずの版 |
+
+KurrentDB の `streamState` には、リビジョンの番号のほかに `NO_STREAM`、`STREAM_EXISTS`、`ANY` を指定できます。既定値は `ANY` で、省くと検査されません。
 
 Marten だけ、追記の前か後かという、数える位置が違います。ほかの製品が「読んだときの版」を渡すのに対して、Marten の `expectedVersion` は「追記の後の版」です。Marten のドキュメントは、この API を自分で組み立てるより、`FetchForWriting` を使うよう強く勧めています。
 
@@ -375,7 +386,7 @@ await client.appendToStream("order-12345", paymentProcessedEvent, {
 | `decide` | 同じ | 同じ |
 | `evolve` | 次の状態を作るために使う | 状態を求めるたびに使う |
 
-`decide` の行が「同じ」であることが、本レポートの主題です。業務のルールを `decide` に集めておけば、テストも、競合のやり直しも、保存の方式の選択も、ルールを書き換えずに行えます。
+`decide` の行が「同じ」であることが、本レポートの主題です。業務のルールを `decide` に集めておけば、ルールを書き換えずに、テスト、競合のやり直し、保存の方式の選択を行えます。
 
 ## 確認できた範囲
 

@@ -7,9 +7,9 @@ description: "Anthropic と OpenAI の暗号技術についての共同声明、
 themes: ["Security", "Identity"]
 ---
 
-2026 年 12 月 5 日、Anthropic と OpenAI は、暗号技術についての共同声明を公開しました。未公開のモデルを試験する過程で、インターネットを守る暗号の一部に弱点を見つけた、という内容です。同じ年には、LLM の安全機構を逆手に取って、AI による検査を止める手口も報告されました。
+2026 年 12 月 5 日、Anthropic と OpenAI は、暗号技術についての共同声明を公開しました。未公開のモデルを試験する過程で、インターネットを守る暗号の一部に弱点を見つけた、という内容です。同じ年には、LLM の安全機構を逆手に取って、生成AIによる検査を止める手口も報告されました。
 
-生成AIは、認証と ID の基盤に、2 つの方向から関わり始めています。1 つは、基盤が頼ってきた前提（暗号、検査の自動化）を揺らす方向です。もう 1 つは、エージェントという新しい利用者として、基盤に乗ってくる方向です。
+生成AIは、認証と ID の基盤に、2 つの方向から関わり始めています。1 つは、基盤が頼ってきた前提（暗号、検査の自動化）を揺らす方向です。もう 1 つは、エージェントという新しい利用者として、基盤を使い始める方向です。
 
 本レポートは、この 2 つの出来事と、OpenID Connect、パスキー、Verifiable Credentials の現在地を整理したものです。攻撃の手口は、報告されている内容を概念の水準で説明するにとどめます。図は、公開されている仕様や報告から本レポートが描き起こしたものです。どこまでを一次情報で確認したかは、末尾の「確認できた範囲」に書いています。
 
@@ -17,15 +17,15 @@ themes: ["Security", "Identity"]
 
 - Anthropic と OpenAI の共同声明によれば、両社は別々に、広く使われている暗号の一部に数学的な弱点を見つけました。NIST の耐量子暗号の標準には影響せず、ただちに一般の利用者の脅威になるものではない、としています。両社は、自社のシステムの耐量子暗号への移行を 2027 年の前半に前倒しします
 - LLM の安全拒否は、悪用されています。マルウェアのコメントに、危険な依頼に見える文を入れておき、LLM を使った検査に応答を拒否させる手口です。対策の要点は、拒否やタイムアウトを「問題なし」として扱わないことです
-- OpenID Connect と OAuth の周辺では、OpenID Federation 1.0 が 2026 年 2 月に最終版になりました。OAuth 2.1 は、まだ Internet-Draft です。MCP の認可の仕様は、OAuth 2.1 と PKCE を必須にしています
-- WebAuthn Level 3 は、2026 年 8 月に W3C 勧告になりました。FIDO Alliance は、2026 年 10 月に、利用されているパスキーを 70 億と推定しています
+- OpenID Connect と OAuth の周辺では、OpenID Federation 1.0 は、2026 年 2 月、最終版になりました。OAuth 2.1 は、まだ Internet-Draft です。MCP の認可の仕様は、OAuth 2.1 と PKCE を必須にしています
+- WebAuthn Level 3 は、2026 年 8 月、W3C 勧告になりました。FIDO Alliance は、2026 年 10 月に、利用されているパスキーを 70 億と推定しています
 - Verifiable Credentials は、データモデル、発行と提示のプロトコル、選択的な開示の形式が、2025 年に相次いで最終版になりました。日本では、2026 年 10 月に Android のマイナンバーカードが始まっています
 
 ## 暗号の前提が動いた
 
 ### 共同声明の内容
 
-共同声明は、両社のサイトに同じ日に掲載されました。[Anthropic の掲載](https://www.anthropic.com/news/joint-statement-cryptography)と [OpenAI の掲載](https://openai.com/index/joint-statement-recent-advances-cryptography/)があります。署名は 2 社の名義で、署名者としての個人の名前はありません。
+共同声明は、両社のサイトで同じ日に掲載されました。[Anthropic の掲載](https://www.anthropic.com/news/joint-statement-cryptography)と [OpenAI の掲載](https://openai.com/index/joint-statement-recent-advances-cryptography/)があります。署名は 2 社の名義で、署名者としての個人の名前はありません。
 
 | 声明が述べていること | 声明が述べていないこと |
 |---|---|
@@ -42,7 +42,7 @@ themes: ["Security", "Identity"]
 - 発見の内容に触れられる人を絞り、最も能力の高いモデルの周りのセキュリティを強める
 - 広く使われている暗号への新しい攻撃の開発をモデルが手伝わないよう、安全策を講じる
 
-米国の CISA、NSA、ONCD は、これに先立つ 12 月 2 日に、[暗号とサイバーセキュリティの能力の進展についての共同声明](https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities)を出しています。こちらは企業の名前を挙げず、進展はただちに広い範囲の脅威になるものではない、と述べています。
+米国の CISA、NSA、ONCD は、これより前の 12 月 2 日に、[暗号とサイバーセキュリティの能力の進展についての共同声明](https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities)を出しています。こちらは企業の名前を挙げず、進展はただちに広い範囲の脅威になるものではない、と述べています。
 
 ### ID 基盤から見た意味
 
@@ -166,19 +166,35 @@ ID トークンは、署名された JSON です。OIDC Core の仕様に載っ�
 }
 ```
 
-`iss` は発行者、`aud` は宛先のクライアント、`sub` は発行者の中でのユーザーの識別子です。クライアントは、署名のほかに、`iss` が期待する発行者か、`aud` に自分の `client_id` が含まれるか、`exp` を過ぎていないか、`nonce` が自分の送った値かを確かめます。これらは主なもので、仕様はほかの確認も定めています。`aud` を確かめないと、ほかのクライアントに向けて発行されたトークンを受け入れてしまいます。
+`iss` は発行者、`aud` は宛先のクライアント、`sub` は発行者の中でのユーザーの識別子です。クライアントは、署名のほかに、次の 4 点を確かめます。
+
+- `iss` が期待する発行者か
+- `aud` に自分の `client_id` が含まれるか
+- `exp` を過ぎていないか
+- `nonce` が自分の送った値か
+
+これらは主なもので、仕様はほかの確認も定めています。`aud` を確かめないと、ほかのクライアントに向けて発行されたトークンを受け入れてしまいます。
 
 ### 仕様の状態
 
 | 仕様 | 状態（2026 年 12 月） |
 |---|---|
-| OpenID Connect Core 1.0 | errata set 2 を取り込んだ版が 2023 年 12 月に公開。ISO/IEC 26131:2024 としても発行されている |
+| OpenID Connect Core 1.0 | errata set 2 を取り込んだ版が 2023 年 12 月に公開 |
 | OpenID Federation 1.0 | 2026 年 2 月に最終版 |
 | FAPI 2.0 Security Profile | 最終版（仕様の日付は 2025 年 2 月） |
 | RFC 9700（OAuth 2.0 のセキュリティの現行の最良の実践） | 2025 年 1 月に発行 |
-| OAuth 2.1 | Internet-Draft（draft-ietf-oauth-v2-1-17、2026 年 10 月）。RFC にはなっていない |
+| OAuth 2.1 | Internet-Draft（2026 年 10 月）。RFC にはなっていない |
 
-RFC 9700 は、OAuth 2.0 が出てからの 10 年余りで分かった、避けるべき使い方をまとめています。パブリッククライアント（秘密を安全に持てないクライアント）は PKCE を使わなければならない、インプリシットグラント（トークンをリダイレクトで直接返す方式）は使うべきでない、パスワードグラント（クライアントがユーザーのパスワードを受け取る方式）は使ってはならない、リダイレクト URI は、ネイティブアプリの localhost のポート番号を除いて、文字列の完全一致で比べる、といった内容です。OAuth 2.1 は、これらを 1 つの仕様にまとめ直す作業で、まだ続いています。
+OpenID Connect Core 1.0 は、ISO/IEC 26131:2024 としても発行されています。OAuth 2.1 のドラフトの名前は、draft-ietf-oauth-v2-1-17 です。
+
+RFC 9700 は、OAuth 2.0 が出てからの 10 年余りで分かった、避けるべき使い方をまとめています。内容は次のとおりです。
+
+- パブリッククライアント（秘密を安全に持てないクライアント）は PKCE を使わなければならない
+- インプリシットグラント（トークンをリダイレクトで直接返す方式）は使うべきでない
+- パスワードグラント（クライアントがユーザーのパスワードを受け取る方式）は使ってはならない
+- リダイレクト URI は、ネイティブアプリの localhost のポート番号を除いて、文字列の完全一致で比べる
+
+OAuth 2.1 は、これらを 1 つの仕様にまとめ直す作業で、まだ続いています。
 
 ### エージェントが乗ってくる
 
@@ -200,7 +216,7 @@ WWW-Authenticate: Bearer resource_metadata="https://mcp.example.com/.well-known/
 
 `resource` パラメーターは、「このトークンは、どのサーバーに向けたものか」を固定します。ID トークンの `aud` と同じ役割です。あるサーバーに向けたトークンが、別のサーバーで使い回されるのを防ぎます。
 
-既存の標準でどこまで足りるかについては、OpenID Foundation が 2025 年 10 月にホワイトペーパー [Identity Management for Agentic AI](https://openid.net/new-whitepaper-tackles-ai-agent-identity-challenges/) を出しています。現在の認証と認可の標準は、今日のエージェントの用途の多くをすでに守れる、というのがその評価です。一方で、エージェントがさらに別のエージェントへ権限を渡していく連鎖や、ドメインをまたぐ信頼の伝播は、設計の対象になっていなかった、とも指摘しています。IETF では、エージェントの認証と認可の最良の実践をまとめる draft-ietf-wimse-aims が、作業部会の文書になっています。
+既存の標準で足りる範囲は、OpenID Foundation が 2025 年 10 月にホワイトペーパー [Identity Management for Agentic AI](https://openid.net/new-whitepaper-tackles-ai-agent-identity-challenges/) で示しています。その評価は、現在の認証と認可の標準が、今日のエージェントの用途の多くをすでに守れる、というものです。一方で、エージェントがさらに別のエージェントへ権限を渡していく連鎖と、ドメインをまたぐ信頼の伝播は、設計の対象になっていなかったとも指摘しています。IETF では、draft-ietf-wimse-aims が作業部会の文書になっています。これは、エージェントの認証と認可の最良の実践をまとめるものです。
 
 ## パスキー
 
@@ -210,7 +226,7 @@ WWW-Authenticate: Bearer resource_metadata="https://mcp.example.com/.well-known/
 
 <Figure name="passkey-phishing-resistance" />
 
-パスキー（FIDO2 の認証情報）は、この中継ができないように作られています。鍵は、登録したサイトのドメイン（RP ID）に結び付いており、ブラウザは、いま開いているページのオリジンを確かめてから、認証器に署名を求めます。署名の対象には、サイトが送ったチャレンジとオリジンが含まれます。ユーザーが偽サイトを見分ける必要がありません。
+パスキー（FIDO2 の認証情報）は、この中継ができないように作られています。鍵は、登録したサイトのドメイン（RP ID）に結び付いています。ブラウザは、いま開いているページのオリジンを確かめてから、認証器に署名を求めます。署名の対象には、サイトが送ったチャレンジとオリジンが含まれます。ユーザーが偽サイトを見分ける必要はありません。
 
 ### コード
 
@@ -253,8 +269,12 @@ const assertion = await navigator.credentials.get({
 | WebAuthn Level 3 | 2026 年 8 月 25 日に W3C 勧告 |
 | CTAP 2.3 | 2026 年 2 月に Proposed Standard。2.2 からの互換性を壊す変更はない |
 | 利用されているパスキー | FIDO Alliance の推定で、2026 年 5 月に 50 億、10 月に 70 億 |
-| ログインに占める割合 | FIDO Alliance の Passkey Index 2026で、参加した 15 社の単純平均が、成功したログインの 36%。前年は 9 社の平均で 26% であり、同じ集団の変化ではない |
-| NIST SP 800-63B-4 | AAL は認証の強さの段階で、3 が最も強い。AAL2 では、フィッシング耐性のある認証の選択肢を少なくとも 1 つ提供しなければならない。同期されるパスキーは AAL2 まで使えるが、AAL3 には使えない |
+| ログインに占める割合 | Passkey Index 2026 で、参加 15 社の単純平均が、成功したログインの 36% |
+| NIST SP 800-63B-4 | AAL2 でフィッシング耐性のある選択肢の提供が必須。同期パスキーは AAL2 まで |
+
+Passkey Index の前年の値は、9 社の平均で 26% です。同じ集団の変化ではありません。
+
+NIST SP 800-63B-4 の AAL は、認証の強さの段階で、3 が最も強いです。AAL2 では、フィッシング耐性のある認証の選択肢を少なくとも 1 つ提供しなければなりません。同期されるパスキーは AAL2 まで使えますが、AAL3 には使えません。
 
 FIDO Alliance は、5 月の推定について、公開されているデータと同団体の内部のデータから算出したと説明しています。詳しい方法は公開されていません。Passkey Index の割合は、参加した各社の値の単純平均で、ログインの全体に占める割合ではありません。
 
@@ -306,7 +326,7 @@ W3C の [Verifiable Credentials Data Model 2.0](https://www.w3.org/TR/vc-data-mo
 |---|---|
 | W3C VC Data Model 2.0 | 2025 年 5 月 15 日に W3C 勧告 |
 | SD-JWT | 2025 年 11 月に RFC 9901 として発行 |
-| SD-JWT VC | Internet-Draft（draft-ietf-oauth-sd-jwt-vc-28）。RFC の編集の待ち行列に入っている |
+| SD-JWT VC | Internet-Draft。RFC の編集の待ち行列に入っている |
 | OpenID for Verifiable Presentations 1.0 | 2025 年 7 月に最終版 |
 | OpenID for Verifiable Credential Issuance 1.0 | 最終版（仕様の日付は 2025 年 9 月） |
 | W3C Digital Credentials API | Working Draft。ブラウザから `navigator.credentials.get` で提示を求める API |
@@ -314,7 +334,9 @@ W3C の [Verifiable Credentials Data Model 2.0](https://www.w3.org/TR/vc-data-mo
 | iPhone のマイナンバーカード | 2025 年 6 月 24 日に提供開始 |
 | Android のマイナンバーカード | 2026 年 10 月 20 日に提供開始。2023 年 5 月に始まった電子証明書の搭載サービスを改めたもの |
 
-データモデル、発行と提示のプロトコル、選択的な開示の形式は、2025 年のうちに最終版になりました。ブラウザの API は、まだ草案の段階です。
+SD-JWT VC のドラフトの名前は、draft-ietf-oauth-sd-jwt-vc-28 です。
+
+データモデル、発行と提示のプロトコル、選択的な開示の形式は、2025 年中に最終版となりました。ブラウザの API は、まだ草案の段階です。
 
 ## 4 つの「結び付け」
 
@@ -327,9 +349,9 @@ W3C の [Verifiable Credentials Data Model 2.0](https://www.w3.org/TR/vc-data-mo
 | パスキー | 署名 | サイトのオリジンとチャレンジ | 偽サイトを経由した中継 |
 | Verifiable Credentials | 証明書の項目 | 発行者の署名 | 改ざんと、不要な項目の開示 |
 
-安全拒否の悪用は、この表の外にあります。あれは、結び付けの失敗ではなく、検査の結果の読み違いでした。「応答がない」を「問題がない」と読んだことが、穴になっています。
+安全拒否の悪用は、この表の外にあります。あれは、結び付けの失敗ではなく、検査の結果の読み違いでした。「応答がない」を「問題がない」と読んだことが、検査の抜けになっています。
 
-暗号についての共同声明は、表の全体に関わります。4 つの結び付けは、どれも署名かハッシュで作られています。声明は、どの部品に弱点があるかを述べていません。そのため、部品を入れ替えられるようにしておくことが、表の下に敷く前提になります。
+暗号についての共同声明は、表の全体と関係があります。4 つの結び付けは、どれも署名かハッシュで作られています。声明は、どの部品に弱点があるかを述べていません。そのため、部品を入れ替えられる作りにしておくことが、表全体の前提です。
 
 ## 確認できた範囲
 
@@ -337,9 +359,11 @@ W3C の [Verifiable Credentials Data Model 2.0](https://www.w3.org/TR/vc-data-mo
 
 - Anthropic と OpenAI の共同声明、CISA・NSA・ONCD の共同声明
 - ESET と Socket の報告、Hacking The Cloud の記事、Anthropic の拒否の扱いについてのドキュメント
-- OpenID Connect Core 1.0、OpenID Federation 1.0 の承認の告知、RFC 9700、OAuth 2.1 のドラフトの状態、MCP の認可の仕様、OpenID Foundation のホワイトペーパー、draft-ietf-wimse-aims
+- OpenID Connect Core 1.0、OpenID Federation 1.0 の承認の告知、RFC 9700、OAuth 2.1 のドラフトの状態
+- MCP の認可の仕様、OpenID Foundation のホワイトペーパー、draft-ietf-wimse-aims
 - WebAuthn Level 3 の勧告、FIDO Alliance の 3 つの発表、NIST SP 800-63B-4、日本証券業協会のガイドラインの改正、金融庁の公表資料
-- W3C VC Data Model 2.0、OpenID4VP 1.0 の承認の告知、SD-JWT VC のドラフトの状態、W3C Digital Credentials API、欧州委員会の EUDI Wallet のページ、デジタル庁のマイナンバーカードのページ
+- W3C VC Data Model 2.0、OpenID4VP 1.0 の承認の告知、SD-JWT VC のドラフトの状態
+- W3C Digital Credentials API、欧州委員会の EUDI Wallet のページ、デジタル庁のマイナンバーカードのページ
 
 次の項目は、確認できていないか、制約があります。
 
