@@ -113,6 +113,10 @@ pnpm dev:worker
 
 このコマンドは、クライアントのアセットをビルドしてから、`workers/iori/wrangler.local.jsonc` を指定して `wrangler dev` を起動します。ローカル用の設定では、`ORIGIN` を `http://localhost:8787` にしています。
 
+5. 最初のアカウントを登録
+
+ブラウザで `http://localhost:8787/sign-up?invite=local-dev-owner-invite-code` を開き、ユーザー名とパスワードを入力します。`local-dev-owner-invite-code` は、`workers/iori/wrangler.local.jsonc` の `IORI_OWNER_INVITE_CODE` の値です。最初のアカウントは管理者になります。このコードはローカルの開発だけに使います。
+
 ## 開発
 
 ```bash

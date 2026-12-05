@@ -115,6 +115,10 @@ pnpm dev:worker
 
 This command builds the client assets and then starts `wrangler dev` with `workers/iori/wrangler.local.jsonc`. The local configuration sets `ORIGIN` to `http://localhost:8787`.
 
+5. Register the first account
+
+Open `http://localhost:8787/sign-up?invite=local-dev-owner-invite-code` in a browser, then enter a username and a password. The code `local-dev-owner-invite-code` is the value of `IORI_OWNER_INVITE_CODE` in `workers/iori/wrangler.local.jsonc`. The first account becomes the admin. Use this code only for local development.
+
 ## Development
 
 ```bash

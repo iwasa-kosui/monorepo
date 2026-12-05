@@ -25,6 +25,10 @@ export const jaMessages = {
   'pageTitle.article': 'Article',
   'pageTitle.blueskyPost': 'Bluesky',
 
+  'signUp.inviteCodeLabel': '招待コード（任意）',
+  'signUp.inviteInvalid':
+    '招待リンクまたは招待コードが無効です。内容を確認するか、管理者に新しい招待リンクを依頼してください。',
+
   'errorPage.title': 'ページを表示できませんでした',
   'errorPage.retryHint': '時間をおいて、もう一度読み込んでください。',
   'errorPage.reload': 'もう一度読み込む',
