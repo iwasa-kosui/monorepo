@@ -11,7 +11,7 @@ const author: JsonLd = {
   alternateName: 'kosui',
   url: `${SITE_URL}/about`,
   image: 'https://icon.kosui.me',
-  jobTitle: 'テックリード',
+  jobTitle: 'プリンシパルエンジニア',
   worksFor: { '@type': 'Organization', name: '株式会社カケハシ' },
   sameAs: [
     'https://github.com/iwasa-kosui',

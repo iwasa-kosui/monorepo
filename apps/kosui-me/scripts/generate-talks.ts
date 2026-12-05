@@ -11,7 +11,7 @@ type TalkMetadata = {
   unlisted?: boolean;
 };
 
-type SlideType = 'local' | 'speakerdeck' | 'slideshare' | 'google-slides' | 'docswell';
+type SlideType = 'local' | 'speakerdeck' | 'slideshare' | 'google-slides' | 'docswell' | 'website';
 
 type TalkEntry = {
   title: string;
@@ -40,7 +40,7 @@ type MetadataYaml = {
   };
 };
 
-const VALID_EXTERNAL_TYPES = ['speakerdeck', 'slideshare', 'google-slides', 'docswell'] as const;
+const VALID_EXTERNAL_TYPES = ['speakerdeck', 'slideshare', 'google-slides', 'docswell', 'website'] as const;
 
 const parseFrontmatter = (content: string): Frontmatter | null => {
   const match = content.match(/^---\n([\s\S]*?)\n---/);

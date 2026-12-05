@@ -38,7 +38,8 @@ export type ExternalSlideType =
   | 'speakerdeck'
   | 'slideshare'
   | 'google-slides'
-  | 'docswell';
+  | 'docswell'
+  | 'website';
 
 export type SlideType = 'local' | ExternalSlideType;
 
@@ -119,6 +120,7 @@ const VALID_EXTERNAL_TYPES: ExternalSlideType[] = [
   'slideshare',
   'google-slides',
   'docswell',
+  'website',
 ];
 
 function isValidExternalType(type: string): type is ExternalSlideType {
