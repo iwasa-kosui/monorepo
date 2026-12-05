@@ -51,6 +51,8 @@ export const ARCHIVE_PLAIN_EVENT_NAMES = [
   'articleBody.written',
   'block.blockCreated',
   'block.blockDeleted',
+  'blockedInboxDomain.added',
+  'blockedInboxDomain.removed',
   'blueskyAccountSwitch.completed',
   'blueskyAccountSwitch.started',
   'bookmark.bookmarkCreated',

@@ -101,6 +101,7 @@ type CloudflareInboxListenerConfig = Readonly<{
   vapidSubject: string;
   vapidPublicKey?: string;
   vapidPrivateKey?: string;
+  blockedInboxDomains: readonly string[];
 }>;
 
 export const createCloudflareInboxListener = (db: IoriD1Db, config: CloudflareInboxListenerConfig) => {
@@ -287,7 +288,7 @@ export const createCloudflareInboxListener = (db: IoriD1Db, config: CloudflareIn
         postResolverByUri,
         localPostResolverByUri,
         remotePostUpserter,
-        isBlockedUri: (uri) => isBlockedUri(uri),
+        isBlockedUri: (uri) => isBlockedUri(uri, config.blockedInboxDomains),
       }),
     },
     onDelete: {
@@ -356,7 +357,7 @@ export const createCloudflareInboxListener = (db: IoriD1Db, config: CloudflareIn
       articleResolver: createD1ArticleResolver(db),
       federatedTimelineItemResolverByPostId: createD1FederatedTimelineItemResolverByPostId(db),
       federatedTimelineItemCreatedStore: createD1FederatedTimelineItemCreatedStore(db),
-      isBlockedUri: (uri) => isBlockedUri(uri),
+      isBlockedUri: (uri) => isBlockedUri(uri, config.blockedInboxDomains),
     },
     onActivity: { inboxActorResolver, addReceivedEmojiReactUseCase },
   });
