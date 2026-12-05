@@ -1,5 +1,3 @@
-export const BLOCKED_INBOX_DOMAINS: readonly string[] = ['crazylab.online', 'baraag.net'];
-
 // Content-Length がない本文と文字数での比較は目安で、正確なバイト数の上限ではない
 const APPROX_MAX_INBOX_BODY_SIZE = 16 * 1024 * 1024;
 
@@ -40,14 +38,14 @@ export const isBlockedHost = (hostname: string, domain: string): boolean => {
   return host === blocked || host.endsWith(`.${blocked}`);
 };
 
-export const isBlockedUri = (uri: string, domains: readonly string[] = BLOCKED_INBOX_DOMAINS): boolean => {
+export const isBlockedUri = (uri: string, domains: readonly string[]): boolean => {
   const hostname = hostnameOf(uri);
   return hostname !== undefined && domains.some((d) => isBlockedHost(hostname, d));
 };
 
 export const findBlockedInboxDomain = (
   activity: unknown,
-  domains: readonly string[] = BLOCKED_INBOX_DOMAINS,
+  domains: readonly string[],
 ): string | undefined => {
   if (!isRecord(activity)) return undefined;
   for (const id of candidateIds(activity)) {

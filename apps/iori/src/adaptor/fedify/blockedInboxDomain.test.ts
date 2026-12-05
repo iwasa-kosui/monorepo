@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { federationWithObjectNotFound } from './activityPubObjectNotFound.ts';
 import { findBlockedInboxDomain, isBlockedHost } from './blockedInboxDomain.ts';
 
+const BLOCKED_DOMAINS = ['blocked.example'];
+
 const relayedCreate = (author: string) => ({
   '@context': 'https://www.w3.org/ns/activitystreams',
   id: `${author}/statuses/1/activity`,
@@ -24,51 +26,52 @@ const relayedAnnounce = (author: string) => ({
 
 describe('isBlockedHost', () => {
   it('blocks the domain itself and its subdomains, ignoring case', () => {
-    expect(isBlockedHost('crazylab.online', 'crazylab.online')).toBe(true);
-    expect(isBlockedHost('media.crazylab.online', 'crazylab.online')).toBe(true);
-    expect(isBlockedHost('CrazyLab.Online', 'crazylab.online')).toBe(true);
+    expect(isBlockedHost('blocked.example', 'blocked.example')).toBe(true);
+    expect(isBlockedHost('media.blocked.example', 'blocked.example')).toBe(true);
+    expect(isBlockedHost('Blocked.Example', 'blocked.example')).toBe(true);
   });
 
   it('blocks an id whose hostname ends with a trailing dot', () => {
-    expect(findBlockedInboxDomain({ type: 'Create', actor: 'https://crazylab.online./users/a' })).toBe(
-      'crazylab.online',
+    expect(findBlockedInboxDomain({ type: 'Create', actor: 'https://blocked.example./users/a' }, BLOCKED_DOMAINS)).toBe(
+      'blocked.example',
     );
   });
 
   it('does not block a different domain that only shares the tail', () => {
-    expect(isBlockedHost('notcrazylab.online', 'crazylab.online')).toBe(false);
-    expect(isBlockedHost('crazylab.online.example', 'crazylab.online')).toBe(false);
-    expect(isBlockedHost('online', 'crazylab.online')).toBe(false);
+    expect(isBlockedHost('notblocked.example', 'blocked.example')).toBe(false);
+    expect(isBlockedHost('blocked.example.example', 'blocked.example')).toBe(false);
+    expect(isBlockedHost('online', 'blocked.example')).toBe(false);
   });
 });
 
 describe('findBlockedInboxDomain', () => {
   it('finds the domain in actor, object, object.attributedTo, or signature.creator', () => {
-    const author = 'https://crazylab.online/users/a';
-    expect(findBlockedInboxDomain({ type: 'Create', actor: author })).toBe('crazylab.online');
-    expect(findBlockedInboxDomain(relayedAnnounce(author))).toBe('crazylab.online');
+    const author = 'https://blocked.example/users/a';
+    expect(findBlockedInboxDomain({ type: 'Create', actor: author }, BLOCKED_DOMAINS)).toBe('blocked.example');
+    expect(findBlockedInboxDomain(relayedAnnounce(author), BLOCKED_DOMAINS)).toBe('blocked.example');
     expect(
       findBlockedInboxDomain({
         type: 'Create',
         actor: 'https://relay.example/actor',
         object: { id: 'https://relay.example/o', attributedTo: author },
-      }),
-    ).toBe('crazylab.online');
+      }, BLOCKED_DOMAINS),
+    ).toBe('blocked.example');
     expect(
       findBlockedInboxDomain({
         type: 'Create',
         actor: 'https://relay.example/actor',
         signature: { creator: `${author}#main-key` },
-      }),
-    ).toBe('crazylab.online');
+      }, BLOCKED_DOMAINS),
+    ).toBe('blocked.example');
   });
 
   it('returns undefined for other domains and for values that are not activities', () => {
-    expect(findBlockedInboxDomain(relayedCreate('https://notcrazylab.online/users/a'))).toBeUndefined();
-    expect(findBlockedInboxDomain(relayedCreate('https://mastodon.example/users/a'))).toBeUndefined();
-    expect(findBlockedInboxDomain(undefined)).toBeUndefined();
-    expect(findBlockedInboxDomain('not an object')).toBeUndefined();
-    expect(findBlockedInboxDomain({ actor: 'not a url' })).toBeUndefined();
+    expect(findBlockedInboxDomain(relayedCreate('https://notblocked.example/users/a'), BLOCKED_DOMAINS))
+      .toBeUndefined();
+    expect(findBlockedInboxDomain(relayedCreate('https://mastodon.example/users/a'), BLOCKED_DOMAINS)).toBeUndefined();
+    expect(findBlockedInboxDomain(undefined, BLOCKED_DOMAINS)).toBeUndefined();
+    expect(findBlockedInboxDomain('not an object', BLOCKED_DOMAINS)).toBeUndefined();
+    expect(findBlockedInboxDomain({ actor: 'not a url' }, BLOCKED_DOMAINS)).toBeUndefined();
   });
 });
 
@@ -81,7 +84,10 @@ describe('federationWithObjectNotFound with blocked inbox domains', () => {
     const fetch = vi.fn(async () => new Response('federated', { status: 202 }));
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     const app = new Hono();
-    app.use('*', federationWithObjectNotFound({ fetch } as unknown as Federation<void>, () => undefined));
+    app.use(
+      '*',
+      federationWithObjectNotFound({ fetch } as unknown as Federation<void>, () => undefined, BLOCKED_DOMAINS),
+    );
     app.all('*', (c) => c.text('next'));
     const post = (path: string, body: string) =>
       app.request(`https://iori.example${path}`, {
@@ -96,20 +102,20 @@ describe('federationWithObjectNotFound with blocked inbox domains', () => {
     [
       'a relayed Create to the shared inbox',
       '/inbox',
-      relayedCreate('https://crazylab.online/users/a'),
-      'crazylab.online',
+      relayedCreate('https://blocked.example/users/a'),
+      'blocked.example',
     ],
     [
       'a relayed Announce to the shared inbox',
       '/inbox',
-      relayedAnnounce('https://crazylab.online/users/a'),
-      'crazylab.online',
+      relayedAnnounce('https://blocked.example/users/a'),
+      'blocked.example',
     ],
     [
       'a Create to a personal inbox',
       '/users/kosui/inbox',
-      relayedCreate('https://crazylab.online/users/a'),
-      'crazylab.online',
+      relayedCreate('https://blocked.example/users/a'),
+      'blocked.example',
     ],
   ])('answers 202 without passing %s to Fedify', async (_label, path, activity, domain) => {
     const { fetch, info, post } = setup();
@@ -128,10 +134,24 @@ describe('federationWithObjectNotFound with blocked inbox domains', () => {
   it('passes an activity from a domain that only shares the tail to Fedify', async () => {
     const { fetch, info, post } = setup();
 
-    await post('/inbox', JSON.stringify(relayedCreate('https://notcrazylab.online/users/a')));
+    await post('/inbox', JSON.stringify(relayedCreate('https://notblocked.example/users/a')));
 
     expect(fetch).toHaveBeenCalledOnce();
     expect(info).not.toHaveBeenCalled();
+  });
+
+  it('passes every activity to Fedify when no domain is blocked', async () => {
+    const fetch = vi.fn(async () => new Response('federated', { status: 202 }));
+    const app = new Hono();
+    app.use('*', federationWithObjectNotFound({ fetch } as unknown as Federation<void>, () => undefined, []));
+
+    await app.request('https://iori.example/inbox', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/activity+json' },
+      body: JSON.stringify(relayedCreate('https://blocked.example/users/a')),
+    });
+
+    expect(fetch).toHaveBeenCalledOnce();
   });
 
   it('passes a body that is not JSON to Fedify with the body unread', async () => {

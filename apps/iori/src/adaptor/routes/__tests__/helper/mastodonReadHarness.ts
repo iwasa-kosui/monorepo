@@ -33,6 +33,7 @@ import { createWorkerBlockActions, createWorkerFollowActions } from '../../../..
 import { createWorkerReportAction } from '../../../../runtime/workerReportActions.ts';
 import { AcceptFollowRequestUseCase } from '../../../../useCase/acceptFollowRequest.ts';
 import { AcceptUnfollowUseCase } from '../../../../useCase/acceptUnfollow.ts';
+import { AddBlockedInboxDomainUseCase } from '../../../../useCase/addBlockedInboxDomain.ts';
 import { AddDigestTopicUseCase } from '../../../../useCase/addDigestTopic.ts';
 import { AddFeedSourceUseCase } from '../../../../useCase/addFeedSource.ts';
 import { BlueskyChatUseCases } from '../../../../useCase/blueskyChat.ts';
@@ -63,12 +64,14 @@ import { notifyMentions } from '../../../../useCase/helper/notifyMentions.ts';
 import { IsInstanceAdmin } from '../../../../useCase/isInstanceAdmin.ts';
 import { IssueRegistrationInviteUseCase } from '../../../../useCase/issueRegistrationInvite.ts';
 import { LikeBlueskyPostUseCase } from '../../../../useCase/likeBlueskyPost.ts';
+import { ListBlockedInboxDomainsUseCase } from '../../../../useCase/listBlockedInboxDomains.ts';
 import { ListRegistrationInvitesUseCase } from '../../../../useCase/listRegistrationInvites.ts';
 import { ListRemoteActorFollowsUseCase } from '../../../../useCase/listRemoteActorFollows.ts';
 import { MarkBlueskyNotificationsSeenUseCase } from '../../../../useCase/markBlueskyNotificationsSeen.ts';
 import { PostToBlueskyUseCase } from '../../../../useCase/postToBluesky.ts';
 import { PreviewDigestTopicsUseCase } from '../../../../useCase/previewDigestTopics.ts';
 import { QuoteBlueskyPostUseCase } from '../../../../useCase/quoteBlueskyPost.ts';
+import { RemoveBlockedInboxDomainUseCase } from '../../../../useCase/removeBlockedInboxDomain.ts';
 import { ReplyToBlueskyPostUseCase } from '../../../../useCase/replyToBlueskyPost.ts';
 import { RepostBlueskyPostUseCase } from '../../../../useCase/repostBlueskyPost.ts';
 import { ResolveRemoteAccountUseCase } from '../../../../useCase/resolveRemoteAccount.ts';
@@ -119,6 +122,12 @@ import { createD1BlockedActorsResolverByUserIdWithPagination } from '../../../d1
 import { createD1BlockedActorUriResolverByUsername } from '../../../d1/block/blockedActorUriResolverByUsername.ts';
 import { createD1BlockResolver } from '../../../d1/block/blockResolver.ts';
 import { createD1MutedOrBlockedActorIdsResolverByUserId } from '../../../d1/block/mutedOrBlockedActorIdsResolverByUserId.ts';
+import { createD1BlockedInboxDomainAddedStore } from '../../../d1/blockedInboxDomain/blockedInboxDomainAddedStore.ts';
+import { createD1BlockedInboxDomainRemovedStore } from '../../../d1/blockedInboxDomain/blockedInboxDomainRemovedStore.ts';
+import {
+  createD1AllBlockedInboxDomainsResolver,
+  createD1BlockedInboxDomainResolver,
+} from '../../../d1/blockedInboxDomain/blockedInboxDomainResolvers.ts';
 import { createD1BlueskyLoginFailureResolver } from '../../../d1/blueskyCrosspost/blueskyLoginFailureStore.ts';
 import { createD1PostIdsResolverByBlueskyUris } from '../../../d1/blueskyNotification/postIdsResolverByBlueskyUris.ts';
 import { createD1BlueskySyncStatusResolver } from '../../../d1/blueskySyncStatus/blueskySyncStatusStore.ts';
@@ -972,6 +981,20 @@ export const setupReadApi = (
             isInstanceAdmin,
             registrationInviteResolver: createD1RegistrationInviteResolver(db),
             registrationInviteRevokedStore: createD1RegistrationInviteRevokedStore(db),
+          }),
+          addBlockedInboxDomainUseCase: AddBlockedInboxDomainUseCase.create({
+            isInstanceAdmin,
+            blockedInboxDomainResolver: createD1BlockedInboxDomainResolver(db),
+            blockedInboxDomainAddedStore: createD1BlockedInboxDomainAddedStore(db),
+          }),
+          removeBlockedInboxDomainUseCase: RemoveBlockedInboxDomainUseCase.create({
+            isInstanceAdmin,
+            blockedInboxDomainResolver: createD1BlockedInboxDomainResolver(db),
+            blockedInboxDomainRemovedStore: createD1BlockedInboxDomainRemovedStore(db),
+          }),
+          listBlockedInboxDomainsUseCase: ListBlockedInboxDomainsUseCase.create({
+            isInstanceAdmin,
+            allBlockedInboxDomainsResolver: createD1AllBlockedInboxDomainsResolver(db),
           }),
           origin: ORIGIN,
           createContext,

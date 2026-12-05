@@ -19,6 +19,8 @@ import type {
 } from '../../adaptor/routes/workerIoriActionsRouter.ts';
 import type {
   IoriAdminAccountResponse,
+  IoriAdminBlockedInboxDomainResponse,
+  IoriAdminBlockedInboxDomainsResponse,
   IoriAdminInviteIssuedResponse,
   IoriAdminInviteResponse,
   IoriAdminInvitesResponse,
@@ -632,6 +634,31 @@ export const fetchInvites = async (): Promise<readonly RegistrationInvite[]> =>
 
 export const revokeInvite = async (id: string): Promise<void> => {
   const res = await fetch(`/api/iori/v1/admin/invites/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: { Accept: 'application/json' },
+    credentials: 'same-origin',
+  });
+  if (!res.ok) throw await toApiError(res);
+};
+
+export type BlockedInboxDomain = IoriAdminBlockedInboxDomainResponse;
+
+export const fetchBlockedInboxDomains = async (): Promise<readonly BlockedInboxDomain[]> =>
+  (await request<IoriAdminBlockedInboxDomainsResponse>('/api/iori/v1/admin/blocked-inbox-domains')).body.domains;
+
+export const addBlockedInboxDomain = async (domain: string): Promise<BlockedInboxDomain> => {
+  const res = await fetch('/api/iori/v1/admin/blocked-inbox-domains', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    credentials: 'same-origin',
+    body: JSON.stringify({ domain }),
+  });
+  if (!res.ok) throw await toApiError(res);
+  return await res.json() as BlockedInboxDomain;
+};
+
+export const removeBlockedInboxDomain = async (domain: string): Promise<void> => {
+  const res = await fetch(`/api/iori/v1/admin/blocked-inbox-domains/${encodeURIComponent(domain)}`, {
     method: 'DELETE',
     headers: { Accept: 'application/json' },
     credentials: 'same-origin',
