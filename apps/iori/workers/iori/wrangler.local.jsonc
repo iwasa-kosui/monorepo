@@ -24,6 +24,7 @@
     "IORI_BLUESKY_CROSSPOST": "disabled",
     "IORI_BLUESKY_TIMELINE": "disabled",
     "IORI_AI_AGENT_BOT": "disabled",
+    "IORI_INTEREST_FEED_URL": "",
   },
   "d1_databases": [
     {

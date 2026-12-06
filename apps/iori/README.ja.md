@@ -183,6 +183,6 @@ src/
 
 ## ライセンス
 
-iori は [MIT License](LICENSE) で公開しています。
+iori は [MIT License](LICENSE) で公開しています。同梱している第三者の著作物は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照してください。
 
 脆弱性の報告は [SECURITY.md](SECURITY.md) を、貢献の方法は [CONTRIBUTING.md](CONTRIBUTING.md) を参照してください。

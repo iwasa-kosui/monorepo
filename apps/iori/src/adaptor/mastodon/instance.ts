@@ -1,5 +1,6 @@
 import type { InstanceStats } from '../../domain/instance/instanceStats.ts';
 import type { RegistrationMode } from '../../domain/registration/registrationMode.ts';
+import { IORI_SOURCE_URL } from '../../helper/sourceRepository.ts';
 import type { Account, InstanceV1, InstanceV2 } from './entities.ts';
 
 export type BuildInstanceProps = Readonly<{
@@ -16,8 +17,6 @@ export type BuildInstanceProps = Readonly<{
   contactEmail?: string;
   thumbnailUrl?: string;
 }>;
-
-const SOURCE_URL = 'https://github.com/iwasa-kosui/monorepo';
 
 const toVersion = (ioriVersion: string): string => `4.3.0 (compatible; iori ${ioriVersion})`;
 
@@ -52,7 +51,7 @@ export const buildInstanceV2 = (props: BuildInstanceProps): InstanceV2 => ({
   domain: props.domain,
   title: props.title,
   version: toVersion(props.ioriVersion),
-  source_url: SOURCE_URL,
+  source_url: IORI_SOURCE_URL,
   description: props.description,
   usage: { users: { active_month: props.stats.activeUserCountMonth } },
   thumbnail: props.thumbnailUrl === undefined ? null : { url: props.thumbnailUrl },

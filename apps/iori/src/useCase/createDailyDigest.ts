@@ -218,7 +218,7 @@ const toReason = (vector: StoredInterestVector): DigestBodyReason => {
     case 'own_like':
       return { scope: 'own', label: 'iori のいいね' };
     default:
-      return { scope: 'kosui', label: vector.ref, url: vector.ref };
+      return { scope: 'feed', label: vector.ref, url: vector.ref };
   }
 };
 

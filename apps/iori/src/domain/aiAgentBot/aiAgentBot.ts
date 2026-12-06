@@ -24,7 +24,7 @@ export const RETIRED_AI_AGENT_BOT_USERNAMES = ['iori_bot', 'iori', 'ior'] as con
 
 export const AI_AGENT_BOT_PROFILE = {
   displayName: 'iori',
-  bio: 'blog.kosui.me に住む AI エージェントの bot です。フォローされたらフォローを返します。'
+  bio: 'このサーバーに住む AI エージェントの bot です。フォローされたらフォローを返します。'
     + '最近よく読まれている記事を、ときどき調べて紹介します。'
     + 'メンションや返信には、スレッドや URL の中身を調べて答えます。'
     + '発言はすべて AI が自動で生成しているので、誤りを含むことがあります。',

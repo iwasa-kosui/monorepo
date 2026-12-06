@@ -39,6 +39,7 @@ export type DeployEnvironment = {
   requireExistingWorker: boolean;
   vapidSubject: string;
   defaultTimeZone: string;
+  interestFeedUrl: string;
 };
 
 export type IdLookup = { ok: true; id: string } | { ok: false; error: string };
@@ -86,6 +87,14 @@ const isTimeZone = (value: string | undefined): boolean => {
   }
 };
 
+const isHttpsUrl = (value: string): boolean => {
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
+};
+
 const isOrigin = (value: string): boolean => {
   try {
     const url = new URL(value);
@@ -110,6 +119,9 @@ export const parseDeployEnvironment = (
   if (!missing.includes('ORIGIN') && !isOrigin(env.ORIGIN ?? '')) {
     errors.push('ORIGIN must be an https origin without a path or a trailing slash.');
   }
+  if (!isBlank(env.IORI_INTEREST_FEED_URL) && !isHttpsUrl(env.IORI_INTEREST_FEED_URL!.trim())) {
+    errors.push('IORI_INTEREST_FEED_URL must be an https URL.');
+  }
   if (errors.length > 0) return { ok: false, errors };
   const required = env as Record<string, string>;
   return {
@@ -131,6 +143,7 @@ export const parseDeployEnvironment = (
       requireExistingWorker: env.IORI_REQUIRE_EXISTING_WORKER === 'true',
       vapidSubject: required.VAPID_SUBJECT,
       defaultTimeZone: required.DEFAULT_TIME_ZONE,
+      interestFeedUrl: env.IORI_INTEREST_FEED_URL?.trim() ?? '',
     },
   };
 };
@@ -242,6 +255,7 @@ export const renderDeployConfig = (
     __QUEUE_NAME__: environment.queueName,
     __ORIGIN__: environment.origin,
     __DEFAULT_TIME_ZONE__: environment.defaultTimeZone,
+    __IORI_INTEREST_FEED_URL__: environment.interestFeedUrl,
     __VAPID_SUBJECT__: environment.vapidSubject,
   };
   const config = replaceTokens(JSON.parse(stripJsonc(template)), values) as WorkerConfig;

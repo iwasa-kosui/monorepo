@@ -185,6 +185,6 @@ See the `docs/` directory for detailed documentation.
 
 ## License
 
-iori is released under the [MIT License](LICENSE).
+iori is released under the [MIT License](LICENSE). For third-party works bundled in this repository, see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 To report a security issue, see [SECURITY.md](SECURITY.md). To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
