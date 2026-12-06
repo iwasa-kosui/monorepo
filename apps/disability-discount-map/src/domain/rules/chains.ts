@@ -183,7 +183,7 @@ export const CHAIN_RULES: unknown[] = [
   {
     id: 'big-echo',
     title: 'ビッグエコーの障害者手帳優待',
-    genre: 'leisure',
+    genre: 'karaoke',
     disabled: '室料・飲食代の総額30%引き',
     assistant: '同じ部屋のグループ全員が対象',
     conditions: '障害者手帳またはミライロIDの提示。有料ドリンク1杯の注文が必要。他の割引とは併用不可',
@@ -194,7 +194,7 @@ export const CHAIN_RULES: unknown[] = [
   {
     id: 'jankara',
     title: 'ジャンカラの障がい者手帳割引',
-    genre: 'leisure',
+    genre: 'karaoke',
     disabled: 'シニア料金と同額',
     assistant: '2名まで同料金',
     conditions: '障害者手帳・被爆者健康手帳・ミライロIDを精算までにスタッフへ提示',
