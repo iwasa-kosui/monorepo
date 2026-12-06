@@ -33,6 +33,10 @@ export const priceBadge = (place: Place): PriceBadge | undefined => {
   const d = pick(place, 'disabled');
   if (!d) return undefined;
   if (d.free) return { text: '無料', free: true };
+  // 本人は通常料金で、介助者だけが無料になる施設（例: レゴランド）
+  if (/^通常料金(?:$|[（(])/.test(d.label)) {
+    return pick(place, 'assistant')?.free ? { text: '付添無料', free: false } : undefined;
+  }
   // 「150円 / 100円」「1000円（平日）」などは最初の区切りまでにする
   const head = d.label.split(/[\s/／（(、,]/)[0] ?? '';
   if (head === '' || head.length > BADGE_MAX) return { text: '割引', free: false };
