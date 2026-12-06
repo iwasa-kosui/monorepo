@@ -9,6 +9,7 @@ import { Submission } from './domain/submission.ts';
 import { summarize } from './domain/summary.ts';
 import { reportSubmission } from './ui/api.ts';
 import { button, checkbox, input, label, link, select } from './ui/dads.ts';
+import { GenreIcon } from './ui/GenreIcon.tsx';
 import { type Bounds, type LatLon, MapView } from './ui/MapView.tsx';
 import { OriginChip } from './ui/OriginChip.tsx';
 import type { PopupActions } from './ui/popup.ts';
@@ -84,6 +85,8 @@ export const App = () => {
   );
 
   const totalForGenreSelect = [...genreCounts.values()].reduce((a, b) => a + b, 0);
+  // 読み込みが終わるまでは件数を出さない（「0件」と誤解されるため）
+  const countLabel = (n: number) => state.status === 'loading' ? '（読み込み中）' : `（${n}件）`;
 
   const locate = () => {
     if (!('geolocation' in navigator)) {
@@ -226,10 +229,11 @@ export const App = () => {
                 onChange={(e) => setGenre(e.target.value === '' ? '' : Genre.schema.parse(e.target.value))}
                 className={select}
               >
-                <option value=''>すべて（{totalForGenreSelect}件）</option>
+                <option value=''>すべて{countLabel(totalForGenreSelect)}</option>
                 {Genre.all().map((g) => (
                   <option key={g.id} value={g.id}>
-                    {g.label}（{genreCounts.get(g.id) ?? 0}件）
+                    {g.label}
+                    {countLabel(genreCounts.get(g.id) ?? 0)}
                   </option>
                 ))}
               </select>
@@ -331,7 +335,10 @@ export const App = () => {
                     } focus-visible:outline focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-black`}
                   >
                     <span className='flex items-baseline justify-between gap-2 text-dns-14N-130 text-solid-gray-700'>
-                      {Genre.info(p.genre).label}
+                      <span className='flex items-center gap-1.5'>
+                        <GenreIcon genre={p.genre} />
+                        {Genre.info(p.genre).label}
+                      </span>
                       {userLocation && <span>{formatDistance(Place.distanceKm(userLocation, p))}</span>}
                     </span>
                     <span className='mt-1 block text-std-17B-170 text-solid-gray-900'>{p.name}</span>

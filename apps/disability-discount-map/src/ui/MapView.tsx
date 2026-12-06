@@ -1,7 +1,10 @@
 import L from 'leaflet';
 import { useEffect, useRef } from 'react';
 
+import { Genre, type GenreId } from '../domain/genre.ts';
 import type { Place } from '../domain/place.ts';
+import { type PriceBadge, priceBadge } from '../domain/summary.ts';
+import { GENRE_COLORS, genreIconSvg } from './genreIconSvg.ts';
 import { buildPopup, type PopupActions } from './popup.ts';
 
 import 'leaflet/dist/leaflet.css';
@@ -23,16 +26,32 @@ type Props = Readonly<{
 
 const JAPAN_CENTER: L.LatLngTuple = [36.2, 138.0];
 
-// DADS のキーカラー（key-900）と、選んだときの黒い縁取り
-const KEY = '#0017c1';
-const markerStyle = (isSubmission: boolean, selected: boolean): L.CircleMarkerOptions => ({
-  radius: selected ? 12 : 8,
-  color: selected ? '#000000' : isSubmission ? KEY : '#ffffff',
-  weight: selected ? 4 : isSubmission ? 3 : 2,
-  dashArray: isSubmission && !selected ? '3 3' : undefined,
-  fillColor: isSubmission ? '#ffffff' : KEY,
-  fillOpacity: 1,
-});
+const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+const badgeLabel = (badge: PriceBadge | undefined): string => (badge ? `、本人${badge.text}` : '');
+
+type MarkerKind = Readonly<{ genre: GenreId; isSubmission: boolean; label: string; badge: PriceBadge | undefined }>;
+
+// ジャンルはアイコンの形と色で見分ける（色だけに頼らない）。
+// 投稿は白抜き＋破線、選んだ場所は大きくして黒で縁取る（見た目は index.css の .place-marker）
+const markerIcon = ({ genre, isSubmission, badge }: MarkerKind, selected: boolean): L.DivIcon => {
+  const size = selected ? 40 : 30;
+  const classes = ['place-marker', isSubmission && 'is-submission', selected && 'is-selected'].filter(Boolean);
+  return L.divIcon({
+    className: classes.join(' '),
+    html: `<span class="place-marker-body" style="--genre-color:${GENRE_COLORS[genre]}">${genreIconSvg(genre)}</span>${
+      badge
+        ? `<span class="place-marker-badge${badge.free ? ' is-free' : ''}" aria-hidden="true">${
+          escapeHtml(badge.text)
+        }</span>`
+        : ''
+    }`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+    tooltipAnchor: [0, -size / 2],
+    popupAnchor: [0, -size / 2],
+  });
+};
 
 export const MapView = (
   { places, selectedId, onSelect, onBoundsChange, focus, userLocation, popupActions, onPick }: Props,
@@ -40,8 +59,8 @@ export const MapView = (
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
-  const markersRef = useRef(new Map<string, L.CircleMarker>());
-  const submissionRef = useRef(new Map<string, boolean>());
+  const markersRef = useRef(new Map<string, L.Marker>());
+  const kindRef = useRef(new Map<string, MarkerKind>());
   const prevSelectedRef = useRef<string | undefined>(undefined);
   const userMarkerRef = useRef<L.CircleMarker | null>(null);
   const onSelectRef = useRef(onSelect);
@@ -52,6 +71,15 @@ export const MapView = (
   onBoundsChangeRef.current = onBoundsChange;
   popupActionsRef.current = popupActions;
   onPickRef.current = onPick;
+
+  const setSelected = (id: string, selected: boolean) => {
+    const marker = markersRef.current.get(id);
+    const kind = kindRef.current.get(id);
+    if (!marker || !kind) return;
+    marker.setIcon(markerIcon(kind, selected));
+    marker.getElement()?.setAttribute('aria-label', kind.label);
+    marker.setZIndexOffset(selected ? 1000 : 0);
+  };
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -65,6 +93,10 @@ export const MapView = (
       onBoundsChangeRef.current({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() });
     };
     map.on('moveend', report);
+    // 広域では札が重なって読めないので、ある程度寄ったときだけ出す
+    const toggleBadges = () => containerRef.current?.classList.toggle('hide-badges', map.getZoom() < 10);
+    map.on('zoomend', toggleBadges);
+    toggleBadges();
     map.on('click', (e: L.LeafletMouseEvent) => onPickRef.current?.({ lat: e.latlng.lat, lon: e.latlng.lng }));
     report();
     mapRef.current = map;
@@ -81,38 +113,42 @@ export const MapView = (
     if (!layer) return;
     layer.clearLayers();
     markersRef.current.clear();
-    submissionRef.current.clear();
+    kindRef.current.clear();
     for (const place of places) {
-      const isSubmission = place.discounts.every((d) => d.origin === 'submission');
-      const marker = L.circleMarker([place.lat, place.lon], markerStyle(isSubmission, false));
+      const kind: MarkerKind = {
+        genre: place.genre,
+        isSubmission: place.discounts.every((d) => d.origin === 'submission'),
+        badge: priceBadge(place),
+        label: `${place.name}（${Genre.info(place.genre).label}${badgeLabel(priceBadge(place))}）`,
+      };
+      const marker = L.marker([place.lat, place.lon], { icon: markerIcon(kind, false), riseOnHover: true });
       marker.bindPopup(() => buildPopup(place, popupActionsRef.current), { maxWidth: 320 });
-      marker.bindTooltip(place.name, { direction: 'top', offset: [0, -8] });
+      marker.bindTooltip(place.name, { direction: 'top' });
       marker.on('click', () => onSelectRef.current(place.id));
+      // キーボードで移動したときに、読み上げで場所の名前がわかるようにする
+      marker.on('add', () => marker.getElement()?.setAttribute('aria-label', kind.label));
       marker.addTo(layer);
       markersRef.current.set(place.id, marker);
-      submissionRef.current.set(place.id, isSubmission);
+      kindRef.current.set(place.id, kind);
     }
     const selected = prevSelectedRef.current;
-    if (selected) {
-      markersRef.current.get(selected)?.setStyle(markerStyle(submissionRef.current.get(selected) ?? false, true));
-    }
+    if (selected) setSelected(selected, true);
   }, [places]);
 
   useEffect(() => {
     const prev = prevSelectedRef.current;
     if (prev && prev !== selectedId) {
-      markersRef.current.get(prev)?.setStyle(markerStyle(submissionRef.current.get(prev) ?? false, false));
+      setSelected(prev, false);
     }
     prevSelectedRef.current = selectedId;
     if (!selectedId) return;
-    markersRef.current.get(selectedId)?.setStyle(markerStyle(submissionRef.current.get(selectedId) ?? false, true));
+    setSelected(selectedId, true);
     const marker = markersRef.current.get(selectedId);
     const map = mapRef.current;
     if (!marker || !map) return;
     if (!map.getBounds().contains(marker.getLatLng()) || map.getZoom() < 12) {
       map.setView(marker.getLatLng(), Math.max(map.getZoom(), 14));
     }
-    marker.bringToFront();
     marker.openPopup();
   }, [selectedId]);
 
