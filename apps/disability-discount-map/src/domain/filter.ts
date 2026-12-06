@@ -19,7 +19,7 @@ export const matchesFilter = (place: Place, filter: PlaceFilter): boolean => {
   if (filter.origins.size > 0 && !place.discounts.some((d) => filter.origins.has(d.origin))) return false;
   const keyword = normalize(filter.keyword);
   if (keyword !== '') {
-    const haystack = normalize([place.name, place.address ?? ''].join(' '));
+    const haystack = normalize([place.name, place.address ?? '', place.area ?? ''].join(' '));
     if (!haystack.includes(keyword)) return false;
   }
   const b = filter.bounds;

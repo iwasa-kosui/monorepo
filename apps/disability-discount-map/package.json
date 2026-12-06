@@ -44,6 +44,7 @@
     "format:check": "dprint check",
     "deploy": "wrangler deploy",
     "snapshot": "node scripts/fetch-snapshot.ts",
-    "dev:worker": "vite build && wrangler dev"
+    "dev:worker": "vite build && wrangler dev",
+    "areas": "node scripts/fetch-areas.ts"
   }
 }

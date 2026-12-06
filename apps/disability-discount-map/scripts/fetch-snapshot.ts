@@ -2,6 +2,7 @@
 // 使い方: pnpm snapshot
 import { writeFileSync } from 'node:fs';
 
+import { PLACE_AREAS } from '../src/data/place-areas.ts';
 import { buildOverpassQuery, OVERPASS_ENDPOINTS } from '../src/domain/overpass.ts';
 import { Place } from '../src/domain/place.ts';
 import { RULES } from '../src/domain/rules.ts';
@@ -16,7 +17,7 @@ for (const endpoint of OVERPASS_ENDPOINTS) {
       signal: AbortSignal.timeout(180_000),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const places = Place.fromOverpassResponse(await res.json(), RULES);
+    const places = Place.withAreas(Place.fromOverpassResponse(await res.json(), RULES), PLACE_AREAS);
     if (places.length === 0) throw new Error('empty');
     const out = new URL('../public/places.snapshot.json', import.meta.url);
     writeFileSync(out, JSON.stringify({ fetchedAt: new Date().toISOString(), places }) + '\n');

@@ -1,3 +1,4 @@
+import { PLACE_AREAS } from '../src/data/place-areas.ts';
 import { buildOverpassQuery, OVERPASS_ENDPOINTS } from '../src/domain/overpass.ts';
 import { Place, type PlacesResponse } from '../src/domain/place.ts';
 import { RULES } from '../src/domain/rules.ts';
@@ -40,7 +41,7 @@ const fetchFromOverpass = async (): Promise<PlacesResponse> => {
         errors.push(`${endpoint}: not JSON`);
         continue;
       }
-      const places = Place.fromOverpassResponse(json, RULES);
+      const places = Place.withAreas(Place.fromOverpassResponse(json, RULES), PLACE_AREAS);
       if (places.length === 0) {
         errors.push(`${endpoint}: empty`);
         continue;
@@ -70,7 +71,7 @@ const forClient = (res: Response): Response => {
 
 export const handlePlaces = async (request: Request, ctx: ExecutionContextLike): Promise<Response> => {
   const cache = edgeCache();
-  const cacheKey = new Request(new URL('/api/places?v=4', request.url).toString());
+  const cacheKey = new Request(new URL('/api/places?v=5', request.url).toString());
   const cached = await cache.match(cacheKey);
   const fetchedAt = Date.parse(cached?.headers.get(FETCHED_AT_HEADER) ?? '');
   const isFresh = cached !== undefined && Number.isFinite(fetchedAt) && Date.now() - fetchedAt < FRESH_MS;

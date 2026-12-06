@@ -78,6 +78,16 @@ describe('filter', () => {
   it('全角・半角を区別せずに名前で絞る', () => {
     expect([a, b].filter((p) => matchesFilter(p, { ...base, keyword: '東京' }))).toEqual([b]);
   });
+  it('座標から求めた地域でも絞る（名前に地名が無くても都道府県・市区町村・町名で当たる）', () => {
+    const [tachikawa] = Place.withAreas([a], { [a.id]: '東京都立川市 緑町' });
+    expect(matchesFilter(tachikawa!, { ...base, keyword: '東京' })).toBe(true);
+    expect(matchesFilter(tachikawa!, { ...base, keyword: '緑町' })).toBe(true);
+    expect(matchesFilter(a, { ...base, keyword: '立川' })).toBe(false);
+  });
+  it('一覧には都道府県と市区町村だけを出す', () => {
+    expect(Place.areaLabel('東京都立川市 緑町')).toBe('東京都立川市');
+    expect(Place.areaLabel('北海道札幌市中央区')).toBe('北海道札幌市中央区');
+  });
   it('表示範囲で絞る', () => {
     const bounds = { south: 35, west: 139, north: 36, east: 140 };
     expect([a, b].filter((p) => matchesFilter(p, { ...base, bounds }))).toEqual([b]);
