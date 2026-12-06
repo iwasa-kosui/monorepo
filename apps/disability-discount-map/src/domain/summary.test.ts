@@ -21,6 +21,11 @@ describe('priceBadge', () => {
   it('長すぎる表記は「割引」にまとめる', () => {
     expect(priceBadge(place([disabled('通常料金から2割引き')]))).toEqual({ text: '割引', free: false });
   });
+  it('本人は通常料金で介助者が無料なら「付添無料」', () => {
+    const assistantFree = { target: 'assistant', free: true, label: '1名無料', origin: 'rule' } as Discount;
+    expect(priceBadge(place([disabled('通常料金'), assistantFree]))).toEqual({ text: '付添無料', free: false });
+    expect(priceBadge(place([disabled('通常料金')]))).toBeUndefined();
+  });
   it('本人の情報が無ければ出さない', () => {
     expect(priceBadge(place([]))).toBeUndefined();
   });
