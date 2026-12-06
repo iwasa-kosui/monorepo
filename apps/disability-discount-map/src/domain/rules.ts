@@ -1,4 +1,5 @@
 import { Rule } from './rule.ts';
+import { ZOO_AQUARIUM_RULES } from './rules/zoo-aquarium.ts';
 
 /**
  * 制度・チェーン単位の障害者割引のルール。
@@ -322,4 +323,4 @@ const RAW_RULES: unknown[] = [
   },
 ];
 
-export const RULES: readonly Rule[] = RAW_RULES.map((r) => Rule.schema.parse(r));
+export const RULES: readonly Rule[] = [...RAW_RULES, ...ZOO_AQUARIUM_RULES].map((r) => Rule.schema.parse(r));
