@@ -1,37 +1,16 @@
 name: Deploy iori
 
+# blog.kosui.me の iori を配備する。iori のコードは iwasa-kosui/iori にあり、
+# deploy/iori/source.json が指すコミットを checkout して配備する。
+# iori を更新するときは、source.json の commit を書き換えて main に入れる。
+
 on:
   push:
     branches: [main]
     paths:
-      - "apps/iori/src/**"
-      - "!apps/iori/src/**/*.test.ts"
-      - "!apps/iori/src/**/*.test.tsx"
-      - "!apps/iori/src/**/__tests__/**"
-      - "!apps/iori/src/testing/**"
-      - "apps/iori/public/**"
-      - "apps/iori/drizzle-d1/**"
-      - "apps/iori/scripts/**"
-      - "!apps/iori/scripts/__tests__/**"
-      - "apps/iori/package.json"
-      - "apps/iori/iori.config.ts"
-      - "apps/iori/tsconfig.json"
-      - "apps/iori/vite.config.js"
-      - "packages/result/src/**"
-      - "!packages/result/src/**/*.test.ts"
-      - "packages/result/package.json"
-      - "packages/result/tsconfig.json"
-      - "packages/result/tsconfig.build.json"
-      - "packages/iori-plugin-api/src/**"
-      - "!packages/iori-plugin-api/src/**/*.test.ts"
-      - "packages/iori-plugin-api/package.json"
-      - "packages/iori-plugin-api/tsconfig.json"
-      - "packages/iori-plugin-api/tsconfig.build.json"
-      - "package.json"
-      - "pnpm-lock.yaml"
-      - "pnpm-workspace.yaml"
+      - "deploy/iori/**"
+      - ".github/actions/checkout-iori/**"
       - ".github/workflows/deploy-iori.yml"
-      - "apps/iori/workers/iori/wrangler.deploy.template.jsonc"
   workflow_dispatch:
 
 concurrency:
@@ -43,10 +22,6 @@ permissions:
 
 jobs:
   deploy:
-    # このファイルは公開リポジトリ iwasa-kosui/iori にも同じ内容で写す。
-    # 公開リポジトリは配備先を持たないので、そこでは実行しない。
-    # 公開リポジトリを fork した運用者のリポジトリでは実行する。
-    if: github.repository != 'iwasa-kosui/iori'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     environment: production
@@ -56,28 +31,21 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+      - name: Checkout iori
+        uses: ./.github/actions/checkout-iori
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24.12.0"
-          cache: "pnpm"
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build result
-        run: pnpm --filter result run build
-
-      - name: Build iori-plugin-api
-        run: pnpm --filter @iwasa-kosui/iori-plugin-api run build
+      - name: Build packages
+        working-directory: iori
+        run: |
+          pnpm --filter result run build
+          pnpm --filter iori-plugin-api run build
 
       - name: Build client
+        working-directory: iori
         run: pnpm --filter iori run build:client
 
       - name: Migrate D1 and deploy Worker
+        working-directory: iori
         run: pnpm --filter iori run deploy:cloudflare
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.IORI_CLOUDFLARE_DEPLOY_API_TOKEN }}

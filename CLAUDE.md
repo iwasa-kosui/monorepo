@@ -15,21 +15,17 @@ pnpm --filter kosui-me generate:talks
 
 pnpm --filter '*' build
 pnpm --filter '*' tsc --noEmit
-pnpm --filter iori run typecheck  # apps/iori を変更したとき
 pnpm --filter '*' lint:fix
 pnpm --filter '*' format
 pnpm --filter '*' test:ci
-pnpm --filter iori run test:workerd  # apps/iori を変更したとき
 ```
 
 #### 実行ルール
 
 - **tsc --noEmit**: コード変更後は必ず実行し、すべての型エラーを解消してください
-- **typecheck**: apps/iori を変更したときは必ず実行してください。tsc --noEmit は apps/iori の型検査を実行しません
 - **lint:fix**: コード変更後は必ず実行し、すべてのlintエラーを解消してください
 - **format**: コミット前に必ず実行し、コードスタイルを統一してください
 - **test**: 機能追加・修正後は必ず実行し、すべてのテストがパスすることを確認してください
-- **test:workerd**: apps/iori を変更したときは必ず実行してください。test:ci は apps/iori の workerd のテストを含みません
 
 これらのチェックがすべてパスしない限り、コードの変更は完了とみなしません。
 
@@ -65,6 +61,16 @@ GitHub 上で素の `@name` を書くと、その名前のアカウントを持�
 - `.claude/rules/schema-driven-domain-model.md` — Zod Schema-Driven + Always-Valid Domain Model
 - `.claude/rules/result-rop.md` — ROP + レイヤードアーキテクチャにおけるResult使い分け
 - `.claude/rules/event-driven.md` — Event-Driven Design
-- `.claude/rules/domain-model-iori.md` — ioriの集約設計、ドメインイベント、ストア/リゾルバーパターン
 
-上記はすべて `apps/iori/**`, `packages/**`, `apps/akashic-ts/**` 編集時に自動読み込み（domain-model-ioriは `apps/iori/**` のみ）。
+上記はすべて `packages/**`, `apps/akashic-ts/**` 編集時に自動読み込み。
+
+---
+
+## iori
+
+iori のコードは [iwasa-kosui/iori](https://github.com/iwasa-kosui/iori) で開発している。
+このリポジトリには blog.kosui.me への配備だけを置く。
+
+- `deploy/iori/source.json`: 配備する iori のコミット。iori を更新するときは、ここの commit を書き換える
+- `.github/workflows/deploy-iori.yml`: source.json が変わると、そのコミットを checkout して配備する
+- `.github/actions/checkout-iori/`: 配備のワークフローが使う、iori の checkout と依存のインストール

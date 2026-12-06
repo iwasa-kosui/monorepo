@@ -1,1 +1,0 @@
-ALTER TABLE `instance_settings` ADD `bot_persona` text DEFAULT '' NOT NULL;

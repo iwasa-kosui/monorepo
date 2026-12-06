@@ -1,1 +1,0 @@
-ALTER TABLE `remote_posts` ADD `visibility` text;
