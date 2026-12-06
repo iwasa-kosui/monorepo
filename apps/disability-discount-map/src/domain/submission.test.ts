@@ -47,3 +47,19 @@ describe('Submission.toPlace', () => {
     expect(place.discounts[0]?.source).toBe('利用者の投稿（2026-12-06）');
   });
 });
+
+describe('Submission.schema', () => {
+  it('廃止したジャンル（トイレ）の保存済み投稿は「その他」として読む', () => {
+    const stored = {
+      ...valid,
+      genre: 'toilets',
+      id: '11111111-1111-4111-8111-111111111111',
+      createdAt: '2026-12-01T00:00:00.000Z',
+    };
+    const r = Submission.schema.safeParse(stored);
+    expect(r.success && r.data.genre).toBe('other');
+  });
+  it('新しい投稿ではトイレを選べない', () => {
+    expect(Submission.parseInput({ ...valid, genre: 'toilets' }).success).toBe(false);
+  });
+});

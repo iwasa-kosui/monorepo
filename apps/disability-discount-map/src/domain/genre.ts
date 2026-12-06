@@ -10,7 +10,6 @@ export const GENRE_IDS = [
   'karaoke',
   'transport',
   'parking',
-  'toilets',
   'other',
 ] as const;
 
@@ -32,7 +31,6 @@ const GENRE_INFO: Readonly<Record<GenreId, GenreInfo>> = {
   karaoke: { id: 'karaoke', label: 'カラオケ' },
   transport: { id: 'transport', label: 'バス・交通' },
   parking: { id: 'parking', label: '駐車場' },
-  toilets: { id: 'toilets', label: 'トイレ' },
   other: { id: 'other', label: 'その他' },
 };
 
@@ -60,7 +58,6 @@ const RULES: readonly Rule[] = [
     ),
   },
   { genre: 'parking', match: is('amenity', 'parking', 'parking_space', 'parking_entrance', 'bicycle_parking') },
-  { genre: 'toilets', match: is('amenity', 'toilets') },
   // 店舗がとても多いので、観光・レジャーに混ぜずに分ける
   { genre: 'karaoke', match: is('amenity', 'karaoke_box') },
   { genre: 'museum', match: any(is('tourism', 'museum', 'gallery'), is('amenity', 'arts_centre', 'planetarium')) },

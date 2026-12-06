@@ -33,10 +33,13 @@ const SubmissionIdSym = Symbol('SubmissionId');
 const SubmissionIdSchema = z.uuid().brand(SubmissionIdSym);
 export type SubmissionId = z.infer<typeof SubmissionIdSchema>;
 
+/** 廃止したジャンル。保存済みの投稿を捨てないよう「その他」として読む */
+const RETIRED_GENRES: Readonly<Record<string, string>> = { toilets: 'other' };
+
 export const SubmissionSchema = z.object({
   id: SubmissionIdSchema,
   name: z.string(),
-  genre: Genre.schema,
+  genre: z.preprocess((v) => (typeof v === 'string' ? (RETIRED_GENRES[v] ?? v) : v), Genre.schema),
   lat: z.number(),
   lon: z.number(),
   target: z.enum(['disabled', 'assistant', 'both']),
