@@ -119,9 +119,13 @@ export const MapView = (
     toggleBadges();
     map.on('click', (e: L.LeafletMouseEvent) => onPickRef.current?.({ lat: e.latlng.lat, lon: e.latlng.lng }));
     report();
+    // 全画面にしたときなど、入れ物の大きさが変わったら地図を描き直す
+    const resize = new ResizeObserver(() => map.invalidateSize());
+    resize.observe(containerRef.current);
     mapRef.current = map;
     layerRef.current = L.layerGroup().addTo(map);
     return () => {
+      resize.disconnect();
       map.remove();
       mapRef.current = null;
       layerRef.current = null;
