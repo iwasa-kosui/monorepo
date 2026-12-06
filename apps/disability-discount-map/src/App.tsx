@@ -8,7 +8,7 @@ import { Place } from './domain/place.ts';
 import { Submission } from './domain/submission.ts';
 import { summarize } from './domain/summary.ts';
 import { reportSubmission } from './ui/api.ts';
-import { button, checkbox, input, label, link, select } from './ui/dads.ts';
+import { button, checkbox, input, label, link } from './ui/dads.ts';
 import { GenreIcon } from './ui/GenreIcon.tsx';
 import { type Bounds, type LatLon, MapView } from './ui/MapView.tsx';
 import { OriginChip } from './ui/OriginChip.tsx';
@@ -33,10 +33,10 @@ const DiscountText = ({ who, discount }: Readonly<{ who: string; discount: Disco
     : null;
 
 export const App = () => {
-  const ids = { keyword: useId(), genre: useId(), list: useId(), map: useId() };
+  const ids = { keyword: useId(), list: useId(), map: useId() };
   const state = usePlaces();
   const subs = useSubmissions();
-  const [genre, setGenre] = useState<GenreId | ''>('');
+  const [genres, setGenres] = useState<ReadonlySet<GenreId>>(new Set());
   const [keyword, setKeyword] = useState('');
   const [freeOnly, setFreeOnly] = useState(false);
   const [inViewOnly, setInViewOnly] = useState(false);
@@ -55,7 +55,13 @@ export const App = () => {
     [state, subs.submissions],
   );
 
-  const genres = useMemo<ReadonlySet<GenreId>>(() => new Set(genre === '' ? [] : [genre]), [genre]);
+  const toggleGenre = (id: GenreId) =>
+    setGenres((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
   // ジャンルの件数は、ジャンル以外の条件を当てた結果で数える
   const genreCounts = useMemo(
@@ -83,10 +89,6 @@ export const App = () => {
       ),
     [mapPlaces, inViewOnly, bounds, genres, keyword, freeOnly, origins, userLocation],
   );
-
-  const totalForGenreSelect = [...genreCounts.values()].reduce((a, b) => a + b, 0);
-  // 読み込みが終わるまでは件数を出さない（「0件」と誤解されるため）
-  const countLabel = (n: number) => state.status === 'loading' ? '（読み込み中）' : `（${n}件）`;
 
   const locate = () => {
     if (!('geolocation' in navigator)) {
@@ -199,23 +201,56 @@ export const App = () => {
                 className={input}
               />
             </div>
-            <div className='space-y-2'>
-              <label htmlFor={ids.genre} className={label}>ジャンル</label>
-              <select
-                id={ids.genre}
-                value={genre}
-                onChange={(e) => setGenre(e.target.value === '' ? '' : Genre.schema.parse(e.target.value))}
-                className={select}
-              >
-                <option value=''>すべて{countLabel(totalForGenreSelect)}</option>
-                {Genre.all().map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.label}
-                    {countLabel(genreCounts.get(g.id) ?? 0)}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <fieldset className='space-y-2'>
+              <legend className={`${label} flex w-full items-baseline justify-between gap-2`}>
+                <span>
+                  ジャンル<span className='text-dns-14N-130 text-solid-gray-700'>（いくつでも選べます）</span>
+                </span>
+              </legend>
+              <div className='flex flex-wrap gap-2'>
+                {Genre.all().map((g) => {
+                  const checked = genres.has(g.id);
+                  return (
+                    <label key={g.id} className='relative'>
+                      <input
+                        type='checkbox'
+                        checked={checked}
+                        onChange={() => toggleGenre(g.id)}
+                        className='peer sr-only'
+                      />
+                      <span
+                        className={`flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border py-1 pr-3 pl-1.5 text-dns-16N-130 peer-focus-visible:outline peer-focus-visible:outline-4 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-black peer-focus-visible:ring-2 peer-focus-visible:ring-yellow-300 ${
+                          checked
+                            ? 'border-key-900 bg-key-50 font-bold text-key-900'
+                            : 'border-solid-gray-420 bg-white text-solid-gray-800 hover:bg-solid-gray-50'
+                        }`}
+                      >
+                        <GenreIcon genre={g.id} />
+                        {g.label}
+                        {/* 読み込みが終わるまでは件数を出さない（「0件」と誤解されるため） */}
+                        {state.status === 'ready' && (
+                          <span className='text-dns-14N-130'>{genreCounts.get(g.id) ?? 0}</span>
+                        )}
+                        {checked && (
+                          <svg aria-hidden='true' viewBox='0 0 24 24' className='size-4 fill-current'>
+                            <path d='M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z' />
+                          </svg>
+                        )}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+              {genres.size > 0 && (
+                <button
+                  type='button'
+                  onClick={() => setGenres(new Set())}
+                  className={`${button.text} ${button.sm}`}
+                >
+                  ジャンルの選択を解除（{genres.size}件を選択中）
+                </button>
+              )}
+            </fieldset>
             <div className='relative'>
               <details className='group'>
                 <summary className='inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-4 text-std-16B-170 text-key-900 underline underline-offset-[calc(3/16*1rem)] hover:decoration-[calc(3/16*1rem)] focus-visible:bg-yellow-300 focus-visible:outline focus-visible:outline-4 focus-visible:outline-black [&::-webkit-details-marker]:hidden'>
