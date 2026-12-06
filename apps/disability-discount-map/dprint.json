@@ -4,5 +4,8 @@
     "quoteStyle": "alwaysSingle",
     "module.sortImportDeclarations": "maintain",
     "module.sortExportDeclarations": "maintain"
-  }
+  },
+  "excludes": [
+    "public/places.snapshot.json"
+  ]
 }
