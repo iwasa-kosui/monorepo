@@ -1,0 +1,95 @@
+import { describe, expect, it } from 'vitest';
+
+import { countByGenre, matchesFilter, sortPlaces } from './filter.ts';
+import { Place } from './place.ts';
+
+const kiyomizu = {
+  type: 'way',
+  id: 1,
+  center: { lat: 34.9949, lon: 135.785 },
+  tags: {
+    name: '清水寺',
+    amenity: 'place_of_worship',
+    tourism: 'attraction',
+    charge: '500 JPY',
+    'charge:disabled': '0 JPY',
+    website: 'www.example.com',
+  },
+};
+
+describe('Place.fromOverpassElement', () => {
+  it('割引のある要素を Place にする', () => {
+    const place = Place.fromOverpassElement(kiyomizu);
+    expect(place).toMatchObject({
+      id: 'way/1',
+      name: '清水寺',
+      hasName: true,
+      genre: 'worship',
+      regularCharge: '500円',
+      website: 'https://www.example.com/',
+    });
+    expect(place && Place.isFree(place)).toBe(true);
+  });
+  it('割引のない要素は除く', () => {
+    expect(Place.fromOverpassElement({ ...kiyomizu, tags: { name: 'x', tourism: 'museum' } })).toBeUndefined();
+  });
+  it('座標のない要素は除く', () => {
+    expect(Place.fromOverpassElement({ ...kiyomizu, center: undefined })).toBeUndefined();
+  });
+  it('名前がなければジャンル名で補う', () => {
+    const place = Place.fromOverpassElement({
+      type: 'node',
+      id: 2,
+      lat: 35,
+      lon: 139,
+      tags: { amenity: 'parking', 'fee:disabled': 'no' },
+    });
+    expect(place).toMatchObject({ name: '駐車場（名称未登録）', hasName: false });
+  });
+  it('javascript: のような URL は捨てる', () => {
+    const place = Place.fromOverpassElement({
+      ...kiyomizu,
+      tags: { ...kiyomizu.tags, website: 'javascript:alert(1)' },
+    });
+    expect(place?.website).toBeUndefined();
+  });
+  it('レスポンス全体から割引のある要素だけを取り出す', () => {
+    expect(Place.fromOverpassResponse({ elements: [kiyomizu, { type: 'node', id: 3, tags: {} }] })).toHaveLength(1);
+  });
+});
+
+describe('filter', () => {
+  const a = Place.fromOverpassElement(kiyomizu)!;
+  const b = Place.fromOverpassElement({
+    type: 'node',
+    id: 2,
+    lat: 35.68,
+    lon: 139.76,
+    tags: { name: '東京の美術館', tourism: 'museum', 'charge:disabled': '300 JPY' },
+  })!;
+  const base = { genres: new Set<never>(), keyword: '', freeOnly: false, origins: new Set<never>(), bounds: undefined };
+
+  it('ジャンルで絞る', () => {
+    expect([a, b].filter((p) => matchesFilter(p, { ...base, genres: new Set(['museum'] as const) }))).toEqual([b]);
+  });
+  it('無料のみで絞る', () => {
+    expect([a, b].filter((p) => matchesFilter(p, { ...base, freeOnly: true }))).toEqual([a]);
+  });
+  it('全角・半角を区別せずに名前で絞る', () => {
+    expect([a, b].filter((p) => matchesFilter(p, { ...base, keyword: '東京' }))).toEqual([b]);
+  });
+  it('表示範囲で絞る', () => {
+    const bounds = { south: 35, west: 139, north: 36, east: 140 };
+    expect([a, b].filter((p) => matchesFilter(p, { ...base, bounds }))).toEqual([b]);
+  });
+  it('情報の出どころで絞る', () => {
+    expect([a, b].filter((p) => matchesFilter(p, { ...base, origins: new Set(['rule'] as const) }))).toEqual([]);
+    expect([a, b].filter((p) => matchesFilter(p, { ...base, origins: new Set(['osm'] as const) }))).toEqual([a, b]);
+  });
+  it('ジャンルごとに数える', () => {
+    expect(Object.fromEntries(countByGenre([a, b]))).toEqual({ worship: 1, museum: 1 });
+  });
+  it('現在地から近い順に並べる', () => {
+    expect(sortPlaces([a, b], { lat: 35.7, lon: 139.7 }).map((p) => p.id)).toEqual([b.id, a.id]);
+  });
+});
