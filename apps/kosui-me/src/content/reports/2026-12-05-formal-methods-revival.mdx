@@ -1,0 +1,320 @@
+---
+title: "形式手法と定理証明の再興を、不動点定理と注文の仕様で読む"
+ogTitle: "形式手法と定理証明の再興を\n不動点定理と\n注文の仕様で読む"
+date: "2026-12-05T12:10:00+09:00"
+slug: "2026/12/05/formal-methods-revival"
+description: "Lean の Mathlib にある Knaster–Tarski の不動点定理、LLM が証明を書く形式検証の事例、Quint によるドメインモデリングを、図と実際に動かしたコードで整理します。"
+themes: ["Formal Methods", "Architect"]
+---
+
+形式手法と定理証明は、長いあいだ、費用が見合う場面の限られた技術でした。証明を書く人の時間が高くつくためです。2025 年から 2026 年にかけて、この前提が変わりつつあります。LLM が証明を書き、証明支援系がそれを検査する、という分担が実際に使われ始めました。
+
+本レポートは、この流れを 3 つの題材で整理したものです。1 つ目は、Lean の数学ライブラリ Mathlib にある Knaster–Tarski の不動点定理です。証明支援系で定理を述べて証明するとはどういうことかを、短い実物で見ます。2 つ目は、LLM による形式検証の事例です。3 つ目は、形式仕様を業務のモデリングに使う試みです。
+
+Lean のコードは、Mathlib のソースからの引用です。Quint のコードは、本レポートが書き、実際に実行して結果を確かめたものです。題材の規則は、後で紹介する nrs 氏の記事の例にならいました。内容は 2026 年 12 月時点のもので、どこまでを一次情報で確認したかは、末尾の「確認できた範囲」に書いています。
+
+## 要点
+
+- Knaster–Tarski の不動点定理は、完備束の上の単調な関数が、最小不動点と最大不動点を持つことを述べます。Mathlib は、最小不動点を「f(a) ≤ a を満たす要素の下限」として 1 行で定義し、不動点であることを 2 行で証明しています
+- LLM による形式検証では、証明の正しさを LLM ではなく証明支援系のカーネルが保証します。Anthropic は 2026 年 10 月に、123 の OSS-Fuzz のライブラリを対象にした検証を報告しました
+- 検査されるのは「証明が仕様を満たすか」です。「仕様が意図を表しているか」は、人が読んで確かめる仕事として残ります
+- 業務のモデリングでは、Quint のような仕様言語で不変条件を書き、モデル検査で反例を探す使い方が紹介されています。本レポートの例では、条件を 1 行外した仕様から、3 手の反例が見つかりました
+
+## Knaster–Tarski の不動点定理
+
+### 定理が述べること
+
+関数 f の不動点とは、f(x) = x を満たす x のことです。Knaster–Tarski の定理は、次のことを述べます。
+
+- 完備束（どんな部分集合にも上限と下限がある順序集合）の上の単調な関数 f は、不動点を持つ
+- 不動点の全体は、それ自体が完備束になる。とくに、最小の不動点と最大の不動点がある
+
+この定理は、プログラミングの様々な場所に現れます。再帰的な定義の意味、データフロー解析の結果、帰納的な型の正当化は、いずれも「単調な関数の最小不動点」として説明できます。到達可能な状態の集合を、初期状態から遷移をくり返して求める計算も、その一つです。
+
+次の図は、8 個の要素しかない束で、定理の中身をたどったものです。「次へ」を押すと、1 段ずつ進みます。
+
+<Figure name="knaster-tarski-lattice" />
+
+### Mathlib の定義
+
+Mathlib は、この定理を [`Mathlib/Order/FixedPoints.lean`](https://github.com/leanprover-community/mathlib4/blob/master/Mathlib/Order/FixedPoints.lean) に収めています。最小不動点と最大不動点の定義は、次のとおりです。`α →o α` は、順序を保つ関数、つまり単調な関数の型です。
+
+```lean
+variable [CompleteLattice α] (f : α →o α)
+
+/-- Least fixed point of a monotone function -/
+def lfp : (α →o α) →o α where
+  toFun f := sInf { a | f a ≤ a }
+  monotone' _ _ hle := sInf_le_sInf fun a ha => (hle a).trans ha
+
+/-- Greatest fixed point of a monotone function -/
+def gfp : (α →o α) →o α where
+  toFun f := sSup { a | a ≤ f a }
+  monotone' _ _ hle := sSup_le_sSup fun a ha => le_trans ha (hle a)
+```
+
+`toFun` の行が定義の本体です。`sInf { a | f a ≤ a }` は、図の 2 枚目と 3 枚目で見た「f(a) ≤ a を満たす要素の下限」をそのまま書いたものです。
+
+`lfp` の型が `(α →o α) →o α` になっている点にも意味があります。`lfp` は、関数 f を受け取って要素を返すだけでなく、それ自体が単調です。どの要素 x でも f(x) ≤ g(x) であるような 2 つの関数 f と g については、f の最小不動点は、g の最小不動点以下になります。`monotone'` の行が、その証明です。
+
+### 不動点であることの証明
+
+定義しただけでは、`lfp` が不動点かどうかは分かりません。Mathlib は、次の補題を積み上げて、`f f.lfp = f.lfp` を証明しています。関係する補題だけを抜き出しています。
+
+```lean
+theorem lfp_le {a : α} (h : f a ≤ a) : f.lfp ≤ a :=
+  sInf_le h
+
+theorem le_lfp {a : α} (h : ∀ b, f b ≤ b → a ≤ b) : a ≤ f.lfp :=
+  le_sInf h
+
+theorem map_le_lfp {a : α} (ha : a ≤ f.lfp) : f a ≤ f.lfp :=
+  f.le_lfp fun _ hb => (f.mono <| le_sInf_iff.1 ha _ hb).trans hb
+
+@[simp]
+theorem map_lfp : f f.lfp = f.lfp :=
+  have h : f f.lfp ≤ f.lfp := f.map_le_lfp le_rfl
+  h.antisymm <| f.lfp_le <| f.mono h
+```
+
+4 つの補題は、次のように読めます。
+
+| 補題 | 述べていること | 使っているもの |
+|---|---|---|
+| `lfp_le` | f(a) ≤ a なら、lfp ≤ a | 下限は、集合のどの要素よりも下にある |
+| `le_lfp` | f(b) ≤ b を満たすすべての b より下にある a は、lfp より下にある | 下限は、下界のなかで最大である |
+| `map_le_lfp` | a ≤ lfp なら、f(a) ≤ lfp | f の単調性と、下限の 2 つの性質 |
+| `map_lfp` | f(lfp) = lfp | 両向きの不等式を示して、反対称律でつなぐ |
+
+最後の `map_lfp` は、2 行の証明です。1 行目の `h` は、f(lfp) ≤ lfp を示しています。2 行目は、逆向きの lfp ≤ f(lfp) を示します。`h` の両辺に f を適用すると、単調性から f(f(lfp)) ≤ f(lfp) が得られます。この不等式は、f(lfp) が「f(a) ≤ a を満たす要素」の一つだという意味です。lfp はそのような要素すべての下限だったので、lfp ≤ f(lfp) が成り立ちます。
+
+紙の上の証明と、行の対応がほぼ 1 対 1 になっています。違いは、各行が正しいかどうかを、読者ではなく Lean が確かめる点にあります。
+
+### 定理はインスタンスとして述べられている
+
+「不動点の全体が完備束になる」という定理の本体は、Mathlib では `theorem` ではなく `instance` として書かれています。
+
+```lean
+/-- **Knaster-Tarski Theorem**: The fixed points of `f` form a complete lattice. -/
+instance completeLattice : CompleteLattice (fixedPoints f) where
+  sSup s :=
+    f.nextFixed (sSup (Subtype.val '' s))
+      (f.le_map_sSup_subset_fixedPoints (Subtype.val '' s)
+        fun _ ⟨x, hx⟩ => hx.2 ▸ x.property)
+```
+
+この後に、`isLUB_sSup`、`sInf`、`isGLB_sInf` の定義が続きます。
+
+`instance` として書いておくと、Lean は不動点の集合 `fixedPoints f` を完備束として自動的に扱います。不動点の集合の上限や下限は、追加の手続きなしで書けます。Mathlib は、定理を証明して終わりにせず、後から使える部品として登録しています。
+
+同じファイルには、図の 5 枚目で見た Kleene の不動点定理（`fixedPoints.lfp_eq_sSup_iterate`）も収められています。こちらは、f が連続であるという前提（`ωScottContinuous f`）を置いた定理です。
+
+## LLM が証明を書き、カーネルが検査する
+
+### 分担の構造
+
+前の節の証明は、人が書いたものです。2025 年以降に広がったのは、この「証明を書く」部分を LLM に任せる使い方です。
+
+<Figure name="llm-proof-loop" />
+
+この分担が成り立つ理由は、証明支援系の構造にあります。証明がどれほど長くても、それを受け付けるかどうかは、カーネルと呼ばれる小さな検査器が決めます。LLM が誤った証明を書いても、カーネルは受け付けません。LLM の出力を信頼する必要がないという点で、ほかの生成AIの使い方と性質が違います。
+
+Martin Kleppmann 氏が、この点を取り上げています。2025 年 12 月の記事 [Prediction: AI will make formal verification go mainstream](https://martin.kleppmann.com/2025/12/08/ai-formal-verification.html) は、次のように予測しています。証明のスクリプトを書くことは LLM の用途として特に向いています。形式検証が大幅に安くなれば、もっと多くのソフトウェアを検証できるようになります。
+
+### 報告されている事例
+
+| 時期 | 出来事 | 証明支援系 |
+|---|---|---|
+| 2025 年 7 月 | Harmonic の Aristotle が国際数学オリンピックで金メダル相当の成績 | Lean |
+| 2025 年 8 月 | Lean 4.22.0 が、SMT ソルバーに似た方式のタクティク `grind` を収録した | Lean |
+| 2025 年 11 月 | Google DeepMind の銀メダル相当の成績の論文が Nature に掲載 | Lean |
+| 2026 年 10 月 | Anthropic が、OSS-Fuzz の 123 のライブラリでクラッシュしないことを証明したと報告 | Rocq |
+| 2026 年 11 月 | AWS が Project C2 を発表。22 の OSS で 800 件以上のバグを見つけたとしている | Lean など |
+
+表の各行の補足は、次のとおりです。
+
+- 2025 年 7 月: Harmonic の Aristotle は、国際数学オリンピックの問題で金メダル相当の成績を収めました（Lean FRO の年表による）
+- 2025 年 11 月: Google DeepMind は、2024 年の国際数学オリンピックで銀メダル相当の成績を収めました。この成績についての論文が、Nature に掲載されました（Lean FRO の年表による）
+- 2026 年 10 月: Anthropic は、OSS-Fuzz の 123 のライブラリ、239 のエントリーポイントを対象にしました。見つけたバグを修正したうえで、入力によってクラッシュしないことを証明したと報告しました
+- 2026 年 11 月: AWS は、LLM と自動推論を組み合わせてバグを探す Project C2 を発表しました
+
+Anthropic の報告は、証明の規模が大きい事例です。報告の題は [LLMs are making formal software verification feasible at a much larger scale](https://www.anthropic.com/research/formal-verification) です。証明は Rocq で約 1 億 8 千万行にのぼり、Claude が証明を書き、Rocq のカーネルが仕様と照らして検査しています。証明した性質は、コンパイルされた RISC-V のバイナリが、64MB 未満のどんな入力でもクラッシュしない、というものです。単一スレッドで静的にリンクしたバイナリであること、メモリの上限を固定することなどの前提が付いています。
+
+Lean の側でも、道具が揃ってきました。Lean 4.36.0 は、2026 年 11 月 16 日に公開されました。リリースノートは、手続き的なプログラムの検証条件を生成する `vcgen` を、`Std.Do` の証明モードのタクティクに代わるものと位置づけています。対象のタクティクには、`mintro` や `mspec` などがあります。ただし、リリースノートは、`vcgen` がまだ実験的な機能であることも明記しています。
+
+### 検査の外に残るもの
+
+証明の分担の図の左下の枠が、この分担の限界です。枠は、仕様が意図したことを表しているか、仕様が実際に動くコードと対応しているか、の 2 つを挙げています。
+
+Anthropic の報告は、「形式的に検証された」は「バグがない」を意味しないと明記しています。証明されたのは、仕様に書かれた性質だけです。先の例でいえば、証明されたのは、ファズテストのエントリーポイントがクラッシュしないことです。テストがアサーションで調べている性質はそこに含まれますが、それ以外の振る舞いの正しさは含まれません。報告は、仕様や機械のモデルが現実と合っているかどうかも、限界として挙げています。
+
+Kleppmann 氏も、仕様を書く仕事は残ると述べています。ただし、仕様を書くことは、証明を手で書くことに比べればはるかに易しく速い、という評価です。
+
+人の仕事は、証明を書くことから、仕様を書いて読むことへ移ります。そのため、仕様が読める形で書かれていることが、以前より重要になります。次の節は、その仕様を業務の言葉で書く試みです。
+
+## 形式仕様でドメインをモデリングする
+
+### 設計の誤りを、実装の前に見つける
+
+形式仕様を設計に使う取り組みは、新しいものではありません。AWS は 2014 年の報告 [Use of Formal Methods at Amazon Web Services](https://lamport.azurewebsites.net/tla/formal-methods-amazon.pdf) で、次のように述べています。2011 年から、TLA+ による形式仕様とモデル検査を、重要なシステムの設計に使ってきました。理由は、到達しうる状態の数が膨大で、コードのテストでは設計の微妙な誤りを見つけきれないことです。
+
+当時の対象は、分散システムのプロトコルでした。2026 年には、同じ道具を業務のモデリングに使う記事が、日本語でも書かれています。nrs 氏が Zenn に書いた記事「[集約をどこまで機械的に導けるか――形式手法をベースとしたドメインモデリング](https://zenn.dev/nrs/articles/33ba79c8b2542e)」は、不変条件を形式仕様で表します。そのうえで、ドメイン駆動設計の集約の候補をどこまで機械的に導けるかを論じています。使っている言語は Quint です。
+
+同氏の別の記事「[実装前に AI と合意せよ！Quint で形式仕様読解入門](https://zenn.dev/nrs/articles/10a331bae98bc4)」は、ドメインモデルの言葉と Quint の言葉を、次のように対応させています。
+
+| ドメインモデル | Quint |
+|---|---|
+| 集約の状態 | `var` |
+| コマンド | `action` |
+| 集約の不変条件 | `val` で定義した述語 |
+
+### 注文の仕様を書く
+
+この対応に沿って、注文の仕様を Quint で書きます。規則は 1 つだけです。「確定した注文には、明細が 1 件以上ある」。
+
+```quint
+module order {
+  type Status = Draft | Confirmed
+
+  // 集約の状態
+  var status: Status
+  var lines: Set[str]
+
+  action init = all {
+    status' = Draft,
+    lines' = Set(),
+  }
+
+  // コマンド: 明細を追加する
+  action addLine(product: str): bool = all {
+    status == Draft,
+    status' = status,
+    lines' = lines.union(Set(product)),
+  }
+
+  // コマンド: 明細を削除する
+  action removeLine(product: str): bool = all {
+    status == Draft,
+    lines.contains(product),
+    status' = status,
+    lines' = lines.exclude(Set(product)),
+  }
+
+  // コマンド: 注文を確定する
+  action confirm = all {
+    status == Draft,
+    lines.size() > 0,
+    status' = Confirmed,
+    lines' = lines,
+  }
+
+  action step = any {
+    nondet product = Set("apple", "book").oneOf()
+    any { addLine(product), removeLine(product) },
+    confirm,
+  }
+
+  // 不変条件: 確定した注文には、明細が 1 件以上ある
+  val invConfirmedHasLines = status == Confirmed implies lines.size() > 0
+}
+```
+
+`action` の中の `status == Draft` のような行は、そのコマンドを実行できる条件です。`status' = Confirmed` のようにプライムの付いた行は、実行した後の状態を表します。
+
+Quint のシミュレーターで、この仕様をランダムに実行し、不変条件が破れないかを調べます。
+
+```bash
+quint run order.qnt --invariant=invConfirmedHasLines --max-samples=2000 --max-steps=12
+```
+
+出力の末尾は、次のとおりです。この前に、実行の例が 1 つ表示されます。
+
+```text
+[ok] No violation found (30ms at 66667 traces/second).
+Checked invariants: invConfirmedHasLines
+```
+
+### 条件を 1 行外す
+
+ここで、`removeLine` から `status == Draft,` の行を外してみます。「確定した後でも明細を消せる」という仕様の誤りを、わざと入れたことになります。同じコマンドを実行すると、結果が変わります。
+
+```text
+An example execution:
+
+[State 0] { lines: Set(), status: Draft }
+
+[State 1] { lines: Set("book"), status: Draft }
+
+[State 2] { lines: Set("book"), status: Confirmed }
+
+[State 3] { lines: Set(), status: Confirmed }
+
+[violation] Found an issue (18ms at 111 traces/second).
+  ❌ invConfirmedHasLines
+```
+
+<Figure name="quint-counterexample" />
+
+シミュレーターは、不変条件を破る最初の例として、3 手の実行を出力しました。明細を足し、確定し、明細を消す、という順です。
+
+この例は小さいため、仕様を読めば誤りに気づけます。しかし、コマンドが 10 個、不変条件が 5 つある場合は、どのコマンドがどの不変条件を破りうるかを人が読んで網羅するのは難しくなります。機械は、その組み合わせを疲れずに試します。
+
+なお、`quint run` はランダムな実行であり、違反が見つからないことは、違反がないことの証明ではありません。`quint verify` は、既定では、指定した手数までのすべての実行を調べます（有界モデル検査）。手数によらない保証を得るには、TLC のバックエンドか、帰納的な不変条件を使います。本レポートでは、`quint run` だけを実行しました。
+
+### 機械に任せられる部分と、任せられない部分
+
+nrs 氏の集約の記事は、仕様に出てくる状態の列挙、各操作との対応づけ、モデル検査は機械的に進められる作業だと述べています。一方で、どの条件を常に守り、どの条件なら後から満たしてよいかは、業務のエキスパートとの対話で確かめるものだとしています。
+
+この区別は、前の節で見た限界と同じ形をしています。機械は、仕様が不変条件を守るかどうかを調べられます。その不変条件が業務として正しいかどうかは、調べられません。同氏は、Quint の読み方の記事で、検証器が通っても、システムが正しく動く保証にはならないとも書いています。
+
+AWS は、仕様と動いているシステムの対応を確かめる方向にも進んでいます。状態機械でシステムを記述する言語 [P](https://p-org.github.io/P/) には、本番のシステムが P の仕様に従っているかを検証する PObserve という仕組みがあります。
+
+## 3 つの題材に共通すること
+
+| 題材 | 人が書くもの | 機械が確かめるもの | 機械が確かめないもの |
+|---|---|---|---|
+| Mathlib の不動点定理 | 定義と定理の文、証明 | 証明の各行が正しいか | 定義が、数学者の意図する概念を表しているか |
+| LLM による形式検証 | 仕様 | LLM の書いた証明が、仕様を満たすか | 仕様が、意図した性質を表しているか |
+| Quint によるモデリング | 状態、コマンド、不変条件 | コマンドの列が、不変条件を破らないか | 不変条件が、業務として正しいか |
+
+どの題材でも、「機械が確かめないもの」の列は空になっていません。変わったのは、「人が書くもの」の列から、証明が抜けつつあることです。証明を書く費用が下がると、残る費用は、仕様を書いて読む費用になります。
+
+## 確認できた範囲
+
+次の項目は、2026 年 12 月に確認しました。
+
+- Mathlib の `Mathlib/Order/FixedPoints.lean`（master ブランチ、2026 年 12 月 5 日に取得）。本レポートの Lean のコードは、このファイルからの引用です。取得した時点の master の先頭は、コミット `31f0af07` でした
+- Quint のコードと実行結果。Quint 0.35.0 で型検査と `quint run` を実行しました。出力は抜粋です
+- Lean 4.22.0 と 4.36.0 のリリースノート、Lean FRO の年表
+- 次の資料
+  - Martin Kleppmann 氏の記事
+  - Anthropic の形式検証の報告
+  - AWS の Project C2 の発表
+  - AWS の 2014 年の報告（冒頭の 3 ページ）
+  - P の公式サイト
+  - nrs 氏の Zenn の記事
+
+次の項目は、確認できていないか、制約があります。
+
+- 本レポートの Lean のコードは、Lean で検査していません。Mathlib のソースからの引用ですが、抜粋したため、このままの形では単独で動きません
+- AlphaProof の Nature の論文は、本文を取得できませんでした。掲載の時期は、Lean FRO の年表で確認しています
+- Lean FRO の年表には、ほかにも多くの出来事が載っています。本レポートは、リンク先の一次情報まで確認できたものと、年表の記述だけで足りるものに限って取り上げました
+- 図の束の例と、3 つの題材を比べた表は、本レポートが作ったものです
+- 一次情報のページの多くは要約を通して読んでいるため、本レポートでは原文の引用を避け、言い換えて書いています
+
+## 参考
+
+- [Mathlib/Order/FixedPoints.lean - leanprover-community/mathlib4](https://github.com/leanprover-community/mathlib4/blob/master/Mathlib/Order/FixedPoints.lean)
+- [Lean 4.36.0 - Lean Language Reference](https://lean-lang.org/doc/reference/latest/releases/v4.36.0/)
+- [Lean 4.22.0 - Lean Language Reference](https://lean-lang.org/doc/reference/latest/releases/v4.22.0/)
+- [A Brief History of Lean - Lean FRO](https://lean-lang.org/fro/about/)
+- [Prediction: AI will make formal verification go mainstream - Martin Kleppmann（2025 年 12 月）](https://martin.kleppmann.com/2025/12/08/ai-formal-verification.html)
+- [Aristotle: IMO-level Automated Theorem Proving - arXiv:2510.01346](https://arxiv.org/abs/2510.01346)
+- [LLMs are making formal software verification feasible at a much larger scale - Anthropic（2026 年 10 月）](https://www.anthropic.com/research/formal-verification)
+- [Project C2: new AWS technique spots the rare bugs the most advanced models miss - About Amazon（2026 年 11 月）](https://www.aboutamazon.com/news/aws/aws-project-c2-finds-bugs-ai-models-miss)
+- [Use of Formal Methods at Amazon Web Services（2014 年）](https://lamport.azurewebsites.net/tla/formal-methods-amazon.pdf)
+- [P: Formal Modeling and Analysis of Distributed Systems](https://p-org.github.io/P/)
+- [Quint](https://quint.sh/docs/why)
+- [Quint CLI のドキュメント](https://quint.sh/docs/quint)
+- [集約をどこまで機械的に導けるか――形式手法をベースとしたドメインモデリング - nrs（2026 年 11 月）](https://zenn.dev/nrs/articles/33ba79c8b2542e)
+- [実装前に AI と合意せよ！Quint で形式仕様読解入門 - nrs（2026 年 9 月）](https://zenn.dev/nrs/articles/10a331bae98bc4)

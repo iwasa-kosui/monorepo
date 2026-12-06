@@ -1,0 +1,93 @@
+<figure class="fig">
+<div class="fig-headline">デザインとコードを、両方向につなぐ</div>
+<div class="fig-tabs">
+<input type="radio" name="fig-cfg-tab" id="fig-cfg-tab-1" checked>
+<label for="fig-cfg-tab-1" class="fig-tab-label">デザインからコードへ</label>
+<input type="radio" name="fig-cfg-tab" id="fig-cfg-tab-2">
+<label for="fig-cfg-tab-2" class="fig-tab-label">コードからデザインへ</label>
+<div class="fig-panel">
+<div class="fig-scroll">
+<svg viewBox="0 0 640 252" role="img" aria-labelledby="fig-cfg-d2c-title fig-cfg-d2c-desc">
+<title id="fig-cfg-d2c-title">Figma のデザインからコードへ</title>
+<desc id="fig-cfg-d2c-desc">左から、Figma、Figma の MCP サーバー、Claude Code、コードが並びます。矢印は左から右へ向かいます。Claude Code は、MCP サーバーを通して、Figma のフレームと変数を読み取り、コードを書きます。下には主なツールが並びます。get_design_context は、選んだレイヤーの構造とコードを返します。get_variable_defs は、色や余白の変数を返します。Code Connect は、Figma の部品とコードの部品を対応づけます。アニメーションは 10 秒周期でくり返します。</desc>
+<text class="fig-t fig-t-sm fig-mid fig-b" x="320" y="30">デザインを読んで、コードを書く</text>
+<rect class="fig-card" x="8" y="50" width="130" height="76" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="73" y="84">Figma</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="73" y="103">フレームと変数</text>
+<rect class="fig-card-agent" x="190" y="50" width="130" height="76" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="255" y="82.5">Figma の</text>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="255" y="104.5">MCP サーバー</text>
+<rect class="fig-card-human" x="372" y="50" width="120" height="76" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b fig-c-on-human" x="432" y="93.5">Claude Code</text>
+<rect class="fig-card" x="544" y="50" width="88" height="76" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="588" y="93.5">コード</text>
+<path class="fig-line-agent fig-thick" d="M138 88L182 88"></path>
+<path class="fig-mk-agent" d="M190 88L182 92L182 84Z"></path>
+<path class="fig-line-agent fig-thick" d="M320 88L364 88"></path>
+<path class="fig-mk-agent" d="M372 88L364 92L364 84Z"></path>
+<path class="fig-line-human fig-thick" d="M492 88L536 88"></path>
+<path class="fig-mk-human" d="M544 88L536 92L536 84Z"></path>
+<text class="fig-t fig-t-xs fig-b fig-c-muted" x="8" y="164">主なツール</text>
+<text class="fig-t fig-t-xs fig-b" x="8" y="188">get_design_context</text>
+<text class="fig-t fig-t-xs" x="190" y="188">選んだレイヤーの構造とコードを返す</text>
+<text class="fig-t fig-t-xs fig-b" x="8" y="212">get_variable_defs</text>
+<text class="fig-t fig-t-xs" x="190" y="212">色や余白の変数を返す</text>
+<text class="fig-t fig-t-xs fig-b" x="8" y="236">Code Connect</text>
+<text class="fig-t fig-t-xs" x="190" y="236">Figma の部品と、コードの部品を対応づける</text>
+<g class="fig-anim">
+<rect class="fig-glow-agent" x="8" y="50" width="130" height="76" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.02;0.04;0.14;0.16;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M138 88L190 88" keyPoints="0;0;1;1" keyTimes="0;0.14;0.26;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.14;0.15;0.26;0.27;1"></animate></circle>
+<rect class="fig-glow-agent" x="190" y="50" width="130" height="76" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.26;0.28;0.4;0.42;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M320 88L372 88" keyPoints="0;0;1;1" keyTimes="0;0.4;0.52;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.4;0.41;0.52;0.53;1"></animate></circle>
+<rect class="fig-glow-human" x="372" y="50" width="120" height="76" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.52;0.54;0.7;0.71;1"></animate></rect>
+<circle class="fig-fill-human fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M492 88L544 88" keyPoints="0;0;1;1" keyTimes="0;0.7;0.8;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.7;0.71;0.8;0.81;1"></animate></circle>
+<rect class="fig-glow-agent" x="544" y="50" width="88" height="76" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.8;0.82;0.96;0.97;1"></animate></rect>
+</g>
+</svg>
+</div>
+</div>
+<div class="fig-panel">
+<div class="fig-scroll">
+<svg viewBox="0 0 640 252" role="img" aria-labelledby="fig-cfg-c2d-title fig-cfg-c2d-desc">
+<title id="fig-cfg-c2d-title">動いている画面から Figma のデザインへ</title>
+<desc id="fig-cfg-c2d-desc">配置は 1 つ目のタブと同じで、右端が動いている画面になります。矢印は右から左へ向かいます。Claude Code は、動いている画面を取り込み、MCP サーバーを通して、Figma の編集できるフレームに変えます。下には主なツールが並びます。generate_figma_design は、動いている画面をデザインのレイヤーに変えます。use_figma は、Figma のファイルの内容を作成、編集します。取り込んだレイヤーは、ライブラリの部品とつながらないという制約があります。アニメーションは 10 秒周期でくり返します。</desc>
+<text class="fig-t fig-t-sm fig-mid fig-b" x="320" y="30">画面を取り込んで、デザインに戻す</text>
+<rect class="fig-card" x="8" y="50" width="130" height="76" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="73" y="84">Figma</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="73" y="103">編集できるフレーム</text>
+<rect class="fig-card-agent" x="190" y="50" width="130" height="76" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="255" y="82.5">Figma の</text>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="255" y="104.5">MCP サーバー</text>
+<rect class="fig-card-human" x="372" y="50" width="120" height="76" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b fig-c-on-human" x="432" y="93.5">Claude Code</text>
+<rect class="fig-card" x="544" y="50" width="88" height="76" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-xs fig-b" x="588" y="84">動いている</text>
+<text class="fig-t fig-mid fig-t-xs fig-b" x="588" y="103">画面</text>
+<path class="fig-line-human fig-thick" d="M544 88L500 88"></path>
+<path class="fig-mk-human" d="M492 88L500 84L500 92Z"></path>
+<path class="fig-line-agent fig-thick" d="M372 88L328 88"></path>
+<path class="fig-mk-agent" d="M320 88L328 84L328 92Z"></path>
+<path class="fig-line-agent fig-thick" d="M190 88L146 88"></path>
+<path class="fig-mk-agent" d="M138 88L146 84L146 92Z"></path>
+<text class="fig-t fig-t-xs fig-b fig-c-muted" x="8" y="164">主なツール</text>
+<text class="fig-t fig-t-xs fig-b" x="8" y="188">generate_figma_design</text>
+<text class="fig-t fig-t-xs" x="190" y="188">動いている画面を、デザインのレイヤーに変える</text>
+<text class="fig-t fig-t-xs fig-b" x="8" y="212">use_figma</text>
+<text class="fig-t fig-t-xs" x="190" y="212">Figma のファイルの内容を作成、編集する</text>
+<text class="fig-t fig-t-xs fig-b fig-c-problem" x="8" y="236">制約</text>
+<text class="fig-t fig-t-xs" x="190" y="236">取り込んだレイヤーは、ライブラリの部品とつながらない</text>
+<g class="fig-anim">
+<rect class="fig-glow-agent" x="544" y="50" width="88" height="76" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.02;0.04;0.14;0.16;1"></animate></rect>
+<circle class="fig-fill-human fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M544 88L492 88" keyPoints="0;0;1;1" keyTimes="0;0.14;0.26;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.14;0.15;0.26;0.27;1"></animate></circle>
+<rect class="fig-glow-human" x="372" y="50" width="120" height="76" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.26;0.28;0.4;0.42;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M372 88L320 88" keyPoints="0;0;1;1" keyTimes="0;0.4;0.52;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.4;0.41;0.52;0.53;1"></animate></circle>
+<rect class="fig-glow-agent" x="190" y="50" width="130" height="76" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.52;0.54;0.7;0.71;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M190 88L138 88" keyPoints="0;0;1;1" keyTimes="0;0.7;0.8;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.7;0.71;0.8;0.81;1"></animate></circle>
+<rect class="fig-glow-agent" x="8" y="50" width="130" height="76" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.8;0.82;0.96;0.97;1"></animate></rect>
+</g>
+</svg>
+</div>
+</div>
+</div>
+<figcaption>Figma のドキュメントに載っているツールのうち、主なものを取り上げました。ツールは 30 個以上あります。</figcaption>
+</figure>

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { nobleArgon2idDerive } from '../../domain/password/argon2idDerive.ts';
 import type { Password } from '../../domain/password/password.ts';
-import type { User } from '../../domain/user/user.ts';
+import { type User, UsernameAlreadyTakenError } from '../../domain/user/user.ts';
 import type { UserId } from '../../domain/user/userId.ts';
 import type { Username } from '../../domain/user/username.ts';
 import { CreateAccountByAdminUseCase } from '../createAccountByAdmin.ts';
@@ -78,4 +78,17 @@ describe('CreateAccountByAdminUseCase', () => {
     }
     expect(deps.localAccountRegisteredStore.store).not.toHaveBeenCalled();
   });
+
+  it.each(['agent', 'Agent', 'iori_bot', 'IOR'])(
+    '予約名 %s は、ユーザー名の重複と同じ UsernameAlreadyTakenError を返して何も作らない',
+    async (reserved) => {
+      const deps = createDeps();
+      const useCase = CreateAccountByAdminUseCase.create(deps);
+
+      const result = await useCase.run(input(adminUserId, reserved));
+
+      expect(result).toMatchObject({ ok: false, err: UsernameAlreadyTakenError.create(reserved as Username) });
+      expect(deps.localAccountRegisteredStore.store).not.toHaveBeenCalled();
+    },
+  );
 });

@@ -1,0 +1,422 @@
+---
+title: "状態遷移を純粋関数で書き、版とイベントで守る設計を図で整理する"
+ogTitle: "状態遷移を純粋関数で書き\n版とイベントで守る設計を\n図で整理する"
+date: "2026-12-05T12:20:00+09:00"
+slug: "2026/12/05/state-transition-domain-testing"
+description: "状態遷移を decide と evolve の 2 つの純粋関数で表す設計、そのテストの書き方、版を持つ集約による競合の検出、イベントソーシングとの関係を、動かして確かめた TypeScript のコードと図で整理します。"
+themes: ["TypeScript", "Architect"]
+---
+
+業務のルールの多くは、「どの状態のときに、何ができるか」という形をしています。下書きの申請は提出でき、提出された申請は承認か却下ができ、承認された申請はもう変えられません。この形を、コードのどこに、どう書くかが、テストのしやすさを決めます。
+
+本サイトには、記事「[複雑な状態遷移😭: クラスではなく関数とDiscriminated Unionで状態の定義と遷移を表現する](/posts/2025/02/20/005900)」があります。この記事は、状態と遷移を Discriminated Union と関数で表す方法を扱っています。本レポートは、その先にある 3 つの話題を整理したものです。話題は、遷移を純粋関数として書いたときのテスト、複数の人が同時に操作したときの競合、イベントソーシングとの関係です。
+
+コード例は TypeScript で書き、型検査とテストを実際に実行して確かめました。図は、出典の説明から本レポートが描き起こしたものです。どこまでを一次情報で確認したかは、末尾の「確認できた範囲」に書いています。
+
+## 要点
+
+- 状態遷移は、`decide`（コマンドと状態から、起きるイベントを決める）と `evolve`（状態にイベントを適用する）の 2 つの純粋関数で書けます。Jérémie Chassaing 氏は、この 2 つを中心とする組を Decider と呼びました
+- 純粋関数のテストに、データベースとモックは要りません。「過去のイベント、コマンド、期待するイベント」の 3 つを並べるだけで書けます
+- 複数の人が同時に操作する場合は、集約に版（version）を持たせます。保存するときに、読んだときの版と比べ、進んでいれば保存を拒みます
+- 競合した側は、読み直して `decide` をやり直します。`decide` が純粋関数であれば、やり直しは安全です
+- イベントソーシングでは、イベントの列の長さが版の役割を果たします。状態を保存する方式でも、イベントを保存する方式でも、`decide` は同じものを使えます
+
+## 題材: 経費の申請
+
+以降は、経費の申請を題材にします。状態は 4 つです。
+
+```mermaid
+stateDiagram-v2
+  [*] --> 下書き
+  下書き --> 下書き: 金額を変える
+  下書き --> 提出済み: 提出する
+  提出済み --> 承認済み: 承認する
+  提出済み --> 却下済み: 却下する
+  承認済み --> [*]
+  却下済み --> [*]
+```
+
+図にない遷移は、できない操作です。承認済みの申請の金額は変えられず、下書きの申請は承認できません。金額が 0 円の申請は提出できない、という条件もあります。
+
+## 遷移を 2 つの純粋関数で書く
+
+### Decider
+
+Jérémie Chassaing 氏は、2021 年の記事 [Functional Event Sourcing Decider](https://thinkbeforecoding.com/post/2021/12/17/functional-event-sourcing-decider) で、業務のルールを書く構造を Decider と名づけました。記事の定義は、次の F# の型です。
+
+```fsharp
+type Decider<'c,'e,'s> =
+    { decide: 'c -> 's -> 'e list
+      evolve: 's -> 'e -> 's
+      initialState: 's
+      isTerminal: 's -> bool }
+```
+
+`'c` はコマンド、`'e` はイベント、`'s` は状態です。`decide` は、コマンドと状態を受け取り、イベントのリストを返します。`evolve` は、状態とイベントを受け取り、次の状態を返します。
+
+<Figure name="decide-evolve-flow" />
+
+同氏は、これらを純粋関数として書く、としています。`decide` の戻り値は引数だけで決まり、外から見える副作用を起こしません。同じ状態と同じコマンドからは、いつも同じイベントが返ります。なお、本レポートの TypeScript の例では、終わりの状態かどうかを返す `isTerminal` を省いています。
+
+### TypeScript で書く
+
+経費の申請を、この構造で書きます。まず、状態、コマンド、イベントの型です。
+
+```ts
+// 状態
+export type Draft = Readonly<{ kind: 'Draft'; amount: number }>;
+export type Submitted = Readonly<{ kind: 'Submitted'; amount: number }>;
+export type Approved = Readonly<{ kind: 'Approved'; amount: number; approvedBy: string }>;
+export type Rejected = Readonly<{ kind: 'Rejected'; amount: number; reason: string }>;
+export type Expense = Draft | Submitted | Approved | Rejected;
+
+// コマンド: これからしたいこと
+export type Command =
+  | Readonly<{ type: 'ChangeAmount'; amount: number }>
+  | Readonly<{ type: 'Submit' }>
+  | Readonly<{ type: 'Approve'; by: string }>
+  | Readonly<{ type: 'Reject'; reason: string }>;
+
+// イベント: すでに起きたこと
+export type Event =
+  | Readonly<{ type: 'AmountChanged'; amount: number }>
+  | Readonly<{ type: 'Submitted' }>
+  | Readonly<{ type: 'Approved'; by: string }>
+  | Readonly<{ type: 'Rejected'; reason: string }>;
+
+export type Decision =
+  | Readonly<{ ok: true; events: readonly Event[] }>
+  | Readonly<{ ok: false; error: string }>;
+
+export const initialState: Expense = { kind: 'Draft', amount: 0 };
+```
+
+状態は、`kind` で区別される 4 つの型の合併です。承認者の名前は `Approved` にだけあり、却下の理由は `Rejected` にだけあります。「承認されていないのに承認者がいる」という状態は、型として書けません。
+
+次に `decide` です。業務のルールは、すべてこの関数に集まります。原典の `decide` はイベントのリストを返します。ここでは、拒む理由も返せるように、結果を `Decision` という型で包んでいます。
+
+```ts
+const accept = (...events: Event[]): Decision => ({ ok: true, events });
+const refuse = (error: string): Decision => ({ ok: false, error });
+
+export const decide = (command: Command, state: Expense): Decision => {
+  switch (command.type) {
+    case 'ChangeAmount':
+      if (state.kind !== 'Draft') return refuse('下書きではない申請の金額は変えられない');
+      if (!Number.isInteger(command.amount) || command.amount <= 0) return refuse('金額は 1 円以上の整数にする');
+      return accept({ type: 'AmountChanged', amount: command.amount });
+    case 'Submit':
+      if (state.kind !== 'Draft') return refuse('下書きではない申請は提出できない');
+      if (state.amount <= 0) return refuse('金額のない申請は提出できない');
+      return accept({ type: 'Submitted' });
+    case 'Approve':
+      if (state.kind !== 'Submitted') return refuse('提出されていない申請は承認できない');
+      return accept({ type: 'Approved', by: command.by });
+    case 'Reject':
+      if (state.kind !== 'Submitted') return refuse('提出されていない申請は却下できない');
+      return accept({ type: 'Rejected', reason: command.reason });
+  }
+};
+```
+
+最後に `evolve` です。こちらには判断がありません。起きたことを、状態に写すだけです。
+
+```ts
+export const evolve = (state: Expense, event: Event): Expense => {
+  switch (event.type) {
+    case 'AmountChanged':
+      return { kind: 'Draft', amount: event.amount };
+    case 'Submitted':
+      return { kind: 'Submitted', amount: state.amount };
+    case 'Approved':
+      return { kind: 'Approved', amount: state.amount, approvedBy: event.by };
+    case 'Rejected':
+      return { kind: 'Rejected', amount: state.amount, reason: event.reason };
+  }
+};
+```
+
+状態遷移図の矢印は `decide` の `case` に、矢印の先の状態は `evolve` の `case` に対応します。図と照らし合わせて読める場所が、2 つの関数に限られています。`evolve` は、`decide` が受理したイベントだけを受け取る前提で書いています。
+
+### 関数を分ける 2 つの流儀
+
+遷移を純粋関数で書く方法は、Decider だけではありません。冒頭で挙げた本サイトの記事は、遷移ごとに関数を分け、引数の型で遷移元を絞る書き方を紹介しています。
+
+| | 遷移ごとの関数 | Decider |
+|---|---|---|
+| 形 | `approve(submitted, by): Approved` など、遷移ごとの関数 | `decide` と `evolve` の 2 つ |
+| できない遷移 | 引数の型が合わず、コンパイルエラーになる | `decide` が実行時に拒む |
+| 向く場面 | 呼び出す側が、状態の型をすでに絞っている | コマンドが外から届き、状態は実行時まで分からない |
+| イベント | 関数の戻り値に含めるかどうかを選べる | 必ずイベントを経由する |
+
+各関数の型は次のとおりです。
+
+- 遷移ごとの関数: `approve(submitted: Submitted, by: string): Approved`
+- Decider: `decide(command, state): Decision` と `evolve(state, event): State`
+
+2 つは組み合わせられます。`decide` の `case` の中で状態を絞り込んだ後に、遷移ごとの関数を呼ぶ形です。
+
+## テストは 3 つの値を並べるだけになる
+
+### Given、When、Then
+
+`decide` と `evolve` は純粋関数なので、テストに必要なのは入力と出力だけです。入力の状態は、過去のイベントを `evolve` で畳み込んで（`reduce` で順に適用して）作ります。
+
+```ts
+import { describe, expect, it } from 'vitest';
+import { type Command, decide, type Event, evolve, type Expense, initialState } from './expense';
+
+// Given: 過去のイベントを畳み込んで、状態を作る
+const given = (...events: Event[]): Expense => events.reduce(evolve, initialState);
+
+describe('経費申請', () => {
+  it('提出された申請を承認すると、承認のイベントが起きる', () => {
+    const state = given({ type: 'AmountChanged', amount: 3200 }, { type: 'Submitted' });
+
+    const decision = decide({ type: 'Approve', by: 'manager' }, state);
+
+    expect(decision).toEqual({ ok: true, events: [{ type: 'Approved', by: 'manager' }] });
+  });
+
+  it('下書きの申請は承認できない', () => {
+    const state = given({ type: 'AmountChanged', amount: 3200 });
+
+    const decision = decide({ type: 'Approve', by: 'manager' }, state);
+
+    expect(decision).toEqual({ ok: false, error: '提出されていない申請は承認できない' });
+  });
+});
+```
+
+データベースも、モックも、時計の差し替えもありません。先の decide と evolve の図の下の帯のとおり、Given は過去のイベント、When はコマンド、Then は新しいイベントです。
+
+状態を直接組み立てず、イベントから作ることにも意味があります。テストの前提が、「実際に起こりうる履歴」に限られるからです。`{ kind: 'Approved', amount: 0, approvedBy: 'manager' }` のような、どの履歴からも到達できない状態を前提にしたテストを、書かずに済みます。
+
+イベントソーシングのライブラリ Emmett は、この書き方を `DeciderSpecification` という部品にしています。次のコードは、[Emmett のテストのガイド](https://event-driven-io.github.io/emmett/guides/testing.html)に載っている 2 つの例を、1 つにつなげたものです。題材は買い物かごです。
+
+```ts
+import { DeciderSpecification } from '@event-driven-io/emmett';
+
+const given = DeciderSpecification.for({
+  decide,
+  evolve,
+  initialState: initialState,
+});
+
+void it('should add product item', () => {
+  given([])
+    .when({
+      type: 'AddProductItemToShoppingCart',
+      data: { shoppingCartId, productItem },
+      metadata: { now },
+    })
+    .then([
+      {
+        type: 'ProductItemAddedToShoppingCart',
+        data: { shoppingCartId, productItem, addedAt: now },
+      },
+    ]);
+});
+```
+
+ガイドは、決定が見た状態ではなく、イベントを検証するよう勧めています。また、ルールが「拒む」場面を示すまでは、そのルールは確かめられていない、とも述べています。先に書いた「下書きの申請は承認できない」のテストが、それに当たります。
+
+### どんな順でコマンドが来ても守られる条件
+
+例を 1 つずつ書くテストは、思いついた順序しか試しません。プロパティベーステストは、コマンドの列を自動で大量に作り、どの列でも守られるべき条件を調べます。次のテストは、fast-check を使った例で、先のテストファイルの続きです。
+
+```ts
+import fc from 'fast-check';
+
+// どんな順でコマンドを流しても守られるべき条件
+const invariant = (state: Expense): boolean => state.kind === 'Draft' || state.amount > 0;
+
+const commandArb: fc.Arbitrary<Command> = fc.oneof(
+  fc.record({ type: fc.constant('ChangeAmount' as const), amount: fc.integer({ min: -5, max: 100_000 }) }),
+  fc.constant({ type: 'Submit' as const }),
+  fc.record({ type: fc.constant('Approve' as const), by: fc.constantFrom('manager', 'director') }),
+  fc.record({ type: fc.constant('Reject' as const), reason: fc.string() }),
+);
+
+it('下書きを出た申請は、必ず 1 円以上の金額を持つ', () => {
+  fc.assert(
+    fc.property(fc.array(commandArb, { maxLength: 30 }), (commands) => {
+      let state = initialState;
+      for (const command of commands) {
+        const decision = decide(command, state);
+        if (decision.ok) state = decision.events.reduce(evolve, state);
+        expect(invariant(state)).toBe(true);
+      }
+    }),
+  );
+});
+```
+
+このテストが成り立つのは、`decide` と `evolve` が純粋だからです。既定の設定では、1 回の検査で数百回の呼び出しが起きます。それでも、準備と後片付けは要りません。
+
+fast-check には、実装と、それを単純にしたモデルを並べて動かす[モデルベーステスト](https://v4.fast-check.dev/docs/advanced/model-based-testing/)の仕組み（`fc.commands` と `fc.modelRun`）もあります。ドキュメントは、モデルを実装の写しにしないよう注意しています。コードを、それ自身と比べることになるからです。
+
+## 版で競合を検出する
+
+### 2 人が同時に開いたとき
+
+ここまでの関数は、1 人が順番に操作する場合には十分です。問題は、2 人が同じ申請を同時に開いたときに起きます。
+
+<Figure name="optimistic-version-conflict" />
+
+3 枚目で保存を拒まなければ、Joe の却下が Bill の承認を上書きします。Joe の `decide` は、提出済みの状態に対しては正しい判断でした。誤っていたのは、判断の前提になった状態が古かったことです。
+
+Vaughn Vernon 氏は、2011 年に [Effective Aggregate Design](https://dddcommunity.org/wp-content/uploads/files/pdf_articles/Vernon_2011_1.pdf) を書きました。同氏は、この仕組みを集約の設計の前提として説明しています。オブジェクトは版の番号を持ち、変更のたびに番号を進め、保存の前に番号を比べます。
+
+保存先の番号のほうが大きければ、手元の写しは古いとみなして、更新を拒みます。同氏の Bill と Joe の例は、大きな集約では、互いに関係のない変更まで版の比較で失敗することを示すためのものです。本レポートの図は、登場人物と版の動きだけを借りて、本当に衝突する変更の例に置き換えています。
+
+この考え方は、競合を検出して取り消すものです。Martin Fowler 氏は、これを Optimistic Offline Lock と呼んでいます。出典は、書籍『Patterns of Enterprise Application Architecture』です。
+
+### 読み直して、判断をやり直す
+
+版の比較は保存先の仕事で、`decide` の仕事ではありません。両者をつなぐのは、ユースケースの層です。
+
+```ts
+export type Loaded = Readonly<{ state: Expense; version: number }>;
+export type Repository = Readonly<{
+  load: (id: string) => Promise<Loaded>;
+  // expectedVersion が保存先の版と一致するときだけ保存し、版を 1 つ進める
+  save: (id: string, next: Expense, events: readonly Event[], expectedVersion: number) => Promise<boolean>;
+}>;
+
+export const handle = async (repo: Repository, id: string, command: Command): Promise<Decision> => {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { state, version } = await repo.load(id);
+
+    const decision = decide(command, state);
+    if (!decision.ok) return decision;
+
+    const next = decision.events.reduce(evolve, state);
+    const saved = await repo.save(id, next, decision.events, version);
+    if (saved) return decision;
+    // 版が進んでいた。読み直して、同じコマンドで判断し直す
+  }
+  return { ok: false, error: '更新が競合した' };
+};
+```
+
+競合したときにやり直せるのは、`decide` が純粋だからです。`decide` の中でメールを送っていたら、やり直すたびにメールが送られます。副作用を `decide` の外に置いておけば、何度やり直しても、起きるのは最後に保存できた 1 回分だけです。
+
+図の 4 枚目の動きは、インメモリの保存先を使ったテストで確かめられます。
+
+```ts
+it('同じ版を読んだ 2 人のうち、後から保存した側は読み直して判断し直す', async () => {
+  const store = memory(given({ type: 'AmountChanged', amount: 3200 }, { type: 'Submitted' }));
+
+  const [bill, joe] = await Promise.all([
+    handle(store.repo, 'e1', { type: 'Approve', by: 'bill' }),
+    handle(store.repo, 'e1', { type: 'Reject', reason: '領収書がない' }),
+  ]);
+
+  expect(bill.ok).toBe(true);
+  expect(joe).toEqual({ ok: false, error: '提出されていない申請は却下できない' });
+  expect(store.current()).toEqual({
+    state: { kind: 'Approved', amount: 3200, approvedBy: 'bill' },
+    version: 2,
+  });
+});
+```
+
+`memory` は、`save` のなかで版を比べるだけの、10 行ほどの実装で、最初の版を 1 としています。このテストは、インメモリの `load` がすぐに返ることを利用して、2 人が同じ版を読む状況を作っています。モックの呼び出しの回数ではなく、結果と、保存された状態を見ています。
+
+リレーショナルデータベースでは、`save` の比較は `UPDATE` の条件として書けます。
+
+```sql
+UPDATE expenses
+SET state = :next_state, version = version + 1
+WHERE id = :id AND version = :expected_version;
+-- 更新できた行が 0 件なら、版が進んでいるか、行がない
+```
+
+イベントを別のテーブルに記録する場合は、この `UPDATE` と同じトランザクションで挿入します。
+
+## イベントソーシングとの関係
+
+### 版は、イベントの列の長さになる
+
+ここまでの方式は、状態を保存し、イベントも記録するものでした。イベントソーシングは、状態を保存するのをやめ、イベントの列だけを保存します。Martin Fowler 氏の説明によれば、アプリケーションの状態へのすべての変更を、イベントの列として捉える方式です。
+
+<Figure name="state-vs-event-storage" />
+
+状態を保存しないので、現在の状態は、イベントの列を先頭から `evolve` で畳み込んで求めます。テストの `given` と同じ計算です。Chassaing 氏は、状態と `evolve` は情報を圧縮するための最適化にすぎない、と述べています。
+
+版の役割は、列の長さが果たします。番号の数え方は、製品によって異なります。たとえば KurrentDB が受け取るのは最後のイベントの番号で、列の長さそのものではありません。イベントを追記するときに、「いまの列の長さは、自分が読んだときと同じはずだ」という条件を付けます。Chassaing 氏の記事は、同じ Decider を、ETag 付きの状態の保存先でも、版付きのイベントストアでも動かすコードを載せています。`decide` と `evolve` を純粋関数にしておけば、保存の方式を後から選べるということです。
+
+### 製品ごとの API
+
+追記の条件の渡し方は、製品によって異なります。
+
+| 製品 | 条件の渡し方 | 意味 |
+|---|---|---|
+| KurrentDB（Node.js クライアント） | `appendToStream` の `streamState` | 追記の前の、ストリームの状態。値の種類は表の下に記載 |
+| Emmett | `appendToStream` の `expectedStreamVersion` | 追記の前の、ストリームの版 |
+| Marten | `Append(streamId, expectedVersion, events)` | 追記した**後**に、ストリームがなっているはずの版 |
+
+KurrentDB の `streamState` には、リビジョンの番号のほかに `NO_STREAM`、`STREAM_EXISTS`、`ANY` を指定できます。既定値は `ANY` で、省くと検査されません。
+
+Marten だけ、追記の前か後かという、数える位置が違います。ほかの製品が「読んだときの版」を渡すのに対して、Marten の `expectedVersion` は「追記の後の版」です。Marten のドキュメントは、この API を自分で組み立てるより、`FetchForWriting` を使うよう強く勧めています。
+
+KurrentDB のドキュメントに載っている例は、次のとおりです。ストリームを読みながらリビジョンを覚えておき、追記のときに渡します。
+
+```ts
+let revision: AppendStreamState = NO_STREAM;
+for await (const { event } of events) {
+  revision = event?.revision ?? revision;
+}
+
+await client.appendToStream("order-12345", paymentProcessedEvent, {
+  streamState: revision,
+});
+```
+
+### どちらを選ぶか
+
+本レポートは、どちらかを勧めるものではありません。違いを表にまとめます。
+
+| | 状態を保存する | イベントを保存する |
+|---|---|---|
+| 現在の状態 | 1 行を読めば分かる | イベントを畳み込んで求める |
+| 過去の状態 | イベントを別に記録していれば、たどれる | イベントの列から、任意の時点を再現できる |
+| 競合の検出 | 版の列を比べる | イベントの列の長さを比べる |
+| `decide` | 同じ | 同じ |
+| `evolve` | 次の状態を作るために使う | 状態を求めるたびに使う |
+
+`decide` の行が「同じ」であることが、本レポートの主題です。業務のルールを `decide` に集めておけば、ルールを書き換えずに、テスト、競合のやり直し、保存の方式の選択を行えます。
+
+## 確認できた範囲
+
+次の項目は、2026 年 12 月に確認しました。
+
+- 本レポートの TypeScript のコード。TypeScript の strict モードで型検査を行い、Vitest と fast-check 4 で 6 件のテストがすべて通ることを確かめました。本文には、その一部を載せています
+- Jérémie Chassaing 氏の記事の Decider の定義と、純粋性、ETag、版についての説明
+- Vaughn Vernon 氏の「Effective Aggregate Design Part I」の、楽観的な並行性制御の説明と、Bill と Joe の例
+- KurrentDB の Node.js クライアント、Marten、Emmett の各ドキュメントの、追記の API とコード例
+- fast-check のモデルベーステストのドキュメント（安定版の 4.x）
+
+次の項目は、確認できていないか、本レポートの解釈です。
+
+- Optimistic Offline Lock は、公開されているカタログのページで名前と概要だけを確認しました。書籍の本文は確認していません
+- Martin Fowler 氏のイベントソーシングの記事は、冒頭の定義だけを参照しています
+- 「遷移ごとの関数」と Decider を比べた表、2 つの保存の方式を比べた表は、本レポートが作ったものです
+- SQL の例は、特定のデータベースで実行していません
+- 経費の申請の題材と、そのルールは、本レポートが説明のために作った例です
+
+ライブラリの API は変わります。使う際は、公式のドキュメントを確認してください。
+
+## 参考
+
+- [Functional Event Sourcing Decider - Jérémie Chassaing（2021 年 12 月）](https://thinkbeforecoding.com/post/2021/12/17/functional-event-sourcing-decider)
+- [Effective Aggregate Design Part I: Modeling a Single Aggregate - Vaughn Vernon（2011 年）](https://dddcommunity.org/wp-content/uploads/files/pdf_articles/Vernon_2011_1.pdf)
+- [Optimistic Offline Lock - Patterns of Enterprise Application Architecture](https://martinfowler.com/eaaCatalog/optimisticOfflineLock.html)
+- [Event Sourcing - Martin Fowler（2005 年 12 月）](https://martinfowler.com/eaaDev/EventSourcing.html)
+- [Appending events - KurrentDB Node.js client](https://docs.kurrent.io/clients/node/v1.3/appending-events)
+- [Appending Events - Marten](https://martendb.io/events/appending.html)
+- [Getting Started - Emmett](https://event-driven-io.github.io/emmett/getting-started.html)
+- [Testing - Emmett](https://event-driven-io.github.io/emmett/guides/testing.html)
+- [Model based testing - fast-check 4.x](https://v4.fast-check.dev/docs/advanced/model-based-testing/)
+- [複雑な状態遷移😭: クラスではなく関数とDiscriminated Unionで状態の定義と遷移を表現する - kosui.me](/posts/2025/02/20/005900)

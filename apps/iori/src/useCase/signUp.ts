@@ -5,6 +5,7 @@ import { Instant } from '../domain/instant/instant.ts';
 import type { Argon2idDerive } from '../domain/password/argon2idDerive.ts';
 import { Password } from '../domain/password/password.ts';
 import { InviteToken } from '../domain/registration/inviteToken.ts';
+import { OwnerInviteCode, type OwnerInviteCodeHashResolver } from '../domain/registration/ownerInviteCode.ts';
 import {
   InvalidInviteError,
   type InvitedLocalAccountRegisteredStore,
@@ -17,6 +18,7 @@ import {
   type LocalAccountRegisteredStore,
   registerLocalAccount,
 } from '../domain/user/registerLocalAccount.ts';
+import { ReservedUsername } from '../domain/user/reservedUsername.ts';
 import {
   type AdminExistsResolver,
   RegistrationClosedError,
@@ -47,6 +49,7 @@ type SignUpUseCase = UseCase<
 
 export type SignUpDeps = Readonly<{
   adminExistsResolver: AdminExistsResolver;
+  ownerInviteCodeHashResolver: OwnerInviteCodeHashResolver;
   registrationModeResolver: RegistrationModeResolver;
   userResolverByUsername: UserResolverByUsername;
   registrationInviteResolverByTokenHash: RegistrationInviteResolverByTokenHash;
@@ -57,6 +60,7 @@ export type SignUpDeps = Readonly<{
 
 const create = ({
   adminExistsResolver,
+  ownerInviteCodeHashResolver,
   registrationModeResolver,
   userResolverByUsername,
   registrationInviteResolverByTokenHash,
@@ -71,6 +75,26 @@ const create = ({
       return RA.err(UsernameAlreadyTakenError.create(existingUser.username));
     }
     return RA.ok(undefined);
+  };
+  const errIfUsernameReserved = (username: Username): RA<void, UsernameAlreadyTakenError> =>
+    ReservedUsername.isReserved(username)
+      ? RA.err(UsernameAlreadyTakenError.create(username))
+      : RA.ok(undefined);
+  const resolveOwnerRegistration = async (
+    username: Username,
+    inviteToken: string | undefined,
+  ): RA<
+    Readonly<{ role: UserRole; invite: RegistrationInvite | undefined }>,
+    RegistrationClosedError | InvalidInviteError
+  > => {
+    const expected = (await ownerInviteCodeHashResolver.resolve()).val;
+    if (expected === undefined) {
+      return RA.err(RegistrationClosedError.create(username));
+    }
+    if (inviteToken === undefined || inviteToken === '' || !await OwnerInviteCode.matches(expected, inviteToken)) {
+      return RA.err(InvalidInviteError.create());
+    }
+    return RA.ok({ role: 'admin', invite: undefined });
   };
   const resolveInvite = async (
     inviteToken: string,
@@ -92,7 +116,7 @@ const create = ({
     RegistrationClosedError | InvalidInviteError
   > => {
     if (!adminExists) {
-      return RA.ok({ role: 'admin', invite: undefined });
+      return resolveOwnerRegistration(username, inviteToken);
     }
     const mode = await registrationModeResolver.resolve();
     if (mode.ok && mode.val === 'open') {
@@ -130,6 +154,7 @@ const create = ({
         'registration',
         ({ username, adminExists, inviteToken }) => resolveRegistration(username, adminExists, inviteToken, now),
       ),
+      RA.andThrough(({ username }) => errIfUsernameReserved(username)),
       RA.andBind('existingUser', ({ username }) => userResolverByUsername.resolve(username)),
       RA.andThrough(({ existingUser }) => errIfUsernameTaken(existingUser)),
       RA.bind('hashedPassword', ({ password }) => Password.hashPassword(argon2idDerive)(password)),

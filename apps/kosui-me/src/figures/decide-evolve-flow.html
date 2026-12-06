@@ -1,0 +1,56 @@
+<figure class="fig">
+<div class="fig-headline">判断と適用を、2 つの純粋関数に分ける</div>
+<div class="fig-scroll">
+<svg viewBox="0 0 640 268" role="img" aria-labelledby="fig-dcf-title fig-dcf-desc">
+<title id="fig-dcf-title">decide と evolve によるコマンドの処理</title>
+<desc id="fig-dcf-desc">左上にコマンド、その下に現在の状態があります。どちらも decide に入ります。decide はイベントを返します。イベントは、現在の状態とともに evolve に入り、evolve は次の状態を返します。decide と evolve はどちらも純粋関数で、保存先や時計に触れません。下の帯は、テストの書き方との対応を示します。Given は過去のイベント、When はコマンド、Then は新しいイベントです。アニメーションでは、この流れを点の移動で示し、10 秒周期でくり返します。</desc>
+<rect class="fig-card-human" x="8" y="16" width="124" height="48" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b fig-c-on-human" x="70" y="45.5">コマンド</text>
+<rect class="fig-card" x="8" y="92" width="124" height="56" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="70" y="116">現在の状態</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="70" y="135">提出済み</text>
+<path class="fig-line-human fig-thick" d="M132 40L160 40L160 68L188 68"></path>
+<path class="fig-mk-human" d="M196 68L188 72L188 64Z"></path>
+<path class="fig-line fig-thick" d="M132 112L160 112L160 84L188 84"></path>
+<path class="fig-mk" d="M196 84L188 88L188 80Z"></path>
+<rect class="fig-card-agent" x="196" y="44" width="124" height="64" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="258" y="72">decide</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="258" y="91">判断する</text>
+<path class="fig-line-agent fig-thick" d="M320 76L364 76"></path>
+<path class="fig-mk-agent" d="M372 76L364 80L364 72Z"></path>
+<rect class="fig-card" x="372" y="48" width="124" height="56" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="434" y="72">イベント</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="434" y="91">承認された</text>
+<path class="fig-line-agent fig-thick" d="M434 104L434 144"></path>
+<path class="fig-mk-agent" d="M434 152L430 144L438 144Z"></path>
+<rect class="fig-card-agent" x="372" y="152" width="124" height="64" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="434" y="180">evolve</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="434" y="199">適用する</text>
+<path class="fig-line fig-thick" d="M70 148L70 184L364 184"></path>
+<path class="fig-mk" d="M372 184L364 188L364 180Z"></path>
+<path class="fig-line-agent fig-thick" d="M496 184L512 184"></path>
+<path class="fig-mk-agent" d="M520 184L512 188L512 180Z"></path>
+<rect class="fig-card" x="520" y="156" width="112" height="56" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="576" y="180">次の状態</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="576" y="199">承認済み</text>
+<path class="fig-line-rule" d="M8 232L632 232"></path>
+<text class="fig-t fig-t-xs fig-b fig-c-muted" x="8" y="254">テスト</text>
+<text class="fig-t fig-t-xs" x="70" y="254">Given: 過去のイベント</text>
+<text class="fig-t fig-t-xs fig-c-human fig-b" x="258" y="254">When: コマンド</text>
+<text class="fig-t fig-t-xs fig-c-agent fig-b" x="402" y="254">Then: 新しいイベント</text>
+<g class="fig-anim">
+<circle class="fig-fill-human fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M132 40L160 40L160 68L196 68" keyPoints="0;0;1;1" keyTimes="0;0.03;0.14;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.03;0.04;0.14;0.15;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M132 112L160 112L160 84L196 84" keyPoints="0;0;1;1" keyTimes="0;0.03;0.14;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.03;0.04;0.14;0.15;1"></animate></circle>
+<rect class="fig-glow-agent" x="196" y="44" width="124" height="64" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.14;0.16;0.3;0.32;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M320 76L372 76" keyPoints="0;0;1;1" keyTimes="0;0.3;0.38;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.3;0.31;0.38;0.39;1"></animate></circle>
+<rect class="fig-glow-agent" x="372" y="48" width="124" height="56" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.38;0.4;0.5;0.52;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M434 104L434 152" keyPoints="0;0;1;1" keyTimes="0;0.5;0.58;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.5;0.51;0.58;0.59;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M70 148L70 184L372 184" keyPoints="0;0;1;1" keyTimes="0;0.4;0.58;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.4;0.41;0.58;0.59;1"></animate></circle>
+<rect class="fig-glow-agent" x="372" y="152" width="124" height="64" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.58;0.59;0.72;0.73;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M496 184L520 184" keyPoints="0;0;1;1" keyTimes="0;0.72;0.78;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.72;0.73;0.78;0.79;1"></animate></circle>
+<rect class="fig-glow-agent" x="520" y="156" width="112" height="56" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.78;0.8;0.96;0.97;1"></animate></rect>
+</g>
+</svg>
+</div>
+<figcaption>Jérémie Chassaing 氏が Decider と呼んだ構造です。同氏の記事の定義から、本レポートが描き起こしました。</figcaption>
+</figure>

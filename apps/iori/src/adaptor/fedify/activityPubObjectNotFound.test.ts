@@ -97,7 +97,7 @@ describe('federationWithObjectNotFound for POST requests', () => {
   const setup = () => {
     const fetch = vi.fn(async () => new Response('federated', { status: 202 }));
     const app = new Hono();
-    app.use('*', federationWithObjectNotFound({ fetch } as unknown as Federation<void>, () => undefined));
+    app.use('*', federationWithObjectNotFound({ fetch } as unknown as Federation<void>, () => undefined, []));
     app.all('*', (c) => c.text('next'));
     const post = (path: string, accept?: string) =>
       app.request(`https://iori.example${path}`, {

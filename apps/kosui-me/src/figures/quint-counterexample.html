@@ -1,0 +1,39 @@
+<figure class="fig">
+<div class="fig-headline">3 手で不変条件が破れる</div>
+<div class="fig-scroll">
+<svg viewBox="0 0 640 190" role="img" aria-labelledby="fig-qce-title fig-qce-desc">
+<title id="fig-qce-title">Quint のシミュレーターが見つけた、不変条件を破る実行</title>
+<desc id="fig-qce-desc">4 つの状態が左から右へ並びます。状態 0 は、ステータスが Draft で、明細はありません。addLine によって状態 1 になり、明細に book が入ります。confirm によって状態 2 になり、ステータスが Confirmed になります。removeLine によって状態 3 になり、ステータスは Confirmed のまま、明細がなくなります。状態 3 は、確定した注文には明細が 1 件以上あるという不変条件を破っています。</desc>
+<rect class="fig-card" x="8" y="56" width="144" height="96" rx="10"></rect>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="80" y="80">状態 0</text>
+<text class="fig-t fig-t-sm fig-mid fig-b" x="80" y="106">Draft</text>
+<text class="fig-t fig-t-xs fig-mid" x="80" y="132">明細: なし</text>
+<rect class="fig-card" x="168" y="56" width="144" height="96" rx="10"></rect>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="240" y="80">状態 1</text>
+<text class="fig-t fig-t-sm fig-mid fig-b" x="240" y="106">Draft</text>
+<text class="fig-t fig-t-xs fig-mid" x="240" y="132">明細: book</text>
+<rect class="fig-card" x="328" y="56" width="144" height="96" rx="10"></rect>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="400" y="80">状態 2</text>
+<text class="fig-t fig-t-sm fig-mid fig-b" x="400" y="106">Confirmed</text>
+<text class="fig-t fig-t-xs fig-mid" x="400" y="132">明細: book</text>
+<rect class="fig-card-problem" x="488" y="56" width="144" height="96" rx="10"></rect>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="560" y="80">状態 3</text>
+<text class="fig-t fig-t-sm fig-mid fig-b fig-c-problem" x="560" y="106">Confirmed</text>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-problem" x="560" y="132">明細: なし</text>
+<path class="fig-line-agent fig-thick" d="M152 104L160 104"></path>
+<path class="fig-mk-agent" d="M168 104L160 108L160 100Z"></path>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-agent" x="160" y="38">addLine</text>
+<path class="fig-line-agent fig-dotted" d="M160 44L160 96"></path>
+<path class="fig-line-agent fig-thick" d="M312 104L320 104"></path>
+<path class="fig-mk-agent" d="M328 104L320 108L320 100Z"></path>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-agent" x="320" y="38">confirm</text>
+<path class="fig-line-agent fig-dotted" d="M320 44L320 96"></path>
+<path class="fig-line-agent fig-thick" d="M472 104L480 104"></path>
+<path class="fig-mk-agent" d="M488 104L480 108L480 100Z"></path>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-agent" x="480" y="38">removeLine</text>
+<path class="fig-line-agent fig-dotted" d="M480 44L480 96"></path>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-problem" x="560" y="176">不変条件が破れた</text>
+</svg>
+</div>
+<figcaption>removeLine から「下書きのときだけ」という条件を外した仕様を、Quint のシミュレーターで実行した結果です。出力された実行の列を、本レポートが図にしました。</figcaption>
+</figure>

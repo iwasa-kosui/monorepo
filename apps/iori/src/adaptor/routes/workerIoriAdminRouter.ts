@@ -2,18 +2,23 @@ import type { RequestContext } from '@fedify/fedify';
 import { type Context, Hono } from 'hono';
 import z from 'zod/v4';
 
+import type { BlockedInboxDomain } from '../../domain/blockedInboxDomain/blockedInboxDomain.ts';
+import { BlockedInboxDomainName } from '../../domain/blockedInboxDomain/blockedInboxDomainName.ts';
 import { Scope } from '../../domain/oauth/scope.ts';
 import { Password } from '../../domain/password/password.ts';
 import { InviteId } from '../../domain/registration/inviteId.ts';
 import type { RegistrationInviteStatus } from '../../domain/registration/registrationInvite.ts';
 import { RegistrationMode } from '../../domain/registration/registrationMode.ts';
 import { Username } from '../../domain/user/username.ts';
+import type { AddBlockedInboxDomainUseCase } from '../../useCase/addBlockedInboxDomain.ts';
 import type { ChangeRegistrationModeUseCase } from '../../useCase/changeRegistrationMode.ts';
 import type { CreateAccountByAdminUseCase } from '../../useCase/createAccountByAdmin.ts';
 import type { GetRegistrationModeUseCase } from '../../useCase/getRegistrationMode.ts';
 import type { IsInstanceAdmin } from '../../useCase/isInstanceAdmin.ts';
 import type { IssueRegistrationInviteUseCase } from '../../useCase/issueRegistrationInvite.ts';
+import type { ListBlockedInboxDomainsUseCase } from '../../useCase/listBlockedInboxDomains.ts';
 import type { ListRegistrationInvitesUseCase } from '../../useCase/listRegistrationInvites.ts';
+import type { RemoveBlockedInboxDomainUseCase } from '../../useCase/removeBlockedInboxDomain.ts';
 import type { RevokeRegistrationInviteUseCase } from '../../useCase/revokeRegistrationInvite.ts';
 import { handleInternalError } from './helper/mastodonErrors.ts';
 import { readRequestBody } from './helper/requestBody.ts';
@@ -28,6 +33,9 @@ export type WorkerIoriAdminRouterDeps = Readonly<{
   issueRegistrationInviteUseCase: IssueRegistrationInviteUseCase;
   listRegistrationInvitesUseCase: ListRegistrationInvitesUseCase;
   revokeRegistrationInviteUseCase: RevokeRegistrationInviteUseCase;
+  addBlockedInboxDomainUseCase: AddBlockedInboxDomainUseCase;
+  removeBlockedInboxDomainUseCase: RemoveBlockedInboxDomainUseCase;
+  listBlockedInboxDomainsUseCase: ListBlockedInboxDomainsUseCase;
   origin: string;
   createContext: (request: Request) => RequestContext<unknown>;
 }>;
@@ -43,6 +51,10 @@ export type IoriAdminInviteResponse = Readonly<{
   usedByUsername: string | null;
 }>;
 export type IoriAdminInvitesResponse = Readonly<{ invites: ReadonlyArray<IoriAdminInviteResponse> }>;
+export type IoriAdminBlockedInboxDomainResponse = Readonly<{ domain: string; createdAt: string }>;
+export type IoriAdminBlockedInboxDomainsResponse = Readonly<{
+  domains: ReadonlyArray<IoriAdminBlockedInboxDomainResponse>;
+}>;
 
 const invalidToken = { error: 'The access token is invalid' } as const;
 const forbidden = { error: 'Forbidden' } as const;
@@ -50,7 +62,13 @@ const read = Scope.orThrow('read');
 const write = Scope.orThrow('write');
 
 const registrationBodySchema = z.object({ mode: RegistrationMode.zodType });
+const blockedInboxDomainBodySchema = z.object({ domain: BlockedInboxDomainName.zodType });
 const accountBodySchema = z.object({ username: Username.zodType, password: Password.zodType });
+
+const toBlockedInboxDomainResponse = (blocked: BlockedInboxDomain): IoriAdminBlockedInboxDomainResponse => ({
+  domain: blocked.domain,
+  createdAt: new Date(blocked.createdAt).toISOString(),
+});
 
 const validationFailed = (field: string) => ({ error: `Validation failed: ${field}` }) as const;
 
@@ -65,6 +83,9 @@ export const createWorkerIoriAdminRouter = ({
   issueRegistrationInviteUseCase,
   listRegistrationInvitesUseCase,
   revokeRegistrationInviteUseCase,
+  addBlockedInboxDomainUseCase,
+  removeBlockedInboxDomainUseCase,
+  listBlockedInboxDomainsUseCase,
   origin,
   createContext,
 }: WorkerIoriAdminRouterDeps): Hono<MastodonAuthEnv> => {
@@ -170,6 +191,55 @@ export const createWorkerIoriAdminRouter = ({
         default: {
           const unhandled: never = revoked.err;
           throw new Error(`The invite revocation failed: ${JSON.stringify(unhandled)}`);
+        }
+      }
+    })
+    .get('/iori/v1/admin/blocked-inbox-domains', authn.requireUser(read), async (c) => {
+      const actorUserId = getMastodonPrincipal(c)?.userId ?? undefined;
+      if (actorUserId === undefined) return c.json(invalidToken, 401);
+      const listed = await listBlockedInboxDomainsUseCase.run({ actorUserId });
+      if (!listed.ok) return c.json(forbidden, 403);
+      return c.json(
+        { domains: listed.val.map(toBlockedInboxDomainResponse) } satisfies IoriAdminBlockedInboxDomainsResponse,
+      );
+    })
+    .post('/iori/v1/admin/blocked-inbox-domains', authn.requireUser(write), async (c) => {
+      const actorUserId = getMastodonPrincipal(c)?.userId ?? undefined;
+      if (actorUserId === undefined) return c.json(invalidToken, 401);
+      if (!await isAdmin(c)) return c.json(forbidden, 403);
+      const body = blockedInboxDomainBodySchema.safeParse(await readRequestBody(c));
+      if (!body.success) return c.json(validationFailed('domain'), 422);
+      const added = await addBlockedInboxDomainUseCase.run({ actorUserId, domain: body.data.domain });
+      if (added.ok) {
+        return c.json(toBlockedInboxDomainResponse(added.val) satisfies IoriAdminBlockedInboxDomainResponse, 201);
+      }
+      switch (added.err.type) {
+        case 'NotInstanceAdminError':
+          return c.json(forbidden, 403);
+        case 'BlockedInboxDomainAlreadyAddedError':
+          return c.json({ error: 'domain_already_blocked' }, 409);
+        default: {
+          const unhandled: never = added.err;
+          throw new Error(`The blocked inbox domain addition failed: ${JSON.stringify(unhandled)}`);
+        }
+      }
+    })
+    .delete('/iori/v1/admin/blocked-inbox-domains/:domain', authn.requireUser(write), async (c) => {
+      const actorUserId = getMastodonPrincipal(c)?.userId ?? undefined;
+      if (actorUserId === undefined) return c.json(invalidToken, 401);
+      if (!await isAdmin(c)) return c.json(forbidden, 403);
+      const domain = BlockedInboxDomainName.parse(c.req.param('domain'));
+      if (!domain.ok) return c.json({ error: 'domain_not_found' }, 404);
+      const removed = await removeBlockedInboxDomainUseCase.run({ actorUserId, domain: domain.val });
+      if (removed.ok) return c.body(null, 204);
+      switch (removed.err.type) {
+        case 'NotInstanceAdminError':
+          return c.json(forbidden, 403);
+        case 'BlockedInboxDomainNotFoundError':
+          return c.json({ error: 'domain_not_found' }, 404);
+        default: {
+          const unhandled: never = removed.err;
+          throw new Error(`The blocked inbox domain removal failed: ${JSON.stringify(unhandled)}`);
         }
       }
     });

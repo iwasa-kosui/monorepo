@@ -54,7 +54,7 @@ describe('iori Worker on workerd', () => {
     const signedUp = await SELF.fetch(`${origin}/auth/sign-up`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', Origin: origin },
-      body: new URLSearchParams({ username, password }),
+      body: new URLSearchParams({ username, password, invite: env.IORI_OWNER_INVITE_CODE! }),
       redirect: 'manual',
     });
     expect(signedUp.status).toBe(303);

@@ -635,6 +635,12 @@ export const registrationInviteRedemptionsTable = sqliteTable('registration_invi
   redeemedAt: timestamp().notNull(),
 });
 
+export const blockedInboxDomainsTable = sqliteTable('blocked_inbox_domains', {
+  domain: text('domain').primaryKey(),
+  createdBy: text('createdBy').notNull().references(() => usersTable.userId),
+  createdAt: timestamp().notNull(),
+});
+
 export const digestsTable = sqliteTable('digests', {
   digestId: text('digestId').primaryKey(),
   userId: text('userId').notNull().references(() => usersTable.userId),
@@ -1097,6 +1103,7 @@ export const schema = {
   registrationPolicyTable,
   registrationInvitesTable,
   registrationInviteRedemptionsTable,
+  blockedInboxDomainsTable,
   digestsTable,
   digestTopicsTable,
   digestRequestUsagesTable,

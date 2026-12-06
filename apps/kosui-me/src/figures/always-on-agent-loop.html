@@ -1,0 +1,236 @@
+<figure class="fig">
+<div class="fig-headline">常時稼働エージェントは、起こされたときだけ動く</div>
+<div class="fig-tabs">
+<input type="radio" name="fig-aol-tab" id="fig-aol-tab-1" checked>
+<label for="fig-aol-tab-1" class="fig-tab-label">イベントで起きる</label>
+<input type="radio" name="fig-aol-tab" id="fig-aol-tab-2">
+<label for="fig-aol-tab-2" class="fig-tab-label">タイマーで起きる</label>
+<input type="radio" name="fig-aol-tab" id="fig-aol-tab-3">
+<label for="fig-aol-tab-3" class="fig-tab-label">承認を待って眠る</label>
+<div class="fig-panel">
+<div class="fig-scroll">
+<svg viewBox="0 0 640 296" role="img" aria-labelledby="fig-aol-event-title fig-aol-event-desc">
+<title id="fig-aol-event-title">Webhook のイベントでランが始まる流れ</title>
+<desc id="fig-aol-event-desc">左に、イベントの発生元として Webhook、スケジューラ、ユーザーの返答が縦に並びます。いずれも受信箱へイベントを書き込みます。受信箱の右にワーカーがあり、同時に 1 つだけ動きます。ワーカーはランを始めます。ランはメモリを読み書きし、溜まったイベントをまとめて処理します。ランの出力は、権限の判定、送信箱を通ってユーザーへ届きます。このタブでは Webhook から始まる経路を強調しています。アニメーションでは、この流れを点の移動で示し、10 秒周期でくり返します。</desc>
+<rect class="fig-card" x="8" y="16" width="132" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="74" y="41.5">Webhook</text>
+<path class="fig-line-agent fig-thick" d="M140 36L172 36"></path>
+<path class="fig-mk-agent" d="M180 36L172 40L172 32Z"></path>
+<g class="fig-dim">
+<rect class="fig-card" x="8" y="68" width="132" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm" x="74" y="93.5">スケジューラ</text>
+<path class="fig-line" d="M140 88L180 88"></path>
+</g>
+<g class="fig-dim">
+<rect class="fig-card" x="8" y="120" width="132" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm" x="74" y="145.5">ユーザーの返答</text>
+<path class="fig-line" d="M140 140L180 140"></path>
+</g>
+<rect class="fig-card-agent" x="180" y="16" width="120" height="144" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="240" y="74.5">受信箱</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="240" y="93.5">イベントの一覧</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="240" y="112.5">を正本にする</text>
+<path class="fig-line-agent fig-thick" d="M300 104L332 104"></path>
+<path class="fig-mk-agent" d="M340 104L332 108L332 100Z"></path>
+<rect class="fig-card" x="340" y="74" width="112" height="60" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="396" y="100">ワーカー</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="396" y="119">同時に 1 つ</text>
+<path class="fig-line-agent fig-thick" d="M452 104L484 104"></path>
+<path class="fig-mk-agent" d="M492 104L484 108L484 100Z"></path>
+<rect class="fig-card" x="492" y="8" width="140" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="562" y="33.5">メモリ</text>
+<path class="fig-line" d="M562 56L562 56"></path>
+<path class="fig-mk" d="M562 64L558 56L566 56Z"></path>
+<path class="fig-mk" d="M562 48L566 56L558 56Z"></path>
+<rect class="fig-card-agent" x="492" y="64" width="140" height="80" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="562" y="100">ラン</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="562" y="119">まとめて処理</text>
+<path class="fig-line-agent fig-thick" d="M562 144L562 182"></path>
+<path class="fig-mk-agent" d="M562 190L558 182L566 182Z"></path>
+<rect class="fig-card" x="492" y="190" width="140" height="56" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="562" y="214">権限の判定</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="562" y="233">許可・拒否・承認</text>
+<path class="fig-line-agent fig-thick" d="M492 218L440 218"></path>
+<path class="fig-mk-agent" d="M432 218L440 214L440 222Z"></path>
+<rect class="fig-card" x="300" y="190" width="132" height="56" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="366" y="214">送信箱</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="366" y="233">通知を絞る</text>
+<path class="fig-line-agent fig-thick" d="M300 218L148 218"></path>
+<path class="fig-mk-agent" d="M140 218L148 214L148 222Z"></path>
+<rect class="fig-card-human" x="8" y="190" width="132" height="56" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b fig-c-on-human" x="74" y="223.5">ユーザー</text>
+<g class="fig-dim">
+<path class="fig-line" d="M74 190L74 168"></path>
+<path class="fig-mk" d="M74 160L78 168L70 168Z"></path>
+</g>
+<g class="fig-anim">
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M140 36L180 36" keyPoints="0;0;1;1" keyTimes="0;0.03;0.1;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.03;0.04;0.1;0.11;1"></animate></circle>
+<rect class="fig-glow-agent" x="180" y="16" width="120" height="144" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.1;0.12;0.2;0.22;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M300 104L340 104" keyPoints="0;0;1;1" keyTimes="0;0.2;0.26;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.2;0.21;0.26;0.27;1"></animate></circle>
+<rect class="fig-glow-agent" x="340" y="74" width="112" height="60" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.26;0.28;0.32;0.34;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M452 104L492 104" keyPoints="0;0;1;1" keyTimes="0;0.32;0.38;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.32;0.33;0.38;0.39;1"></animate></circle>
+<rect class="fig-glow-agent" x="492" y="64" width="140" height="80" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.38;0.4;0.56;0.58;1"></animate></rect>
+<rect class="fig-glow-agent" x="492" y="8" width="140" height="40" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.42;0.43;0.54;0.56;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M562 144L562 190" keyPoints="0;0;1;1" keyTimes="0;0.56;0.62;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.56;0.57;0.62;0.63;1"></animate></circle>
+<rect class="fig-glow-agent" x="492" y="190" width="140" height="56" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.62;0.64;0.69;0.7;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M492 218L432 218" keyPoints="0;0;1;1" keyTimes="0;0.69;0.74;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.69;0.7;0.74;0.75;1"></animate></circle>
+<rect class="fig-glow-agent" x="300" y="190" width="132" height="56" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.74;0.76;0.8;0.82;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M300 218L140 218" keyPoints="0;0;1;1" keyTimes="0;0.8;0.88;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.8;0.81;0.88;0.89;1"></animate></circle>
+<rect class="fig-glow-human" x="8" y="190" width="132" height="56" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.88;0.9;0.96;0.97;1"></animate></rect>
+<text class="fig-t fig-t-sm fig-mid fig-b fig-c-agent" x="320" y="280" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.8;0.82;0.96;0.97;1"></animate>ランが終わると、次のイベントまで眠る</text>
+</g>
+</svg>
+</div>
+</div>
+<div class="fig-panel">
+<div class="fig-scroll">
+<svg viewBox="0 0 640 296" role="img" aria-labelledby="fig-aol-timer-title fig-aol-timer-desc">
+<title id="fig-aol-timer-title">タイマーでランが始まる流れ</title>
+<desc id="fig-aol-timer-desc">配置は 1 つ目のタブと同じです。このタブではスケジューラから始まる経路を強調しています。スケジューラは、期限の来たタイマーを見つけると、受信箱へイベントを足します。その後の流れは Webhook の場合と同じです。アニメーションは 10 秒周期でくり返します。</desc>
+<g class="fig-dim">
+<rect class="fig-card" x="8" y="16" width="132" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm" x="74" y="41.5">Webhook</text>
+<path class="fig-line" d="M140 36L180 36"></path>
+</g>
+<rect class="fig-card" x="8" y="68" width="132" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="74" y="93.5">スケジューラ</text>
+<path class="fig-line-agent fig-thick" d="M140 88L172 88"></path>
+<path class="fig-mk-agent" d="M180 88L172 92L172 84Z"></path>
+<g class="fig-dim">
+<rect class="fig-card" x="8" y="120" width="132" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm" x="74" y="145.5">ユーザーの返答</text>
+<path class="fig-line" d="M140 140L180 140"></path>
+</g>
+<rect class="fig-card-agent" x="180" y="16" width="120" height="144" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="240" y="74.5">受信箱</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="240" y="93.5">イベントの一覧</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="240" y="112.5">を正本にする</text>
+<path class="fig-line-agent fig-thick" d="M300 104L332 104"></path>
+<path class="fig-mk-agent" d="M340 104L332 108L332 100Z"></path>
+<rect class="fig-card" x="340" y="74" width="112" height="60" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="396" y="100">ワーカー</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="396" y="119">同時に 1 つ</text>
+<path class="fig-line-agent fig-thick" d="M452 104L484 104"></path>
+<path class="fig-mk-agent" d="M492 104L484 108L484 100Z"></path>
+<rect class="fig-card" x="492" y="8" width="140" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="562" y="33.5">メモリ</text>
+<path class="fig-line" d="M562 56L562 56"></path>
+<path class="fig-mk" d="M562 64L558 56L566 56Z"></path>
+<path class="fig-mk" d="M562 48L566 56L558 56Z"></path>
+<rect class="fig-card-agent" x="492" y="64" width="140" height="80" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="562" y="100">ラン</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="562" y="119">まとめて処理</text>
+<path class="fig-line-agent fig-thick" d="M562 144L562 182"></path>
+<path class="fig-mk-agent" d="M562 190L558 182L566 182Z"></path>
+<rect class="fig-card" x="492" y="190" width="140" height="56" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="562" y="214">権限の判定</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="562" y="233">許可・拒否・承認</text>
+<path class="fig-line-agent fig-thick" d="M492 218L440 218"></path>
+<path class="fig-mk-agent" d="M432 218L440 214L440 222Z"></path>
+<rect class="fig-card" x="300" y="190" width="132" height="56" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="366" y="214">送信箱</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="366" y="233">通知を絞る</text>
+<path class="fig-line-agent fig-thick" d="M300 218L148 218"></path>
+<path class="fig-mk-agent" d="M140 218L148 214L148 222Z"></path>
+<rect class="fig-card-human" x="8" y="190" width="132" height="56" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b fig-c-on-human" x="74" y="223.5">ユーザー</text>
+<g class="fig-dim">
+<path class="fig-line" d="M74 190L74 168"></path>
+<path class="fig-mk" d="M74 160L78 168L70 168Z"></path>
+</g>
+<g class="fig-anim">
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M140 88L180 88" keyPoints="0;0;1;1" keyTimes="0;0.03;0.1;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.03;0.04;0.1;0.11;1"></animate></circle>
+<rect class="fig-glow-agent" x="180" y="16" width="120" height="144" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.1;0.12;0.2;0.22;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M300 104L340 104" keyPoints="0;0;1;1" keyTimes="0;0.2;0.26;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.2;0.21;0.26;0.27;1"></animate></circle>
+<rect class="fig-glow-agent" x="340" y="74" width="112" height="60" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.26;0.28;0.32;0.34;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M452 104L492 104" keyPoints="0;0;1;1" keyTimes="0;0.32;0.38;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.32;0.33;0.38;0.39;1"></animate></circle>
+<rect class="fig-glow-agent" x="492" y="64" width="140" height="80" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.38;0.4;0.56;0.58;1"></animate></rect>
+<rect class="fig-glow-agent" x="492" y="8" width="140" height="40" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.42;0.43;0.54;0.56;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M562 144L562 190" keyPoints="0;0;1;1" keyTimes="0;0.56;0.62;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.56;0.57;0.62;0.63;1"></animate></circle>
+<rect class="fig-glow-agent" x="492" y="190" width="140" height="56" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.62;0.64;0.69;0.7;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M492 218L432 218" keyPoints="0;0;1;1" keyTimes="0;0.69;0.74;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.69;0.7;0.74;0.75;1"></animate></circle>
+<rect class="fig-glow-agent" x="300" y="190" width="132" height="56" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.74;0.76;0.8;0.82;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M300 218L140 218" keyPoints="0;0;1;1" keyTimes="0;0.8;0.88;1"></animateMotion><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.8;0.81;0.88;0.89;1"></animate></circle>
+<rect class="fig-glow-human" x="8" y="190" width="132" height="56" rx="10" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.88;0.9;0.96;0.97;1"></animate></rect>
+<text class="fig-t fig-t-sm fig-mid fig-b fig-c-agent" x="320" y="280" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.03;0.04;0.4;0.42;1"></animate>期限が来ると、スケジューラが受信箱へイベントを足す</text>
+<text class="fig-t fig-t-sm fig-mid fig-b fig-c-agent" x="320" y="280" opacity="0"><animate attributeName="opacity" dur="10s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.45;0.47;0.96;0.97;1"></animate>タイマーは、自分ではランを始めない</text>
+</g>
+</svg>
+</div>
+</div>
+<div class="fig-panel">
+<div class="fig-scroll">
+<svg viewBox="0 0 640 296" role="img" aria-labelledby="fig-aol-approve-title fig-aol-approve-desc">
+<title id="fig-aol-approve-title">承認待ちでランが中断し、返答で再開する流れ</title>
+<desc id="fig-aol-approve-desc">配置は 1 つ目のタブと同じです。このタブでは、承認が要る操作の経路を強調しています。ランが権限の判定に進み、承認が要る操作だと判定されると、ランは終わり、セッションが保存されます。送信箱を通ってユーザーへ確認が届きます。ユーザーの返答はイベントとして受信箱に入り、ワーカーが同じセッションのランを再開します。アニメーションは 12 秒周期でくり返します。</desc>
+<g class="fig-dim">
+<rect class="fig-card" x="8" y="16" width="132" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm" x="74" y="41.5">Webhook</text>
+<path class="fig-line" d="M140 36L180 36"></path>
+</g>
+<g class="fig-dim">
+<rect class="fig-card" x="8" y="68" width="132" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm" x="74" y="93.5">スケジューラ</text>
+<path class="fig-line" d="M140 88L180 88"></path>
+</g>
+<rect class="fig-card" x="8" y="120" width="132" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="74" y="145.5">ユーザーの返答</text>
+<path class="fig-line-agent fig-thick" d="M140 140L172 140"></path>
+<path class="fig-mk-agent" d="M180 140L172 144L172 136Z"></path>
+<rect class="fig-card-agent" x="180" y="16" width="120" height="144" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="240" y="74.5">受信箱</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="240" y="93.5">イベントの一覧</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="240" y="112.5">を正本にする</text>
+<path class="fig-line-agent fig-thick" d="M300 104L332 104"></path>
+<path class="fig-mk-agent" d="M340 104L332 108L332 100Z"></path>
+<rect class="fig-card" x="340" y="74" width="112" height="60" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="396" y="100">ワーカー</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="396" y="119">同時に 1 つ</text>
+<path class="fig-line-agent fig-thick" d="M452 104L484 104"></path>
+<path class="fig-mk-agent" d="M492 104L484 108L484 100Z"></path>
+<rect class="fig-card" x="492" y="8" width="140" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="562" y="33.5">メモリ</text>
+<path class="fig-line" d="M562 56L562 56"></path>
+<path class="fig-mk" d="M562 64L558 56L566 56Z"></path>
+<path class="fig-mk" d="M562 48L566 56L558 56Z"></path>
+<rect class="fig-card-agent" x="492" y="64" width="140" height="80" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="562" y="100">ラン</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="562" y="119">まとめて処理</text>
+<path class="fig-line-agent fig-thick" d="M562 144L562 182"></path>
+<path class="fig-mk-agent" d="M562 190L558 182L566 182Z"></path>
+<rect class="fig-card" x="492" y="190" width="140" height="56" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="562" y="214">権限の判定</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="562" y="233">許可・拒否・承認</text>
+<path class="fig-line-agent fig-thick" d="M492 218L440 218"></path>
+<path class="fig-mk-agent" d="M432 218L440 214L440 222Z"></path>
+<rect class="fig-card" x="300" y="190" width="132" height="56" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="366" y="214">送信箱</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="366" y="233">通知を絞る</text>
+<path class="fig-line-agent fig-thick" d="M300 218L148 218"></path>
+<path class="fig-mk-agent" d="M140 218L148 214L148 222Z"></path>
+<rect class="fig-card-human" x="8" y="190" width="132" height="56" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b fig-c-on-human" x="74" y="223.5">ユーザー</text>
+<path class="fig-line-human fig-thick" d="M74 190L74 168"></path>
+<path class="fig-mk-human" d="M74 160L78 168L70 168Z"></path>
+<g class="fig-anim">
+<rect class="fig-glow-agent" x="492" y="64" width="140" height="80" rx="10" opacity="0"><animate attributeName="opacity" dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.02;0.04;0.1;0.12;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M562 144L562 190" keyPoints="0;0;1;1" keyTimes="0;0.1;0.16;1"></animateMotion><animate attributeName="opacity" dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.1;0.11;0.16;0.17;1"></animate></circle>
+<rect class="fig-glow-human" x="492" y="190" width="140" height="56" rx="10" opacity="0"><animate attributeName="opacity" dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.16;0.17;0.3;0.32;1"></animate></rect>
+<text class="fig-t fig-t-sm fig-mid fig-b fig-c-human" x="320" y="280" opacity="0"><animate attributeName="opacity" dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.17;0.18;0.5;0.52;1"></animate>承認が要る操作: ランを終え、セッションを保存して眠る</text>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M492 218L432 218" keyPoints="0;0;1;1" keyTimes="0;0.3;0.35;1"></animateMotion><animate attributeName="opacity" dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.3;0.31;0.35;0.36;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M300 218L140 218" keyPoints="0;0;1;1" keyTimes="0;0.36;0.44;1"></animateMotion><animate attributeName="opacity" dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.36;0.37;0.44;0.45;1"></animate></circle>
+<rect class="fig-glow-human" x="8" y="190" width="132" height="56" rx="10" opacity="0"><animate attributeName="opacity" dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.44;0.46;0.56;0.58;1"></animate></rect>
+<circle class="fig-fill-human fig-ring" r="5.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M74 190L74 160" keyPoints="0;0;1;1" keyTimes="0;0.56;0.61;1"></animateMotion><animate attributeName="opacity" dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.56;0.57;0.61;0.62;1"></animate></circle>
+<circle class="fig-fill-human fig-ring" r="5.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M140 140L180 140" keyPoints="0;0;1;1" keyTimes="0;0.62;0.67;1"></animateMotion><animate attributeName="opacity" dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.62;0.63;0.67;0.68;1"></animate></circle>
+<rect class="fig-glow-agent" x="180" y="16" width="120" height="144" rx="10" opacity="0"><animate attributeName="opacity" dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.67;0.69;0.75;0.77;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M300 104L340 104" keyPoints="0;0;1;1" keyTimes="0;0.75;0.8;1"></animateMotion><animate attributeName="opacity" dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.75;0.76;0.8;0.81;1"></animate></circle>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M452 104L492 104" keyPoints="0;0;1;1" keyTimes="0;0.81;0.86;1"></animateMotion><animate attributeName="opacity" dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.81;0.82;0.86;0.87;1"></animate></circle>
+<rect class="fig-glow-agent" x="492" y="64" width="140" height="80" rx="10" opacity="0"><animate attributeName="opacity" dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.86;0.88;0.96;0.97;1"></animate></rect>
+<text class="fig-t fig-t-sm fig-mid fig-b fig-c-agent" x="320" y="280" opacity="0"><animate attributeName="opacity" dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.6;0.61;0.96;0.97;1"></animate>返答がイベントとして届き、同じセッションを再開する</text>
+</g>
+</svg>
+</div>
+</div>
+</div>
+<figcaption>Anthropic のガイドが挙げる 5 つの部品（受信箱、タイマー、メモリ、権限、送信箱）の関係です。タイマーは、スケジューラが調べる保存先として、スケジューラの箱に含めています。ガイドの説明から本レポートが描き起こしました。</figcaption>
+</figure>

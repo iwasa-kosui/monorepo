@@ -1,6 +1,7 @@
 import { useState } from 'hono/jsx';
 
 import { readTranslator } from '../../api/instanceSettings.ts';
+import { BlockedInboxDomainsSettingsSection } from './BlockedInboxDomainsSettingsSection.tsx';
 import { BlueskyProfileSettingsSection } from './BlueskyProfileSettingsSection.tsx';
 import { BlueskySettingsSection } from './BlueskySettingsSection.tsx';
 import { DigestSettingsSection } from './DigestSettingsSection.tsx';
@@ -38,6 +39,7 @@ export const SettingsView = ({ isAdmin, onProfileLoaded }: Props) => {
       {isAdmin && <InstanceSettingsSection />}
       {isAdmin && <RelaysSettingsSection />}
       {isAdmin && <RegistrationSettingsSection />}
+      {isAdmin && <BlockedInboxDomainsSettingsSection />}
       {isAdmin && <PluginInstallationsSettingsSection />}
       <SecuritySettingsSection />
     </div>

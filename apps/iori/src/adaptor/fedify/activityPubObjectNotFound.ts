@@ -39,13 +39,14 @@ export const isActivityPubObjectRequest = (request: Request): boolean =>
 export const federationWithObjectNotFound = <TContextData>(
   federation: Federation<TContextData>,
   contextDataFactory: (c: Context) => TContextData | Promise<TContextData>,
+  blockedInboxDomains: readonly string[],
 ): MiddlewareHandler =>
 async (c, next) => {
   // Fedify 2 は POST のとき Accept を判定せずに actor のハンドラへ進むため、inbox 以外の POST を渡さない
   if (c.req.method === 'POST' && !INBOX_PATH.test(c.req.path)) return next();
   if (c.req.method === 'POST') {
     const activity = await readInboxActivity(c.req.raw);
-    const domain = findBlockedInboxDomain(activity);
+    const domain = findBlockedInboxDomain(activity, blockedInboxDomains);
     if (domain !== undefined) {
       console.info('iori inbox: dropped an activity from a blocked domain.', {
         domain,

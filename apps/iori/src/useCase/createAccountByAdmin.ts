@@ -5,6 +5,7 @@ import { Instant } from '../domain/instant/instant.ts';
 import type { Argon2idDerive } from '../domain/password/argon2idDerive.ts';
 import { Password } from '../domain/password/password.ts';
 import { type LocalAccountRegisteredStore, registerLocalAccount } from '../domain/user/registerLocalAccount.ts';
+import { ReservedUsername } from '../domain/user/reservedUsername.ts';
 import {
   NotInstanceAdminError,
   type RegistrationClosedError,
@@ -57,12 +58,17 @@ const create = ({
     existingUser
       ? RA.err(UsernameAlreadyTakenError.create(existingUser.username))
       : RA.ok(undefined);
+  const errIfUsernameReserved = (username: Username): RA<void, UsernameAlreadyTakenError> =>
+    ReservedUsername.isReserved(username)
+      ? RA.err(UsernameAlreadyTakenError.create(username))
+      : RA.ok(undefined);
 
   const run = async (input: Input) => {
     const now = Instant.now();
     return RA.flow(
       RA.ok(input),
       RA.andThrough(({ actorUserId }) => errIfNotAdmin(actorUserId)),
+      RA.andThrough(({ username }) => errIfUsernameReserved(username)),
       RA.andBind('existingUser', ({ username }) => userResolverByUsername.resolve(username)),
       RA.andThrough(({ existingUser }) => errIfUsernameTaken(existingUser)),
       RA.bind('hashedPassword', ({ password }) => Password.hashPassword(argon2idDerive)(password)),

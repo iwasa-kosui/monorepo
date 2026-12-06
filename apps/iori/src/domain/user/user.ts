@@ -32,7 +32,7 @@ export type RegistrationClosedError = Readonly<{
 export const RegistrationClosedError = {
   create: (username: Username): RegistrationClosedError => ({
     type: 'RegistrationClosedError',
-    message: `The registration of "${username}" was rejected because the instance already has an admin.`,
+    message: `The registration of "${username}" was rejected because the instance is not accepting this registration.`,
     detail: { username },
   }),
 } as const;

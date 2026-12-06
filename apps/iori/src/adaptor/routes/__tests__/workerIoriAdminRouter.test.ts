@@ -7,6 +7,7 @@ import { ORIGIN } from './helper/oauthHarness.ts';
 const registrationPath = '/api/iori/v1/admin/registration';
 const accountsPath = '/api/iori/v1/admin/accounts';
 const invitesPath = '/api/iori/v1/admin/invites';
+const blockedDomainsPath = '/api/iori/v1/admin/blocked-inbox-domains';
 const validPassword = 'securepassword1234';
 
 const jsonRequest = (method: 'PUT' | 'POST' | 'DELETE', headers: Record<string, string>, body: unknown) => ({
@@ -390,6 +391,144 @@ describe('招待', () => {
 
       expect(response.status).toBe(403);
       expect(t.sqlite.prepare('SELECT revokedAt FROM registration_invites').get()).toEqual({ revokedAt: null });
+    });
+  });
+});
+
+describe('受信を拒否するドメイン', () => {
+  const addDomain = (t: Awaited<ReturnType<typeof setup>>, domain: unknown) =>
+    t.request(blockedDomainsPath, jsonRequest('POST', t.admin.bearer, { domain }));
+
+  describe('GET /api/iori/v1/admin/blocked-inbox-domains', () => {
+    it('認証なしだと 401 にする', async () => {
+      const t = await setup();
+
+      expect((await t.request(blockedDomainsPath)).status).toBe(401);
+    });
+
+    it('管理者には、行がなければ空の一覧を返す', async () => {
+      const t = await setup();
+
+      const response = await t.request(blockedDomainsPath, { headers: t.admin.bearer });
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ domains: [] });
+    });
+
+    it('管理者でないユーザーには 403 を返す', async () => {
+      const t = await setup();
+      await addDomain(t, 'blocked.example');
+
+      const response = await t.request(blockedDomainsPath, { headers: t.memberHeaders });
+
+      expect(response.status).toBe(403);
+      expect(await response.json()).toEqual({ error: 'Forbidden' });
+    });
+  });
+
+  describe('POST /api/iori/v1/admin/blocked-inbox-domains', () => {
+    it('管理者が追加すると、正規化したドメインを 201 で返し、一覧に反映する', async () => {
+      const t = await setup();
+
+      const added = await addDomain(t, 'HTTPS://Blocked.Example./users/alice');
+      const listed = await t.request(blockedDomainsPath, { headers: t.admin.bearer });
+
+      expect(added.status).toBe(201);
+      expect(await added.json()).toEqual({ domain: 'blocked.example', createdAt: expect.any(String) });
+      expect(await listed.json()).toEqual({
+        domains: [{ domain: 'blocked.example', createdAt: expect.any(String) }],
+      });
+      expect(t.count('domain_events')).toBe(1);
+    });
+
+    it('すでに追加済みのドメインは、別の書き方でも 409 にし、追加しない', async () => {
+      const t = await setup();
+      await addDomain(t, 'blocked.example');
+
+      const response = await addDomain(t, 'https://BLOCKED.example/');
+
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({ error: 'domain_already_blocked' });
+      expect(t.count('blocked_inbox_domains')).toBe(1);
+    });
+
+    it('管理者でないユーザーには、不正な値でも 422 ではなく 403 を返し、追加しない', async () => {
+      const t = await setup();
+
+      const valid = await t.request(
+        blockedDomainsPath,
+        jsonRequest('POST', t.memberHeaders, { domain: 'blocked.example' }),
+      );
+      const invalid = await t.request(blockedDomainsPath, jsonRequest('POST', t.memberHeaders, { domain: 'online' }));
+
+      expect([valid.status, invalid.status]).toEqual([403, 403]);
+      expect(t.count('blocked_inbox_domains')).toBe(0);
+    });
+
+    it.each([{}, { domain: '' }, { domain: 'localhost' }, { domain: '127.0.0.1' }, { domain: 1 }])(
+      '管理者が %j を送ると 422 にし、追加しない',
+      async (body) => {
+        const t = await setup();
+
+        const response = await t.request(blockedDomainsPath, jsonRequest('POST', t.admin.bearer, body));
+
+        expect(response.status).toBe(422);
+        expect(await response.json()).toEqual({ error: 'Validation failed: domain' });
+        expect(t.count('blocked_inbox_domains')).toBe(0);
+      },
+    );
+
+    it('write を満たさない scope のトークンは 403 にする', async () => {
+      const t = await setup('read');
+
+      const response = await addDomain(t, 'blocked.example');
+
+      expect(response.status).toBe(403);
+      expect(t.count('blocked_inbox_domains')).toBe(0);
+    });
+  });
+
+  describe('DELETE /api/iori/v1/admin/blocked-inbox-domains/:domain', () => {
+    it('管理者が削除すると 204 を返し、一覧から消える', async () => {
+      const t = await setup();
+      await addDomain(t, 'blocked.example');
+      await addDomain(t, 'kept.example');
+
+      const response = await t.request(`${blockedDomainsPath}/blocked.example`, {
+        method: 'DELETE',
+        headers: t.admin.bearer,
+      });
+
+      expect(response.status).toBe(204);
+      expect(t.sqlite.prepare('SELECT domain FROM blocked_inbox_domains').all()).toEqual([
+        { domain: 'kept.example' },
+      ]);
+    });
+
+    it('追加されていないドメイン、ドメインとして不正な値は 404 を返す', async () => {
+      const t = await setup();
+
+      const unknown = await t.request(`${blockedDomainsPath}/unknown.example`, {
+        method: 'DELETE',
+        headers: t.admin.bearer,
+      });
+      const invalid = await t.request(`${blockedDomainsPath}/online`, { method: 'DELETE', headers: t.admin.bearer });
+
+      expect([unknown.status, invalid.status]).toEqual([404, 404]);
+      expect(await unknown.json()).toEqual({ error: 'domain_not_found' });
+    });
+
+    it('管理者でないユーザーには 403 を返し、削除しない', async () => {
+      const t = await setup();
+      await addDomain(t, 'blocked.example');
+
+      const response = await t.request(`${blockedDomainsPath}/blocked.example`, {
+        method: 'DELETE',
+        headers: t.memberHeaders,
+      });
+
+      expect(response.status).toBe(403);
+      expect(t.count('blocked_inbox_domains')).toBe(1);
     });
   });
 });

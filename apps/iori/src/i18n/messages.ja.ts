@@ -25,6 +25,10 @@ export const jaMessages = {
   'pageTitle.article': 'Article',
   'pageTitle.blueskyPost': 'Bluesky',
 
+  'signUp.inviteCodeLabel': '招待コード（任意）',
+  'signUp.inviteInvalid':
+    '招待リンクまたは招待コードが無効です。内容を確認するか、管理者に新しい招待リンクを依頼してください。',
+
   'errorPage.title': 'ページを表示できませんでした',
   'errorPage.retryHint': '時間をおいて、もう一度読み込んでください。',
   'errorPage.reload': 'もう一度読み込む',
@@ -162,6 +166,22 @@ export const jaMessages = {
   'registrationSettings.inviteNotFound': '招待リンクが見つかりません',
   'registrationSettings.inviteForbidden': '管理者だけが操作できます',
   'registrationSettings.inviteFailed': '操作できませんでした',
+
+  'blockedInboxDomainsSettings.title': '受信を拒否するドメイン',
+  'blockedInboxDomainsSettings.description':
+    '追加したドメインとそのサブドメインから届くアクティビティを、受信したときに破棄します。保存済みの投稿やアカウントは削除しません。',
+  'blockedInboxDomainsSettings.loadFailed': '受信を拒否するドメインの一覧を読み込めませんでした',
+  'blockedInboxDomainsSettings.empty': '受信を拒否しているドメインはありません',
+  'blockedInboxDomainsSettings.domainLabel': 'ドメイン',
+  'blockedInboxDomainsSettings.add': '追加',
+  'blockedInboxDomainsSettings.adding': '追加中...',
+  'blockedInboxDomainsSettings.remove': '削除',
+  'blockedInboxDomainsSettings.addedAt': '追加 {date}',
+  'blockedInboxDomainsSettings.alreadyBlocked': 'そのドメインはすでに追加されています',
+  'blockedInboxDomainsSettings.invalidDomain': 'ドメイン名の形式が正しくありません',
+  'blockedInboxDomainsSettings.notFound': 'ドメインが見つかりません。ページを読み込み直してください',
+  'blockedInboxDomainsSettings.forbidden': '管理者だけが操作できます',
+  'blockedInboxDomainsSettings.failed': '操作できませんでした',
 
   'relaysSettings.title': 'リレー',
   'relaysSettings.loadFailed': 'リレーを読み込めませんでした',
