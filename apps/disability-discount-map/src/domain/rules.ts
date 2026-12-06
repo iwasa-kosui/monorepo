@@ -1,6 +1,7 @@
 import { Rule } from './rule.ts';
 import { CHAIN_RULES } from './rules/chains.ts';
 import { KANTO_PUBLIC_RULES } from './rules/kanto-public.ts';
+import { NATIONWIDE_01_RULES } from './rules/nationwide-01.ts';
 import { REGIONAL_SIGHT_RULES } from './rules/regional-sights.ts';
 import { THEME_PARK_RULES } from './rules/theme-parks.ts';
 import { ZOO_AQUARIUM_RULES } from './rules/zoo-aquarium.ts';
@@ -334,4 +335,5 @@ export const RULES: readonly Rule[] = [
   ...KANTO_PUBLIC_RULES,
   ...CHAIN_RULES,
   ...THEME_PARK_RULES,
+  ...NATIONWIDE_01_RULES,
 ].map((r) => Rule.schema.parse(r));
