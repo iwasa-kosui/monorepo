@@ -18,13 +18,19 @@ type Props = Readonly<{
   onSelect: (id: string) => void;
   onBoundsChange: (bounds: Bounds) => void;
   focus: Readonly<{ center: LatLon; zoom: number; seq: number }> | undefined;
+  /** この範囲が収まるように地図を動かす */
+  fit: Readonly<{ bounds: Bounds; seq: number }> | undefined;
   userLocation: LatLon | undefined;
   popupActions: PopupActions;
   /** 投稿する場所を選んでいるときだけ渡す */
   onPick: ((at: LatLon) => void) | undefined;
 }>;
 
-const JAPAN_CENTER: L.LatLngTuple = [36.2, 138.0];
+// 最初は東京（23 区と多摩の東部）を映す
+const TOKYO: L.LatLngBoundsLiteral = [
+  [35.58, 139.4],
+  [35.8, 139.88],
+];
 
 const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -54,7 +60,7 @@ const markerIcon = ({ genre, isSubmission, badge }: MarkerKind, selected: boolea
 };
 
 export const MapView = (
-  { places, selectedId, onSelect, onBoundsChange, focus, userLocation, popupActions, onPick }: Props,
+  { places, selectedId, onSelect, onBoundsChange, focus, fit, userLocation, popupActions, onPick }: Props,
 ) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -96,7 +102,7 @@ export const MapView = (
 
   useEffect(() => {
     if (!containerRef.current) return;
-    const map = L.map(containerRef.current, { center: JAPAN_CENTER, zoom: 5 });
+    const map = L.map(containerRef.current).fitBounds(TOKYO);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -172,6 +178,18 @@ export const MapView = (
   useEffect(() => {
     if (focus) mapRef.current?.setView([focus.center.lat, focus.center.lon], focus.zoom);
   }, [focus]);
+
+  useEffect(() => {
+    if (!fit) return;
+    const { south, west, north, east } = fit.bounds;
+    mapRef.current?.fitBounds(
+      [
+        [south, west],
+        [north, east],
+      ],
+      { padding: [32, 32], maxZoom: 15 },
+    );
+  }, [fit]);
 
   useEffect(() => {
     const map = mapRef.current;
