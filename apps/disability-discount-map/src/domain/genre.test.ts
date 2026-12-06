@@ -12,6 +12,7 @@ describe('Genre.classify', () => {
       [{ type: 'route', route: 'bus' }, 'transport'],
       [{ leisure: 'sports_centre' }, 'sports'],
       [{ amenity: 'toilets' }, 'toilets'],
+      [{ amenity: 'karaoke_box' }, 'karaoke'],
       [{ tourism: 'zoo' }, 'leisure'],
       [{ amenity: 'cinema' }, 'culture'],
       [{ building: 'yes' }, 'other'],
