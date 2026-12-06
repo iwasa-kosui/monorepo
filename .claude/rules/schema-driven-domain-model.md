@@ -1,6 +1,5 @@
 ---
 paths:
-  - "apps/iori/**"
   - "packages/**"
   - "apps/akashic-ts/**"
 ---
