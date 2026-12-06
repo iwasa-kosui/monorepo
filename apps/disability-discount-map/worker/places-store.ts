@@ -47,24 +47,38 @@ export class PlacesRepository {
     sql.exec(
       'CREATE TABLE IF NOT EXISTS places (id INTEGER PRIMARY KEY CHECK (id = 1), body TEXT NOT NULL, fetched_at TEXT NOT NULL)',
     );
+    // 版の列は後から足した。すでにあれば失敗するので、その失敗は無視する
+    try {
+      sql.exec('ALTER TABLE places ADD COLUMN version TEXT NOT NULL DEFAULT \'\'');
+    } catch {
+      // 列はもうある
+    }
   }
 
-  async read(): Promise<Readonly<{ body: string; fetchedAt: string }> | undefined> {
-    const row = this.sql.exec('SELECT body, fetched_at FROM places WHERE id = 1').toArray()[0];
+  async read(): Promise<Readonly<{ body: string; fetchedAt: string; version: string }> | undefined> {
+    const row = this.sql.exec('SELECT body, fetched_at, version FROM places WHERE id = 1').toArray()[0];
     if (!row) return undefined;
-    return { body: await gunzipBase64(String(row['body'])), fetchedAt: String(row['fetched_at']) };
+    return {
+      body: await gunzipBase64(String(row['body'])),
+      fetchedAt: String(row['fetched_at']),
+      version: String(row['version']),
+    };
   }
 
-  /** Overpass から取り直して置き換える。同時に呼ばれても問い合わせは 1 回にまとめる */
-  refresh(): Promise<PlacesResponse> {
+  /**
+   * Overpass から取り直して置き換える。同時に呼ばれても問い合わせは 1 回にまとめる。
+   * version には、このデータを作ったコードの版を残す
+   */
+  refresh(version: string): Promise<PlacesResponse> {
     this.inflight ??= (async () => {
       try {
         const data = await this.load();
         const body = await gzipBase64(JSON.stringify(data));
         this.sql.exec(
-          'INSERT INTO places (id, body, fetched_at) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET body = excluded.body, fetched_at = excluded.fetched_at',
+          'INSERT INTO places (id, body, fetched_at, version) VALUES (1, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET body = excluded.body, fetched_at = excluded.fetched_at, version = excluded.version',
           body,
           data.fetchedAt,
+          version,
         );
         return data;
       } finally {
@@ -75,15 +89,24 @@ export class PlacesRepository {
   }
 }
 
+export type PlacesStoreEnv = Readonly<{
+  /** デプロイごとに変わる版（wrangler.jsonc の version_metadata） */
+  CF_VERSION_METADATA?: Readonly<{ id: string }>;
+}>;
+
 export class PlacesStore {
   private readonly repo: PlacesRepository;
+  /** 置いてあるデータをこの版で作り直す。ジャンル分けやルールを変えてデプロイしたら、すぐ取り直すため */
+  private readonly version: string;
+  private staleRefreshScheduled = false;
 
   constructor(
     private readonly state: DurableObjectStateLike,
-    _env: unknown,
+    env: PlacesStoreEnv | undefined,
     load?: Loader,
   ) {
     this.repo = new PlacesRepository(state.storage.sql, load ?? defaultLoader);
+    this.version = env?.CF_VERSION_METADATA?.id ?? 'dev';
   }
 
   private async ensureAlarm(): Promise<void> {
@@ -97,8 +120,8 @@ export class PlacesStore {
     if (!stored) {
       // 初回だけは取得を待つ（1 分近くかかる）
       try {
-        const data = await this.repo.refresh();
-        stored = { body: JSON.stringify(data), fetchedAt: data.fetchedAt };
+        const data = await this.repo.refresh(this.version);
+        stored = { body: JSON.stringify(data), fetchedAt: data.fetchedAt, version: this.version };
       } catch (e) {
         console.error('initial fetch failed', e);
         return new Response(JSON.stringify({ error: 'OpenStreetMap のデータを取得できませんでした' }), {
@@ -107,7 +130,13 @@ export class PlacesStore {
         });
       }
     }
-    await this.ensureAlarm();
+    if (stored.version !== this.version && !this.staleRefreshScheduled) {
+      // 前の版のデータは、取り直すまで（1 分ほど）そのまま返し、すぐ取り直す
+      this.staleRefreshScheduled = true;
+      await this.state.storage.setAlarm(Date.now());
+    } else {
+      await this.ensureAlarm();
+    }
     return new Response(stored.body, {
       headers: { 'content-type': 'application/json; charset=utf-8', 'x-fetched-at': stored.fetchedAt },
     });
@@ -115,10 +144,11 @@ export class PlacesStore {
 
   async alarm(): Promise<void> {
     try {
-      await this.repo.refresh();
+      await this.repo.refresh(this.version);
       await this.state.storage.setAlarm(Date.now() + REFRESH_MS);
     } catch (e) {
       console.error('refresh failed', e);
+      this.staleRefreshScheduled = false;
       await this.state.storage.setAlarm(Date.now() + RETRY_MS);
     }
   }
