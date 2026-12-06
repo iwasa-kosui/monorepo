@@ -1,4 +1,5 @@
 import { Rule } from './rule.ts';
+import { KANTO_PUBLIC_RULES } from './rules/kanto-public.ts';
 import { REGIONAL_SIGHT_RULES } from './rules/regional-sights.ts';
 import { ZOO_AQUARIUM_RULES } from './rules/zoo-aquarium.ts';
 
@@ -324,6 +325,9 @@ const RAW_RULES: unknown[] = [
   },
 ];
 
-export const RULES: readonly Rule[] = [...RAW_RULES, ...ZOO_AQUARIUM_RULES, ...REGIONAL_SIGHT_RULES].map((r) =>
-  Rule.schema.parse(r)
-);
+export const RULES: readonly Rule[] = [
+  ...RAW_RULES,
+  ...ZOO_AQUARIUM_RULES,
+  ...REGIONAL_SIGHT_RULES,
+  ...KANTO_PUBLIC_RULES,
+].map((r) => Rule.schema.parse(r));
