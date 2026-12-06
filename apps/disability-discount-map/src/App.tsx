@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useId, useMemo, useState } from 'react';
 
 import type { Discount } from './domain/discount.ts';
 import { countByGenre, matchesFilter, sortPlaces } from './domain/filter.ts';
@@ -8,12 +8,14 @@ import { Place } from './domain/place.ts';
 import { Submission } from './domain/submission.ts';
 import { summarize } from './domain/summary.ts';
 import { reportSubmission } from './ui/api.ts';
-import { button, checkbox, input, label, link } from './ui/dads.ts';
+import { button, checkbox, focusRing, input, label, link } from './ui/dads.ts';
 import { GenreIcon } from './ui/GenreIcon.tsx';
 import { type Bounds, type LatLon, MapView } from './ui/MapView.tsx';
 import { OriginChip } from './ui/OriginChip.tsx';
 import type { PopupActions } from './ui/popup.ts';
+import { cycle } from './ui/sheet.ts';
 import { type SubmitDraft, SubmitForm } from './ui/SubmitForm.tsx';
+import { useBottomSheet, useIsNarrow } from './ui/useBottomSheet.ts';
 import { usePlaces, useSubmissions } from './ui/useData.ts';
 
 const formatDistance = (km: number): string => (km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)}km`);
@@ -48,6 +50,16 @@ export const App = () => {
   const [geoMessage, setGeoMessage] = useState<string | undefined>(undefined);
   const [picking, setPicking] = useState(false);
   const [mapFull, setMapFull] = useState(false);
+  const narrow = useIsNarrow();
+  const sheet = useBottomSheet(narrow);
+  const { setSnap } = sheet;
+  // スマホで地図を見せたい操作のあとは、一覧を下げて地図を広くする
+  const showMap = useCallback(() => {
+    if (narrow) setSnap('peek');
+  }, [narrow, setSnap]);
+  const showList = () => {
+    if (narrow) setSnap('full');
+  };
 
   // 全画面の地図は Esc で閉じる
   useEffect(() => {
@@ -123,6 +135,7 @@ export const App = () => {
         const loc = { lat: pos.coords.latitude, lon: pos.coords.longitude };
         setUserLocation(loc);
         setFocus((prev) => ({ center: loc, zoom: 12, seq: (prev?.seq ?? 0) + 1 }));
+        showMap();
         setGeoMessage('現在地から近い順に並べました');
       },
       () => setGeoMessage('現在地を取得できませんでした'),
@@ -131,6 +144,21 @@ export const App = () => {
   };
 
   const onBoundsChange = useCallback((b: Bounds) => setBounds(b), []);
+
+  // 地図で場所を選んだら、地図を広くして、一覧でもその場所まで送っておく（広げたときに見つけやすいように）
+  const selectFromMap = useCallback((id: string) => {
+    setSelectedId(id);
+    showMap();
+  }, [showMap]);
+  useEffect(() => {
+    const list = sheet.refs.scrollerRef.current;
+    const item = selectedId ? document.getElementById(`${ids.list}-${selectedId}`) : null;
+    if (!list || !item) return;
+    const top = item.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
+    if (top < list.scrollTop || top + item.offsetHeight > list.scrollTop + list.clientHeight) {
+      list.scrollTop = top;
+    }
+  }, [selectedId, ids.list, sheet.refs.scrollerRef]);
 
   const toggleOrigin = (id: Origin) => {
     setOrigins((prev) => {
@@ -167,6 +195,16 @@ export const App = () => {
 
   const activeFilterCount = Number(freeOnly) + (ORIGINS.length - origins.size);
 
+  const statusText: ReactNode = state.status === 'loading'
+    ? 'データを読み込んでいます'
+    : state.status === 'error'
+    ? `データを読み込めませんでした（${state.message}）`
+    : (
+      <>
+        地図の範囲に<strong className='text-std-17B-170'>{listPlaces.length}</strong>件
+      </>
+    );
+
   return (
     <div className='flex h-dvh flex-col bg-white font-sans text-solid-gray-800'>
       <a
@@ -196,6 +234,7 @@ export const App = () => {
           onClick={() => {
             setPicking((v) => !v);
             setNotice(undefined);
+            showMap();
           }}
           disabled={!subs.available}
           aria-pressed={picking}
@@ -205,39 +244,86 @@ export const App = () => {
         </button>
       </header>
 
-      <div className='flex min-h-0 flex-1 flex-col md:flex-row'>
+      {/* スマホでは地図を全面に敷き、検索と一覧はその上に重ねたシートに載せる。シートを引き上げると一覧、下げると地図が広くなる */}
+      <div
+        ref={sheet.refs.containerRef}
+        className='relative flex min-h-0 flex-1 flex-col max-md:overflow-hidden md:flex-row'
+      >
         <aside
+          ref={sheet.refs.sheetRef}
           inert={mapFull}
           aria-label='検索'
-          className='flex min-h-0 flex-1 flex-col overflow-y-auto bg-white md:order-1 md:w-[26rem] md:flex-none md:overflow-visible md:border-r md:border-solid-gray-420'
+          style={sheet.sheetStyle}
+          className={`flex min-h-0 flex-col bg-white max-md:absolute max-md:inset-x-0 max-md:top-0 max-md:z-[700] max-md:h-full max-md:rounded-t-16 max-md:shadow-[0_-2px_12px_rgb(0_0_0/0.18)] md:order-1 md:w-[26rem] md:flex-none md:border-r md:border-solid-gray-420 ${
+            sheet.dragging
+              ? ''
+              : 'max-md:transition-transform max-md:duration-300 max-md:ease-out motion-reduce:transition-none'
+          }`}
         >
+          {/* 地図の右下に出す現在地ボタン。シートと一緒に上下する */}
+          {narrow && sheet.snap !== 'full' && (
+            <button
+              type='button'
+              onClick={locate}
+              aria-label='現在地から探す'
+              className={`absolute bottom-full right-3 mb-3 grid size-12 place-items-center rounded-full bg-white text-key-900 shadow-2 ${focusRing}`}
+            >
+              <svg aria-hidden='true' viewBox='0 0 24 24' className='size-6 fill-current'>
+                <path d='M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8m8.94 3A9 9 0 0 0 13 3.06V1h-2v2.06A9 9 0 0 0 3.06 11H1v2h2.06A9 9 0 0 0 11 20.94V23h2v-2.06A9 9 0 0 0 20.94 13H23v-2zM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14' />
+              </svg>
+            </button>
+          )}
+          {narrow && (
+            <div className='touch-pan-x'>
+              <button
+                type='button'
+                onClick={() => setSnap(cycle(sheet.snap))}
+                aria-label={sheet.snap === 'full' ? '一覧を下げて地図を広く表示' : '一覧を広げる'}
+                className={`flex w-full justify-center rounded-t-16 pb-1 pt-2.5 ${focusRing}`}
+              >
+                <span className='h-1.5 w-10 rounded-full bg-solid-gray-420' />
+              </button>
+              {/* 読み上げは下の一覧の前にある件数で行う */}
+              <p aria-hidden='true' className='px-4 pb-1 text-dns-16N-130'>{statusText}</p>
+            </div>
+          )}
           <form
             role='search'
-            onSubmit={(e) => e.preventDefault()}
-            className='space-y-4 border-b border-solid-gray-420 px-4 py-4 md:px-6 md:py-5'
+            onSubmit={(e) => {
+              e.preventDefault();
+              // スマホでは確定したらキーボードを閉じて、結果の一覧を見せる
+              if (narrow && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+            }}
+            className='space-y-4 border-b border-solid-gray-420 px-4 py-4 max-md:touch-pan-x max-md:space-y-3 max-md:pt-2 md:px-6 md:py-5'
           >
             <div className='space-y-2'>
-              <label htmlFor={ids.keyword} className={label}>施設名・地名</label>
+              <label htmlFor={ids.keyword} className={`${label} max-md:sr-only`}>施設名・地名</label>
               <input
                 id={ids.keyword}
                 type='search'
+                enterKeyHint='search'
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
-                placeholder='例: 立川、美術館、上野'
+                onFocus={showList}
+                placeholder={narrow ? '施設名・地名（例: 立川、美術館）' : '例: 立川、美術館、上野'}
                 className={input}
               />
             </div>
-            <fieldset className='space-y-2'>
-              <legend className={`${label} flex w-full items-baseline justify-between gap-2`}>
+            <fieldset className='min-w-0 space-y-2'>
+              <legend className={`${label} flex w-full items-baseline justify-between gap-2 max-md:sr-only`}>
                 <span>
                   ジャンル<span className='text-dns-14N-130 text-solid-gray-700'>（いくつでも選べます）</span>
                 </span>
               </legend>
-              <div className='flex flex-wrap gap-2'>
+              {/* スマホではジャンルを横に 1 列で並べてスクロールさせ、シートを下げてもここまでは見えるようにする */}
+              <div
+                ref={sheet.refs.peekRef}
+                className='flex gap-2 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1.5 max-md:[scrollbar-width:none] md:flex-wrap'
+              >
                 {Genre.all().map((g) => {
                   const checked = genres.has(g.id);
                   return (
-                    <label key={g.id} className='relative'>
+                    <label key={g.id} className='relative shrink-0'>
                       <input
                         type='checkbox'
                         checked={checked}
@@ -245,7 +331,7 @@ export const App = () => {
                         className='peer sr-only'
                       />
                       <span
-                        className={`flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border py-1 pr-3 pl-1.5 text-dns-16N-130 peer-focus-visible:outline peer-focus-visible:outline-4 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-black peer-focus-visible:ring-2 peer-focus-visible:ring-yellow-300 ${
+                        className={`flex min-h-11 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border py-1 pr-3 pl-1.5 text-dns-16N-130 peer-focus-visible:outline peer-focus-visible:outline-4 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-black peer-focus-visible:ring-2 peer-focus-visible:ring-yellow-300 ${
                           checked
                             ? 'border-key-900 bg-key-50 font-bold text-key-900'
                             : 'border-solid-gray-420 bg-white text-solid-gray-800 hover:bg-solid-gray-50'
@@ -320,7 +406,11 @@ export const App = () => {
                   </fieldset>
                 </div>
               </details>
-              <button type='button' onClick={locate} className={`${button.text} ${button.sm} absolute right-0 top-1`}>
+              <button
+                type='button'
+                onClick={locate}
+                className={`${button.text} ${button.sm} absolute right-0 top-1 max-md:hidden`}
+              >
                 現在地から探す
               </button>
             </div>
@@ -336,14 +426,9 @@ export const App = () => {
             </div>
           )}
 
-          <p className='px-4 pb-2 pt-4 text-dns-16N-130 md:px-6' aria-live='polite'>
-            {state.status === 'loading' && 'データを読み込んでいます'}
-            {state.status === 'error' && `データを読み込めませんでした（${state.message}）`}
-            {state.status === 'ready' && (
-              <>
-                地図の範囲に<strong className='text-std-17B-170'>{listPlaces.length}</strong>件
-              </>
-            )}
+          {/* スマホでは同じ件数をシートの上端に出しているので、ここは読み上げ用にだけ残す */}
+          <p className='px-4 pb-2 pt-4 text-dns-16N-130 max-md:sr-only md:px-6' aria-live='polite'>
+            {statusText}
           </p>
           {showOutside && (
             <div className='px-4 pb-3 md:px-6'>
@@ -354,18 +439,28 @@ export const App = () => {
           )}
 
           <ul
+            ref={sheet.refs.scrollerRef}
             id={ids.list}
             tabIndex={-1}
-            className='flex-1 border-t border-solid-gray-200 md:min-h-0 md:overflow-y-auto'
+            // キーボードで一覧に入ったら、スマホでもシートを広げて見えるようにする
+            onFocus={(e) => {
+              if (e.target.matches(':focus-visible')) showList();
+            }}
+            className={`min-h-0 flex-1 overflow-y-auto overscroll-contain border-t border-solid-gray-200 ${
+              narrow && sheet.snap !== 'full' ? 'touch-none overflow-y-hidden' : ''
+            }`}
           >
             {listPlaces.map((p) => {
               const s = summarize(p);
               const selected = p.id === selectedId;
               return (
-                <li key={p.id} className='border-b border-solid-gray-200'>
+                <li key={p.id} id={`${ids.list}-${p.id}`} className='border-b border-solid-gray-200'>
                   <button
                     type='button'
-                    onClick={() => setSelectedId(p.id)}
+                    onClick={() => {
+                      setSelectedId(p.id);
+                      showMap();
+                    }}
                     aria-current={selected}
                     className={`block w-full border-l-4 px-4 py-3 text-left hover:bg-solid-gray-50 md:px-6 ${
                       selected ? 'border-key-900 bg-key-50' : 'border-transparent'
@@ -436,30 +531,32 @@ export const App = () => {
             </p>
           </footer>
         </aside>
-        {/* Tab の順番は ヘッダー → 検索 → 一覧 → 地図 にしたいので、地図は DOM では最後に置き、スマホでは見た目だけ上に出す。スマホでは地図の高さを固定し、検索と一覧だけを下でスクロールさせる */}
+        {/* Tab の順番は ヘッダー → 検索 → 一覧 → 地図 にしたいので、地図は DOM では最後に置き、スマホでは見た目だけ上に出す。スマホでは地図を全面に敷き、検索と一覧のシートの下に置く（isolate で Leaflet の部品がシートより前に出ないようにする） */}
         <div
           id={ids.map}
           tabIndex={-1}
           className={mapFull
             ? 'fixed inset-0 z-[1100] bg-white'
-            : 'relative order-first h-[40dvh] shrink-0 border-b border-solid-gray-420 md:order-2 md:h-auto md:flex-1 md:border-b-0'}
+            : 'relative max-md:absolute max-md:inset-0 max-md:isolate md:order-2 md:flex-1'}
         >
           <MapView
             places={mapPlaces}
             selectedId={selectedId}
-            onSelect={setSelectedId}
+            onSelect={selectFromMap}
             onBoundsChange={onBoundsChange}
             focus={focus}
             fit={fit}
             userLocation={userLocation}
             popupActions={popupActions}
             onPick={picking ? onPick : undefined}
+            coveredHeight={sheet.coveredHeight}
+            onUserPan={showMap}
           />
           <button
             type='button'
             aria-pressed={mapFull}
             onClick={() => setMapFull((v) => !v)}
-            className={`${button.outline} ${button.sm} absolute right-3 top-3 z-[600] shadow-1`}
+            className={`${button.outline} ${button.sm} absolute right-3 top-3 z-[600] shadow-1 max-md:hidden`}
           >
             <svg aria-hidden='true' viewBox='0 0 24 24' width='20' height='20' fill='currentColor'>
               <path

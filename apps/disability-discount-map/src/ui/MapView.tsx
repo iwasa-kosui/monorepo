@@ -24,6 +24,10 @@ type Props = Readonly<{
   popupActions: PopupActions;
   /** 投稿する場所を選んでいるときだけ渡す */
   onPick: ((at: LatLon) => void) | undefined;
+  /** 地図の下端のうち、上に重なった一覧で隠れている高さ（px）。場所を見せるときはその上に寄せる */
+  coveredHeight: number;
+  /** 利用者が地図を指やマウスで動かし始めたとき */
+  onUserPan: () => void;
 }>;
 
 // 最初は東京（23 区と多摩の東部）を映す
@@ -60,7 +64,19 @@ const markerIcon = ({ genre, isSubmission, badge }: MarkerKind, selected: boolea
 };
 
 export const MapView = (
-  { places, selectedId, onSelect, onBoundsChange, focus, fit, userLocation, popupActions, onPick }: Props,
+  {
+    places,
+    selectedId,
+    onSelect,
+    onBoundsChange,
+    focus,
+    fit,
+    userLocation,
+    popupActions,
+    onPick,
+    coveredHeight,
+    onUserPan,
+  }: Props,
 ) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -73,6 +89,10 @@ export const MapView = (
   const onBoundsChangeRef = useRef(onBoundsChange);
   const popupActionsRef = useRef(popupActions);
   const onPickRef = useRef(onPick);
+  const coveredRef = useRef(coveredHeight);
+  const onUserPanRef = useRef(onUserPan);
+  coveredRef.current = coveredHeight;
+  onUserPanRef.current = onUserPan;
   onSelectRef.current = onSelect;
   onBoundsChangeRef.current = onBoundsChange;
   popupActionsRef.current = popupActions;
@@ -89,6 +109,22 @@ export const MapView = (
   };
   const syncTabIndexRef = useRef(syncTabIndex);
   syncTabIndexRef.current = syncTabIndex;
+
+  // 一覧に隠れていない部分の真ん中に来るように動かす
+  const centerOn = (map: L.Map, at: L.LatLngExpression, zoom: number) => {
+    const covered = coveredRef.current;
+    if (covered <= 0) {
+      map.setView(at, zoom);
+      return;
+    }
+    map.setView(map.unproject(map.project(at, zoom).add([0, covered / 2]), zoom), zoom);
+  };
+
+  const isUncovered = (map: L.Map, at: L.LatLng): boolean => {
+    const p = map.latLngToContainerPoint(at);
+    const size = map.getSize();
+    return p.x >= 0 && p.y >= 0 && p.x <= size.x && p.y <= size.y - coveredRef.current;
+  };
 
   const setSelected = (id: string, selected: boolean) => {
     const marker = markersRef.current.get(id);
@@ -112,6 +148,7 @@ export const MapView = (
       onBoundsChangeRef.current({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() });
     };
     map.on('moveend', report);
+    map.on('dragstart', () => onUserPanRef.current());
     map.on('moveend', () => syncTabIndexRef.current());
     // 広域では札が重なって読めないので、ある程度寄ったときだけ出す
     const toggleBadges = () => containerRef.current?.classList.toggle('hide-badges', map.getZoom() < 10);
@@ -173,14 +210,15 @@ export const MapView = (
     const marker = markersRef.current.get(selectedId);
     const map = mapRef.current;
     if (!marker || !map) return;
-    if (!map.getBounds().contains(marker.getLatLng()) || map.getZoom() < 12) {
-      map.setView(marker.getLatLng(), Math.max(map.getZoom(), 14));
+    if (!isUncovered(map, marker.getLatLng()) || map.getZoom() < 12) {
+      centerOn(map, marker.getLatLng(), Math.max(map.getZoom(), 14));
     }
     marker.openPopup();
   }, [selectedId]);
 
   useEffect(() => {
-    if (focus) mapRef.current?.setView([focus.center.lat, focus.center.lon], focus.zoom);
+    const map = mapRef.current;
+    if (focus && map) centerOn(map, [focus.center.lat, focus.center.lon], focus.zoom);
   }, [focus]);
 
   useEffect(() => {
@@ -191,7 +229,7 @@ export const MapView = (
         [south, west],
         [north, east],
       ],
-      { padding: [32, 32], maxZoom: 15 },
+      { paddingTopLeft: [32, 32], paddingBottomRight: [32, 32 + coveredRef.current], maxZoom: 15 },
     );
   }, [fit]);
 
