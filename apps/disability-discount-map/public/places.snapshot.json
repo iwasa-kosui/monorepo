@@ -1,5 +1,5 @@
 {
-  "fetchedAt": "2026-12-06T08:58:45.082Z",
+  "fetchedAt": "2026-12-06T10:51:05.565Z",
   "places": [
     {
       "id": "relation/2797943",
@@ -5494,34 +5494,6 @@
       ]
     },
     {
-      "id": "node/5643341622",
-      "name": "CGVピカデリー 1958",
-      "hasName": true,
-      "lat": 37.5709593,
-      "lon": 126.9911722,
-      "genre": "culture",
-      "discounts": [
-        {
-          "target": "disabled",
-          "free": false,
-          "label": "1000円",
-          "source": "松竹マルチプレックスシアターズ（MOVIX・ピカデリー）の障がい者手帳割引",
-          "origin": "rule",
-          "sourceUrl": "https://www.smt-cinema.com/site/shinjuku/service.html",
-          "note": "障がい者手帳・指定難病等の受給者証・ミライロIDを持参（2026-12-06 時点）"
-        },
-        {
-          "target": "assistant",
-          "free": false,
-          "label": "2名まで同料金（1000円）",
-          "source": "松竹マルチプレックスシアターズ（MOVIX・ピカデリー）の障がい者手帳割引",
-          "origin": "rule",
-          "sourceUrl": "https://www.smt-cinema.com/site/shinjuku/service.html",
-          "note": "障がい者手帳・指定難病等の受給者証・ミライロIDを持参（2026-12-06 時点）"
-        }
-      ]
-    },
-    {
       "id": "node/5646349478",
       "name": "イオンシネマ",
       "hasName": true,
@@ -6835,34 +6807,6 @@
           "origin": "rule",
           "sourceUrl": "https://www.unitedcinemas.jp/toyosu/price6.html",
           "note": "障がい者手帳（ミライロID可）の提示。他の割引と併用不可。特別興行は対象外の場合あり（2026-12-06 時点）"
-        }
-      ]
-    },
-    {
-      "id": "node/9063488519",
-      "name": "盛岡ピカデリー",
-      "hasName": true,
-      "lat": 39.7043149,
-      "lon": 141.1478777,
-      "genre": "culture",
-      "discounts": [
-        {
-          "target": "disabled",
-          "free": false,
-          "label": "1000円",
-          "source": "松竹マルチプレックスシアターズ（MOVIX・ピカデリー）の障がい者手帳割引",
-          "origin": "rule",
-          "sourceUrl": "https://www.smt-cinema.com/site/shinjuku/service.html",
-          "note": "障がい者手帳・指定難病等の受給者証・ミライロIDを持参（2026-12-06 時点）"
-        },
-        {
-          "target": "assistant",
-          "free": false,
-          "label": "2名まで同料金（1000円）",
-          "source": "松竹マルチプレックスシアターズ（MOVIX・ピカデリー）の障がい者手帳割引",
-          "origin": "rule",
-          "sourceUrl": "https://www.smt-cinema.com/site/shinjuku/service.html",
-          "note": "障がい者手帳・指定難病等の受給者証・ミライロIDを持参（2026-12-06 時点）"
         }
       ]
     },

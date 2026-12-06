@@ -1,7 +1,6 @@
 import L from 'leaflet';
 import { useEffect, useRef } from 'react';
 
-import { Genre } from '../domain/genre.ts';
 import type { Place } from '../domain/place.ts';
 import { buildPopup, type PopupActions } from './popup.ts';
 
@@ -24,6 +23,17 @@ type Props = Readonly<{
 
 const JAPAN_CENTER: L.LatLngTuple = [36.2, 138.0];
 
+// DADS のキーカラー（key-900）と、選んだときの黒い縁取り
+const KEY = '#0017c1';
+const markerStyle = (isSubmission: boolean, selected: boolean): L.CircleMarkerOptions => ({
+  radius: selected ? 12 : 8,
+  color: selected ? '#000000' : isSubmission ? KEY : '#ffffff',
+  weight: selected ? 4 : isSubmission ? 3 : 2,
+  dashArray: isSubmission && !selected ? '3 3' : undefined,
+  fillColor: isSubmission ? '#ffffff' : KEY,
+  fillOpacity: 1,
+});
+
 export const MapView = (
   { places, selectedId, onSelect, onBoundsChange, focus, userLocation, popupActions, onPick }: Props,
 ) => {
@@ -31,6 +41,8 @@ export const MapView = (
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
   const markersRef = useRef(new Map<string, L.CircleMarker>());
+  const submissionRef = useRef(new Map<string, boolean>());
+  const prevSelectedRef = useRef<string | undefined>(undefined);
   const userMarkerRef = useRef<L.CircleMarker | null>(null);
   const onSelectRef = useRef(onSelect);
   const onBoundsChangeRef = useRef(onBoundsChange);
@@ -69,27 +81,31 @@ export const MapView = (
     if (!layer) return;
     layer.clearLayers();
     markersRef.current.clear();
+    submissionRef.current.clear();
     for (const place of places) {
-      const info = Genre.info(place.genre);
       const isSubmission = place.discounts.every((d) => d.origin === 'submission');
-      const marker = L.circleMarker([place.lat, place.lon], {
-        radius: 9,
-        color: isSubmission ? info.color : '#ffffff',
-        weight: isSubmission ? 3 : 2,
-        dashArray: isSubmission ? '3 3' : undefined,
-        fillColor: isSubmission ? '#ffffff' : info.color,
-        fillOpacity: 0.95,
-      });
+      const marker = L.circleMarker([place.lat, place.lon], markerStyle(isSubmission, false));
       marker.bindPopup(() => buildPopup(place, popupActionsRef.current), { maxWidth: 320 });
       marker.bindTooltip(place.name, { direction: 'top', offset: [0, -8] });
       marker.on('click', () => onSelectRef.current(place.id));
       marker.addTo(layer);
       markersRef.current.set(place.id, marker);
+      submissionRef.current.set(place.id, isSubmission);
+    }
+    const selected = prevSelectedRef.current;
+    if (selected) {
+      markersRef.current.get(selected)?.setStyle(markerStyle(submissionRef.current.get(selected) ?? false, true));
     }
   }, [places]);
 
   useEffect(() => {
+    const prev = prevSelectedRef.current;
+    if (prev && prev !== selectedId) {
+      markersRef.current.get(prev)?.setStyle(markerStyle(submissionRef.current.get(prev) ?? false, false));
+    }
+    prevSelectedRef.current = selectedId;
     if (!selectedId) return;
+    markersRef.current.get(selectedId)?.setStyle(markerStyle(submissionRef.current.get(selectedId) ?? false, true));
     const marker = markersRef.current.get(selectedId);
     const map = mapRef.current;
     if (!marker || !map) return;
@@ -114,7 +130,7 @@ export const MapView = (
         radius: 7,
         color: '#ffffff',
         weight: 3,
-        fillColor: '#2563eb',
+        fillColor: '#0877d7',
         fillOpacity: 1,
       })
         .bindTooltip('現在地')

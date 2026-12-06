@@ -19,21 +19,19 @@ export type GenreId = z.infer<typeof GenreIdSchema>;
 export type GenreInfo = Readonly<{
   id: GenreId;
   label: string;
-  emoji: string;
-  color: string;
 }>;
 
 const GENRE_INFO: Readonly<Record<GenreId, GenreInfo>> = {
-  museum: { id: 'museum', label: '博物館・美術館', emoji: '🏛️', color: '#7c3aed' },
-  worship: { id: 'worship', label: '寺社・史跡', emoji: '⛩️', color: '#b91c1c' },
-  garden: { id: 'garden', label: '公園・庭園', emoji: '🌳', color: '#15803d' },
-  leisure: { id: 'leisure', label: '観光・レジャー', emoji: '🎡', color: '#c2410c' },
-  sports: { id: 'sports', label: 'スポーツ・入浴', emoji: '🏊', color: '#0369a1' },
-  culture: { id: 'culture', label: '劇場・映画・図書館', emoji: '🎭', color: '#be185d' },
-  transport: { id: 'transport', label: 'バス・交通', emoji: '🚌', color: '#a16207' },
-  parking: { id: 'parking', label: '駐車場', emoji: '🅿️', color: '#1d4ed8' },
-  toilets: { id: 'toilets', label: 'トイレ', emoji: '🚻', color: '#0f766e' },
-  other: { id: 'other', label: 'その他', emoji: '📍', color: '#475569' },
+  museum: { id: 'museum', label: '博物館・美術館' },
+  worship: { id: 'worship', label: '寺社・史跡' },
+  garden: { id: 'garden', label: '公園・庭園' },
+  leisure: { id: 'leisure', label: '観光・レジャー' },
+  sports: { id: 'sports', label: 'スポーツ・入浴' },
+  culture: { id: 'culture', label: '劇場・映画・図書館' },
+  transport: { id: 'transport', label: 'バス・交通' },
+  parking: { id: 'parking', label: '駐車場' },
+  toilets: { id: 'toilets', label: 'トイレ' },
+  other: { id: 'other', label: 'その他' },
 };
 
 type Tags = Readonly<Record<string, string>>;

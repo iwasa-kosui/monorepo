@@ -70,7 +70,7 @@ const forClient = (res: Response): Response => {
 
 export const handlePlaces = async (request: Request, ctx: ExecutionContextLike): Promise<Response> => {
   const cache = edgeCache();
-  const cacheKey = new Request(new URL('/api/places?v=3', request.url).toString());
+  const cacheKey = new Request(new URL('/api/places?v=4', request.url).toString());
   const cached = await cache.match(cacheKey);
   const fetchedAt = Date.parse(cached?.headers.get(FETCHED_AT_HEADER) ?? '');
   const isFresh = cached !== undefined && Number.isFinite(fetchedAt) && Date.now() - fetchedAt < FRESH_MS;

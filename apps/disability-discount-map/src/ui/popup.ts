@@ -47,12 +47,21 @@ export type PopupActions = Readonly<{
 
 const discountGroup = (origin: Discount['origin'], discounts: readonly Discount[]): HTMLElement => {
   const info = ORIGINS.find((o) => o.id === origin);
-  const box = el('div', { className: `popup-group popup-group-${origin}` });
-  box.append(el('div', { className: 'popup-group-title', text: info?.label ?? origin }));
+  const box = el('section', { className: `popup-group popup-group-${origin}` });
+  box.append(
+    el('h3', {
+      className: 'popup-group-title',
+      text: origin === 'submission' ? `${info?.label ?? origin}（未確認）` : (info?.label ?? origin),
+    }),
+  );
   const list = el('ul', { className: 'popup-discounts' });
   for (const d of discounts) {
-    const who = d.target === 'disabled' ? '障害者' : '介助者';
-    list.append(el('li', { text: `${who}: ${d.label}` }));
+    const li = el('li');
+    li.append(
+      el('span', { className: 'popup-who', text: d.target === 'disabled' ? '本人' : '介助者' }),
+      el('strong', { className: d.free ? 'popup-free' : '', text: d.label }),
+    );
+    list.append(li);
   }
   box.append(list);
   const sources = new Map<string, Discount>();
@@ -61,7 +70,7 @@ const discountGroup = (origin: Discount['origin'], discounts: readonly Discount[
     if (d.note) box.append(el('div', { className: 'popup-note', text: d.note }));
     const src = el('div', { className: 'popup-source' });
     if (d.sourceUrl) {
-      src.append('根拠: ', link(d.sourceUrl, d.source));
+      src.append('出典: ', link(d.sourceUrl, d.source));
     } else {
       src.append(origin === 'osm' ? `タグ: ${d.source}` : d.source);
     }
@@ -74,8 +83,8 @@ const discountGroup = (origin: Discount['origin'], discounts: readonly Discount[
 export const buildPopup = (place: Place, actions: PopupActions): HTMLElement => {
   const info = Genre.info(place.genre);
   const root = el('div', { className: 'popup' });
-  root.append(el('div', { className: 'popup-genre', text: `${info.emoji} ${info.label}` }));
-  root.append(el('div', { className: 'popup-name', text: place.name }));
+  root.append(el('div', { className: 'popup-genre', text: info.label }));
+  root.append(el('h2', { className: 'popup-name', text: place.name }));
 
   for (const o of ORIGINS) {
     const ds = place.discounts.filter((d) => d.origin === o.id);
@@ -99,7 +108,7 @@ export const buildPopup = (place: Place, actions: PopupActions): HTMLElement => 
   if (place.website) links.append(link(place.website, '公式サイト'));
   const osm = Place.osmUrl(place);
   if (osm) links.append(link(osm, 'OSMで見る・直す'));
-  root.append(links);
+  if (links.childNodes.length > 0) root.append(links);
 
   const buttons = el('div', { className: 'popup-actions' });
   const isSubmission = place.id.startsWith('submission/');
@@ -121,7 +130,7 @@ export const buildPopup = (place: Place, actions: PopupActions): HTMLElement => 
           status.textContent = e instanceof Error ? e.message : '通報できませんでした';
         },
       );
-    }, 'popup-button popup-button-danger');
+    }, 'popup-button popup-button-quiet');
     buttons.append(reportButton, status);
   }
   if (buttons.childNodes.length > 0) root.append(buttons);

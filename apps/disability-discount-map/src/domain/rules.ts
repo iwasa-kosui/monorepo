@@ -291,9 +291,10 @@ const RAW_RULES: unknown[] = [
     conditions: '障がい者手帳・指定難病等の受給者証・ミライロIDを持参',
     sourceUrl: 'https://www.smt-cinema.com/site/shinjuku/service.html',
     checkedAt: '2026-12-06',
+    // 「ピカデリー」だけだと他社の館（例: ソウルの CGV ピカデリー）に当たるので、館名で当てる
     match: {
-      names: [],
-      brands: ['MOVIX', 'ピカデリー', '松竹マルチプレックスシアターズ'],
+      names: ['新宿ピカデリー', '丸の内ピカデリー'],
+      brands: ['MOVIX', '松竹マルチプレックスシアターズ'],
       osmFilter: 'amenity=cinema',
     },
   },
