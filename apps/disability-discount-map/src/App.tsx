@@ -163,7 +163,7 @@ export const App = () => {
         <div>
           <h1 className='text-std-20B-150 text-solid-gray-900'>障害者割引マップ</h1>
           <p className='hidden text-dns-14N-130 text-solid-gray-700 sm:block'>
-            障害者手帳で割引・無料になる場所を、地図で探せます
+            障害者手帳で割引・無料になる場所の地図
           </p>
         </div>
         <button
