@@ -7,7 +7,8 @@ pnpm workspaces を使用したモノレポプロジェクトです。
 ```
 .
 ├── apps/
-│   └── iori/        # ActivityPub 対応のマイクロブログ
+├── deploy/
+│   └── iori/        # blog.kosui.me に配備する iori のコミット
 ├── packages/
 │   ├── pipe/        # パイプユーティリティ
 │   └── result/      # Result 型ライブラリ
@@ -40,23 +41,8 @@ pnpm exec tsc --noEmit
 # テスト
 pnpm test
 
-# 開発サーバー起動（apps/iori 以外のアプリケーション）
+# 開発サーバー起動
 pnpm dev
-```
-
-### apps/iori 固有のコマンド
-
-```bash
-# 開発サーバー起動（wrangler による Cloudflare Workers のローカル実行）
-pnpm dev:worker
-
-# Lint
-pnpm lint
-pnpm lint:fix
-
-# フォーマット
-pnpm format
-pnpm format:check
 ```
 
 ## パッケージ詳細
@@ -69,9 +55,9 @@ Railway Oriented Programming をサポートする Result 型ライブラリで�
 
 関数合成のためのパイプユーティリティです。
 
-### apps/iori
+### iori
 
-[Fedify](https://fedify.dev/) を使用した ActivityPub 対応のマイクロブログアプリケーションです。Hono と Drizzle ORM で構築され、Cloudflare Workers と D1 の上で動作します。
+[Fedify](https://fedify.dev/) を使用した ActivityPub 対応のマイクロブログアプリケーションです。コードは [iwasa-kosui/iori](https://github.com/iwasa-kosui/iori) で開発しています。このリポジトリは、`deploy/iori/source.json` が指すコミットを blog.kosui.me に配備します。
 
 ## 開発方針
 
@@ -85,7 +71,7 @@ Railway Oriented Programming をサポートする Result 型ライブラリで�
 ## CI/CD
 
 - GitHub Actions による自動テスト・型チェック
-- apps/iori の自動デプロイ
+- blog.kosui.me への iori の自動デプロイ（`deploy/iori/source.json` の変更時）
 
 ## ライセンス
 

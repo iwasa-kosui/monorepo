@@ -1,0 +1,46 @@
+name: Checkout iori
+description: >-
+  deploy/iori/source.json が指す iori のコミットを ./iori に checkout し、依存をインストールする。
+  呼び出す前に monorepo を checkout しておくこと。
+
+runs:
+  using: composite
+  steps:
+    - name: Read the pinned iori commit
+      id: source
+      shell: bash
+      run: |
+        set -euo pipefail
+        repository="$(jq -er '.repository' deploy/iori/source.json)"
+        commit="$(jq -er '.commit' deploy/iori/source.json)"
+        if ! [[ "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+          echo "::error::deploy/iori/source.json の commit は 40 桁のコミット ID にしてください: ${commit}"
+          exit 1
+        fi
+        echo "repository=$repository" >> "$GITHUB_OUTPUT"
+        echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+    - name: Checkout iori
+      uses: actions/checkout@v4
+      with:
+        repository: ${{ steps.source.outputs.repository }}
+        ref: ${{ steps.source.outputs.commit }}
+        path: iori
+        persist-credentials: false
+
+    - name: Setup pnpm
+      uses: pnpm/action-setup@v4
+      with:
+        package_json_file: iori/package.json
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: "24.12.0"
+        cache: "pnpm"
+        cache-dependency-path: iori/pnpm-lock.yaml
+
+    - name: Install dependencies
+      shell: bash
+      working-directory: iori
+      run: pnpm install --frozen-lockfile
