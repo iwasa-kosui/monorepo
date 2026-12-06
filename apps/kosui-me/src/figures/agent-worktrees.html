@@ -1,0 +1,40 @@
+<figure class="fig">
+<div class="fig-headline">作業ツリーを分け、状態だけを見る</div>
+<div class="fig-scroll">
+<svg viewBox="0 0 640 300" role="img" aria-labelledby="fig-awt-title fig-awt-desc">
+<title id="fig-awt-title">git worktree で作業ツリーを分け、エージェントを並べる構成</title>
+<desc id="fig-awt-desc">左に、共有されるリポジトリの .git があります。そこから 3 本の線が右へ伸び、3 つの作業ツリーにつながります。1 つ目は feat/login ブランチで、エージェントの状態は working です。2 つ目は fix/cache ブランチで、状態は blocked です。右にいる人から、この作業ツリーへ矢印が伸びています。3 つ目は docs/api ブランチで、状態は done です。人は 3 つの画面を読み続けるのではなく、状態が blocked になったものだけに対応します。</desc>
+<rect class="fig-card-agent" x="16" y="112" width="134" height="76" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="83" y="146">.git</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="83" y="165">履歴は共有する</text>
+<path class="fig-line" d="M150 150L176 50L192 50"></path>
+<path class="fig-mk" d="M200 50L192 54L192 46Z"></path>
+<rect class="fig-card" x="200" y="16" width="300" height="68" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-b" x="214" y="44">feat/login</text>
+<text class="fig-t fig-t-xs fig-c-muted" x="214" y="67">エージェント A</text>
+<rect class="fig-pill-agent" x="392" y="36" width="96" height="28" rx="14"></rect>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-on-human" x="440" y="55">working</text>
+<path class="fig-line" d="M150 150L192 150"></path>
+<path class="fig-mk" d="M200 150L192 154L192 146Z"></path>
+<rect class="fig-card" x="200" y="116" width="300" height="68" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-b" x="214" y="144">fix/cache</text>
+<text class="fig-t fig-t-xs fig-c-muted" x="214" y="167">エージェント B</text>
+<rect class="fig-pill-problem" x="392" y="136" width="96" height="28" rx="14"></rect>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-on-human" x="440" y="155">blocked</text>
+<path class="fig-line" d="M150 150L176 250L192 250"></path>
+<path class="fig-mk" d="M200 250L192 254L192 246Z"></path>
+<rect class="fig-card" x="200" y="216" width="300" height="68" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-b" x="214" y="244">docs/api</text>
+<text class="fig-t fig-t-xs fig-c-muted" x="214" y="267">エージェント C</text>
+<rect class="fig-pill" x="392" y="236" width="96" height="28" rx="14"></rect>
+<text class="fig-t fig-t-xs fig-mid fig-b" x="440" y="255">done</text>
+<path class="fig-line-problem fig-thick" d="M560 150L508 150"></path>
+<path class="fig-mk-problem" d="M500 150L508 146L508 154Z"></path>
+<rect class="fig-card-human" x="560" y="124" width="64" height="52" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b fig-c-on-human" x="592" y="155.5">人</text>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-problem" x="592" y="198">入力待ち</text>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-problem" x="592" y="216">だけ見る</text>
+</svg>
+</div>
+<figcaption>作業ツリーごとにブランチとファイルが分かれるため、エージェント同士の編集がぶつかりません。人は、状態が blocked のものから対応します。</figcaption>
+</figure>

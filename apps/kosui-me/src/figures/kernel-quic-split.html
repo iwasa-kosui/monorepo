@@ -1,0 +1,66 @@
+<figure class="fig">
+<div class="fig-headline">QUIC の本体を、ユーザー空間からカーネルへ移す</div>
+<div class="fig-tabs">
+<input type="radio" name="fig-kqs-tab" id="fig-kqs-tab-1" checked>
+<label for="fig-kqs-tab-1" class="fig-tab-label">ユーザー空間の QUIC</label>
+<input type="radio" name="fig-kqs-tab" id="fig-kqs-tab-2">
+<label for="fig-kqs-tab-2" class="fig-tab-label">カーネルの QUIC</label>
+<div class="fig-panel">
+<div class="fig-scroll">
+<svg viewBox="0 0 640 314" role="img" aria-labelledby="fig-kqs-user-title fig-kqs-user-desc">
+<title id="fig-kqs-user-title">ユーザー空間のライブラリで QUIC を動かす構成</title>
+<desc id="fig-kqs-user-desc">破線より上がユーザー空間、下がカーネルです。ユーザー空間には、アプリケーションと、QUIC のライブラリがあります。ライブラリは、暗号化、再送、輻輳制御、ストリームの管理を担い、UDP のソケットを通してカーネルとやり取りします。カーネルには UDP と、IP とネットワークデバイスがあります。QUIC のライブラリは、アプリケーションごとに持ちます。</desc>
+<text class="fig-t fig-t-xs fig-b fig-c-muted" x="8" y="24">ユーザー空間</text>
+<path class="fig-line fig-dash" d="M8 150L632 150"></path>
+<text class="fig-t fig-t-xs fig-end fig-c-muted" x="632" y="142">ここから下がカーネル</text>
+<rect class="fig-card" x="196" y="216" width="248" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="241.5">UDP</text>
+<rect class="fig-card" x="196" y="262" width="248" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm" x="320" y="287.5">IP とネットワークデバイス</text>
+<rect class="fig-card" x="196" y="36" width="248" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="61.5">アプリケーション</text>
+<rect class="fig-card-agent" x="196" y="82" width="248" height="56" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="106">QUIC のライブラリ</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="320" y="125">暗号化、再送、輻輳制御、ストリーム</text>
+<path class="fig-line-agent fig-thick" d="M320 138L320 208"></path>
+<path class="fig-mk-agent" d="M320 216L316 208L324 208Z"></path>
+<text class="fig-t fig-t-xs" x="332" y="184">UDP のソケットで送受信する</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="100" y="100">アプリケーション</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="100" y="120">ごとに持つ</text>
+</svg>
+</div>
+</div>
+<div class="fig-panel">
+<div class="fig-scroll">
+<svg viewBox="0 0 640 314" role="img" aria-labelledby="fig-kqs-kernel-title fig-kqs-kernel-desc">
+<title id="fig-kqs-kernel-title">カーネルの中で QUIC を動かす構成</title>
+<desc id="fig-kqs-kernel-desc">破線より上がユーザー空間、下がカーネルです。ユーザー空間には、アプリケーションと、TLS のライブラリがあります。アプリケーションは、IPPROTO_QUIC のソケットを通して、カーネルの QUIC を使います。カーネルの QUIC は、暗号化、再送、輻輳制御、ストリームの管理を担い、その下の UDP を使います。TLS のライブラリは、ハンドシェイクだけを担い、得られた鍵をカーネルへ渡します。</desc>
+<text class="fig-t fig-t-xs fig-b fig-c-muted" x="8" y="24">ユーザー空間</text>
+<path class="fig-line fig-dash" d="M8 150L632 150"></path>
+<text class="fig-t fig-t-xs fig-end fig-c-muted" x="632" y="142">ここから下がカーネル</text>
+<rect class="fig-card" x="196" y="216" width="248" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="241.5">UDP</text>
+<rect class="fig-card" x="196" y="262" width="248" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm" x="320" y="287.5">IP とネットワークデバイス</text>
+<rect class="fig-card" x="120" y="36" width="190" height="40" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="215" y="61.5">アプリケーション</text>
+<rect class="fig-card-human" x="400" y="36" width="190" height="56" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b fig-c-on-human" x="495" y="60">TLS のライブラリ</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted fig-c-on-human" x="495" y="79">ハンドシェイクだけを担う</text>
+<path class="fig-line-agent fig-thick" d="M215 76L215 154"></path>
+<path class="fig-mk-agent" d="M215 162L211 154L219 154Z"></path>
+<text class="fig-t fig-t-xs fig-mid" x="100" y="124">IPPROTO_QUIC の</text>
+<text class="fig-t fig-t-xs fig-mid" x="100" y="142">ソケット</text>
+<path class="fig-line-human fig-dash" d="M495 154L495 100"></path>
+<path class="fig-mk-human" d="M495 92L499 100L491 100Z"></path>
+<path class="fig-mk-human" d="M495 162L491 154L499 154Z"></path>
+<text class="fig-t fig-t-xs fig-mid fig-c-human fig-b" x="564" y="114">鍵を渡す</text>
+<rect class="fig-card-agent" x="120" y="162" width="470" height="48" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="355" y="182">カーネルの QUIC</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="355" y="201">暗号化、再送、輻輳制御、ストリーム</text>
+</svg>
+</div>
+</div>
+</div>
+<figcaption>カーネルの QUIC は、TLS のハンドシェイクのメッセージの処理だけを、ユーザー空間に任せます。パッチの説明から、本レポートが描き起こしました。</figcaption>
+</figure>

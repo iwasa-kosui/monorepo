@@ -1,0 +1,58 @@
+<figure class="fig">
+<div class="fig-headline">調査はエージェントが進め、デプロイは人が決める</div>
+<div class="fig-scroll">
+<svg viewBox="0 0 640 262" role="img" aria-labelledby="fig-pfw-title fig-pfw-desc">
+<title id="fig-pfw-title">Performance Factory のリグレッションのワークフロー</title>
+<desc id="fig-pfw-desc">5 つの段階が左から右へ並びます。検知はシステムが行います。原因の調査と、修正の提案は、エージェントが行います。修正の提案には、別のセッションによる反証のレビューが付きます。レビューとデプロイは、人が行います。回復の確認は、エージェントが行います。回復の確認から原因の調査へ、破線の矢印が戻っています。改善が見られない場合に、調査へ差し戻す経路です。アニメーションでは、タスクが段階を進み、人の段階で止まってから先へ進む様子を、12 秒周期でくり返します。</desc>
+<rect class="fig-card" x="8" y="40" width="116" height="78" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="66" y="64.5">検知</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="66" y="84.5">アラートが</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="66" y="104.5">タスクを作る</text>
+<rect class="fig-card-agent" x="135" y="40" width="116" height="78" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="193" y="64.5">原因の調査</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="193" y="84.5">指標、ログ、</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="193" y="104.5">プロファイル</text>
+<rect class="fig-card-agent" x="262" y="40" width="116" height="78" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="64.5">修正の提案</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="320" y="84.5">別のセッションが</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="320" y="104.5">反証を試みる</text>
+<rect class="fig-card-human" x="389" y="40" width="116" height="78" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b fig-c-on-human fig-c-on-human" x="447" y="64.5">レビュー</text>
+<text class="fig-t fig-mid fig-t-sm fig-b fig-c-on-human fig-c-on-human" x="447" y="84.5">とデプロイ</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-on-human fig-c-on-human" x="447" y="104.5">人が判断する</text>
+<rect class="fig-card-agent" x="516" y="40" width="116" height="78" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="574" y="64.5">回復の確認</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="574" y="84.5">デプロイの後の</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="574" y="104.5">指標を見る</text>
+<path class="fig-line fig-thick" d="M124 79L127 79"></path>
+<path class="fig-mk" d="M135 79L127 83L127 75Z"></path>
+<path class="fig-line-agent fig-thick" d="M251 79L254 79"></path>
+<path class="fig-mk-agent" d="M262 79L254 83L254 75Z"></path>
+<path class="fig-line-agent fig-thick" d="M378 79L381 79"></path>
+<path class="fig-mk-agent" d="M389 79L381 83L381 75Z"></path>
+<path class="fig-line-human fig-thick" d="M505 79L508 79"></path>
+<path class="fig-mk-human" d="M516 79L508 83L508 75Z"></path>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-muted" x="66" y="138">システム</text>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-agent" x="193" y="138">エージェント</text>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-agent" x="320" y="138">エージェント</text>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-human" x="447" y="138">人</text>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-agent" x="574" y="138">エージェント</text>
+<path class="fig-line-problem fig-dash" d="M574 150L574 186L193 186L193 158"></path>
+<path class="fig-mk-problem" d="M193 150L197 158L189 158Z"></path>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-problem" x="384" y="206">改善が見られなければ、調査へ差し戻す</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="384" y="236">一部だけ回復した場合は、タスクを解決済みにし、残りの分の新しいタスクを作る</text>
+<g class="fig-anim">
+<rect class="fig-glow-agent" x="8" y="40" width="116" height="78" rx="10" opacity="0"><animate attributeName="opacity" dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.02;0.04;0.1;0.12;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M124 79L135 79" keyPoints="0;0;1;1" keyTimes="0;0.1;0.13;1"></animateMotion><animate attributeName="opacity" dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.1;0.11;0.13;0.14;1"></animate></circle>
+<rect class="fig-glow-agent" x="135" y="40" width="116" height="78" rx="10" opacity="0"><animate attributeName="opacity" dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.13;0.15;0.32;0.34;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M251 79L262 79" keyPoints="0;0;1;1" keyTimes="0;0.32;0.35;1"></animateMotion><animate attributeName="opacity" dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.32;0.33;0.35;0.36;1"></animate></circle>
+<rect class="fig-glow-agent" x="262" y="40" width="116" height="78" rx="10" opacity="0"><animate attributeName="opacity" dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.35;0.36;0.5;0.52;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M378 79L389 79" keyPoints="0;0;1;1" keyTimes="0;0.5;0.53;1"></animateMotion><animate attributeName="opacity" dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.5;0.51;0.53;0.54;1"></animate></circle>
+<rect class="fig-glow-human" x="389" y="40" width="116" height="78" rx="10" opacity="0"><animate attributeName="opacity" dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.53;0.55;0.76;0.78;1"></animate></rect>
+<circle class="fig-fill-human fig-ring" r="5.5" opacity="0"><animateMotion dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M505 79L516 79" keyPoints="0;0;1;1" keyTimes="0;0.76;0.79;1"></animateMotion><animate attributeName="opacity" dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.76;0.77;0.79;0.8;1"></animate></circle>
+<rect class="fig-glow-agent" x="516" y="40" width="116" height="78" rx="10" opacity="0"><animate attributeName="opacity" dur="12s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.79;0.81;0.96;0.97;1"></animate></rect>
+</g>
+</svg>
+</div>
+<figcaption>OpenAI の記事が説明しているリグレッションのワークフローを、本レポートが描き起こしました。</figcaption>
+</figure>

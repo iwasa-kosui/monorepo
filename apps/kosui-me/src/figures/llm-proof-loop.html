@@ -1,0 +1,49 @@
+<figure class="fig">
+<div class="fig-headline">証明は機械が検査し、仕様は人が読む</div>
+<div class="fig-scroll">
+<svg viewBox="0 0 640 262" role="img" aria-labelledby="fig-lpl-title fig-lpl-desc">
+<title id="fig-lpl-title">LLM が証明を書き、証明支援系のカーネルが検査する流れ</title>
+<desc id="fig-lpl-desc">左上に、人が書く仕様があります。仕様は LLM に渡ります。LLM は証明の候補を書き、右のカーネルへ渡します。カーネルが証明を受け付けなければ、エラーが LLM へ戻り、LLM は証明を書き直します。カーネルが受け付けると、右下の「証明済み」に進みます。左下の破線の枠には、この流れでは検査されないものが書かれています。仕様が意図を表しているかどうかと、仕様が実際に動くコードと対応しているかどうかです。アニメーションでは、1 回目の証明がエラーで戻り、2 回目が受け付けられる様子を、11 秒周期でくり返します。</desc>
+<rect class="fig-card-human" x="8" y="20" width="150" height="60" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b fig-c-on-human" x="83" y="46">仕様</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted fig-c-on-human" x="83" y="65">人が書いて読む</text>
+<path class="fig-line-human fig-thick" d="M158 50L237 50"></path>
+<path class="fig-mk-human" d="M245 50L237 54L237 46Z"></path>
+<rect class="fig-card" x="245" y="20" width="150" height="60" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="46">LLM</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="320" y="65">証明を書く</text>
+<path class="fig-line-agent fig-thick" d="M395 40L474 40"></path>
+<path class="fig-mk-agent" d="M482 40L474 44L474 36Z"></path>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="438" y="30">証明の候補</text>
+<rect class="fig-card-agent" x="482" y="20" width="150" height="60" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="557" y="46">カーネル</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="557" y="65">証明を検査する</text>
+<path class="fig-line-problem fig-dash" d="M482 64L403 64"></path>
+<path class="fig-mk-problem" d="M395 64L403 60L403 68Z"></path>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-problem" x="438" y="86">エラー</text>
+<path class="fig-line-agent fig-thick" d="M557 80L557 162"></path>
+<path class="fig-mk-agent" d="M557 170L553 162L561 162Z"></path>
+<rect class="fig-card" x="482" y="170" width="150" height="56" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="557" y="203.5">証明済み</text>
+<path class="fig-line-problem fig-dash" d="M83 80L83 142"></path>
+<path class="fig-mk-problem" d="M83 150L79 142L87 142Z"></path>
+<rect class="fig-card-problem-dash" x="8" y="150" width="400" height="96" rx="10"></rect>
+<text class="fig-t fig-t-sm fig-b fig-c-problem" x="24" y="176">この流れでは検査されないもの</text>
+<text class="fig-t fig-t-xs" x="24" y="202">・仕様が、意図したことを表しているか</text>
+<text class="fig-t fig-t-xs" x="24" y="226">・仕様が、実際に動くコードと対応しているか</text>
+<g class="fig-anim">
+<circle class="fig-fill-human fig-ring" r="5.5" opacity="0"><animateMotion dur="11s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M158 50L245 50" keyPoints="0;0;1;1" keyTimes="0;0.02;0.1;1"></animateMotion><animate attributeName="opacity" dur="11s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.02;0.03;0.1;0.11;1"></animate></circle>
+<rect class="fig-glow-agent" x="245" y="20" width="150" height="60" rx="10" opacity="0"><animate attributeName="opacity" dur="11s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.1;0.12;0.2;0.22;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="11s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M395 40L482 40" keyPoints="0;0;1;1" keyTimes="0;0.2;0.28;1"></animateMotion><animate attributeName="opacity" dur="11s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.2;0.21;0.28;0.29;1"></animate></circle>
+<rect class="fig-glow-human" x="482" y="20" width="150" height="60" rx="10" opacity="0"><animate attributeName="opacity" dur="11s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.28;0.3;0.38;0.4;1"></animate></rect>
+<circle class="fig-fill-problem fig-ring" r="5.5" opacity="0"><animateMotion dur="11s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M482 64L395 64" keyPoints="0;0;1;1" keyTimes="0;0.38;0.46;1"></animateMotion><animate attributeName="opacity" dur="11s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.38;0.39;0.46;0.47;1"></animate></circle>
+<rect class="fig-glow-agent" x="245" y="20" width="150" height="60" rx="10" opacity="0"><animate attributeName="opacity" dur="11s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.46;0.48;0.58;0.59;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="11s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M395 40L482 40" keyPoints="0;0;1;1" keyTimes="0;0.58;0.66;1"></animateMotion><animate attributeName="opacity" dur="11s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.58;0.59;0.66;0.67;1"></animate></circle>
+<rect class="fig-glow-agent" x="482" y="20" width="150" height="60" rx="10" opacity="0"><animate attributeName="opacity" dur="11s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.66;0.68;0.76;0.78;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="11s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M557 80L557 170" keyPoints="0;0;1;1" keyTimes="0;0.76;0.84;1"></animateMotion><animate attributeName="opacity" dur="11s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.76;0.77;0.84;0.85;1"></animate></circle>
+<rect class="fig-glow-agent" x="482" y="170" width="150" height="56" rx="10" opacity="0"><animate attributeName="opacity" dur="11s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.84;0.85;0.97;0.98;1"></animate></rect>
+</g>
+</svg>
+</div>
+<figcaption>証明が正しいかどうかは、LLM を信頼しなくても、カーネルの検査で決まります。仕様が正しいかどうかは、この検査の外に残ります。</figcaption>
+</figure>

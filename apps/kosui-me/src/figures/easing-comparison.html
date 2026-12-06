@@ -1,0 +1,41 @@
+<figure class="fig">
+<div class="fig-headline">同じ距離と時間でも、止まり方で印象が変わる</div>
+<div class="fig-scroll">
+<svg viewBox="0 0 640 304" role="img" aria-labelledby="fig-eas-title fig-eas-desc">
+<title id="fig-eas-title">3 つのイージングの比較</title>
+<desc id="fig-eas-desc">3 つの行があります。各行の左に名前、中央に時間と進み具合の関係を示す曲線、右に、左から右へ動く点があります。1 行目は一定の速さで、曲線は直線です。2 行目は減速して止まる動きで、曲線は最初が急で、終わりに向かってなだらかになります。3 行目はばねの動きで、曲線は目標を少し超えてから戻ります。3 つの点は、同じ距離を同じ時間で動きますが、止まり方が違います。アニメーションは 3.6 秒周期でくり返します。</desc>
+<text class="fig-t fig-t-sm fig-b" x="8" y="48">一定の速さ</text>
+<text class="fig-t fig-t-xs fig-c-muted" x="8" y="70">linear</text>
+<path class="fig-line-rule" d="M176 76L286 76"></path>
+<path class="fig-line-rule fig-dotted" d="M176 30L286 30"></path>
+<path class="fig-line-agent fig-thick" d="M176 76L180.58 74.08L185.17 72.17L189.75 70.25L194.33 68.33L198.92 66.42L203.5 64.5L208.08 62.58L212.67 60.67L217.25 58.75L221.83 56.83L226.42 54.92L231 53L235.58 51.08L240.17 49.17L244.75 47.25L249.33 45.33L253.92 43.42L258.5 41.5L263.08 39.58L267.67 37.67L272.25 35.75L276.83 33.83L281.42 31.92L286 30"></path>
+<path class="fig-line-rule" d="M340 54L600 54"></path>
+<circle class="fig-card" cx="340" cy="54" r="5"></circle>
+<circle class="fig-card-dash" cx="600" cy="54" r="13"></circle>
+<text class="fig-t fig-t-sm fig-b" x="8" y="142">減速して止まる</text>
+<text class="fig-t fig-t-xs fig-c-muted" x="8" y="164">ease-out（3 次）</text>
+<path class="fig-line-rule" d="M176 170L286 170"></path>
+<path class="fig-line-rule fig-dotted" d="M176 124L286 124"></path>
+<path class="fig-line-agent fig-thick" d="M176 170L180.58 164.49L185.17 159.43L189.75 154.82L194.33 150.62L198.92 146.82L203.5 143.41L208.08 140.35L212.67 137.63L217.25 135.23L221.83 133.13L226.42 131.31L231 129.75L235.58 128.43L240.17 127.33L244.75 126.43L249.33 125.7L253.92 125.14L258.5 124.72L263.08 124.42L267.67 124.21L272.25 124.09L276.83 124.03L281.42 124L286 124"></path>
+<path class="fig-line-rule" d="M340 148L600 148"></path>
+<circle class="fig-card" cx="340" cy="148" r="5"></circle>
+<circle class="fig-card-dash" cx="600" cy="148" r="13"></circle>
+<text class="fig-t fig-t-sm fig-b" x="8" y="236">ばね</text>
+<text class="fig-t fig-t-xs fig-c-muted" x="8" y="258">linear() で近似</text>
+<path class="fig-line-rule" d="M176 264L286 264"></path>
+<path class="fig-line-rule fig-dotted" d="M176 218L286 218"></path>
+<path class="fig-line-agent fig-thick" d="M176 264L180.58 259.45L185.17 249.19L189.75 237.41L194.33 226.92L198.92 219.1L203.5 214.27L208.08 212.07L212.67 211.88L217.25 212.85L221.83 214.37L226.42 215.93L231 217.26L235.58 218.14L240.17 218.64L244.75 218.83L249.33 218.78L253.92 218.6L258.5 218.41L263.08 218.18L267.67 218.05L272.25 217.95L276.83 217.91L281.42 217.91L286 218"></path>
+<path class="fig-line-rule" d="M340 242L600 242"></path>
+<circle class="fig-card" cx="340" cy="242" r="5"></circle>
+<circle class="fig-card-dash" cx="600" cy="242" r="13"></circle>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="231" y="292">時間 → 進み具合</text>
+<text class="fig-t fig-t-xs fig-mid fig-c-muted" x="470" y="292">同じ距離を、同じ時間で動く</text>
+<g class="fig-anim">
+<circle class="fig-fill-agent" cy="54" r="11" cx="340" opacity="0"><animate attributeName="cx" dur="3.6s" repeatCount="indefinite" calcMode="linear" values="340;340;350.83;361.67;372.5;383.33;394.17;405;415.83;426.67;437.5;448.33;459.17;470;480.83;491.67;502.5;513.33;524.17;535;545.83;556.67;567.5;578.33;589.17;600;600;340" keyTimes="0;0.1200;0.1304;0.1408;0.1512;0.1617;0.1721;0.1825;0.1929;0.2033;0.2137;0.2242;0.2346;0.2450;0.2554;0.2658;0.2762;0.2867;0.2971;0.3075;0.3179;0.3283;0.3387;0.3492;0.3596;0.3700;0.9;1"></animate><animate attributeName="opacity" dur="3.6s" repeatCount="indefinite" calcMode="linear" values="0;1;1;0;0" keyTimes="0;0.05;0.82;0.9;1"></animate></circle>
+<circle class="fig-fill-agent" cy="148" r="11" cx="340" opacity="0"><animate attributeName="cx" dur="3.6s" repeatCount="indefinite" calcMode="linear" values="340;340;371.16;399.73;425.82;449.54;471;490.31;507.6;522.96;536.52;548.39;558.68;567.5;574.97;581.19;586.29;590.37;593.55;595.94;597.65;598.8;599.49;599.85;599.98;600;600;340" keyTimes="0;0.1200;0.1304;0.1408;0.1512;0.1617;0.1721;0.1825;0.1929;0.2033;0.2137;0.2242;0.2346;0.2450;0.2554;0.2658;0.2762;0.2867;0.2971;0.3075;0.3179;0.3283;0.3387;0.3492;0.3596;0.3700;0.9;1"></animate><animate attributeName="opacity" dur="3.6s" repeatCount="indefinite" calcMode="linear" values="0;1;1;0;0" keyTimes="0;0.05;0.82;0.9;1"></animate></circle>
+<circle class="fig-fill-agent" cy="242" r="11" cx="340" opacity="0"><animate attributeName="cx" dur="3.6s" repeatCount="indefinite" calcMode="linear" values="340;340;365.74;423.72;490.28;549.56;593.76;621.06;633.54;634.58;629.12;620.54;611.7;604.16;599.22;596.36;595.32;595.58;596.62;597.66;598.96;599.74;600.26;600.52;600.52;600;600;340" keyTimes="0;0.1200;0.1304;0.1408;0.1512;0.1617;0.1721;0.1825;0.1929;0.2033;0.2137;0.2242;0.2346;0.2450;0.2554;0.2658;0.2762;0.2867;0.2971;0.3075;0.3179;0.3283;0.3387;0.3492;0.3596;0.3700;0.9;1"></animate><animate attributeName="opacity" dur="3.6s" repeatCount="indefinite" calcMode="linear" values="0;1;1;0;0" keyTimes="0;0.05;0.82;0.9;1"></animate></circle>
+</g>
+</svg>
+</div>
+<figcaption>ばねの曲線は、本文のコードで計算した 25 個の点を直線でつないだものです。CSS の linear() も、同じ方法で曲線を近似します。</figcaption>
+</figure>

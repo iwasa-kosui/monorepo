@@ -1,0 +1,322 @@
+<figure class="fig">
+<div class="fig-headline">8 要素の束で、最小不動点をたどる</div>
+<div class="fig-steps">
+<input type="radio" name="fig-ktl-step" id="fig-ktl-step-1" aria-label="ステップ 1 / 5" checked>
+<input type="radio" name="fig-ktl-step" id="fig-ktl-step-2" aria-label="ステップ 2 / 5">
+<input type="radio" name="fig-ktl-step" id="fig-ktl-step-3" aria-label="ステップ 3 / 5">
+<input type="radio" name="fig-ktl-step" id="fig-ktl-step-4" aria-label="ステップ 4 / 5">
+<input type="radio" name="fig-ktl-step" id="fig-ktl-step-5" aria-label="ステップ 5 / 5">
+<div class="fig-step">
+<div class="fig-step-nav">
+<span class="fig-step-prev fig-step-off" aria-disabled="true">← 戻る</span>
+<div class="fig-step-center">
+<div class="fig-step-dots">
+<label for="fig-ktl-step-1" aria-label="ステップ 1" aria-current="step"></label>
+<label for="fig-ktl-step-2" aria-label="ステップ 2"></label>
+<label for="fig-ktl-step-3" aria-label="ステップ 3"></label>
+<label for="fig-ktl-step-4" aria-label="ステップ 4"></label>
+<label for="fig-ktl-step-5" aria-label="ステップ 5"></label>
+</div>
+<span class="fig-step-count">1 / 5</span>
+</div>
+<label for="fig-ktl-step-2" class="fig-step-next">次へ →</label>
+</div>
+<div class="fig-scroll">
+<svg viewBox="0 0 640 304" role="img" aria-labelledby="fig-ktl-1-title fig-ktl-1-desc">
+<title id="fig-ktl-1-title">完備束と単調な関数 f</title>
+<desc id="fig-ktl-1-desc">{1, 2, 3} の 8 個の部分集合を、包含関係で 4 段に並べた図です。最下段が空集合、最上段が {1, 2, 3} です。各要素には、関数 f の値が書かれています。空集合は {1} へ、{1} は {1, 2} へ、{2} は {1} へ、{3} は {1, 3} へ、{1, 2} は {1, 2} へ、{1, 3} は {1, 2, 3} へ、{2, 3} は {1, 3} へ、{1, 2, 3} は {1, 2, 3} へ移ります。</desc>
+<path class="fig-line-rule" d="M320 252L130 218"></path>
+<path class="fig-line-rule" d="M320 252L320 218"></path>
+<path class="fig-line-rule" d="M320 252L510 218"></path>
+<path class="fig-line-rule" d="M130 174L130 134"></path>
+<path class="fig-line-rule" d="M130 174L320 134"></path>
+<path class="fig-line-rule" d="M320 174L130 134"></path>
+<path class="fig-line-rule" d="M320 174L510 134"></path>
+<path class="fig-line-rule" d="M510 174L320 134"></path>
+<path class="fig-line-rule" d="M510 174L510 134"></path>
+<path class="fig-line-rule" d="M130 90L320 52"></path>
+<path class="fig-line-rule" d="M320 90L320 52"></path>
+<path class="fig-line-rule" d="M510 90L320 52"></path>
+<rect class="fig-card" x="264" y="252" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="271">∅</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="320" y="288">f ↦ {1}</text>
+<rect class="fig-card" x="74" y="174" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="130" y="193">{1}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="130" y="210">f ↦ {1, 2}</text>
+<rect class="fig-card" x="264" y="174" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="193">{2}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="320" y="210">f ↦ {1}</text>
+<rect class="fig-card" x="454" y="174" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="510" y="193">{3}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="510" y="210">f ↦ {1, 3}</text>
+<rect class="fig-card" x="74" y="90" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="130" y="109">{1, 2}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="130" y="126">f ↦ {1, 2}</text>
+<rect class="fig-card" x="264" y="90" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="109">{1, 3}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="320" y="126">f ↦ {1, 2, 3}</text>
+<rect class="fig-card" x="454" y="90" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="510" y="109">{2, 3}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="510" y="126">f ↦ {1, 3}</text>
+<rect class="fig-card" x="264" y="8" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="27">{1, 2, 3}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="320" y="44">f ↦ {1, 2, 3}</text>
+</svg>
+</div>
+<div class="fig-callout">{1, 2, 3} の部分集合を、包含関係で並べた完備束です。線で結ばれた上の要素は、下の要素を含みます。各要素の 2 行目は、関数 f の値です。f は単調で、S ⊆ T なら f(S) ⊆ f(T) が成り立ちます。</div>
+</div>
+<div class="fig-step">
+<div class="fig-step-nav">
+<label for="fig-ktl-step-1" class="fig-step-prev">← 戻る</label>
+<div class="fig-step-center">
+<div class="fig-step-dots">
+<label for="fig-ktl-step-1" aria-label="ステップ 1"></label>
+<label for="fig-ktl-step-2" aria-label="ステップ 2" aria-current="step"></label>
+<label for="fig-ktl-step-3" aria-label="ステップ 3"></label>
+<label for="fig-ktl-step-4" aria-label="ステップ 4"></label>
+<label for="fig-ktl-step-5" aria-label="ステップ 5"></label>
+</div>
+<span class="fig-step-count">2 / 5</span>
+</div>
+<label for="fig-ktl-step-3" class="fig-step-next">次へ →</label>
+</div>
+<div class="fig-scroll">
+<svg viewBox="0 0 640 304" role="img" aria-labelledby="fig-ktl-2-title fig-ktl-2-desc">
+<title id="fig-ktl-2-title">f(a) ≤ a を満たす要素</title>
+<desc id="fig-ktl-2-desc">{1, 2, 3} の 8 個の部分集合を、包含関係で 4 段に並べた図です。最下段が空集合、最上段が {1, 2, 3} です。各要素には、関数 f の値が書かれています。空集合は {1} へ、{1} は {1, 2} へ、{2} は {1} へ、{3} は {1, 3} へ、{1, 2} は {1, 2} へ、{1, 3} は {1, 2, 3} へ、{2, 3} は {1, 3} へ、{1, 2, 3} は {1, 2, 3} へ移ります。{1, 2} と {1, 2, 3} が強調されています。この 2 つは、f の値が自分自身に含まれる要素です。</desc>
+<path class="fig-line-rule" d="M320 252L130 218"></path>
+<path class="fig-line-rule" d="M320 252L320 218"></path>
+<path class="fig-line-rule" d="M320 252L510 218"></path>
+<path class="fig-line-rule" d="M130 174L130 134"></path>
+<path class="fig-line-rule" d="M130 174L320 134"></path>
+<path class="fig-line-rule" d="M320 174L130 134"></path>
+<path class="fig-line-rule" d="M320 174L510 134"></path>
+<path class="fig-line-rule" d="M510 174L320 134"></path>
+<path class="fig-line-rule" d="M510 174L510 134"></path>
+<path class="fig-line-rule" d="M130 90L320 52"></path>
+<path class="fig-line-rule" d="M320 90L320 52"></path>
+<path class="fig-line-rule" d="M510 90L320 52"></path>
+<rect class="fig-card" x="264" y="252" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="271">∅</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="320" y="288">f ↦ {1}</text>
+<rect class="fig-card" x="74" y="174" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="130" y="193">{1}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="130" y="210">f ↦ {1, 2}</text>
+<rect class="fig-card" x="264" y="174" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="193">{2}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="320" y="210">f ↦ {1}</text>
+<rect class="fig-card" x="454" y="174" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="510" y="193">{3}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="510" y="210">f ↦ {1, 3}</text>
+<rect class="fig-card-agent" x="74" y="90" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="130" y="109">{1, 2}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="130" y="126">f ↦ {1, 2}</text>
+<rect class="fig-card" x="264" y="90" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="109">{1, 3}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="320" y="126">f ↦ {1, 2, 3}</text>
+<rect class="fig-card" x="454" y="90" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="510" y="109">{2, 3}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="510" y="126">f ↦ {1, 3}</text>
+<rect class="fig-card-agent" x="264" y="8" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="27">{1, 2, 3}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="320" y="44">f ↦ {1, 2, 3}</text>
+</svg>
+</div>
+<div class="fig-callout">f(a) ≤ a を満たす要素を強調しました。{1, 2} と {1, 2, 3} の 2 つです。Mathlib の定義は、この集合 { a | f a ≤ a } から始まります。</div>
+</div>
+<div class="fig-step">
+<div class="fig-step-nav">
+<label for="fig-ktl-step-2" class="fig-step-prev">← 戻る</label>
+<div class="fig-step-center">
+<div class="fig-step-dots">
+<label for="fig-ktl-step-1" aria-label="ステップ 1"></label>
+<label for="fig-ktl-step-2" aria-label="ステップ 2"></label>
+<label for="fig-ktl-step-3" aria-label="ステップ 3" aria-current="step"></label>
+<label for="fig-ktl-step-4" aria-label="ステップ 4"></label>
+<label for="fig-ktl-step-5" aria-label="ステップ 5"></label>
+</div>
+<span class="fig-step-count">3 / 5</span>
+</div>
+<label for="fig-ktl-step-4" class="fig-step-next">次へ →</label>
+</div>
+<div class="fig-scroll">
+<svg viewBox="0 0 640 304" role="img" aria-labelledby="fig-ktl-3-title fig-ktl-3-desc">
+<title id="fig-ktl-3-title">最小不動点 lfp</title>
+<desc id="fig-ktl-3-desc">{1, 2, 3} の 8 個の部分集合を、包含関係で 4 段に並べた図です。最下段が空集合、最上段が {1, 2, 3} です。各要素には、関数 f の値が書かれています。空集合は {1} へ、{1} は {1, 2} へ、{2} は {1} へ、{3} は {1, 3} へ、{1, 2} は {1, 2} へ、{1, 3} は {1, 2, 3} へ、{2, 3} は {1, 3} へ、{1, 2, 3} は {1, 2, 3} へ移ります。{1, 2} が濃く強調されています。{1, 2} は、f(a) ≤ a を満たす 2 つの要素の下限であり、f の値が自分自身に等しい不動点です。</desc>
+<path class="fig-line-rule" d="M320 252L130 218"></path>
+<path class="fig-line-rule" d="M320 252L320 218"></path>
+<path class="fig-line-rule" d="M320 252L510 218"></path>
+<path class="fig-line-rule" d="M130 174L130 134"></path>
+<path class="fig-line-rule" d="M130 174L320 134"></path>
+<path class="fig-line-rule" d="M320 174L130 134"></path>
+<path class="fig-line-rule" d="M320 174L510 134"></path>
+<path class="fig-line-rule" d="M510 174L320 134"></path>
+<path class="fig-line-rule" d="M510 174L510 134"></path>
+<path class="fig-line-rule" d="M130 90L320 52"></path>
+<path class="fig-line-rule" d="M320 90L320 52"></path>
+<path class="fig-line-rule" d="M510 90L320 52"></path>
+<rect class="fig-card" x="264" y="252" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="271">∅</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="320" y="288">f ↦ {1}</text>
+<rect class="fig-card" x="74" y="174" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="130" y="193">{1}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="130" y="210">f ↦ {1, 2}</text>
+<rect class="fig-card" x="264" y="174" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="193">{2}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="320" y="210">f ↦ {1}</text>
+<rect class="fig-card" x="454" y="174" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="510" y="193">{3}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="510" y="210">f ↦ {1, 3}</text>
+<rect class="fig-card-human" x="74" y="90" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b fig-c-on-human" x="130" y="109">{1, 2}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-on-human" x="130" y="126">f ↦ {1, 2}</text>
+<rect class="fig-card" x="264" y="90" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="109">{1, 3}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="320" y="126">f ↦ {1, 2, 3}</text>
+<rect class="fig-card" x="454" y="90" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="510" y="109">{2, 3}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="510" y="126">f ↦ {1, 3}</text>
+<rect class="fig-card-agent" x="264" y="8" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="27">{1, 2, 3}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="320" y="44">f ↦ {1, 2, 3}</text>
+<text class="fig-t fig-t-sm fig-b fig-c-human" x="64" y="76">lfp</text>
+</svg>
+</div>
+<div class="fig-callout">その集合の下限（ここでは共通部分）が {1, 2} です。f({1, 2}) = {1, 2} なので、不動点になっています。f(a) ≤ a を満たすどの要素よりも下にあるため、最小の不動点です。</div>
+</div>
+<div class="fig-step">
+<div class="fig-step-nav">
+<label for="fig-ktl-step-3" class="fig-step-prev">← 戻る</label>
+<div class="fig-step-center">
+<div class="fig-step-dots">
+<label for="fig-ktl-step-1" aria-label="ステップ 1"></label>
+<label for="fig-ktl-step-2" aria-label="ステップ 2"></label>
+<label for="fig-ktl-step-3" aria-label="ステップ 3"></label>
+<label for="fig-ktl-step-4" aria-label="ステップ 4" aria-current="step"></label>
+<label for="fig-ktl-step-5" aria-label="ステップ 5"></label>
+</div>
+<span class="fig-step-count">4 / 5</span>
+</div>
+<label for="fig-ktl-step-5" class="fig-step-next">次へ →</label>
+</div>
+<div class="fig-scroll">
+<svg viewBox="0 0 640 304" role="img" aria-labelledby="fig-ktl-4-title fig-ktl-4-desc">
+<title id="fig-ktl-4-title">最大不動点 gfp</title>
+<desc id="fig-ktl-4-desc">{1, 2, 3} の 8 個の部分集合を、包含関係で 4 段に並べた図です。最下段が空集合、最上段が {1, 2, 3} です。各要素には、関数 f の値が書かれています。空集合は {1} へ、{1} は {1, 2} へ、{2} は {1} へ、{3} は {1, 3} へ、{1, 2} は {1, 2} へ、{1, 3} は {1, 2, 3} へ、{2, 3} は {1, 3} へ、{1, 2, 3} は {1, 2, 3} へ移ります。空集合、{1}、{3}、{1, 2}、{1, 3}、{1, 2, 3} が強調されています。これらは、自分自身が f の値に含まれる要素です。その上限である {1, 2, 3} が濃く強調されています。</desc>
+<path class="fig-line-rule" d="M320 252L130 218"></path>
+<path class="fig-line-rule" d="M320 252L320 218"></path>
+<path class="fig-line-rule" d="M320 252L510 218"></path>
+<path class="fig-line-rule" d="M130 174L130 134"></path>
+<path class="fig-line-rule" d="M130 174L320 134"></path>
+<path class="fig-line-rule" d="M320 174L130 134"></path>
+<path class="fig-line-rule" d="M320 174L510 134"></path>
+<path class="fig-line-rule" d="M510 174L320 134"></path>
+<path class="fig-line-rule" d="M510 174L510 134"></path>
+<path class="fig-line-rule" d="M130 90L320 52"></path>
+<path class="fig-line-rule" d="M320 90L320 52"></path>
+<path class="fig-line-rule" d="M510 90L320 52"></path>
+<rect class="fig-card-agent" x="264" y="252" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="271">∅</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="320" y="288">f ↦ {1}</text>
+<rect class="fig-card-agent" x="74" y="174" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="130" y="193">{1}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="130" y="210">f ↦ {1, 2}</text>
+<rect class="fig-card" x="264" y="174" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="193">{2}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="320" y="210">f ↦ {1}</text>
+<rect class="fig-card-agent" x="454" y="174" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="510" y="193">{3}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="510" y="210">f ↦ {1, 3}</text>
+<rect class="fig-card-agent" x="74" y="90" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="130" y="109">{1, 2}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="130" y="126">f ↦ {1, 2}</text>
+<rect class="fig-card-agent" x="264" y="90" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="109">{1, 3}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="320" y="126">f ↦ {1, 2, 3}</text>
+<rect class="fig-card" x="454" y="90" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="510" y="109">{2, 3}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="510" y="126">f ↦ {1, 3}</text>
+<rect class="fig-card-human" x="264" y="8" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b fig-c-on-human" x="320" y="27">{1, 2, 3}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-on-human" x="320" y="44">f ↦ {1, 2, 3}</text>
+<text class="fig-t fig-t-sm fig-b fig-c-human" x="408" y="22">gfp</text>
+</svg>
+</div>
+<div class="fig-callout">向きを逆にします。a ≤ f(a) を満たす要素は 6 つあり、その上限（和集合）が {1, 2, 3} です。これが最大不動点です。Mathlib は、この半分を順序の双対から得ています。</div>
+</div>
+<div class="fig-step">
+<div class="fig-step-nav">
+<label for="fig-ktl-step-4" class="fig-step-prev">← 戻る</label>
+<div class="fig-step-center">
+<div class="fig-step-dots">
+<label for="fig-ktl-step-1" aria-label="ステップ 1"></label>
+<label for="fig-ktl-step-2" aria-label="ステップ 2"></label>
+<label for="fig-ktl-step-3" aria-label="ステップ 3"></label>
+<label for="fig-ktl-step-4" aria-label="ステップ 4"></label>
+<label for="fig-ktl-step-5" aria-label="ステップ 5" aria-current="step"></label>
+</div>
+<span class="fig-step-count">5 / 5</span>
+</div>
+<label for="fig-ktl-step-1" class="fig-step-next">最初から</label>
+</div>
+<div class="fig-scroll">
+<svg viewBox="0 0 640 304" role="img" aria-labelledby="fig-ktl-5-title fig-ktl-5-desc">
+<title id="fig-ktl-5-title">空集合から f をくり返し適用する</title>
+<desc id="fig-ktl-5-desc">{1, 2, 3} の 8 個の部分集合を、包含関係で 4 段に並べた図です。最下段が空集合、最上段が {1, 2, 3} です。各要素には、関数 f の値が書かれています。空集合は {1} へ、{1} は {1, 2} へ、{2} は {1} へ、{3} は {1, 3} へ、{1, 2} は {1, 2} へ、{1, 3} は {1, 2, 3} へ、{2, 3} は {1, 3} へ、{1, 2, 3} は {1, 2, 3} へ移ります。空集合、{1}、{1, 2} が強調されています。空集合から f を 1 回適用すると {1} に、もう 1 回適用すると {1, 2} になり、そこで止まります。アニメーションでは、この移動を点で示し、8 秒周期でくり返します。</desc>
+<path class="fig-line-rule" d="M320 252L130 218"></path>
+<path class="fig-line-rule" d="M320 252L320 218"></path>
+<path class="fig-line-rule" d="M320 252L510 218"></path>
+<path class="fig-line-rule" d="M130 174L130 134"></path>
+<path class="fig-line-rule" d="M130 174L320 134"></path>
+<path class="fig-line-rule" d="M320 174L130 134"></path>
+<path class="fig-line-rule" d="M320 174L510 134"></path>
+<path class="fig-line-rule" d="M510 174L320 134"></path>
+<path class="fig-line-rule" d="M510 174L510 134"></path>
+<path class="fig-line-rule" d="M130 90L320 52"></path>
+<path class="fig-line-rule" d="M320 90L320 52"></path>
+<path class="fig-line-rule" d="M510 90L320 52"></path>
+<rect class="fig-card-agent" x="264" y="252" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="271">∅</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="320" y="288">f ↦ {1}</text>
+<rect class="fig-card-agent" x="74" y="174" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="130" y="193">{1}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="130" y="210">f ↦ {1, 2}</text>
+<rect class="fig-card" x="264" y="174" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="193">{2}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="320" y="210">f ↦ {1}</text>
+<rect class="fig-card" x="454" y="174" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="510" y="193">{3}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="510" y="210">f ↦ {1, 3}</text>
+<rect class="fig-card-human" x="74" y="90" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b fig-c-on-human" x="130" y="109">{1, 2}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-on-human" x="130" y="126">f ↦ {1, 2}</text>
+<rect class="fig-card" x="264" y="90" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="109">{1, 3}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="320" y="126">f ↦ {1, 2, 3}</text>
+<rect class="fig-card" x="454" y="90" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="510" y="109">{2, 3}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="510" y="126">f ↦ {1, 3}</text>
+<rect class="fig-card" x="264" y="8" width="112" height="44" rx="10"></rect>
+<text class="fig-t fig-mid fig-t-sm fig-b" x="320" y="27">{1, 2, 3}</text>
+<text class="fig-t fig-mid fig-t-xs fig-c-muted" x="320" y="44">f ↦ {1, 2, 3}</text>
+<text class="fig-t fig-t-sm fig-b fig-c-human" x="64" y="76">lfp</text>
+<path class="fig-line-agent fig-thick" d="M264 274L130 274L130 226"></path>
+<path class="fig-mk-agent" d="M130 218L134 226L126 226Z"></path>
+<path class="fig-line-agent fig-thick" d="M74 196L60 196L60 112L66 112"></path>
+<path class="fig-mk-agent" d="M74 112L66 116L66 108Z"></path>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-agent" x="226" y="266">1 回目</text>
+<text class="fig-t fig-t-xs fig-mid fig-b fig-c-agent" x="34" y="158">2 回目</text>
+<g class="fig-anim">
+<rect class="fig-glow-agent" x="264" y="252" width="112" height="44" rx="10" opacity="0"><animate attributeName="opacity" dur="8s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.02;0.04;0.15;0.16;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="8s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M264 274L130 274L130 218" keyPoints="0;0;1;1" keyTimes="0;0.15;0.35;1"></animateMotion><animate attributeName="opacity" dur="8s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.15;0.16;0.35;0.36;1"></animate></circle>
+<rect class="fig-glow-agent" x="74" y="174" width="112" height="44" rx="10" opacity="0"><animate attributeName="opacity" dur="8s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.35;0.36;0.5;0.52;1"></animate></rect>
+<circle class="fig-fill-agent fig-ring" r="5.5" opacity="0"><animateMotion dur="8s" repeatCount="indefinite" begin="0s" calcMode="linear" path="M74 196L60 196L60 112L74 112" keyPoints="0;0;1;1" keyTimes="0;0.5;0.68;1"></animateMotion><animate attributeName="opacity" dur="8s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;1;1;0;0" keyTimes="0;0.5;0.51;0.68;0.69;1"></animate></circle>
+<rect class="fig-glow-human" x="74" y="90" width="112" height="44" rx="10" opacity="0"><animate attributeName="opacity" dur="8s" repeatCount="indefinite" begin="0s" calcMode="linear" values="0;0;0.9;0.9;0;0" keyTimes="0;0.68;0.7;0.96;0.97;1"></animate></rect>
+</g>
+</svg>
+</div>
+<div class="fig-callout">最小不動点には、下からも届きます。空集合に f を 1 回適用すると {1}、もう 1 回で {1, 2} になり、そこから動きません。Mathlib は、これを Kleene の不動点定理として、f が連続である場合について証明しています。</div>
+</div>
+</div>
+<figcaption>f(S) = {1} ∪（1 ∈ S なら {2}）∪（S ∩ {3}）という関数を例にしました。本レポートが説明のために選んだ例です。</figcaption>
+</figure>

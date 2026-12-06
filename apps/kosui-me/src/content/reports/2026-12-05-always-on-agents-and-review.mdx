@@ -1,0 +1,377 @@
+---
+title: "常時稼働するエージェントと、追いつかないレビューを図で整理する"
+ogTitle: "常時稼働するエージェントと\n追いつかないレビューを\n図で整理する"
+date: "2026-12-05T12:00:00+09:00"
+slug: "2026/12/05/always-on-agents-and-review"
+description: "Anthropic の常時稼働エージェントのガイド、Herdr と Rex による並列実行、Playwright による自己検証、そして生成AIの出力量に人のレビューが追いつかない問題を、図とコード例で整理します。"
+themes: ["AI", "AIエージェント", "Architect"]
+---
+
+2026 年の後半、コーディングエージェントをめぐる話題は、「1 回の依頼にどう答えさせるか」から「動かし続ける基盤をどう作るか」へ移りました。Anthropic は 11 月に、常時稼働するエージェントの作り方をまとめたガイドを公開しました。Herdr や Rex のように、複数のエージェントを並べて動かすためのターミナルも登場しています。
+
+一方、エージェントが作る変更の量に、人のレビューが追いついていないという報告が増えています。
+
+本レポートは、この 2 つの話題を「起こす」「並べる」「確かめさせる」「読む」の 4 つの段階に分け、図とコード例で整理したものです。図は、公開されている説明から本レポートが描き起こしたものです。コード例のうち、出典を示していないものは、本レポートが説明のために書いた例です。
+
+内容は 2026 年 12 月時点のものです。どこまでを一次情報で確認したかは、末尾の「確認できた範囲」に書いています。
+
+## 要点
+
+- Anthropic のガイドによれば、常時稼働するエージェントは動き続けるプロセスではありません。ほとんどの時間は眠っており、イベントやタイマーで起こされたときだけ動きます
+- ガイドが挙げる部品は、受信箱、タイマー、メモリ、権限、送信箱の 5 つです。承認が要る操作では、ランを終えてセッションを保存し、人の返答を次のイベントとして受け取ります
+- Herdr は、git worktree で作業ツリーを分け、エージェントの状態（working、blocked、done など）を一覧にします。Rex も、プログラムの状態をタブに表示し、エージェントから別のエージェントを起動できるターミナルです
+- Playwright の MCP サーバーと CLI を使うと、エージェントが自分でブラウザを操作して結果を確かめられます。Microsoft は、コーディングエージェントには CLI を勧めています
+- Faros AI の 2026 年の報告では、生成AIの利用が少ない状態から多い状態への変化として、レビュー中の滞留時間の中央値が 441.5% 増えています。レビューを人の読む速さに合わせたままでは、作る速さを上げても流れは速くなりません
+
+## 4 つの段階
+
+以降の節は、次の順に進みます。
+
+```mermaid
+flowchart LR
+  A["起こす<br/>受信箱とタイマー"] --> B["並べる<br/>worktree と状態"]
+  B --> C["確かめさせる<br/>ブラウザとテスト"]
+  C --> D["読む<br/>人のレビュー"]
+  D -. "差し戻し" .-> A
+```
+
+前の 3 つは、エージェントが作る変更を増やす方向に働きます。最後の「読む」だけは、人が使える時間で上限が決まります。
+
+## 起こす: エージェントはほとんど眠っている
+
+Anthropic は 2026 年 11 月 13 日に、[Building always-on agents](https://claude.com/blog/building-always-on-agents) を公開しました。筆者は William Hu 氏です。
+
+「常時稼働」と聞くと、止まらずに動き続けるプロセスを想像します。しかしガイドは、エージェントはほとんどの時間を眠って過ごし、定期的に起きて仕事をすると説明しています。起きてから眠るまでのひと続きの仕事を、ガイドは**ラン**と呼びます。ランは**セッション**の中で行われ、セッションは複数のランをまたいで続きます。
+
+ガイドは、この仕組みを 5 つの部品に分けています。次の図は、その関係を示したものです。タブを切り替えると、ランが始まるきっかけごとに経路を強調します。
+
+<Figure name="always-on-agent-loop" />
+
+### 受信箱
+
+Webhook も、スケジューラも、バックグラウンドのジョブも、エージェントを直接呼びません。イベントを受信箱に書き込みます。受信箱は、永続化したイベントの一覧（多くの場合はデータベースのテーブル）、イベントを受け取るハンドラ、イベントを処理するワーカーからなります。
+
+ガイドは、受信箱について次の点を挙げています。
+
+- 受信箱を正本にする
+- 1 つの受信箱で同時に動くワーカーは 1 つにする
+- ワーカーは、溜まったイベントをまとめて処理する
+- イベントの受け取りはすぐに応答し、プロンプトインジェクションの検査はランの中で行う
+- まずはユーザーごとに 1 つの受信箱から始め、発生元の ID で重複を除く
+
+ガイドにコード例はありません。次のコードは、上の点を TypeScript で書いてみた、本レポートの例です。
+
+```ts
+type InboxEvent = Readonly<{
+  id: string;
+  userId: string;
+  source: 'webhook' | 'timer' | 'user_reply';
+  dedupeKey: string; // 発生元の ID。同じイベントの二重登録を防ぐ
+  payload: unknown;
+  receivedAt: number;
+  processedAt: number | undefined;
+}>;
+
+// ハンドラ: 受け取ったらすぐ保存して応答する。エージェントは呼ばない
+const handleWebhook = async (req: Request, inbox: Inbox): Promise<Response> => {
+  const body = await req.json();
+  await inbox.append({
+    userId: body.userId,
+    source: 'webhook',
+    dedupeKey: body.deliveryId,
+    payload: body,
+  });
+  return new Response(null, { status: 202 });
+};
+
+// ワーカー: ユーザーごとに 1 つだけ動き、溜まったイベントを 1 回のランに渡す
+const drain = async (userId: string, deps: Deps): Promise<void> => {
+  const lock = await deps.locks.tryAcquire(`inbox:${userId}`);
+  if (!lock) return; // 別のワーカーが処理している
+
+  try {
+    for (;;) {
+      const pending = await deps.inbox.listPending(userId);
+      if (pending.length === 0) return; // 次のイベントまで眠る
+
+      await deps.agent.run({ userId, events: pending });
+      await deps.inbox.markProcessed(pending.map((e) => e.id));
+    }
+  } finally {
+    await lock.release();
+  }
+};
+```
+
+ランの途中に届いたイベントは、受信箱に残ります。ワーカーはランを終えるたびに受信箱を見直すため、次の周回で拾います。ガイドは、ランの途中に届いたイベントの扱いとして、次の 3 つを挙げています。
+
+- 次のランに回す
+- いまのランに混ぜる
+- 中断してやり直す
+
+上のコードは、1 つ目の「次のランに回す」を選んだ例です。
+
+このコードでは、受信箱が空だと分かってからロックを離すまでの間に届いたイベントは、次のイベントかスケジューラの巡回まで残ります。実際に使うなら、ロックを離した後にもう一度受信箱を調べる処理が要ります。
+
+### タイマー
+
+タイマーには 2 種類あります。エージェントが自分で決める期限（フォローアップ）と、くり返しの予定（スケジュール）です。
+
+ガイドによれば、タイマーは自分ではランを始めません。スケジューラがタイマーの保存先を定期的に調べ、期限が来たものについて、受信箱へイベントを足します。図の 2 つ目のタブが、この経路です。ランを始める経路を受信箱の 1 本にまとめることで、同時に動くワーカーを 1 つにする規則が、タイマーにもそのまま効きます。
+
+### メモリ
+
+ガイドは、メモリには、エージェントが後から調べ直せないものだけを入れるよう勧めています。調べ直せるものは、場所を指すポインタだけを残します。
+
+メモリに入れるものとして、ガイドは、ユーザーからの指示、ユーザーについてのメモ、過去に送ったメッセージ、作業の進み具合を挙げています。過去に送ったメッセージを残すのは、同じ報告をくり返さないためです。ガイドが例に挙げる配置は、次のとおりです。
+
+```text
+memory/
+├── instructions.md   # ユーザーからの指示。毎回のランで読み込む
+├── index.md          # 何がどこにあるかの索引。毎回のランで読み込む
+├── reported.md       # すでに報告した内容。毎回のランで読み込む
+├── notes/            # 必要なときだけ読む
+└── progress/         # 必要なときだけ読む
+```
+
+毎回のランで読み込む量は、少なく保ちます。セッションが長くなったら、重要な内容をメモリへ書き出してから、圧縮するか新しいセッションを始めます。
+
+### 権限と承認待ち
+
+ツールの呼び出しは 1 つずつ、許可、拒否、承認待ちのどれかに判定されます。
+
+ガイドは、認証情報の扱いとして、プロキシを挟む構成を挙げています。エージェントは認証情報を付けずにリクエストを送り、プロキシが本物の認証情報を差し込んでから転送します。この構成では、エージェントが認証情報そのものを持ちません。本レポートの解釈では、プロンプトインジェクションで認証情報を持ち出される経路が、その分だけ減ります。
+
+承認が要る操作は、図の 3 つ目のタブの経路をたどります。フックが呼び出しを保留にすると、ランはそこで終わり、セッションは呼び出しの途中の状態で保存されます。確認の依頼は、送信箱を通すか、画面に直接出します。ユーザーの返答は、受信箱へのイベントとして届き、同じセッションを再開します。エージェントは、返答を待っている間、プロセスとして待ち続けません。
+
+### 送信箱
+
+ランは、メッセージを送るか、送るものはないと判断するか、保留になったツール呼び出しで終わります。
+
+送る手段は、多くの場合「送信する」ツールが 1 つあれば足ります。送る頻度を整えたい場合や、送信の失敗から回復したい場合は、テーブルと配送の仕組みを持つ送信箱を作ります。ガイドは、エージェントは静かに始め、ユーザーの注意を少しずつ得ていくほうがよいと述べています。
+
+### 自分で作る範囲
+
+Claude Managed Agents（ベータ）は、メモリの保存先、認証情報の保管庫、権限のポリシーと保留になった呼び出しを提供します。スケジュールによる起動も提供しますが、このスケジュール起動は受信箱を通らずにセッションを始めます。ガイドによれば、フォローアップのタイマー、受信箱、送信箱は、利用者が自分で作ります。
+
+## 並べる: 作業ツリーを分け、状態を見る
+
+エージェントを 1 つ起こせるようになると、次は複数を同時に動かしたくなります。ここで問題になるのは、ファイルの衝突と、人の注意の配り方です。
+
+### git worktree
+
+同じ作業ツリーで 2 つのエージェントが動くと、互いの編集を上書きします。`git worktree` は、1 つのリポジトリから、ブランチごとに別のディレクトリを作る Git の機能です。履歴は共有され、作業中のファイルだけが分かれます。
+
+<Figure name="agent-worktrees" />
+
+### Herdr
+
+[Herdr](https://github.com/herdrdev/herdr) は、複数のコーディングエージェントを 1 つのターミナルの中で並べて動かすツールです。README は、エージェントが動く場所となるランタイムだと説明しています。Rust で書かれ、Apache-2.0 で公開されています。Claude Code、Codex、Cursor、OpenCode などのエージェントが画面に描いた内容から、Herdr はそれぞれの状態を読み取ります。エージェントの側が状態を報告する場合は、その報告を使います。CLI リファレンスが挙げる状態は、次の 5 つです。
+
+- blocked: 入力や承認を待っている
+- working
+- done: 終わったが、まだ人が見ていない
+- idle
+- unknown
+
+Herdr は worktree を、どのリポジトリのどのチェックアウトかを記録したワークスペースとして扱います。[CLI リファレンス](https://herdr.dev/docs/cli-reference/)に載っている主なコマンドは、次のとおりです。
+
+```bash
+# 作業ツリーを作り、ワークスペースとして開く
+herdr worktree create --branch feat/login --base main --label "ログイン画面"
+
+# いまの作業ツリーを一覧にする
+herdr worktree list
+
+# 終わった作業ツリーを片付ける
+herdr worktree remove --workspace <ID>
+```
+
+エージェントを操作するコマンドもあります。次の 2 行は、エージェントに依頼を送り、blocked か done になるまで待つ例です。オプションは CLI リファレンスに載っているもので、組み合わせは本レポートの例です。
+
+```bash
+herdr agent prompt <target> "ログイン画面のバリデーションを実装して" --wait --until blocked --until done
+herdr agent read <target> --source recent --lines 40
+```
+
+`--until` で待つ状態を指定できるため、スクリプトや別のエージェントから、「入力待ちになったら知らせる」という制御を書けます。
+
+### Rex
+
+[Rex](https://www.superlogical.com/rex) は、Superlogical のターミナルです。Superlogical は、Ghostty の作者として知られる Mitchell Hashimoto 氏が、2026 年 7 月に[設立を発表した](https://mitchellh.com/writing/superlogical)会社です。発表の時点では、libghostty の上にターミナルマルチプレクサを作ると述べていました。
+
+公式サイトによれば、Rex では、プログラムが「作業中」「人を待っている」「完了」を報告でき、その状態がタブに表示されます。エージェントが別のエージェントを起動し、監視し、メッセージを送ることもできます。操作には `rex run`、`rex wait`、`rex capture`、`rex send`、`rex events` といったコマンドが用意されています。接続が切れてもセッションは残ります。
+
+Herdr は、画面の描画から状態を読み取ることを基本にし、エージェントが報告する場合はそちらを使います。Rex は、プログラムからの報告を受け取ります。どちらも、人が全部の画面を読み続けなくてよいように、状態を 1 か所に集めています。今回確認した範囲では、Rex の公式サイトに worktree の機能についての記述はありませんでした。
+
+## 確かめさせる: エージェントにブラウザを渡す
+
+並べて動かすほど、人が 1 つずつ動作を確かめる方法は成り立たなくなります。Claude Code のドキュメントの[ベストプラクティス](https://code.claude.com/docs/en/best-practices)は、Claude が自分で実行でき、合格か不合格かが返ってくる確認の手段を渡すよう勧めています。確認の例には、モックアップと並べたブラウザのスクリーンショットも挙がっています。
+
+画面を持つアプリケーションでは、その手段の一つが Playwright です。
+
+```mermaid
+sequenceDiagram
+  participant H as 人
+  participant A as エージェント
+  participant B as ブラウザ（Playwright）
+  H->>A: 依頼と、合格の条件
+  loop 条件を満たすまで
+    A->>A: コードを変更する
+    A->>B: ページを開き、操作する
+    B-->>A: スナップショット、スクリーンショット
+    A->>A: 条件と照らし合わせる
+  end
+  A-->>H: 変更と、確かめた証拠
+```
+
+### MCP サーバーと CLI
+
+Microsoft は、Playwright をエージェントから使う手段を 2 つ公開しています。
+
+1 つ目は [Playwright MCP](https://github.com/microsoft/playwright-mcp) です。Claude Code には、次のコマンドで追加できます。
+
+```bash
+claude mcp add playwright npx @playwright/mcp@latest
+```
+
+MCP（Model Context Protocol）サーバーは、エージェントにツールを提供するプログラムです。Playwright MCP は、ページをスクリーンショットではなく、アクセシビリティツリー（支援技術に向けてブラウザが組み立てる、要素の役割と名前の木）のスナップショットとして返します。エージェントは `browser_snapshot` で要素の一覧を受け取り、`browser_click` や `browser_type` で操作します。画像を解釈するモデルが要らず、操作の対象を要素の参照で指定できます。
+
+2 つ目は [Playwright CLI](https://github.com/microsoft/playwright-cli) です。README に載っている使い方は、次のとおりです。URL は、例のものに置き換えています。
+
+```bash
+npm install -g @playwright/cli@latest
+playwright-cli install --skills   # .claude/skills にスキルを入れる
+
+playwright-cli open https://example.com --headed
+playwright-cli snapshot           # 要素の参照（e15 など）を含む一覧を得る
+playwright-cli click e15
+playwright-cli screenshot
+```
+
+Microsoft は、コーディングエージェントには CLI のほうを勧めています。理由はトークンの量です。CLI では、大きなツールの定義や冗長なアクセシビリティツリーがコンテキストに載りません。MCP は、状態を保ち続ける専用のエージェントのループ向けとされています。
+
+| | Playwright MCP | Playwright CLI |
+|---|---|---|
+| 呼び出し方 | MCP のツール（`browser_click` など） | シェルのコマンド（`playwright-cli click` など） |
+| コンテキストに載るもの | ツールの定義と、スナップショット | コマンドの出力 |
+| Microsoft の位置づけ | 状態を保つ専用のループ向け | コーディングエージェント向け |
+
+Anthropic のドキュメントが案内しているブラウザの手段は、Playwright ではなく Claude in Chrome です。`claude --chrome` で起動し、Figma のモックから作った UI をブラウザで開いて照合する、といった使い方が挙げられています。
+
+### 確認を省かせない
+
+手段を渡しても、エージェントが使わずに終えてしまうことがあります。ベストプラクティスは、確認を強制する手段として、次のものなどを挙げています。
+
+- プロンプトでの指示
+- `/goal`（別のモデルがターンのたびに条件を調べ、満たすまで続けさせる機能）
+- `Stop` フック
+- 別のサブエージェントによる `/code-review`
+
+`Stop` フックは、エージェントが作業を終えようとしたときに実行されます。フックが終了コード 2 を返すと、エージェントは作業へ戻ります。標準エラー出力に書いた内容が、戻る理由としてエージェントに渡ります。設定の中の `1>&2` は、テストの出力をそこへ回すためのものです。次の設定は、終了の前に E2E テストを走らせる、本レポートの例です。
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pnpm exec playwright test --reporter=line 1>&2 || exit 2"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+ベストプラクティスは、Claude に証拠を求めることも勧めています。実行したコマンドとその出力、またはスクリーンショットです。証拠があれば、人は、動作を確かめ直す代わりに、証拠を読むことができます。
+
+## 読む: 作る速さにレビューが追いつかない
+
+ここまでの 3 つの段階は、どれも変更が作られる速さを上げます。その先にあるのが、人のレビューです。
+
+### 報告されている数字
+
+| 出典 | 対象 | 報告されている内容 |
+|---|---|---|
+| Faros AI（2025 年 7 月） | 1 万人以上の開発者、1,255 チーム | マージした PR が 98% 多い。レビュー時間が 91% 長い。PR の大きさが 154% 大きい |
+| Faros AI（2026 年 4 月） | 2 万 2 千人の開発者、4,000 チーム | レビュー中の滞留時間の中央値が 441.5% 増えた |
+| He ほか（arXiv:2607.01904） | 1 社の開発者 802 人、196,212 件の PR | 使い始めた時点でスループットが約 12% 増えた。レビュー担当者 1 人あたりの負荷は 2 倍になった |
+| Anthropic Institute | Anthropic 社内 | 典型的なエンジニアが 1 日にマージするコードの量が、2024 年の 8 倍（2026 年の第 2 四半期） |
+
+表に入れなかった内容は、次のとおりです。
+
+- Faros AI（2025 年 7 月）の「多い」「少ない」は、生成AIの利用が多い時期と少ない時期を指します。マージした PR などの数字は、少ない時期に比べた増加です
+- Faros AI（2026 年 4 月）は、最初のレビューまでの時間の中央値が 156.6% 増えたことも報告しています。レビューなしでマージされる PR は 31.3% 増えました
+- He ほかの研究で、会社が掲げた 2 倍の目標に届いたのは、10 か月目でした。表の「使い始めた時点」は、開発者が生成AIを使い始めた時点です
+- Anthropic Institute の記事は、人のコードレビューが新しいボトルネックになったと述べています
+
+Faros AI は、開発の計測の製品を売っている会社です。2025 年の数字は、チームごとに、生成AIの利用が最も少なかった 2 つの四半期と、最も多かった 2 つの四半期を比べた変化率です。2026 年の数字は、利用が少ない状態から多い状態への変化率として示されています。どちらも、因果を示すものではありません。Anthropic Institute の記事も、コードの行数は生産性を過大に見せると断っています。
+
+それでも、4 つの報告は同じ傾向を示しています。変更を作る量は増え、レビューにかかる時間や負荷も増えています。
+
+<Figure name="agent-review-bottleneck" />
+
+### 提案されている方向
+
+Semgrep の Daghan Altas 氏は、2026 年 10 月の記事 [The End Is Nigh for Code Review](https://semgrep.dev/blog/2026/end-is-nigh-for-code-review) で、次の形を主張しています。すべての変更を生成AIがレビューし、例外だけを人に上げます。人が見る必要のある PR を 1% 未満にするという数字も挙げていますが、これは同社の目標であり、結果ではありません。
+
+Anthropic Institute の記事によれば、Anthropic は、すべての変更を Claude のレビュアーに確認させています。過去の claude.ai の障害を振り返ったところ、原因になったバグのおよそ 3 分の 1 を、このレビュアーが検出できたはずだといいます。3 分の 1 という数字は、残りの 3 分の 2 は検出できなかったという意味でもあります。
+
+どの変更を人に回すかを予測する研究もあります。Minh ほかの論文（arXiv:2601.00753）は、エージェントが作った 33,707 件の PR を調べ、レビューの手間が大きくなる PR を、作成の直後に予測するモデルを提案しています。
+
+図の 2 つ目のタブは、これらの方向を 1 枚にまとめたものです。前の節で見た自己検証は、この図の「自動の検証」の一部に当たります。エージェントが自分で確かめ、証拠を残すほど、人が読む量は減ります。
+
+### 受信箱の考え方はレビューにも使える
+
+最初の節で見たガイドの部品は、レビューの詰まりにも当てはめられます。次の表は、本レポートによる対応づけです。
+
+| ガイドの部品 | エージェントの基盤での役割 | レビューに当てはめると |
+|---|---|---|
+| 受信箱 | イベントを溜め、まとめて処理する | 細かい変更を 1 件ずつ通知せず、まとめて見せる |
+| 権限 | 重要な操作だけ、人の承認を待つ | 判断が要る変更だけ、人のレビューへ回す |
+| 送信箱 | 送る頻度を絞り、静かに始める | 人に上げる件数を絞り、上げる理由を添える |
+| メモリ | 報告した内容を残し、くり返さない | 一度決めた方針を残し、同じ指摘をくり返させない |
+
+ガイドは、ユーザーの注意を、少しずつ得ていくものとして扱っています。レビューする人の注意にも、同じ扱いが要ります。
+
+## 確認できた範囲
+
+次の項目は、2026 年 12 月に、それぞれの一次情報のページを取得して確認しました。ただし、取得したページの内容は要約を通して読んでいるため、本レポートでは原文の引用を避け、言い換えて書いています。
+
+- Anthropic のガイドの題名、筆者、公開日、5 つの部品の説明
+- Herdr のリポジトリ、状態の種類、`herdr worktree` と `herdr agent` のコマンドの書式
+- Rex の公式サイトの記述と、Mitchell Hashimoto 氏による Superlogical の発表
+- Playwright MCP と Playwright CLI の README、Claude Code のベストプラクティスと Claude in Chrome のドキュメント
+- Faros AI の 2 つの報告、arXiv:2607.01904 の概要、Anthropic Institute の記事、Semgrep の記事、arXiv:2601.00753 の概要
+
+次の項目は確認できていないか、本レポートの解釈です。
+
+- Rex のコマンドの引数と、状態を報告するプロトコルの詳細。公式のドキュメントの該当ページを取得できなかったため、コマンドの名前だけを書いています
+- Rex が一般提供になった日付
+- Herdr の作者の氏名と、各バージョンの公開日
+- 受信箱のコード、`Stop` フックの設定、ガイドの部品とレビューの対応づけ。いずれも本レポートが書いた例と解釈で、出典の記事にはありません
+- レビューの図の 2 つ目のタブ（検証を先に通す）の構成。複数の記事の方向をまとめたもので、特定の組織の構成ではありません
+
+ツールのコマンドとオプションは変わります。使う際は、公式のドキュメントを確認してください。
+
+## 参考
+
+- [Building always-on agents - Claude Blog（2026 年 11 月）](https://claude.com/blog/building-always-on-agents)
+- [herdrdev/herdr - GitHub](https://github.com/herdrdev/herdr)
+- [CLI reference - Herdr](https://herdr.dev/docs/cli-reference/)
+- [Rex - Superlogical](https://www.superlogical.com/rex)
+- [Superlogical - Mitchell Hashimoto（2026 年 7 月）](https://mitchellh.com/writing/superlogical)
+- [microsoft/playwright-mcp - GitHub](https://github.com/microsoft/playwright-mcp)
+- [microsoft/playwright-cli - GitHub](https://github.com/microsoft/playwright-cli)
+- [Best practices - Claude Code Docs](https://code.claude.com/docs/en/best-practices)
+- [Use Claude Code with Chrome - Claude Code Docs](https://code.claude.com/docs/en/chrome)
+- [The AI Productivity Paradox Report 2025 - Faros AI](https://www.faros.ai/blog/ai-productivity-paradox-report-2025)
+- [AI is making engineers faster. So why is delivery slower? - Faros AI（AI Engineering Report 2026 の紹介）](https://www.faros.ai/blog/ai-engineers-faster-delivery-slower)
+- [AI Writes Faster Than Humans Can Review: A Longitudinal Study of an Enterprise 2x Mandate - arXiv:2607.01904](https://arxiv.org/abs/2607.01904)
+- [When AI builds itself - Anthropic Institute](https://www.anthropic.com/institute/recursive-self-improvement)
+- [The End Is Nigh for Code Review - Semgrep（2026 年 10 月）](https://semgrep.dev/blog/2026/end-is-nigh-for-code-review)
+- [Early-Stage Prediction of Review Effort in AI-Generated Pull Requests - arXiv:2601.00753](https://arxiv.org/abs/2601.00753)
