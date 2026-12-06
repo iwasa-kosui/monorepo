@@ -25,6 +25,8 @@ export const PlaceSchema = z.object({
   openingHours: z.string().optional(),
   wheelchair: z.string().optional(),
   address: z.string().optional(),
+  /** 「都道府県市区町村 町名」（例: 東京都立川市 泉町）。住所タグが無くても地名で探せるように、座標から求めておく */
+  area: z.string().optional(),
 });
 export type Place = z.infer<typeof PlaceSchema>;
 
@@ -159,6 +161,14 @@ export const Place = {
     }
     return kept;
   },
+  /** 座標から求めた地域（src/data/place-areas.ts）を付ける */
+  withAreas: (places: readonly Place[], areas: Readonly<Record<string, string>>): Place[] =>
+    places.map((p) => {
+      const area = areas[p.id];
+      return area === undefined ? p : { ...p, area };
+    }),
+  /** 一覧に出す地域（都道府県と市区町村。町名は長くなるので出さない） */
+  areaLabel: (area: string): string => area.split(' ')[0] ?? area,
   osmUrl: (place: Place): string | undefined =>
     place.id.startsWith('submission/') ? undefined : `https://www.openstreetmap.org/${place.id}`,
   origins: (place: Place): ReadonlySet<Discount['origin']> => new Set(place.discounts.map((d) => d.origin)),

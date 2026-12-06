@@ -217,7 +217,7 @@ export const App = () => {
                 type='search'
                 value={keyword}
                 onChange={(e) => setKeyword(e.target.value)}
-                placeholder='例: 京都、美術館'
+                placeholder='例: 立川、美術館、上野'
                 className={input}
               />
             </div>
@@ -342,6 +342,9 @@ export const App = () => {
                       {userLocation && <span>{formatDistance(Place.distanceKm(userLocation, p))}</span>}
                     </span>
                     <span className='mt-1 block text-std-17B-170 text-solid-gray-900'>{p.name}</span>
+                    {p.area && (
+                      <span className='block text-dns-14N-130 text-solid-gray-700'>{Place.areaLabel(p.area)}</span>
+                    )}
                     <span className='flex flex-wrap gap-x-3 text-std-16N-170'>
                       <DiscountText who='本人' discount={s.disabled} />
                       <DiscountText who='介助者' discount={s.assistant} />
