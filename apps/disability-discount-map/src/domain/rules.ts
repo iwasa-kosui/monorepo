@@ -6,6 +6,7 @@ import { NATIONWIDE_02_RULES } from './rules/nationwide-02.ts';
 import { NATIONWIDE_03_RULES } from './rules/nationwide-03.ts';
 import { NATIONWIDE_04_RULES } from './rules/nationwide-04.ts';
 import { NATIONWIDE_05_RULES } from './rules/nationwide-05.ts';
+import { NATIONWIDE_06_RULES } from './rules/nationwide-06.ts';
 import { REGIONAL_SIGHT_RULES } from './rules/regional-sights.ts';
 import { THEME_PARK_RULES } from './rules/theme-parks.ts';
 import { ZOO_AQUARIUM_RULES } from './rules/zoo-aquarium.ts';
@@ -344,4 +345,5 @@ export const RULES: readonly Rule[] = [
   ...NATIONWIDE_03_RULES,
   ...NATIONWIDE_04_RULES,
   ...NATIONWIDE_05_RULES,
+  ...NATIONWIDE_06_RULES,
 ].map((r) => Rule.schema.parse(r));
