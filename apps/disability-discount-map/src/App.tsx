@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useMemo, useState } from 'react';
 
 import type { Discount } from './domain/discount.ts';
 import { countByGenre, matchesFilter, sortPlaces } from './domain/filter.ts';
@@ -8,14 +8,16 @@ import { Place } from './domain/place.ts';
 import { Submission } from './domain/submission.ts';
 import { summarize } from './domain/summary.ts';
 import { reportSubmission } from './ui/api.ts';
-import { button, checkbox, focusRing, input, label, link } from './ui/dads.ts';
+import { button, checkbox, focusRing, link } from './ui/dads.ts';
+import { GenreChips } from './ui/GenreChips.tsx';
 import { GenreIcon } from './ui/GenreIcon.tsx';
 import { type Bounds, type LatLon, MapView } from './ui/MapView.tsx';
 import { OriginChip } from './ui/OriginChip.tsx';
 import type { PopupActions } from './ui/popup.ts';
+import { SearchBar } from './ui/SearchBar.tsx';
 import { cycle } from './ui/sheet.ts';
 import { type SubmitDraft, SubmitForm } from './ui/SubmitForm.tsx';
-import { useBottomSheet, useIsNarrow } from './ui/useBottomSheet.ts';
+import { useBottomSheet, useIsNarrow, useOverlayBottom } from './ui/useBottomSheet.ts';
 import { usePlaces, useSubmissions } from './ui/useData.ts';
 
 const formatDistance = (km: number): string => (km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)}km`);
@@ -51,7 +53,12 @@ export const App = () => {
   const [picking, setPicking] = useState(false);
   const [mapFull, setMapFull] = useState(false);
   const narrow = useIsNarrow();
-  const sheet = useBottomSheet(narrow);
+  // 地図の上に浮かぶ部品（スマホは検索バー、PC はジャンル）。場所を見せるときはこの下に寄せる
+  const [searchRef, searchBottom] = useOverlayBottom<HTMLFormElement>(narrow);
+  const [chipsRef, chipsBottom] = useOverlayBottom<HTMLFieldSetElement>(narrow);
+  const mapTopInset = narrow ? searchBottom : chipsBottom;
+  // スマホで一覧を広げきっても、検索バーは隠さない
+  const sheet = useBottomSheet(narrow, narrow ? searchBottom + 8 : 0);
   const { setSnap } = sheet;
   // スマホで地図を見せたい操作のあとは、一覧を下げて地図を広くする
   const showMap = useCallback(() => {
@@ -193,6 +200,12 @@ export const App = () => {
     setDraft({ lat: at.lat, lon: at.lon, name: '', genre: 'other', osmId: undefined });
   }, []);
 
+  const togglePicking = () => {
+    setPicking((v) => !v);
+    setNotice(undefined);
+    showMap();
+  };
+
   const activeFilterCount = Number(freeOnly) + (ORIGINS.length - origins.size);
 
   const statusText: ReactNode = state.status === 'loading'
@@ -219,42 +232,60 @@ export const App = () => {
       >
         地図へ移動
       </a>
+      {/* スマホでは見出しを読み上げ用にだけ残し、画面は地図と検索バーに譲る（投稿は検索バーの右にある） */}
       <header
         inert={mapFull}
-        className='flex items-center justify-between gap-4 border-b border-solid-gray-420 px-4 py-3 md:px-6'
+        className='flex items-center justify-between gap-4 border-b border-solid-gray-420 px-6 py-3 max-md:sr-only'
       >
         <div>
           <h1 className='text-std-20B-150 text-solid-gray-900'>障害者割引マップ</h1>
-          <p className='hidden text-dns-14N-130 text-solid-gray-700 sm:block'>
-            障害者手帳で割引・無料になる場所の地図
-          </p>
+          <p className='text-dns-14N-130 text-solid-gray-700'>障害者手帳で割引・無料になる場所の地図</p>
         </div>
-        <button
-          type='button'
-          onClick={() => {
-            setPicking((v) => !v);
-            setNotice(undefined);
-            showMap();
-          }}
-          disabled={!subs.available}
-          aria-pressed={picking}
-          className={`${button.outline} ${button.sm} shrink-0`}
-        >
-          割引情報を投稿
-        </button>
+        {!narrow && (
+          <button
+            type='button'
+            onClick={togglePicking}
+            disabled={!subs.available}
+            aria-pressed={picking}
+            className={`${button.outline} ${button.sm} shrink-0`}
+          >
+            割引情報を投稿
+          </button>
+        )}
       </header>
 
-      {/* スマホでは地図を全面に敷き、検索と一覧はその上に重ねたシートに載せる。シートを引き上げると一覧、下げると地図が広くなる */}
+      {
+        /* スマホ: 地図を全面に敷き、検索バーを上に浮かせ、一覧は下から引き出すシートに載せる。
+          PC: 左に検索と一覧、右に地図。ジャンルは地図の上端に浮かせて、一覧の高さを確保する。
+          どちらも Tab の順番は 検索 → ジャンル → 一覧 → 地図 */
+      }
       <div
         ref={sheet.refs.containerRef}
-        className='relative flex min-h-0 flex-1 flex-col max-md:overflow-hidden md:flex-row'
+        className='relative min-h-0 flex-1 max-md:overflow-hidden md:grid md:grid-cols-[26rem_1fr] md:grid-rows-[auto_1fr]'
       >
+        <div inert={mapFull} className='md:col-start-1 md:row-start-1 md:border-r md:border-solid-gray-420'>
+          <SearchBar
+            ref={searchRef}
+            id={ids.keyword}
+            keyword={keyword}
+            onKeyword={setKeyword}
+            narrow={narrow}
+            onFocus={showList}
+            onBack={narrow && sheet.snap === 'full'
+              ? () => {
+                if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+                setSnap('half');
+              }
+              : undefined}
+            post={{ onClick: togglePicking, disabled: !subs.available, pressed: picking }}
+          />
+        </div>
         <aside
           ref={sheet.refs.sheetRef}
           inert={mapFull}
-          aria-label='検索'
+          aria-label='絞り込みと検索結果'
           style={sheet.sheetStyle}
-          className={`flex min-h-0 flex-col bg-white max-md:absolute max-md:inset-x-0 max-md:top-0 max-md:z-[700] max-md:h-full max-md:rounded-t-16 max-md:shadow-[0_-2px_12px_rgb(0_0_0/0.18)] md:order-1 md:w-[26rem] md:flex-none md:border-r md:border-solid-gray-420 ${
+          className={`flex min-h-0 flex-col bg-white max-md:absolute max-md:inset-x-0 max-md:top-0 max-md:z-[700] max-md:rounded-t-16 max-md:shadow-[0_-2px_12px_rgb(0_0_0/0.18)] md:col-start-1 md:row-start-2 md:border-r md:border-solid-gray-420 ${
             sheet.dragging
               ? ''
               : 'max-md:transition-transform max-md:duration-300 max-md:ease-out motion-reduce:transition-none'
@@ -287,84 +318,20 @@ export const App = () => {
               <p aria-hidden='true' className='px-4 pb-1 text-dns-16N-130'>{statusText}</p>
             </div>
           )}
-          <form
-            role='search'
-            onSubmit={(e) => {
-              e.preventDefault();
-              // スマホでは確定したらキーボードを閉じて、結果の一覧を見せる
-              if (narrow && document.activeElement instanceof HTMLElement) document.activeElement.blur();
-            }}
-            className='space-y-4 border-b border-solid-gray-420 px-4 py-4 max-md:touch-pan-x max-md:space-y-3 max-md:pt-2 md:px-6 md:py-5'
-          >
-            <div className='space-y-2'>
-              <label htmlFor={ids.keyword} className={`${label} max-md:sr-only`}>施設名・地名</label>
-              <input
-                id={ids.keyword}
-                type='search'
-                enterKeyHint='search'
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                onFocus={showList}
-                placeholder={narrow ? '施設名・地名（例: 立川、美術館）' : '例: 立川、美術館、上野'}
-                className={input}
-              />
-            </div>
-            <fieldset className='min-w-0 space-y-2'>
-              <legend className={`${label} flex w-full items-baseline justify-between gap-2 max-md:sr-only`}>
-                <span>
-                  ジャンル<span className='text-dns-14N-130 text-solid-gray-700'>（いくつでも選べます）</span>
-                </span>
-              </legend>
-              {/* スマホではジャンルを横に 1 列で並べてスクロールさせ、シートを下げてもここまでは見えるようにする */}
-              <div
-                ref={sheet.refs.peekRef}
-                className='flex gap-2 max-md:-mx-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1.5 max-md:[scrollbar-width:none] md:flex-wrap'
-              >
-                {Genre.all().map((g) => {
-                  const checked = genres.has(g.id);
-                  return (
-                    <label key={g.id} className='relative shrink-0'>
-                      <input
-                        type='checkbox'
-                        checked={checked}
-                        onChange={() => toggleGenre(g.id)}
-                        className='peer sr-only'
-                      />
-                      <span
-                        className={`flex min-h-11 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border py-1 pr-3 pl-1.5 text-dns-16N-130 peer-focus-visible:outline peer-focus-visible:outline-4 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-black peer-focus-visible:ring-2 peer-focus-visible:ring-yellow-300 ${
-                          checked
-                            ? 'border-key-900 bg-key-50 font-bold text-key-900'
-                            : 'border-solid-gray-420 bg-white text-solid-gray-800 hover:bg-solid-gray-50'
-                        }`}
-                      >
-                        <GenreIcon genre={g.id} />
-                        {g.label}
-                        {/* 読み込みが終わるまでは件数を出さない（「0件」と誤解されるため） */}
-                        {state.status === 'ready' && (
-                          <span className='text-dns-14N-130'>{genreCounts.get(g.id) ?? 0}</span>
-                        )}
-                        {checked && (
-                          <svg aria-hidden='true' viewBox='0 0 24 24' className='size-4 fill-current'>
-                            <path d='M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z' />
-                          </svg>
-                        )}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-              {genres.size > 0 && (
-                <button
-                  type='button'
-                  onClick={() => setGenres(new Set())}
-                  className={`${button.text} ${button.sm}`}
-                >
-                  ジャンルの選択を解除（{genres.size}件を選択中）
-                </button>
-              )}
-            </fieldset>
-            <div className='relative'>
-              <details className='group'>
+          {/* PC では地図の上端に浮かせる（aside は位置の基準にしないので、外側の入れ物に対して置かれる） */}
+          <div className='max-md:touch-pan-x'>
+            <GenreChips
+              ref={narrow ? sheet.refs.peekRef : chipsRef}
+              selected={genres}
+              counts={state.status === 'ready' ? genreCounts : undefined}
+              onToggle={toggleGenre}
+              onClear={() => setGenres(new Set())}
+              narrow={narrow}
+            />
+          </div>
+          <div className='space-y-2 border-b border-solid-gray-420 px-4 pb-3 pt-1 md:px-6'>
+            <div className='flex flex-wrap items-center justify-between gap-x-4'>
+              <details className='group min-w-0 flex-1'>
                 <summary className='inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-4 text-std-16B-170 text-key-900 underline underline-offset-[calc(3/16*1rem)] hover:decoration-[calc(3/16*1rem)] focus-visible:bg-yellow-300 focus-visible:outline focus-visible:outline-4 focus-visible:outline-black [&::-webkit-details-marker]:hidden'>
                   <svg
                     aria-hidden='true'
@@ -406,16 +373,18 @@ export const App = () => {
                   </fieldset>
                 </div>
               </details>
-              <button
-                type='button'
-                onClick={locate}
-                className={`${button.text} ${button.sm} absolute right-0 top-1 max-md:hidden`}
-              >
-                現在地から探す
-              </button>
+              {!narrow && (
+                <button
+                  type='button'
+                  onClick={locate}
+                  className={`${button.text} ${button.sm} self-start mt-1`}
+                >
+                  現在地から探す
+                </button>
+              )}
             </div>
             {geoMessage && <p role='status' className='text-dns-14N-130 text-solid-gray-700'>{geoMessage}</p>}
-          </form>
+          </div>
 
           {notice && (
             <div
@@ -531,13 +500,14 @@ export const App = () => {
             </p>
           </footer>
         </aside>
-        {/* Tab の順番は ヘッダー → 検索 → 一覧 → 地図 にしたいので、地図は DOM では最後に置き、スマホでは見た目だけ上に出す。スマホでは地図を全面に敷き、検索と一覧のシートの下に置く（isolate で Leaflet の部品がシートより前に出ないようにする） */}
+        {/* スマホでは検索バーとシートの下に敷く。isolate で Leaflet の部品がそれらより前に出ないようにする */}
         <div
           id={ids.map}
           tabIndex={-1}
           className={mapFull
             ? 'fixed inset-0 z-[1100] bg-white'
-            : 'relative max-md:absolute max-md:inset-0 max-md:isolate md:order-2 md:flex-1'}
+            : 'relative isolate max-md:absolute max-md:inset-0 md:col-start-2 md:row-span-2 md:row-start-1'}
+          style={{ '--map-top-inset': `${mapFull ? 0 : mapTopInset}px` } as CSSProperties}
         >
           <MapView
             places={mapPlaces}
@@ -550,13 +520,14 @@ export const App = () => {
             popupActions={popupActions}
             onPick={picking ? onPick : undefined}
             coveredHeight={sheet.coveredHeight}
+            coveredTop={mapFull ? 0 : mapTopInset}
             onUserPan={showMap}
           />
           <button
             type='button'
             aria-pressed={mapFull}
             onClick={() => setMapFull((v) => !v)}
-            className={`${button.outline} ${button.sm} absolute right-3 top-3 z-[600] shadow-1 max-md:hidden`}
+            className={`${button.outline} ${button.sm} absolute right-3 top-[calc(var(--map-top-inset)+0.75rem)] z-[600] shadow-1 max-md:hidden`}
           >
             <svg aria-hidden='true' viewBox='0 0 24 24' width='20' height='20' fill='currentColor'>
               <path
@@ -570,9 +541,11 @@ export const App = () => {
           {picking && (
             <div
               role='status'
-              className='absolute inset-x-3 top-16 z-[500] flex items-center justify-between gap-3 rounded-8 border border-key-900 bg-white px-4 py-3 shadow-2'
+              className='absolute inset-x-3 top-[calc(var(--map-top-inset)+0.75rem)] z-[500] flex md:top-[calc(var(--map-top-inset)+4rem)] items-center justify-between gap-3 rounded-8 border border-key-900 bg-white px-4 py-3 shadow-2'
             >
-              <span className='text-std-16N-170'>地図をクリックして、投稿する場所を選んでください</span>
+              <span className='text-std-16N-170'>
+                地図を{narrow ? 'タップ' : 'クリック'}して、投稿する場所を選んでください
+              </span>
               <button
                 type='button'
                 onClick={() => setPicking(false)}

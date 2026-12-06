@@ -35,16 +35,19 @@ type Gesture = {
  * スマホのボトムシート。シートを指で引き上げ・引き下げすると地図と一覧の見える量が変わる。
  * 一覧（scroller）は、いちばん広げたときだけ中身をスクロールでき、先頭で下に引くとシートが下がる。
  */
-export const useBottomSheet = (enabled: boolean) => {
+/**
+ * @param topInset 入れ物の上端から、地図の上に浮かぶ検索バーの下までの高さ。広げきってもここまでは覆わない
+ */
+export const useBottomSheet = (enabled: boolean, topInset: number) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
-  const peekRef = useRef<HTMLDivElement>(null);
+  const peekRef = useRef<HTMLFieldSetElement>(null);
   const scrollerRef = useRef<HTMLUListElement>(null);
   const [snap, setSnap] = useState<Snap>('half');
   const [container, setContainer] = useState(0);
   const [peek, setPeek] = useState(0);
   const [dragHeight, setDragHeight] = useState<number | undefined>(undefined);
-  const heights = snapHeights(container, peek);
+  const heights = snapHeights(container - topInset, peek);
 
   const latest = useRef({ snap, heights });
   latest.current = { snap, heights };
@@ -65,6 +68,18 @@ export const useBottomSheet = (enabled: boolean) => {
     if (containerRef.current) observer.observe(containerRef.current);
     if (peekRef.current) observer.observe(peekRef.current);
     return () => observer.disconnect();
+  }, [enabled]);
+
+  // 入れ物ははみ出しを隠しているだけでスクロールさせない。画面の外の要素にフォーカスが移ると、
+  // ブラウザが入れ物ごとずらして地図と検索バーが上に消えるので、すぐ戻す
+  useEffect(() => {
+    const c = containerRef.current;
+    if (!enabled || !c) return;
+    const pin = () => {
+      if (c.scrollTop !== 0 || c.scrollLeft !== 0) c.scrollTo(0, 0);
+    };
+    c.addEventListener('scroll', pin);
+    return () => c.removeEventListener('scroll', pin);
   }, [enabled]);
 
   // 指の操作。スクロールを止めるために passive: false で受ける
@@ -148,7 +163,30 @@ export const useBottomSheet = (enabled: boolean) => {
     dragging: dragHeight !== undefined,
     /** 地図のうちシートに隠れている高さ（px）。狭い画面でなければ 0 */
     coveredHeight: enabled && snap !== 'full' ? heights[snap] : 0,
-    sheetStyle: enabled ? { transform: `translateY(${container - visible}px)` } : undefined,
+    container,
+    sheetStyle: enabled ? { height: heights.full, transform: `translateY(${container - visible}px)` } : undefined,
     refs: { containerRef, sheetRef, peekRef, scrollerRef },
   };
+};
+
+/**
+ * 地図の上に重ねた部品の下端（offsetParent の上端から、px）。部品が無ければ 0。
+ * @param layout 部品の置き方が変わったら（スマホと PC の切り替えなど）測り直すための値
+ */
+export const useOverlayBottom = <T extends HTMLElement>(layout: unknown) => {
+  const ref = useRef<T>(null);
+  const [bottom, setBottom] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) {
+      setBottom(0);
+      return;
+    }
+    const measure = () => setBottom(el.offsetTop + el.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [layout]);
+  return [ref, bottom] as const;
 };

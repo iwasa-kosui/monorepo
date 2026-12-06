@@ -26,6 +26,8 @@ type Props = Readonly<{
   onPick: ((at: LatLon) => void) | undefined;
   /** 地図の下端のうち、上に重なった一覧で隠れている高さ（px）。場所を見せるときはその上に寄せる */
   coveredHeight: number;
+  /** 地図の上端のうち、上に浮かぶ検索バーやジャンルで隠れている高さ（px） */
+  coveredTop: number;
   /** 利用者が地図を指やマウスで動かし始めたとき */
   onUserPan: () => void;
 }>;
@@ -75,6 +77,7 @@ export const MapView = (
     popupActions,
     onPick,
     coveredHeight,
+    coveredTop,
     onUserPan,
   }: Props,
 ) => {
@@ -91,7 +94,9 @@ export const MapView = (
   const onPickRef = useRef(onPick);
   const coveredRef = useRef(coveredHeight);
   const onUserPanRef = useRef(onUserPan);
+  const coveredTopRef = useRef(coveredTop);
   coveredRef.current = coveredHeight;
+  coveredTopRef.current = coveredTop;
   onUserPanRef.current = onUserPan;
   onSelectRef.current = onSelect;
   onBoundsChangeRef.current = onBoundsChange;
@@ -110,20 +115,17 @@ export const MapView = (
   const syncTabIndexRef = useRef(syncTabIndex);
   syncTabIndexRef.current = syncTabIndex;
 
-  // 一覧に隠れていない部分の真ん中に来るように動かす
+  // 一覧や検索バーに隠れていない部分の真ん中に来るように動かす。
+  // 動かしている途中に吹き出しを開くと、検索バーの下に潜らないよう寄せる処理が効かないので、アニメーションはしない
   const centerOn = (map: L.Map, at: L.LatLngExpression, zoom: number) => {
-    const covered = coveredRef.current;
-    if (covered <= 0) {
-      map.setView(at, zoom);
-      return;
-    }
-    map.setView(map.unproject(map.project(at, zoom).add([0, covered / 2]), zoom), zoom);
+    const shift = (coveredRef.current - coveredTopRef.current) / 2;
+    map.setView(map.unproject(map.project(at, zoom).add([0, shift]), zoom), zoom, { animate: false });
   };
 
   const isUncovered = (map: L.Map, at: L.LatLng): boolean => {
     const p = map.latLngToContainerPoint(at);
     const size = map.getSize();
-    return p.x >= 0 && p.y >= 0 && p.x <= size.x && p.y <= size.y - coveredRef.current;
+    return p.x >= 0 && p.y >= coveredTopRef.current && p.x <= size.x && p.y <= size.y - coveredRef.current;
   };
 
   const setSelected = (id: string, selected: boolean) => {
@@ -185,7 +187,11 @@ export const MapView = (
         label: `${place.name}（${Genre.info(place.genre).label}${badgeLabel(priceBadge(place))}）`,
       };
       const marker = L.marker([place.lat, place.lon], { icon: markerIcon(kind, false), riseOnHover: true });
-      marker.bindPopup(() => buildPopup(place, popupActionsRef.current), { maxWidth: 320 });
+      marker.bindPopup(() => buildPopup(place, popupActionsRef.current), {
+        maxWidth: 320,
+        // 上に浮かぶ検索バーやジャンルの下に吹き出しが潜らないようにする
+        autoPanPaddingTopLeft: L.point(8, coveredTopRef.current + 8),
+      });
       marker.bindTooltip(place.name, { direction: 'top' });
       marker.on('click', () => onSelectRef.current(place.id));
       // キーボードで移動したときに、読み上げで場所の名前がわかるようにする
@@ -229,7 +235,11 @@ export const MapView = (
         [south, west],
         [north, east],
       ],
-      { paddingTopLeft: [32, 32], paddingBottomRight: [32, 32 + coveredRef.current], maxZoom: 15 },
+      {
+        paddingTopLeft: [32, 32 + coveredTopRef.current],
+        paddingBottomRight: [32, 32 + coveredRef.current],
+        maxZoom: 15,
+      },
     );
   }, [fit]);
 
@@ -250,6 +260,14 @@ export const MapView = (
         .addTo(map);
     }
   }, [userLocation]);
+
+  // 上に浮かぶ部品の高さが変わったら、吹き出しを開いたときの寄せ方も合わせる
+  useEffect(() => {
+    for (const marker of markersRef.current.values()) {
+      const popup = marker.getPopup();
+      if (popup) popup.options.autoPanPaddingTopLeft = L.point(8, coveredTop + 8);
+    }
+  }, [coveredTop, places]);
 
   useEffect(() => {
     containerRef.current?.classList.toggle('picking', onPick !== undefined);

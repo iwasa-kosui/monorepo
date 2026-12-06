@@ -21,6 +21,11 @@ body {
   font-family: var(--font-sans);
 }
 
+/* 拡大・縮小ボタンは、地図の上に浮かぶ検索バーやジャンルの下に出す（--map-top-inset は App で指定） */
+.leaflet-top {
+  top: var(--map-top-inset, 0);
+}
+
 /* 場所のマーカー。ジャンルはアイコンの形と色で見分ける（--genre-color は MapView で指定） */
 .place-marker {
   border-radius: 9999px;
