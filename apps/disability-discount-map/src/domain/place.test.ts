@@ -67,7 +67,7 @@ describe('filter', () => {
     lon: 139.76,
     tags: { name: '東京の美術館', tourism: 'museum', 'charge:disabled': '300 JPY' },
   })!;
-  const base = { genres: new Set<never>(), keyword: '', freeOnly: false, bounds: undefined };
+  const base = { genres: new Set<never>(), keyword: '', freeOnly: false, origins: new Set<never>(), bounds: undefined };
 
   it('ジャンルで絞る', () => {
     expect([a, b].filter((p) => matchesFilter(p, { ...base, genres: new Set(['museum'] as const) }))).toEqual([b]);
@@ -81,6 +81,10 @@ describe('filter', () => {
   it('表示範囲で絞る', () => {
     const bounds = { south: 35, west: 139, north: 36, east: 140 };
     expect([a, b].filter((p) => matchesFilter(p, { ...base, bounds }))).toEqual([b]);
+  });
+  it('情報の出どころで絞る', () => {
+    expect([a, b].filter((p) => matchesFilter(p, { ...base, origins: new Set(['rule'] as const) }))).toEqual([]);
+    expect([a, b].filter((p) => matchesFilter(p, { ...base, origins: new Set(['osm'] as const) }))).toEqual([a, b]);
   });
   it('ジャンルごとに数える', () => {
     expect(Object.fromEntries(countByGenre([a, b]))).toEqual({ worship: 1, museum: 1 });

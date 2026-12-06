@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 
 import { Genre } from '../domain/genre.ts';
 import type { Place } from '../domain/place.ts';
-import { buildPopup } from './popup.ts';
+import { buildPopup, type PopupActions } from './popup.ts';
 
 import 'leaflet/dist/leaflet.css';
 
@@ -17,11 +17,16 @@ type Props = Readonly<{
   onBoundsChange: (bounds: Bounds) => void;
   focus: Readonly<{ center: LatLon; zoom: number; seq: number }> | undefined;
   userLocation: LatLon | undefined;
+  popupActions: PopupActions;
+  /** 投稿する場所を選んでいるときだけ渡す */
+  onPick: ((at: LatLon) => void) | undefined;
 }>;
 
 const JAPAN_CENTER: L.LatLngTuple = [36.2, 138.0];
 
-export const MapView = ({ places, selectedId, onSelect, onBoundsChange, focus, userLocation }: Props) => {
+export const MapView = (
+  { places, selectedId, onSelect, onBoundsChange, focus, userLocation, popupActions, onPick }: Props,
+) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
@@ -29,8 +34,12 @@ export const MapView = ({ places, selectedId, onSelect, onBoundsChange, focus, u
   const userMarkerRef = useRef<L.CircleMarker | null>(null);
   const onSelectRef = useRef(onSelect);
   const onBoundsChangeRef = useRef(onBoundsChange);
+  const popupActionsRef = useRef(popupActions);
+  const onPickRef = useRef(onPick);
   onSelectRef.current = onSelect;
   onBoundsChangeRef.current = onBoundsChange;
+  popupActionsRef.current = popupActions;
+  onPickRef.current = onPick;
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -44,6 +53,7 @@ export const MapView = ({ places, selectedId, onSelect, onBoundsChange, focus, u
       onBoundsChangeRef.current({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() });
     };
     map.on('moveend', report);
+    map.on('click', (e: L.LeafletMouseEvent) => onPickRef.current?.({ lat: e.latlng.lat, lon: e.latlng.lng }));
     report();
     mapRef.current = map;
     layerRef.current = L.layerGroup().addTo(map);
@@ -61,14 +71,16 @@ export const MapView = ({ places, selectedId, onSelect, onBoundsChange, focus, u
     markersRef.current.clear();
     for (const place of places) {
       const info = Genre.info(place.genre);
+      const isSubmission = place.discounts.every((d) => d.origin === 'submission');
       const marker = L.circleMarker([place.lat, place.lon], {
         radius: 9,
-        color: '#ffffff',
-        weight: 2,
-        fillColor: info.color,
+        color: isSubmission ? info.color : '#ffffff',
+        weight: isSubmission ? 3 : 2,
+        dashArray: isSubmission ? '3 3' : undefined,
+        fillColor: isSubmission ? '#ffffff' : info.color,
         fillOpacity: 0.95,
       });
-      marker.bindPopup(() => buildPopup(place), { maxWidth: 300 });
+      marker.bindPopup(() => buildPopup(place, popupActionsRef.current), { maxWidth: 320 });
       marker.bindTooltip(place.name, { direction: 'top', offset: [0, -8] });
       marker.on('click', () => onSelectRef.current(place.id));
       marker.addTo(layer);
@@ -109,6 +121,10 @@ export const MapView = ({ places, selectedId, onSelect, onBoundsChange, focus, u
         .addTo(map);
     }
   }, [userLocation]);
+
+  useEffect(() => {
+    containerRef.current?.classList.toggle('picking', onPick !== undefined);
+  }, [onPick]);
 
   return (
     <div

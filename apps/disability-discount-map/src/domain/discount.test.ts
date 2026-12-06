@@ -32,7 +32,7 @@ describe('splitConditional', () => {
 describe('extractDiscounts', () => {
   it('charge:disabled=0 JPY は無料', () => {
     expect(extractDiscounts({ 'charge:disabled': '0 JPY' })).toEqual([
-      { target: 'disabled', free: true, label: '無料', source: 'charge:disabled=0 JPY' },
+      { target: 'disabled', free: true, label: '無料', source: 'charge:disabled=0 JPY', origin: 'osm' },
     ]);
   });
   it('fee:disabled=no は無料', () => {
@@ -44,7 +44,13 @@ describe('extractDiscounts', () => {
   it('charge:conditional の障害者料金を拾う', () => {
     expect(
       extractDiscounts({ 'fee:disabled': 'yes', 'charge:conditional': '50 JPY @ (disabled)' }),
-    ).toEqual([{ target: 'disabled', free: false, label: '50円', source: 'charge:conditional=50 JPY @ (disabled)' }]);
+    ).toEqual([{
+      target: 'disabled',
+      free: false,
+      label: '50円',
+      source: 'charge:conditional=50 JPY @ (disabled)',
+      origin: 'osm',
+    }]);
   });
   it('fee:conditional の年齢条件は拾わない', () => {
     expect(extractDiscounts({ 'fee:conditional': 'no @ (age < 6)' })).toEqual([]);

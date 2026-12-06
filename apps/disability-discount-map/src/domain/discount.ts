@@ -7,8 +7,14 @@ export const DiscountSchema = z.object({
   free: z.boolean(),
   /** 画面に出す料金の表記（例: 「無料」「500円」） */
   label: z.string(),
-  /** 根拠になった OSM のタグ（例: charge:disabled=500 JPY） */
+  /** 根拠。OSM ならタグ（例: charge:disabled=500 JPY）、ルールならルール名 */
   source: z.string(),
+  /** 情報の出どころ。osm は OSM のタグ、rule は制度・チェーン共通のルール、submission は利用者の投稿 */
+  origin: z.enum(['osm', 'rule', 'submission']),
+  /** 根拠のページ */
+  sourceUrl: z.string().optional(),
+  /** 条件や補足 */
+  note: z.string().optional(),
 });
 export type Discount = z.infer<typeof DiscountSchema>;
 
@@ -60,9 +66,16 @@ const fromCharge = (target: Discount['target'], charge: string, source: string):
   free: isZeroCharge(charge),
   label: formatCharge(charge),
   source,
+  origin: 'osm',
 });
 
-const free = (target: Discount['target'], source: string): Discount => ({ target, free: true, label: '無料', source });
+const free = (target: Discount['target'], source: string): Discount => ({
+  target,
+  free: true,
+  label: '無料',
+  source,
+  origin: 'osm',
+});
 
 /** OSM のタグから障害者割引・介助者割引の情報を取り出す。見つからなければ空配列。 */
 export const extractDiscounts = (tags: Tags): Discount[] => {
@@ -94,7 +107,13 @@ export const extractDiscounts = (tags: Tags): Discount[] => {
   }
 
   if (tags['discount:disabled'] === 'yes' && !discounts.some((d) => d.target === 'disabled')) {
-    discounts.push({ target: 'disabled', free: false, label: '割引あり', source: 'discount:disabled=yes' });
+    discounts.push({
+      target: 'disabled',
+      free: false,
+      label: '割引あり',
+      source: 'discount:disabled=yes',
+      origin: 'osm',
+    });
   }
 
   const chargeAssistant = tags['charge:disabled_assistant'];

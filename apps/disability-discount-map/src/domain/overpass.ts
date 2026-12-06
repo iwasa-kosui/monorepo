@@ -1,8 +1,11 @@
+import { Rule } from './rule.ts';
+import { RULES } from './rules.ts';
+
 /** 日本とその周辺を覆う範囲（south,west,north,east） */
 export const JAPAN_BBOX = '20,122,46,154';
 
 /** 障害者割引・介助者割引を表すタグを持つ要素を集める Overpass QL */
-export const buildOverpassQuery = (bbox: string = JAPAN_BBOX): string =>
+export const buildOverpassQuery = (bbox: string = JAPAN_BBOX, rules: readonly Rule[] = RULES): string =>
   [
     `[out:json][timeout:120][bbox:${bbox}];`,
     '(',
@@ -13,6 +16,7 @@ export const buildOverpassQuery = (bbox: string = JAPAN_BBOX): string =>
     '  nwr["charge:conditional"~"disab|handicap|wheelchair",i];',
     '  nwr["fee:disabled_assistant"="no"];',
     '  nwr["charge:disabled_assistant"];',
+    ...Rule.overpassStatements(rules).map((st) => `  ${st}`),
     ');',
     'out tags center;',
   ].join('\n');

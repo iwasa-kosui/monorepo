@@ -1,12 +1,13 @@
 import { z } from 'zod';
 
-import { DiscountSchema, extractDiscounts, formatCharge } from './discount.ts';
+import { type Discount, DiscountSchema, extractDiscounts, formatCharge } from './discount.ts';
 import { Genre } from './genre.ts';
+import { Rule } from './rule.ts';
 
 const PlaceIdSym = Symbol('PlaceId');
 const PlaceIdSchema = z
   .string()
-  .regex(/^(node|way|relation)\/\d+$/)
+  .regex(/^(?:(?:node|way|relation)\/\d+|submission\/[0-9a-f-]{36})$/)
   .brand(PlaceIdSym);
 export type PlaceId = z.infer<typeof PlaceIdSchema>;
 
@@ -75,7 +76,7 @@ export const Place = {
   /**
    * Overpass の要素を Place にする。座標がない、または割引情報がない要素は undefined を返す。
    */
-  fromOverpassElement: (raw: unknown): Place | undefined => {
+  fromOverpassElement: (raw: unknown, rules: readonly Rule[] = []): Place | undefined => {
     const parsed = OverpassElementSchema.safeParse(raw);
     if (!parsed.success) return undefined;
     const el = parsed.data;
@@ -83,10 +84,12 @@ export const Place = {
     const lon = el.lon ?? el.center?.lon;
     if (lat === undefined || lon === undefined) return undefined;
 
-    const discounts = extractDiscounts(el.tags);
+    const matchedRules = rules.filter((r) => Rule.matches(r, el.tags));
+    const discounts = [...extractDiscounts(el.tags), ...matchedRules.flatMap(Rule.toDiscounts)];
     if (discounts.length === 0) return undefined;
 
-    const genre = Genre.classify(el.tags);
+    const classified = Genre.classify(el.tags);
+    const genre = classified === 'other' && matchedRules[0] ? matchedRules[0].genre : classified;
     const name = pickName(el.tags);
     const charge = el.tags['charge'];
 
@@ -106,17 +109,19 @@ export const Place = {
     });
     return result.success ? result.data : undefined;
   },
-  fromOverpassResponse: (raw: unknown): Place[] => {
+  fromOverpassResponse: (raw: unknown, rules: readonly Rule[] = []): Place[] => {
     const parsed = OverpassResponseSchema.safeParse(raw);
     if (!parsed.success) return [];
     const places: Place[] = [];
     for (const el of parsed.data.elements) {
-      const place = Place.fromOverpassElement(el);
+      const place = Place.fromOverpassElement(el, rules);
       if (place) places.push(place);
     }
     return places;
   },
-  osmUrl: (place: Place): string => `https://www.openstreetmap.org/${place.id}`,
+  osmUrl: (place: Place): string | undefined =>
+    place.id.startsWith('submission/') ? undefined : `https://www.openstreetmap.org/${place.id}`,
+  origins: (place: Place): ReadonlySet<Discount['origin']> => new Set(place.discounts.map((d) => d.origin)),
   isFree: (place: Place): boolean => place.discounts.some((d) => d.target === 'disabled' && d.free),
   /** 2 点間の距離（km） */
   distanceKm: (a: Readonly<{ lat: number; lon: number }>, b: Readonly<{ lat: number; lon: number }>): number => {

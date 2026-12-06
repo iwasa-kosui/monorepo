@@ -2,9 +2,14 @@ import { useCallback, useMemo, useState } from 'react';
 
 import { countByGenre, matchesFilter, sortPlaces } from './domain/filter.ts';
 import { Genre, type GenreId } from './domain/genre.ts';
+import { type Origin, ORIGINS } from './domain/origin.ts';
 import { Place } from './domain/place.ts';
+import { Submission } from './domain/submission.ts';
+import { reportSubmission } from './ui/api.ts';
 import { type Bounds, type LatLon, MapView } from './ui/MapView.tsx';
-import { usePlaces } from './ui/usePlaces.ts';
+import type { PopupActions } from './ui/popup.ts';
+import { type SubmitDraft, SubmitForm } from './ui/SubmitForm.tsx';
+import { usePlaces, useSubmissions } from './ui/useData.ts';
 
 const formatDistance = (km: number): string => (km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)}km`);
 
@@ -15,6 +20,11 @@ const formatDate = (iso: string): string => {
 
 export const App = () => {
   const state = usePlaces();
+  const subs = useSubmissions();
+  const [origins, setOrigins] = useState<ReadonlySet<Origin>>(new Set(ORIGINS.map((o) => o.id)));
+  const [picking, setPicking] = useState(false);
+  const [draft, setDraft] = useState<SubmitDraft | undefined>(undefined);
+  const [notice, setNotice] = useState<string | undefined>(undefined);
   const [genres, setGenres] = useState<ReadonlySet<GenreId>>(new Set());
   const [keyword, setKeyword] = useState('');
   const [freeOnly, setFreeOnly] = useState(false);
@@ -25,33 +35,36 @@ export const App = () => {
   const [focus, setFocus] = useState<{ center: LatLon; zoom: number; seq: number } | undefined>(undefined);
   const [geoMessage, setGeoMessage] = useState<string | undefined>(undefined);
 
-  const allPlaces = useMemo(() => (state.status === 'ready' ? state.data.places : []), [state]);
+  const allPlaces = useMemo(
+    () => [...(state.status === 'ready' ? state.data.places : []), ...subs.submissions.map(Submission.toPlace)],
+    [state, subs.submissions],
+  );
 
   // ジャンルの件数は、ジャンル以外の条件を当てた結果で数える
   const genreCounts = useMemo(
     () =>
       countByGenre(
         allPlaces.filter((p) =>
-          matchesFilter(p, { genres: new Set(), keyword, freeOnly, bounds: inViewOnly ? bounds : undefined })
+          matchesFilter(p, { genres: new Set(), keyword, freeOnly, origins, bounds: inViewOnly ? bounds : undefined })
         ),
       ),
-    [allPlaces, keyword, freeOnly, inViewOnly, bounds],
+    [allPlaces, keyword, freeOnly, origins, inViewOnly, bounds],
   );
 
   const mapPlaces = useMemo(
-    () => allPlaces.filter((p) => matchesFilter(p, { genres, keyword, freeOnly, bounds: undefined })),
-    [allPlaces, genres, keyword, freeOnly],
+    () => allPlaces.filter((p) => matchesFilter(p, { genres, keyword, freeOnly, origins, bounds: undefined })),
+    [allPlaces, genres, keyword, freeOnly, origins],
   );
 
   const listPlaces = useMemo(
     () =>
       sortPlaces(
         inViewOnly && bounds
-          ? mapPlaces.filter((p) => matchesFilter(p, { genres, keyword, freeOnly, bounds }))
+          ? mapPlaces.filter((p) => matchesFilter(p, { genres, keyword, freeOnly, origins, bounds }))
           : mapPlaces,
         userLocation,
       ),
-    [mapPlaces, inViewOnly, bounds, genres, keyword, freeOnly, userLocation],
+    [mapPlaces, inViewOnly, bounds, genres, keyword, freeOnly, origins, userLocation],
   );
 
   const toggleGenre = (id: GenreId) => {
@@ -83,6 +96,39 @@ export const App = () => {
 
   const onBoundsChange = useCallback((b: Bounds) => setBounds(b), []);
 
+  const toggleOrigin = (id: Origin) => {
+    setOrigins((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const popupActions: PopupActions = useMemo(
+    () => ({
+      canPost: subs.available,
+      onPostHere: (place) =>
+        setDraft({
+          lat: place.lat,
+          lon: place.lon,
+          name: place.hasName ? place.name : '',
+          genre: place.genre,
+          osmId: place.id,
+        }),
+      onReport: async (place) => {
+        await reportSubmission(place.id.slice('submission/'.length));
+        subs.reload();
+      },
+    }),
+    [subs],
+  );
+
+  const onPick = useCallback((at: LatLon) => {
+    setPicking(false);
+    setDraft({ lat: at.lat, lon: at.lon, name: '', genre: 'other', osmId: undefined });
+  }, []);
+
   return (
     <div className='flex min-h-dvh flex-col bg-slate-50 text-slate-900 md:h-dvh'>
       <header className='border-b border-slate-200 bg-white px-4 py-3'>
@@ -90,7 +136,8 @@ export const App = () => {
           <span aria-hidden='true'>♿</span> 障害者割引マップ
         </h1>
         <p className='mt-1 text-sm text-slate-700'>
-          OpenStreetMap に登録された「障害者割引・無料」の情報を、ジャンルごとに地図で探せます。
+          障害者割引・無料が使える場所を、ジャンルごとに地図で探せます。OpenStreetMap
+          の情報、公式の割引制度、利用者の投稿をまとめています。
         </p>
       </header>
 
@@ -166,6 +213,42 @@ export const App = () => {
           </button>
           {geoMessage && <span className='text-sm text-slate-700' role='status'>{geoMessage}</span>}
         </div>
+        <div className='flex flex-wrap items-center gap-x-4 gap-y-2'>
+          <fieldset className='flex flex-wrap items-center gap-x-4 gap-y-1'>
+            <legend className='sr-only'>情報の出どころ</legend>
+            {ORIGINS.map((o) => (
+              <label key={o.id} className='flex items-center gap-2' title={o.description}>
+                <input
+                  type='checkbox'
+                  checked={origins.has(o.id)}
+                  onChange={() => toggleOrigin(o.id)}
+                  className='size-5'
+                />
+                <span className={`origin-badge origin-${o.id}`}>{o.short}</span>
+                {o.label}
+              </label>
+            ))}
+          </fieldset>
+          <button
+            type='button'
+            onClick={() => {
+              setPicking((v) => !v);
+              setNotice(undefined);
+            }}
+            disabled={!subs.available}
+            title={subs.available ? undefined : '投稿機能は準備中です'}
+            aria-pressed={picking}
+            className='rounded-lg border-2 border-emerald-700 px-3 py-1.5 font-semibold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50'
+          >
+            {picking ? '投稿をやめる' : '＋ 割引情報を投稿'}
+          </button>
+        </div>
+        {picking && (
+          <p className='rounded-lg bg-emerald-50 px-3 py-2 font-semibold text-emerald-900' role='status'>
+            地図をクリック（タップ）して、投稿する場所を選んでください。既にある場所なら、そのピンを開いて「この場所の割引を投稿」からでも投稿できます。
+          </p>
+        )}
+        {notice && <p className='rounded-lg bg-blue-50 px-3 py-2 text-blue-900' role='status'>{notice}</p>}
       </section>
 
       <main className='flex flex-1 flex-col-reverse md:min-h-0 md:flex-row'>
@@ -212,11 +295,14 @@ export const App = () => {
                     <span className='mt-1 flex flex-wrap gap-1'>
                       {p.discounts.map((d) => (
                         <span
-                          key={d.source}
+                          key={`${d.origin}-${d.target}-${d.source}`}
                           className={`rounded px-2 py-0.5 text-sm font-semibold ${
                             d.free ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'
                           }`}
                         >
+                          <span className={`origin-badge origin-${d.origin}`}>
+                            {ORIGINS.find((o) => o.id === d.origin)?.short}
+                          </span>{' '}
                           {d.target === 'disabled' ? '障害者' : '介助者'} {d.label}
                         </span>
                       ))}
@@ -243,13 +329,28 @@ export const App = () => {
             onBoundsChange={onBoundsChange}
             focus={focus}
             userLocation={userLocation}
+            popupActions={popupActions}
+            onPick={picking ? onPick : undefined}
           />
         </div>
       </main>
 
+      {draft && (
+        <SubmitForm
+          key={`${draft.lat},${draft.lon},${draft.osmId ?? ''}`}
+          draft={draft}
+          onClose={() => setDraft(undefined)}
+          onSubmitted={() => {
+            setDraft(undefined);
+            setNotice('投稿しました。ありがとうございます！ 地図に「投稿・未確認」として載りました。');
+            subs.reload();
+          }}
+        />
+      )}
+
       <footer className='border-t border-slate-200 bg-white px-4 py-2 text-xs leading-relaxed text-slate-700'>
-        情報は OpenStreetMap
-        の有志が登録したもので、古い・不足している場合があります。お出かけ前に施設へご確認ください。
+        「OSM」は OpenStreetMap
+        の有志の登録、「制度」は公式の割引ルールを施設に当てはめたもの、「投稿・未確認」はこのサイトの利用者の投稿です。どれも古い・不足している場合があります。お出かけ前に施設へご確認ください。
         知っている割引があれば、OpenStreetMap で <code>charge:disabled</code>（例: <code>0 JPY</code>）や{' '}
         <code>fee:disabled=no</code> を登録すると、ここに表示されます（反映は最大 6 時間後）。 地図データ ©{' '}
         <a

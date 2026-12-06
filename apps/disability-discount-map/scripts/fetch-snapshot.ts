@@ -4,6 +4,7 @@ import { writeFileSync } from 'node:fs';
 
 import { buildOverpassQuery, OVERPASS_ENDPOINTS } from '../src/domain/overpass.ts';
 import { Place } from '../src/domain/place.ts';
+import { RULES } from '../src/domain/rules.ts';
 
 const query = buildOverpassQuery();
 for (const endpoint of OVERPASS_ENDPOINTS) {
@@ -15,7 +16,7 @@ for (const endpoint of OVERPASS_ENDPOINTS) {
       signal: AbortSignal.timeout(180_000),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const places = Place.fromOverpassResponse(await res.json());
+    const places = Place.fromOverpassResponse(await res.json(), RULES);
     if (places.length === 0) throw new Error('empty');
     const out = new URL('../public/places.snapshot.json', import.meta.url);
     writeFileSync(out, JSON.stringify({ fetchedAt: new Date().toISOString(), places }) + '\n');
