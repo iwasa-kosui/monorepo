@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import type { Discount } from './discount.ts';
 import { Genre } from './genre.ts';
+import { distanceKm, type LatLon } from './geo.ts';
 
 /** OSM の「key=value」。value が * なら key があればよい */
 const OsmFilterSchema = z.string().regex(/^[a-z_:]+=[^=]+$/);
@@ -25,6 +26,12 @@ export const RuleSchema = z.object({
     /** brands と組み合わせる条件 */
     osmFilter: OsmFilterSchema.nullable(),
   }),
+  /**
+   * 施設の位置。1 施設だけのルールに書く。
+   * 書いたルールは、この近くの OSM の要素にだけ当てる（移転前の古い点などに当てない）。
+   * 近くに当たる要素が無ければ、この位置に場所を出す（OSM に施設が無くても地図に出せる）。
+   */
+  location: z.object({ lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) }).optional(),
 });
 export type Rule = z.infer<typeof RuleSchema>;
 
@@ -89,11 +96,18 @@ const matchesBrand = (rule: Rule, tags: Tags): boolean => {
   });
 };
 
+/** location のあるルールを当てる範囲（km）。広い公園でも中心がこの範囲に入るように */
+export const RULE_LOCATION_RADIUS_KM = 2;
+
 const isFreeLabel = (label: string): boolean => /^(無料|0円)/.test(label.trim());
 
 export const Rule = {
   schema: RuleSchema,
   matches: (rule: Rule, tags: Tags): boolean => matchesName(rule, tags) || matchesBrand(rule, tags),
+  /** 位置も見て当てる。location の無いルールは位置を問わない */
+  matchesAt: (rule: Rule, tags: Tags, at: LatLon): boolean =>
+    Rule.matches(rule, tags)
+    && (rule.location === undefined || distanceKm(rule.location, at) <= RULE_LOCATION_RADIUS_KM),
   toDiscounts: (rule: Rule): Discount[] => {
     const common = {
       source: rule.title,

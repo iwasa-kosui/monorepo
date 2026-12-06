@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { countByGenre, matchesFilter, sortPlaces } from './filter.ts';
 import { Place } from './place.ts';
+import { Rule } from './rule.ts';
 
 const kiyomizu = {
   type: 'way',
@@ -101,5 +102,42 @@ describe('filter', () => {
   });
   it('現在地から近い順に並べる', () => {
     expect(sortPlaces([a, b], { lat: 35.7, lon: 139.7 }).map((p) => p.id)).toEqual([b.id, a.id]);
+  });
+});
+
+describe('ルールの位置（location）', () => {
+  const sword = Rule.schema.parse({
+    id: 'test-sword-museum',
+    title: 'テスト刀剣博物館',
+    genre: 'museum',
+    disabled: '無料',
+    assistant: '1名無料',
+    conditions: '',
+    sourceUrl: 'https://example.com/',
+    checkedAt: '2026-12-06',
+    match: { names: ['刀剣博物館'], brands: [], osmFilter: null },
+    location: { lat: 35.6988, lon: 139.7937 },
+  });
+  const el = (id: number, lat: number, lon: number) => ({
+    type: 'node',
+    id,
+    lat,
+    lon,
+    tags: { name: '刀剣博物館', tourism: 'museum' },
+  });
+
+  it('近くの OSM の要素に当たれば、位置から場所を作らない', () => {
+    const places = Place.fromOverpassResponse({ elements: [el(1, 35.6990, 139.7935)] }, [sword]);
+    expect(places.map((p) => p.id)).toEqual(['node/1']);
+  });
+  it('遠くの同じ名前の要素（移転前の点など）には当てず、位置から場所を作る', () => {
+    const places = Place.fromOverpassResponse({ elements: [el(2, 35.6815, 139.6907)] }, [sword]);
+    expect(places.map((p) => p.id)).toEqual(['rule/test-sword-museum']);
+    expect(places[0]).toMatchObject({ name: '刀剣博物館', genre: 'museum', lat: 35.6988, lon: 139.7937 });
+    expect(places[0] && Place.osmUrl(places[0])).toBeUndefined();
+  });
+  it('OSM に何も無くても位置から場所を作る', () => {
+    const places = Place.fromOverpassResponse({ elements: [] }, [sword]);
+    expect(places.map((p) => p.id)).toEqual(['rule/test-sword-museum']);
   });
 });

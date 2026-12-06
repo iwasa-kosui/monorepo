@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { Place } from './place.ts';
 import { Rule } from './rule.ts';
+import { RULES } from './rules.ts';
 
 const museums = Rule.schema.parse({
   id: 'test-museums',
@@ -130,5 +131,12 @@ describe('Place.fromOverpassResponse', () => {
         tags: { amenity: 'cinema', name: '조이엔시네마', 'charge:disabled': '0 KRW' },
       }, [cinemas]),
     ).toBeUndefined();
+  });
+});
+
+describe('RULES', () => {
+  it('id とタイトルが重ならない（位置から場所を出すかをタイトルで見分けるため）', () => {
+    expect(new Set(RULES.map((r) => r.id)).size).toBe(RULES.length);
+    expect(new Set(RULES.map((r) => r.title)).size).toBe(RULES.length);
   });
 });
