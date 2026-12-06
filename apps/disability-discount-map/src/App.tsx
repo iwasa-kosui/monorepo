@@ -157,7 +157,7 @@ export const App = () => {
   const activeFilterCount = Number(freeOnly) + (ORIGINS.length - origins.size);
 
   return (
-    <div className='flex min-h-dvh flex-col bg-white font-sans text-solid-gray-800 md:h-dvh'>
+    <div className='flex h-dvh flex-col bg-white font-sans text-solid-gray-800'>
       <a
         href={`#${ids.list}`}
         className='sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[1000] focus:rounded-4 focus:bg-yellow-300 focus:px-3 focus:py-2 focus:outline-4 focus:outline-black'
@@ -191,10 +191,10 @@ export const App = () => {
         </button>
       </header>
 
-      <div className='flex flex-1 flex-col md:min-h-0 md:flex-row'>
+      <div className='flex min-h-0 flex-1 flex-col md:flex-row'>
         <aside
           aria-label='検索'
-          className='relative z-10 flex flex-1 flex-col bg-white md:order-1 md:w-[26rem] md:flex-none md:border-r md:border-solid-gray-420 md:min-h-0'
+          className='flex min-h-0 flex-1 flex-col overflow-y-auto bg-white md:order-1 md:w-[26rem] md:flex-none md:overflow-visible md:border-r md:border-solid-gray-420'
         >
           <form
             role='search'
@@ -421,11 +421,11 @@ export const App = () => {
             </p>
           </footer>
         </aside>
-        {/* Tab の順番は ヘッダー → 検索 → 一覧 → 地図 にしたいので、地図は DOM では最後に置き、スマホでは見た目だけ上に出す */}
+        {/* Tab の順番は ヘッダー → 検索 → 一覧 → 地図 にしたいので、地図は DOM では最後に置き、スマホでは見た目だけ上に出す。スマホでは地図の高さを固定し、検索と一覧だけを下でスクロールさせる */}
         <div
           id={ids.map}
           tabIndex={-1}
-          className='sticky top-0 z-0 order-first h-[42dvh] md:static md:order-2 md:h-auto md:flex-1'
+          className='order-first h-[40dvh] shrink-0 border-b border-solid-gray-420 md:order-2 md:h-auto md:flex-1 md:border-b-0'
         >
           <MapView
             places={mapPlaces}
