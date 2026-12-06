@@ -1,0 +1,140 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  packages:
+    name: "packages/${{ matrix.package }}"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ["result", "iori-plugin-api"]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.12.0"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm --filter "${{ matrix.package }}" run lint
+
+      - name: Format check
+        run: pnpm --filter "${{ matrix.package }}" run format:check
+
+      - name: Type check
+        run: pnpm --filter "${{ matrix.package }}" run typecheck
+
+      - name: Build
+        run: pnpm --filter "${{ matrix.package }}" run build
+
+      - name: Test
+        run: pnpm --filter "${{ matrix.package }}" run test:ci
+
+  iori-check:
+    name: "apps/iori check"
+    runs-on: ubuntu-latest
+    env:
+      VAPID_PUBLIC_KEY: "dummy-public-key-for-ci"
+      VAPID_PRIVATE_KEY: "dummy-private-key-for-ci"
+      VAPID_SUBJECT: "mailto:ci@example.com"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.12.0"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build packages
+        run: |
+          pnpm --filter result run build
+          pnpm --filter iori-plugin-api run build
+
+      - name: Lint
+        run: pnpm --filter iori run lint
+
+      - name: Format check
+        run: pnpm --filter iori run format:check
+
+      # monorepo の ci.yml と同じステップ。scripts/__tests__/cloudflareWorkflowGuards.test.ts が中身を検査する
+      - name: Run guarded Cloudflare checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          run_guarded() {
+            local output status=0 guard_status=0
+            output="$(mktemp)"
+            "$@" >"$output" 2>&1 || status=$?
+            node apps/iori/scripts/assert-workflow-output.ts <"$output" || guard_status=$?
+            rm -f "$output"
+            if [ "$status" -ne 0 ] || [ "$guard_status" -ne 0 ]; then
+              printf 'Guarded command failed: exit=%s guard=%s command=%s\n' "$status" "$guard_status" "$*" >&2
+            fi
+            if [ "$guard_status" -ne 0 ]; then return "$guard_status"; fi
+            return "$status"
+          }
+          run_guarded pnpm --silent --filter iori run typecheck
+          run_guarded pnpm --silent --filter iori exec vitest run --reporter=tap src/worker.task8.test.ts
+          run_guarded pnpm --silent --filter iori run cloudflare:public-artifacts:check
+
+      - name: Build
+        run: pnpm --filter iori run build
+
+      - name: Test on workerd
+        run: pnpm --filter iori run test:workerd
+
+  iori-test:
+    name: "apps/iori test"
+    runs-on: ubuntu-latest
+    env:
+      VAPID_PUBLIC_KEY: "dummy-public-key-for-ci"
+      VAPID_PRIVATE_KEY: "dummy-private-key-for-ci"
+      VAPID_SUBJECT: "mailto:ci@example.com"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.12.0"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build packages
+        run: |
+          pnpm --filter result run build
+          pnpm --filter iori-plugin-api run build
+
+      - name: Test
+        run: pnpm --filter iori run test:ci

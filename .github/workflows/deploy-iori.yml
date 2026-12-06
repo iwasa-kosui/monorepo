@@ -43,6 +43,10 @@ permissions:
 
 jobs:
   deploy:
+    # このファイルは公開リポジトリ iwasa-kosui/iori にも同じ内容で写す。
+    # 公開リポジトリは配備先を持たないので、そこでは実行しない。
+    # 公開リポジトリを fork した運用者のリポジトリでは実行する。
+    if: github.repository != 'iwasa-kosui/iori'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     environment: production
