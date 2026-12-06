@@ -46,10 +46,20 @@ const matchesFilter = (filter: string, tags: Tags): boolean => {
  */
 const FACILITY_VALUES: Readonly<Record<string, readonly string[] | '*'>> = {
   tourism: ['museum', 'gallery', 'zoo', 'aquarium', 'attraction', 'theme_park'],
-  leisure: ['park', 'garden', 'nature_reserve'],
-  amenity: ['arts_centre', 'cinema', 'theatre'],
+  leisure: [
+    'park',
+    'garden',
+    'nature_reserve',
+    'sports_centre',
+    'sports_hall',
+    'swimming_pool',
+    'water_park',
+    'arena',
+    'stadium',
+  ],
+  amenity: ['arts_centre', 'cinema', 'theatre', 'planetarium', 'public_bath'],
   historic: ['castle', 'palace', 'heritage', 'building', 'monument', 'archaeological_site'],
-  building: ['museum'],
+  building: ['museum', 'conservatory'],
 };
 
 export const isFacility = (tags: Tags): boolean =>
