@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 
 import type { Discount } from './domain/discount.ts';
 import { countByGenre, matchesFilter, sortPlaces } from './domain/filter.ts';
@@ -47,6 +47,17 @@ export const App = () => {
   const [fit, setFit] = useState<{ bounds: Bounds; seq: number } | undefined>(undefined);
   const [geoMessage, setGeoMessage] = useState<string | undefined>(undefined);
   const [picking, setPicking] = useState(false);
+  const [mapFull, setMapFull] = useState(false);
+
+  // 全画面の地図は Esc で閉じる
+  useEffect(() => {
+    if (!mapFull) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !e.defaultPrevented) setMapFull(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [mapFull]);
   const [draft, setDraft] = useState<SubmitDraft | undefined>(undefined);
   const [notice, setNotice] = useState<string | undefined>(undefined);
 
@@ -170,7 +181,10 @@ export const App = () => {
       >
         地図へ移動
       </a>
-      <header className='flex items-center justify-between gap-4 border-b border-solid-gray-420 px-4 py-3 md:px-6'>
+      <header
+        inert={mapFull}
+        className='flex items-center justify-between gap-4 border-b border-solid-gray-420 px-4 py-3 md:px-6'
+      >
         <div>
           <h1 className='text-std-20B-150 text-solid-gray-900'>障害者割引マップ</h1>
           <p className='hidden text-dns-14N-130 text-solid-gray-700 sm:block'>
@@ -193,6 +207,7 @@ export const App = () => {
 
       <div className='flex min-h-0 flex-1 flex-col md:flex-row'>
         <aside
+          inert={mapFull}
           aria-label='検索'
           className='flex min-h-0 flex-1 flex-col overflow-y-auto bg-white md:order-1 md:w-[26rem] md:flex-none md:overflow-visible md:border-r md:border-solid-gray-420'
         >
@@ -425,7 +440,9 @@ export const App = () => {
         <div
           id={ids.map}
           tabIndex={-1}
-          className='order-first h-[40dvh] shrink-0 border-b border-solid-gray-420 md:order-2 md:h-auto md:flex-1 md:border-b-0'
+          className={mapFull
+            ? 'fixed inset-0 z-[1100] bg-white'
+            : 'relative order-first h-[40dvh] shrink-0 border-b border-solid-gray-420 md:order-2 md:h-auto md:flex-1 md:border-b-0'}
         >
           <MapView
             places={mapPlaces}
@@ -438,10 +455,25 @@ export const App = () => {
             popupActions={popupActions}
             onPick={picking ? onPick : undefined}
           />
+          <button
+            type='button'
+            aria-pressed={mapFull}
+            onClick={() => setMapFull((v) => !v)}
+            className={`${button.outline} ${button.sm} absolute right-3 top-3 z-[600] shadow-1`}
+          >
+            <svg aria-hidden='true' viewBox='0 0 24 24' width='20' height='20' fill='currentColor'>
+              <path
+                d={mapFull
+                  ? 'M8 3v5H3v2h7V3zm8 0h-2v7h7V8h-5zM3 14v2h5v5h2v-7zm11 0v7h2v-5h5v-2z'
+                  : 'M3 3v7h2V5h5V3zm11 0v2h5v5h2V3zM3 14v7h7v-2H5v-5zm16 0v5h-5v2h7v-7z'}
+              />
+            </svg>
+            {mapFull ? '元に戻す' : '全画面'}
+          </button>
           {picking && (
             <div
               role='status'
-              className='absolute inset-x-3 top-3 z-[500] flex items-center justify-between gap-3 rounded-8 border border-key-900 bg-white px-4 py-3 shadow-2'
+              className='absolute inset-x-3 top-16 z-[500] flex items-center justify-between gap-3 rounded-8 border border-key-900 bg-white px-4 py-3 shadow-2'
             >
               <span className='text-std-16N-170'>地図をクリックして、投稿する場所を選んでください</span>
               <button
