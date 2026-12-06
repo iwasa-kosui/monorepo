@@ -1,12 +1,16 @@
 import { render } from 'hono/jsx/dom';
 
+import { createTranslator } from '../../i18n/translator.ts';
+
+const t = createTranslator('ja');
+
 const FALLBACK_ERROR_MESSAGE = '処理に失敗しました。もう一度お試しください';
 
 const ERROR_MESSAGES: Readonly<Record<string, string>> = {
   invalid_input: '入力内容が正しくありません。ユーザー名とパスワード（16文字以上）を確認してください',
   registration_closed: 'このインスタンスは新しいアカウントの登録を受け付けていません',
   username_taken: 'このユーザー名はすでに使われています',
-  invite_invalid: '招待リンクが無効か、期限が切れています。管理者に新しい招待リンクを依頼してください。',
+  invite_invalid: t('signUp.inviteInvalid'),
   failed: FALLBACK_ERROR_MESSAGE,
 };
 
@@ -62,6 +66,18 @@ const SignUpPage = () => {
             class='w-full px-4 py-3 rounded-xl bg-cream dark:bg-gray-700 text-charcoal dark:text-white placeholder-gray-400 dark:placeholder-gray-500 border border-warm-gray-dark dark:border-gray-600 shadow-clay-inset focus:outline-none focus:border-terracotta focus:shadow-focus-ring dark:focus:shadow-focus-ring-dark transition-all'
           />
         </div>
+        {!invite && (
+          <div class='space-y-2'>
+            <label class='text-sm font-medium text-charcoal dark:text-gray-300'>{t('signUp.inviteCodeLabel')}</label>
+            <input
+              type='text'
+              name='invite'
+              maxlength={128}
+              autocomplete='off'
+              class='w-full px-4 py-3 rounded-xl bg-cream dark:bg-gray-700 text-charcoal dark:text-white placeholder-gray-400 dark:placeholder-gray-500 border border-warm-gray-dark dark:border-gray-600 shadow-clay-inset focus:outline-none focus:border-terracotta focus:shadow-focus-ring dark:focus:shadow-focus-ring-dark transition-all'
+            />
+          </div>
+        )}
         <button
           type='submit'
           class='w-full px-4 py-3 bg-terracotta hover:bg-terracotta-dark text-white font-medium rounded-clay shadow-clay-btn hover:shadow-clay-btn-hover transition-all active:scale-[0.98] active:translate-y-px'

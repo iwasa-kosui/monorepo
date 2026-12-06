@@ -1,3 +1,5 @@
+import { RA } from '@iwasa-kosui/result';
+
 import { createD1AccountProfilesResolverByActorIds } from '../adaptor/d1/actor/accountProfilesResolverByActorIds.ts';
 import { createD1AccountStatsResolverByActorId } from '../adaptor/d1/actor/accountStatsResolverByActorId.ts';
 import { createD1ActorIdResolverByAcct } from '../adaptor/d1/actor/actorIdResolverByAcct.ts';
@@ -209,6 +211,7 @@ import { createWorkersAiTopicRelevanceJudge } from '../adaptor/workersAi/workers
 import { Instant } from '../domain/instant/instant.ts';
 import type { Argon2idDerive } from '../domain/password/argon2idDerive.ts';
 import { renderMarkdownToUnsanitizedHtml } from '../domain/post/postContent.ts';
+import { OwnerInviteCode } from '../domain/registration/ownerInviteCode.ts';
 import { createCloudflareFederationRuntime, type WaitUntil } from '../federation.cloudflare.ts';
 import { AcceptFollowRequestUseCase } from '../useCase/acceptFollowRequest.ts';
 import { AcceptUnfollowUseCase } from '../useCase/acceptUnfollow.ts';
@@ -1073,6 +1076,9 @@ export const createWorkerRuntimePorts = async (
     core: {
       signUpUseCase: createSignUpUseCase({
         adminExistsResolver: createD1AdminExistsResolver(db),
+        ownerInviteCodeHashResolver: {
+          resolve: async () => RA.ok(await OwnerInviteCode.hashConfigured(env.IORI_OWNER_INVITE_CODE)),
+        },
         registrationModeResolver,
         userResolverByUsername: createD1UserResolverByUsername(db),
         registrationInviteResolverByTokenHash: createD1RegistrationInviteResolverByTokenHash(db),

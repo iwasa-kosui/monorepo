@@ -2,10 +2,22 @@ import { RA } from '@iwasa-kosui/result';
 import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
 
+import { nobleArgon2idDerive } from '../../../domain/password/argon2idDerive.ts';
+import { OwnerInviteCode } from '../../../domain/registration/ownerInviteCode.ts';
 import { InvalidInviteError } from '../../../domain/registration/registrationInvite.ts';
 import { SessionId } from '../../../domain/session/sessionId.ts';
 import { RegistrationClosedError, UsernameAlreadyTakenError } from '../../../domain/user/user.ts';
 import { Username } from '../../../domain/user/username.ts';
+import {
+  createMockAdminExistsResolver,
+  createMockFedifyContext,
+  createMockInvitedLocalAccountRegisteredStore,
+  createMockLocalAccountRegisteredStore,
+  createMockRegistrationInviteResolverByTokenHash,
+  createMockRegistrationModeResolver,
+  createMockUserResolverByUsername,
+} from '../../../useCase/__tests__/helper/mockAdaptors.ts';
+import { SignUpUseCase } from '../../../useCase/signUp.ts';
 import { createWorkerAuthFormRouter, type WorkerAuthFormRouterDeps } from '../workerAuthFormRouter.ts';
 
 const ORIGIN = 'https://blog.test';
@@ -265,6 +277,86 @@ describe('createWorkerAuthFormRouter', () => {
         expect(response.headers.get('Location')).toBe('/sign-up?error=invite_invalid');
         expect(run).toHaveBeenCalledWith(expect.objectContaining({ inviteToken: undefined }));
       });
+    });
+  });
+
+  describe('POST /auth/sign-up（ユースケースにつなげた登録）', () => {
+    const OWNER_CODE = 'owner-invite-code-for-test';
+
+    const createAppWithUseCase = (adminExists: boolean, ownerCode: string | null = OWNER_CODE) => {
+      const userResolverByUsername = createMockUserResolverByUsername();
+      const localAccountRegisteredStore = createMockLocalAccountRegisteredStore();
+      const signUpUseCase = SignUpUseCase.create({
+        adminExistsResolver: createMockAdminExistsResolver(adminExists),
+        ownerInviteCodeHashResolver: {
+          resolve: async () => RA.ok(await OwnerInviteCode.hashConfigured(ownerCode ?? undefined)),
+        },
+        registrationModeResolver: createMockRegistrationModeResolver('open'),
+        userResolverByUsername,
+        registrationInviteResolverByTokenHash: createMockRegistrationInviteResolverByTokenHash(),
+        localAccountRegisteredStore,
+        invitedLocalAccountRegisteredStore: createMockInvitedLocalAccountRegisteredStore(),
+        argon2idDerive: nobleArgon2idDerive,
+      });
+      const { app } = createApp({ signUpUseCase, createContext: () => createMockFedifyContext() } as never);
+      return { app, userResolverByUsername, localAccountRegisteredStore };
+    };
+
+    it('管理者がおらず所有者のコードが違うなら、ユーザー名が使われていても invite_invalid にし、重複を漏らさない', async () => {
+      const { app, userResolverByUsername, localAccountRegisteredStore } = createAppWithUseCase(false);
+      userResolverByUsername.setUser({
+        id: crypto.randomUUID() as never,
+        username: Username.orThrow('kosui'),
+        role: 'member',
+      });
+
+      const response = await post(app, '/auth/sign-up', {
+        username: 'kosui',
+        password: PASSWORD,
+        invite: 'wrong-code',
+      });
+
+      expect(response.headers.get('Location')).toBe('/sign-up?error=invite_invalid&invite=wrong-code');
+      expect(localAccountRegisteredStore.store).not.toHaveBeenCalled();
+    });
+
+    it('管理者がおらず所有者のコードが未設定なら、ユーザー名が使われていても registration_closed にする', async () => {
+      const { app, userResolverByUsername } = createAppWithUseCase(false, null);
+      userResolverByUsername.setUser({
+        id: crypto.randomUUID() as never,
+        username: Username.orThrow('kosui'),
+        role: 'member',
+      });
+
+      const response = await post(app, '/auth/sign-up', { username: 'kosui', password: PASSWORD, invite: OWNER_CODE });
+
+      expect(response.headers.get('Location')).toBe(`/sign-up?error=registration_closed&invite=${OWNER_CODE}`);
+    });
+
+    it('管理者がおらず所有者のコードが合えば、登録して /sign-in?registered=1 へ 303 にする', async () => {
+      const { app, localAccountRegisteredStore } = createAppWithUseCase(false);
+
+      const response = await post(app, '/auth/sign-up', { username: 'kosui', password: PASSWORD, invite: OWNER_CODE });
+
+      expect(response.headers.get('Location')).toBe('/sign-in?registered=1');
+      expect(localAccountRegisteredStore.store).toHaveBeenCalledTimes(1);
+    });
+
+    it('予約名は、既に使われているユーザー名と同じ username_taken の応答にする', async () => {
+      const { app, userResolverByUsername, localAccountRegisteredStore } = createAppWithUseCase(true);
+      userResolverByUsername.setUser({
+        id: crypto.randomUUID() as never,
+        username: Username.orThrow('kosui'),
+        role: 'member',
+      });
+
+      const reserved = await post(app, '/auth/sign-up', { username: 'Agent', password: PASSWORD });
+      const taken = await post(app, '/auth/sign-up', { username: 'kosui', password: PASSWORD });
+
+      expect(reserved.status).toBe(taken.status);
+      expect(reserved.headers.get('Location')).toBe('/sign-up?error=username_taken');
+      expect(reserved.headers.get('Location')).toBe(taken.headers.get('Location'));
+      expect(localAccountRegisteredStore.store).not.toHaveBeenCalled();
     });
   });
 
