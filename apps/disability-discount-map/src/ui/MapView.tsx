@@ -72,6 +72,18 @@ export const MapView = (
   popupActionsRef.current = popupActions;
   onPickRef.current = onPick;
 
+  // 地図に映っていないマーカーには Tab で移れないようにする
+  const syncTabIndex = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    const bounds = map.getBounds();
+    for (const marker of markersRef.current.values()) {
+      marker.getElement()?.setAttribute('tabindex', bounds.contains(marker.getLatLng()) ? '0' : '-1');
+    }
+  };
+  const syncTabIndexRef = useRef(syncTabIndex);
+  syncTabIndexRef.current = syncTabIndex;
+
   const setSelected = (id: string, selected: boolean) => {
     const marker = markersRef.current.get(id);
     const kind = kindRef.current.get(id);
@@ -79,6 +91,7 @@ export const MapView = (
     marker.setIcon(markerIcon(kind, selected));
     marker.getElement()?.setAttribute('aria-label', kind.label);
     marker.setZIndexOffset(selected ? 1000 : 0);
+    syncTabIndex();
   };
 
   useEffect(() => {
@@ -93,6 +106,7 @@ export const MapView = (
       onBoundsChangeRef.current({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() });
     };
     map.on('moveend', report);
+    map.on('moveend', () => syncTabIndexRef.current());
     // 広域では札が重なって読めないので、ある程度寄ったときだけ出す
     const toggleBadges = () => containerRef.current?.classList.toggle('hide-badges', map.getZoom() < 10);
     map.on('zoomend', toggleBadges);
@@ -114,7 +128,9 @@ export const MapView = (
     layer.clearLayers();
     markersRef.current.clear();
     kindRef.current.clear();
-    for (const place of places) {
+    // Tab で移る順番を、地図上の見た目の順（北から南、同じ高さなら西から東）にそろえる
+    const ordered = [...places].sort((a, b) => b.lat - a.lat || a.lon - b.lon);
+    for (const place of ordered) {
       const kind: MarkerKind = {
         genre: place.genre,
         isSubmission: place.discounts.every((d) => d.origin === 'submission'),
@@ -133,6 +149,7 @@ export const MapView = (
     }
     const selected = prevSelectedRef.current;
     if (selected) setSelected(selected, true);
+    syncTabIndex();
   }, [places]);
 
   useEffect(() => {

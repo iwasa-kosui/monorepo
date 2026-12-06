@@ -33,7 +33,7 @@ const DiscountText = ({ who, discount }: Readonly<{ who: string; discount: Disco
     : null;
 
 export const App = () => {
-  const ids = { keyword: useId(), list: useId() };
+  const ids = { keyword: useId(), list: useId(), map: useId() };
   const state = usePlaces();
   const subs = useSubmissions();
   const [genres, setGenres] = useState<ReadonlySet<GenreId>>(new Set());
@@ -153,6 +153,12 @@ export const App = () => {
       >
         検索結果の一覧へ移動
       </a>
+      <a
+        href={`#${ids.map}`}
+        className='sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-[1000] focus:rounded-4 focus:bg-yellow-300 focus:px-3 focus:py-2 focus:outline-4 focus:outline-black'
+      >
+        地図へ移動
+      </a>
       <header className='flex items-center justify-between gap-4 border-b border-solid-gray-420 px-4 py-3 md:px-6'>
         <div>
           <h1 className='text-std-20B-150 text-solid-gray-900'>障害者割引マップ</h1>
@@ -175,34 +181,6 @@ export const App = () => {
       </header>
 
       <div className='flex flex-1 flex-col md:min-h-0 md:flex-row'>
-        <div className='sticky top-0 z-0 h-[42dvh] md:static md:order-2 md:h-auto md:flex-1'>
-          <MapView
-            places={mapPlaces}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            onBoundsChange={onBoundsChange}
-            focus={focus}
-            userLocation={userLocation}
-            popupActions={popupActions}
-            onPick={picking ? onPick : undefined}
-          />
-          {picking && (
-            <div
-              role='status'
-              className='absolute inset-x-3 top-3 z-[500] flex items-center justify-between gap-3 rounded-8 border border-key-900 bg-white px-4 py-3 shadow-2'
-            >
-              <span className='text-std-16N-170'>地図をクリックして、投稿する場所を選んでください</span>
-              <button
-                type='button'
-                onClick={() => setPicking(false)}
-                className={`${button.text} ${button.sm} shrink-0`}
-              >
-                やめる
-              </button>
-            </div>
-          )}
-        </div>
-
         <aside
           aria-label='検索'
           className='relative z-10 flex flex-1 flex-col bg-white md:order-1 md:w-[26rem] md:flex-none md:border-r md:border-solid-gray-420 md:min-h-0'
@@ -431,6 +409,38 @@ export const App = () => {
             </p>
           </footer>
         </aside>
+        {/* Tab の順番は ヘッダー → 検索 → 一覧 → 地図 にしたいので、地図は DOM では最後に置き、スマホでは見た目だけ上に出す */}
+        <div
+          id={ids.map}
+          tabIndex={-1}
+          className='sticky top-0 z-0 order-first h-[42dvh] md:static md:order-2 md:h-auto md:flex-1'
+        >
+          <MapView
+            places={mapPlaces}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            onBoundsChange={onBoundsChange}
+            focus={focus}
+            userLocation={userLocation}
+            popupActions={popupActions}
+            onPick={picking ? onPick : undefined}
+          />
+          {picking && (
+            <div
+              role='status'
+              className='absolute inset-x-3 top-3 z-[500] flex items-center justify-between gap-3 rounded-8 border border-key-900 bg-white px-4 py-3 shadow-2'
+            >
+              <span className='text-std-16N-170'>地図をクリックして、投稿する場所を選んでください</span>
+              <button
+                type='button'
+                onClick={() => setPicking(false)}
+                className={`${button.text} ${button.sm} shrink-0`}
+              >
+                やめる
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
       {draft && (
