@@ -3,19 +3,7 @@ import { buildOverpassQuery, OVERPASS_ENDPOINTS } from '../src/domain/overpass.t
 import { Place, type PlacesResponse } from '../src/domain/place.ts';
 import { RULES } from '../src/domain/rules.ts';
 
-export type ExecutionContextLike = Readonly<{
-  waitUntil: (promise: Promise<unknown>) => void;
-}>;
-
-/** この時間を過ぎたら Overpass から取り直す */
-const FRESH_MS = 6 * 60 * 60 * 1000;
-/** 取り直しに失敗したときに古いデータを返してよい期間（秒） */
-const STALE_TTL_SEC = 30 * 24 * 60 * 60;
-const FETCHED_AT_HEADER = 'x-fetched-at';
-
-const edgeCache = (): Cache => (caches as unknown as { default: Cache }).default;
-
-const fetchFromOverpass = async (): Promise<PlacesResponse> => {
+export const fetchFromOverpass = async (): Promise<PlacesResponse> => {
   const query = buildOverpassQuery();
   const errors: string[] = [];
   for (const endpoint of OVERPASS_ENDPOINTS) {
@@ -54,50 +42,24 @@ const fetchFromOverpass = async (): Promise<PlacesResponse> => {
   throw new Error(errors.join('; '));
 };
 
-const toResponse = (body: PlacesResponse): Response =>
-  new Response(JSON.stringify(body), {
-    headers: {
-      'content-type': 'application/json; charset=utf-8',
-      'cache-control': `public, max-age=${STALE_TTL_SEC}`,
-      [FETCHED_AT_HEADER]: body.fetchedAt,
-    },
-  });
+type PlacesNamespace = Readonly<{
+  idFromName: (name: string) => unknown;
+  get: (id: never) => Readonly<{ fetch: (request: Request) => Promise<Response> }>;
+}>;
 
-const forClient = (res: Response): Response => {
-  const out = new Response(res.body, res);
-  out.headers.set('cache-control', 'public, max-age=600');
-  return out;
-};
+export type PlacesEnv = Readonly<{ PLACES?: PlacesNamespace }>;
 
-export const handlePlaces = async (request: Request, ctx: ExecutionContextLike): Promise<Response> => {
-  const cache = edgeCache();
-  const cacheKey = new Request(new URL('/api/places?v=5', request.url).toString());
-  const cached = await cache.match(cacheKey);
-  const fetchedAt = Date.parse(cached?.headers.get(FETCHED_AT_HEADER) ?? '');
-  const isFresh = cached !== undefined && Number.isFinite(fetchedAt) && Date.now() - fetchedAt < FRESH_MS;
-
-  if (cached && isFresh) return forClient(cached);
-
-  if (cached) {
-    // 古いデータをすぐ返し、裏で取り直す
-    ctx.waitUntil(
-      fetchFromOverpass()
-        .then((body) => cache.put(cacheKey, toResponse(body)))
-        .catch((e: unknown) => console.error('refresh failed', e)),
-    );
-    return forClient(cached);
-  }
-
-  try {
-    const body = await fetchFromOverpass();
-    const res = toResponse(body);
-    ctx.waitUntil(cache.put(cacheKey, res.clone()));
-    return forClient(res);
-  } catch (e) {
-    console.error('fetch failed', e);
-    return new Response(JSON.stringify({ error: 'OpenStreetMap のデータを取得できませんでした' }), {
+/** 場所のデータは PlacesStore（Durable Object）に置いてあるものを返す */
+export const handlePlaces = async (request: Request, env: PlacesEnv): Promise<Response> => {
+  const ns = env.PLACES;
+  if (!ns) {
+    return new Response(JSON.stringify({ error: '準備中です' }), {
       status: 503,
       headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
     });
   }
+  const res = await ns.get(ns.idFromName('global') as never).fetch(new Request('https://places/places'));
+  const out = new Response(request.method === 'HEAD' ? null : res.body, res);
+  out.headers.set('cache-control', res.ok ? 'public, max-age=600' : 'no-store');
+  return out;
 };

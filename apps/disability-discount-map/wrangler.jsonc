@@ -11,9 +11,15 @@
   },
   "observability": { "enabled": true },
   "durable_objects": {
-    "bindings": [{ "name": "SUBMISSIONS", "class_name": "SubmissionStore" }],
+    "bindings": [
+      { "name": "SUBMISSIONS", "class_name": "SubmissionStore" },
+      { "name": "PLACES", "class_name": "PlacesStore" },
+    ],
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["SubmissionStore"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["SubmissionStore"] },
+    { "tag": "v2", "new_sqlite_classes": ["PlacesStore"] },
+  ],
   "ratelimits": [
     {
       "name": "SUBMIT_RATE_LIMIT",

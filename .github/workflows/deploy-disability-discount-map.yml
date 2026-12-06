@@ -50,3 +50,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.DISABILITY_DISCOUNT_MAP_CLOUDFLARE_DEPLOY_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm --filter disability-discount-map exec wrangler deploy
+
+      # 初回は Overpass からの取得に 1 分ほどかかるので、利用者より先に一度呼んでデータを置いておく
+      - name: Warm up places data
+        run: curl -fsS -o /dev/null --max-time 180 --retry 2 https://disability-discount-map.kosui.workers.dev/api/places
