@@ -19,6 +19,7 @@ jobs:
       iori-plugin-api: ${{ steps.filter.outputs.iori-plugin-api }}
       iori: ${{ steps.filter.outputs.iori }}
       nen-diagnosis: ${{ steps.filter.outputs.nen-diagnosis }}
+      disability-discount-map: ${{ steps.filter.outputs.disability-discount-map }}
       kosui-me: ${{ steps.filter.outputs.kosui-me }}
       es: ${{ steps.filter.outputs.es }}
     steps:
@@ -48,16 +49,17 @@ jobs:
             files=""
             all=true
           fi
-          result=$all plugin=$all iori=$all nen=$all kosui=$all es=$all
+          result=$all plugin=$all iori=$all nen=$all kosui=$all es=$all ddmap=$all
           while IFS= read -r file; do
             case "$file" in
               package.json|pnpm-lock.yaml|pnpm-workspace.yaml|.npmrc|dprint.json|.github/workflows/ci.yml)
-                result=true plugin=true iori=true nen=true kosui=true es=true ;;
+                result=true plugin=true iori=true nen=true kosui=true es=true ddmap=true ;;
             esac
             case "$file" in packages/result/*) result=true iori=true ;; esac
             case "$file" in packages/iori-plugin-api/*) plugin=true iori=true ;; esac
             case "$file" in apps/iori/*) iori=true ;; esac
             case "$file" in apps/nen-diagnosis/*) nen=true ;; esac
+            case "$file" in apps/disability-discount-map/*) ddmap=true ;; esac
             case "$file" in apps/kosui-me/*|talks/*) kosui=true ;; esac
             case "$file" in apps/es/*) es=true ;; esac
           done <<< "$files"
@@ -66,6 +68,7 @@ jobs:
             echo "iori-plugin-api=$plugin"
             echo "iori=$iori"
             echo "nen-diagnosis=$nen"
+            echo "disability-discount-map=$ddmap"
             echo "kosui-me=$kosui"
             echo "es=$es"
           } | tee -a "$GITHUB_OUTPUT"
@@ -312,6 +315,42 @@ jobs:
 
       - name: Test
         run: pnpm --filter nen-diagnosis run test:ci
+
+  disability-discount-map:
+    name: "apps/disability-discount-map"
+    needs: changes
+    if: needs.changes.outputs.disability-discount-map == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.12.0"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm --filter disability-discount-map run lint
+
+      - name: Format check
+        run: pnpm --filter disability-discount-map run format:check
+
+      - name: Type check
+        run: pnpm --filter disability-discount-map run typecheck
+
+      - name: Build
+        run: pnpm --filter disability-discount-map run build
+
+      - name: Test
+        run: pnpm --filter disability-discount-map run test:ci
 
   es-exercises:
     name: "apps/es/exercises (node ${{ matrix.node-version }})"

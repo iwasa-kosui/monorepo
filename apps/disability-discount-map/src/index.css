@@ -1,0 +1,97 @@
+@import "tailwindcss";
+
+html {
+  font-size: 17px;
+}
+
+body {
+  font-family:
+    system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+}
+
+:focus-visible {
+  outline: 3px solid #f59e0b;
+  outline-offset: 2px;
+}
+
+.chip {
+  display: inline-flex;
+  flex: none;
+  white-space: nowrap;
+  align-items: center;
+  gap: 0.35rem;
+  border: 2px solid #94a3b8;
+  border-radius: 9999px;
+  background: #fff;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.chip:hover {
+  background: #f1f5f9;
+}
+
+.chip-on {
+  border-color: #1e293b;
+  background: #1e293b;
+  color: #fff;
+}
+
+.chip-on:hover {
+  background: #334155;
+}
+
+.genre-dot {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 9999px;
+  background: var(--genre-color, #475569);
+  border: 1.5px solid #fff;
+  box-shadow: 0 0 0 1px #64748b;
+  flex: none;
+}
+
+.popup {
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.popup-genre {
+  font-size: 0.8rem;
+  color: #475569;
+}
+
+.popup-name {
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.popup-discounts {
+  margin: 0.25rem 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 700;
+  color: #065f46;
+}
+
+.popup-meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0 0.5rem;
+  margin: 0.25rem 0;
+}
+
+.popup-meta dt {
+  color: #475569;
+}
+
+.popup-meta dd {
+  margin: 0;
+}
+
+.popup-links {
+  display: flex;
+  gap: 0.75rem;
+}

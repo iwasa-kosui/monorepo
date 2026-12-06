@@ -1,0 +1,137 @@
+import { z } from 'zod';
+
+import { DiscountSchema, extractDiscounts, formatCharge } from './discount.ts';
+import { Genre } from './genre.ts';
+
+const PlaceIdSym = Symbol('PlaceId');
+const PlaceIdSchema = z
+  .string()
+  .regex(/^(node|way|relation)\/\d+$/)
+  .brand(PlaceIdSym);
+export type PlaceId = z.infer<typeof PlaceIdSchema>;
+
+export const PlaceSchema = z.object({
+  id: PlaceIdSchema,
+  name: z.string().min(1),
+  hasName: z.boolean(),
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+  genre: Genre.schema,
+  /** 少なくとも 1 件の割引情報を持つ */
+  discounts: z.array(DiscountSchema).min(1),
+  regularCharge: z.string().optional(),
+  website: z.string().optional(),
+  openingHours: z.string().optional(),
+  wheelchair: z.string().optional(),
+  address: z.string().optional(),
+});
+export type Place = z.infer<typeof PlaceSchema>;
+
+/** Overpass API の `out tags center;` の要素 */
+export const OverpassElementSchema = z.object({
+  type: z.enum(['node', 'way', 'relation']),
+  id: z.number().int(),
+  lat: z.number().optional(),
+  lon: z.number().optional(),
+  center: z.object({ lat: z.number(), lon: z.number() }).optional(),
+  tags: z.record(z.string(), z.string()).default({}),
+});
+export type OverpassElement = z.infer<typeof OverpassElementSchema>;
+
+export const OverpassResponseSchema = z.object({
+  elements: z.array(z.unknown()),
+});
+
+const pickName = (tags: Readonly<Record<string, string>>): string | undefined =>
+  tags['name:ja'] ?? tags['name'] ?? tags['official_name'] ?? tags['brand:ja'] ?? tags['brand'] ?? tags['operator'];
+
+const pickAddress = (tags: Readonly<Record<string, string>>): string | undefined => {
+  if (tags['addr:full']) return tags['addr:full'];
+  const parts = [
+    tags['addr:province'],
+    tags['addr:city'],
+    tags['addr:quarter'],
+    tags['addr:neighbourhood'],
+    tags['addr:block_number'],
+    tags['addr:street'],
+    tags['addr:housenumber'],
+  ].filter((p): p is string => p !== undefined && p !== '');
+  return parts.length > 0 ? parts.join(' ') : undefined;
+};
+
+const normalizeWebsite = (url: string | undefined): string | undefined => {
+  if (url === undefined) return undefined;
+  const withScheme = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+  try {
+    const parsed = new URL(withScheme);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.toString() : undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+export const Place = {
+  schema: PlaceSchema,
+  /**
+   * Overpass の要素を Place にする。座標がない、または割引情報がない要素は undefined を返す。
+   */
+  fromOverpassElement: (raw: unknown): Place | undefined => {
+    const parsed = OverpassElementSchema.safeParse(raw);
+    if (!parsed.success) return undefined;
+    const el = parsed.data;
+    const lat = el.lat ?? el.center?.lat;
+    const lon = el.lon ?? el.center?.lon;
+    if (lat === undefined || lon === undefined) return undefined;
+
+    const discounts = extractDiscounts(el.tags);
+    if (discounts.length === 0) return undefined;
+
+    const genre = Genre.classify(el.tags);
+    const name = pickName(el.tags);
+    const charge = el.tags['charge'];
+
+    const result = PlaceSchema.safeParse({
+      id: `${el.type}/${el.id}`,
+      name: name ?? `${Genre.info(genre).label}（名称未登録）`,
+      hasName: name !== undefined,
+      lat,
+      lon,
+      genre,
+      discounts,
+      regularCharge: charge === undefined ? undefined : formatCharge(charge),
+      website: normalizeWebsite(el.tags['website'] ?? el.tags['contact:website'] ?? el.tags['url']),
+      openingHours: el.tags['opening_hours'],
+      wheelchair: el.tags['wheelchair'],
+      address: pickAddress(el.tags),
+    });
+    return result.success ? result.data : undefined;
+  },
+  fromOverpassResponse: (raw: unknown): Place[] => {
+    const parsed = OverpassResponseSchema.safeParse(raw);
+    if (!parsed.success) return [];
+    const places: Place[] = [];
+    for (const el of parsed.data.elements) {
+      const place = Place.fromOverpassElement(el);
+      if (place) places.push(place);
+    }
+    return places;
+  },
+  osmUrl: (place: Place): string => `https://www.openstreetmap.org/${place.id}`,
+  isFree: (place: Place): boolean => place.discounts.some((d) => d.target === 'disabled' && d.free),
+  /** 2 点間の距離（km） */
+  distanceKm: (a: Readonly<{ lat: number; lon: number }>, b: Readonly<{ lat: number; lon: number }>): number => {
+    const R = 6371;
+    const toRad = (deg: number) => (deg * Math.PI) / 180;
+    const dLat = toRad(b.lat - a.lat);
+    const dLon = toRad(b.lon - a.lon);
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  },
+} as const;
+
+/** API が返すデータ */
+export const PlacesResponseSchema = z.object({
+  fetchedAt: z.string(),
+  places: z.array(PlaceSchema),
+});
+export type PlacesResponse = z.infer<typeof PlacesResponseSchema>;

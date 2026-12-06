@@ -1,0 +1,947 @@
+{
+  "fetchedAt": "2026-12-06T07:40:35Z",
+  "places": [
+    {
+      "id": "way/32558960",
+      "name": "立川口駐車場",
+      "hasName": true,
+      "lat": 35.704196,
+      "lon": 139.4033189,
+      "genre": "parking",
+      "discounts": [{ "target": "disabled", "free": true, "label": "無料", "source": "charge:disabled=0 JPY" }],
+      "wheelchair": "yes"
+    },
+    {
+      "id": "way/97082272",
+      "name": "依水園",
+      "hasName": true,
+      "lat": 34.6854763,
+      "lon": 135.8377354,
+      "genre": "garden",
+      "discounts": [{ "target": "disabled", "free": false, "label": "500円", "source": "charge:disabled=500 JPY" }],
+      "website": "https://isuien.or.jp/",
+      "openingHours": "We-Mo 09:00-16:30; Tu off"
+    },
+    {
+      "id": "way/132685138",
+      "name": "駐車場（名称未登録）",
+      "hasName": false,
+      "lat": 35.7195047,
+      "lon": 139.3986142,
+      "genre": "parking",
+      "discounts": [{ "target": "disabled", "free": true, "label": "無料", "source": "charge:disabled=0 JPY" }]
+    },
+    {
+      "id": "way/134923823",
+      "name": "アクアフィールド芝公園",
+      "hasName": true,
+      "lat": 35.6546906,
+      "lon": 139.7505365,
+      "genre": "sports",
+      "discounts": [{ "target": "disabled", "free": true, "label": "無料", "source": "fee:disabled=no" }],
+      "website": "https://www.city.minato.tokyo.jp/sports/kodomo/sports/sports/akua.html",
+      "openingHours": "Sep 26-Jun 15 08:00-21:00; Jul-Aug:09:00-20:00; Sep 1-Sep 15: 09:00-17:00; Oct-Jun Mo[1,3] off; Jun 16-Jun 30 off; Sep 16-Sep 25 off; Dec 31-Jan 03 off",
+      "wheelchair": "yes",
+      "address": "東京都 港区 2丁目 7 2"
+    },
+    {
+      "id": "way/160434099",
+      "name": "駐車場（名称未登録）",
+      "hasName": false,
+      "lat": 35.7046698,
+      "lon": 139.3924902,
+      "genre": "parking",
+      "discounts": [{ "target": "disabled", "free": true, "label": "無料", "source": "charge:disabled=0 JPY" }],
+      "regularCharge": "900円"
+    },
+    {
+      "id": "way/182492626",
+      "name": "人と防災未来センター",
+      "hasName": true,
+      "lat": 34.6983192,
+      "lon": 135.2149773,
+      "genre": "museum",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "150円 / 100円", "source": "charge:disabled=150 JPY;100 JPY" }
+      ],
+      "website": "https://www.dri.ne.jp/",
+      "openingHours": "Tu-Su 09:30-17:30; Mo off",
+      "address": "兵庫県 神戸市 脇浜海岸通一丁目 5 2"
+    },
+    {
+      "id": "way/203960903",
+      "name": "国立西洋美術館",
+      "hasName": true,
+      "lat": 35.7154106,
+      "lon": 139.775852,
+      "genre": "museum",
+      "discounts": [{ "target": "disabled", "free": true, "label": "無料", "source": "charge:disabled=0 JPY" }],
+      "website": "https://www.nmwa.go.jp/",
+      "openingHours": "Su,Tu-Th 09:30-17:30;Fr-Sa 09:30-20:00;Mo off;Dec 28-Jan 01 off",
+      "wheelchair": "yes",
+      "address": "東京都 上野公園 7 7"
+    },
+    {
+      "id": "way/210921872",
+      "name": "養浩館庭園",
+      "hasName": true,
+      "lat": 36.0685647,
+      "lon": 136.2244068,
+      "genre": "garden",
+      "discounts": [{ "target": "disabled", "free": true, "label": "無料", "source": "charge:disabled=0 JPY" }],
+      "regularCharge": "220円",
+      "website": "http://www.fukuisan.jp/ja/yokokan/",
+      "openingHours": "Mar 01-Nov 05 Mo-Su 09:00-19:00; Nov 06-Feb 29 Mo-Su 09:00-17:00; Dec 28-Jan 04 off",
+      "address": "〒910-0004 福井県福井市宝永3丁目11-36"
+    },
+    {
+      "id": "way/236942009",
+      "name": "好古園",
+      "hasName": true,
+      "lat": 34.8379921,
+      "lon": 134.6895859,
+      "genre": "garden",
+      "discounts": [{ "target": "disabled", "free": true, "label": "無料", "source": "charge:disabled=0 JPY" }],
+      "website": "http://www.himeji-machishin.jp/ryokka/kokoen/",
+      "openingHours": "Sep 01-May 31 Mo-Su 09:00-17:00; Jun 01-Aug 31 Mo-Su 09:00-18:00; Dec 29-Dec 30 off",
+      "wheelchair": "yes"
+    },
+    {
+      "id": "way/242707606",
+      "name": "長岡市郷土史料館",
+      "hasName": true,
+      "lat": 37.4292664,
+      "lon": 138.8792438,
+      "genre": "museum",
+      "discounts": [{ "target": "disabled", "free": true, "label": "無料", "source": "fee:disabled=no" }],
+      "regularCharge": "300円/person / 200円/high school student / 150円/junior / 0円/preschool",
+      "website": "http://www.museum.city.nagaoka.niigata.jp/facilities/yukyuzan/",
+      "openingHours": "Tu-Su,PH 09:00-17:00 open \"入館は16時30分まで Last admission at 16:30\"; PH +1 day Tu-Fr off; Dec 28-Jan 04 off",
+      "address": "新潟県 長岡市 御山町 80番地 24"
+    },
+    {
+      "id": "way/244556179",
+      "name": "馬高縄文館",
+      "hasName": true,
+      "lat": 37.4466192,
+      "lon": 138.7684596,
+      "genre": "museum",
+      "discounts": [{ "target": "disabled", "free": true, "label": "無料", "source": "fee:disabled=no" }],
+      "regularCharge": "200円/person / 0円/high school student or younger",
+      "website": "https://www.museum.city.nagaoka.niigata.jp/umataka/index.html",
+      "openingHours": "Tu-Su,PH 09:00-17:00 open \"入館は16時30分まで Last admission at 16:30 月曜日が休日なら次の平日は休み If Monday was holiday, next weekday off 臨時休館あり Could be temporary closure\"; Dec 28-Jan 04 off \"臨時開館あり Could be temporary opening\"",
+      "address": "新潟県 長岡市 関原町 1丁目 3060 1"
+    },
+    {
+      "id": "way/336641107",
+      "name": "清水寺",
+      "hasName": true,
+      "lat": 34.9944239,
+      "lon": 135.7844825,
+      "genre": "worship",
+      "discounts": [{ "target": "disabled", "free": true, "label": "無料", "source": "charge:disabled=0 JPY" }],
+      "regularCharge": "500円",
+      "website": "https://www.kiyomizudera.or.jp/",
+      "openingHours": "Mo-Su 06:00-18:00",
+      "wheelchair": "yes"
+    },
+    {
+      "id": "way/490918179",
+      "name": "高山屋台会館",
+      "hasName": true,
+      "lat": 36.1484156,
+      "lon": 137.2601627,
+      "genre": "museum",
+      "discounts": [{ "target": "disabled", "free": false, "label": "500円", "source": "charge:disabled=500 JPY" }],
+      "openingHours": "Mar 01-Nov 30 Mo-Su 09:00-17:00; Dec 01-Feb 29 Mo-Su 09:00-16:30"
+    },
+    {
+      "id": "way/508699824",
+      "name": "毒ガス資料館",
+      "hasName": true,
+      "lat": 34.3058895,
+      "lon": 132.9941834,
+      "genre": "museum",
+      "discounts": [{ "target": "disabled", "free": true, "label": "無料", "source": "charge:disabled=0 JPY" }],
+      "regularCharge": "100円",
+      "website": "https://www.city.takehara.lg.jp/soshikikarasagasu/shiminka/gyomuannai/7/1957.html",
+      "openingHours": "Mo-Su 09:00-16:00; Dec 29-Jan 03 off",
+      "wheelchair": "yes"
+    },
+    {
+      "id": "way/695599052",
+      "name": "建長寺",
+      "hasName": true,
+      "lat": 35.3324309,
+      "lon": 139.555963,
+      "genre": "worship",
+      "discounts": [{ "target": "disabled", "free": true, "label": "無料", "source": "charge:disabled=0 JPY" }],
+      "website": "https://www.kenchoji.com/",
+      "openingHours": "Mo-Su 08:30-16:30"
+    },
+    {
+      "id": "way/695600376",
+      "name": "明月院",
+      "hasName": true,
+      "lat": 35.3349178,
+      "lon": 139.5516872,
+      "genre": "worship",
+      "discounts": [{ "target": "disabled", "free": true, "label": "無料", "source": "charge:disabled=0 JPY" }],
+      "website": "https://www.trip-kamakura.com/place/japanheritage/230.html",
+      "openingHours": "Jul 01-May 31 Mo-Su 09:00-16:00; Jun 01-Jun 30 08:30-17:00",
+      "wheelchair": "yes",
+      "address": "神奈川県 鎌倉市 山ノ内 189"
+    },
+    {
+      "id": "way/760889100",
+      "name": "建仁寺",
+      "hasName": true,
+      "lat": 35.0001782,
+      "lon": 135.7746022,
+      "genre": "worship",
+      "discounts": [{ "target": "disabled", "free": true, "label": "無料", "source": "charge:disabled=0 JPY" }],
+      "website": "https://www.kenninji.jp/",
+      "openingHours": "Mo-Su 10:00-17:00"
+    },
+    {
+      "id": "way/1272459717",
+      "name": "隨心院",
+      "hasName": true,
+      "lat": 34.9589826,
+      "lon": 135.8162573,
+      "genre": "worship",
+      "discounts": [{ "target": "disabled", "free": false, "label": "400円", "source": "charge:disabled=400 JPY" }],
+      "website": "https://www.zuishinin.or.jp/",
+      "openingHours": "Mo-Su 09:00-17:00",
+      "address": "〒607-8257 京都市山科区小野御霊町 35"
+    },
+    {
+      "id": "way/1321807790",
+      "name": "桜山八幡宮",
+      "hasName": true,
+      "lat": 36.1482652,
+      "lon": 137.2605551,
+      "genre": "worship",
+      "discounts": [{ "target": "disabled", "free": false, "label": "500円", "source": "charge:disabled=500 JPY" }],
+      "website": "http://www.hidahachimangu.jp/yataikaikan/",
+      "openingHours": "Mar 01-Nov 30 Mo-Su 09:00-17:00; Dec 01-Feb 29 Mo-Su 09:00-16:30",
+      "address": "〒506-0858 高山市桜町178番地"
+    },
+    {
+      "id": "way/1456231559",
+      "name": "瑠璃光院",
+      "hasName": true,
+      "lat": 35.0635691,
+      "lon": 135.8086163,
+      "genre": "worship",
+      "discounts": [{ "target": "disabled", "free": false, "label": "1000円", "source": "charge:disabled=1000 JPY" }],
+      "website": "http://rurikoin.komyoji.com/",
+      "address": "京都府 京都市 上高野東山 55"
+    },
+    {
+      "id": "relation/12247441",
+      "name": "平塚市美術館",
+      "hasName": true,
+      "lat": 35.3381177,
+      "lon": 139.3476108,
+      "genre": "other",
+      "discounts": [{ "target": "disabled", "free": true, "label": "無料", "source": "fee:disabled=no" }],
+      "website": "https://www.city.hiratsuka.kanagawa.jp/art-muse/",
+      "address": "神奈川県 平塚市 西八幡一丁目 3 3"
+    },
+    {
+      "id": "relation/20268497",
+      "name": "Bus 岩屋堂線 岩屋堂 => しなのバスセンター",
+      "hasName": true,
+      "lat": 35.2440842,
+      "lon": 137.1303656,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Fr 08:31-14:27; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20270802",
+      "name": "Bus 片草線: 片草町民会館 => バロー品野店",
+      "hasName": true,
+      "lat": 35.2546026,
+      "lon": 137.1440261,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Fr 09:19-14:58; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20294541",
+      "name": "Bus 本地線: 愛知医大 => みどりのまち病院 => 陶生病院",
+      "hasName": true,
+      "lat": 35.2075567,
+      "lon": 137.067491,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Tu-Fr 07:13-08:05; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20294542",
+      "name": "Bus 本地線: 愛知医大 => バロー瀬戸西店 => デジタルリサーチパークセンター => みどりのまち病院 => 陶生病院",
+      "hasName": true,
+      "lat": 35.2075567,
+      "lon": 137.067491,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Tu-Fr 08:57-09:52; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20294543",
+      "name": "Bus 本地線: 愛知医大 => バロー瀬戸西店 => デジタルリサーチパークセンター => みどりのまち病院",
+      "hasName": true,
+      "lat": 35.1982415,
+      "lon": 137.067491,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Tu-Fr 10:51-13:09; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20294544",
+      "name": "Bus 本地線: 陶生病院 => みどりのまち病院 => デジタルリサーチパークセンター => バロー瀬戸西店 => 愛知医大",
+      "hasName": true,
+      "lat": 35.2075567,
+      "lon": 137.067491,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Tu-Fr 08:10-14:16; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20294545",
+      "name": "Bus 本地線: みどりのまち病院 => デジタルリサーチパークセンター => バロー瀬戸西店 => 愛知医大",
+      "hasName": true,
+      "lat": 35.1982415,
+      "lon": 137.067491,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Tu-Fr 12:04-12:37; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20297628",
+      "name": "Bus 上半田川線: 上半田川転回場 => バロー品野店",
+      "hasName": true,
+      "lat": 35.2602038,
+      "lon": 137.1369919,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Fr 07:58-13:58; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20297759",
+      "name": "Bus 曽野線: しなのバスセンター => 東曽野農業倉庫 => 中水野駅 => 新瀬戸駅",
+      "hasName": true,
+      "lat": 35.2416243,
+      "lon": 137.0971709,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo 08:00-08:33; We 08:00-08:33; Fr 08:00-08:33; Su 08:00-08:33; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20297760",
+      "name": "Bus 曽野線: しなのバスセンター => 中水野駅 => イオン瀬戸みずの店",
+      "hasName": true,
+      "lat": 35.2502263,
+      "lon": 137.0958063,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo 09:25-16:31; We 09:25-16:31; Fr 09:25-16:31; Su 09:25-16:31; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20297761",
+      "name": "Bus 曽野線: 新瀬戸駅 => 中水野駅 => しなのバスセンター",
+      "hasName": true,
+      "lat": 35.2415021,
+      "lon": 137.096987,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo 08:39-09:12; We 08:39-09:12; Fr 08:39-09:12; Su 08:39-09:12; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20297762",
+      "name": "Bus 曽野線: 新瀬戸駅 => イオン瀬戸みずの店 => 中水野駅 => 東曽野農業倉庫 => しなのバスセンター",
+      "hasName": true,
+      "lat": 35.2417449,
+      "lon": 137.0952347,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo 13:00-13:41; We 13:00-13:41; Fr 13:00-13:41; Su 13:00-13:41; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20297763",
+      "name": "Bus 曽野線: イオン瀬戸みずの店 => 中水野駅 => しなのバスセンター",
+      "hasName": true,
+      "lat": 35.2502237,
+      "lon": 137.0953178,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo 09:57-17:00; We 09:57-17:00; Fr 09:57-17:00; Su 09:57-17:00; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20298107",
+      "name": "Bus こうはん線: イオン瀬戸みずの店 => 陶生病院",
+      "hasName": true,
+      "lat": 35.2306441,
+      "lon": 137.0693374,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Su 08:00-17:34; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20298108",
+      "name": "Bus こうはん線: 陶生病院 => イオン瀬戸みずの店",
+      "hasName": true,
+      "lat": 35.2302148,
+      "lon": 137.0693374,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Su 09:00-18:28; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20311659",
+      "name": "Bus 下半田川線: 妻之神 => 陶生病院",
+      "hasName": true,
+      "lat": 35.2576463,
+      "lon": 137.0883888,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Tu 07:56-08:29; Th 07:56-08:29; Sa 07:56-08:29; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20311660",
+      "name": "Bus 下半田川線: 妻之神 => 水野支所 => イオン瀬戸みずの店",
+      "hasName": true,
+      "lat": 35.2658435,
+      "lon": 137.0883888,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Tu 09:24-11:25; Th 09:24-11:25; Sa 09:24-11:25; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20311661",
+      "name": "Bus 下半田川線: 妻之神 => イオン瀬戸みずの店",
+      "hasName": true,
+      "lat": 35.2658435,
+      "lon": 137.0883888,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Tu 12:23-16:37; Th 12:23-16:37; Sa 12:23-16:37; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20313686",
+      "name": "Bus 下半田川線: 陶生病院 => 妻之神",
+      "hasName": true,
+      "lat": 35.2577895,
+      "lon": 137.0884884,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Tu 08:41-09:17; Th 08:41-09:17; Sa 08:41-09:17; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20313687",
+      "name": "Bus 下半田川線: イオン瀬戸みずの店 => 水野支所 => 妻之神",
+      "hasName": true,
+      "lat": 35.2666344,
+      "lon": 137.0884884,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Tu 10:11-12:15; Th 10:11-12:15; Sa 10:11-12:15; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20314314",
+      "name": "Bus 下半田川線: 陶生病院 => イオン瀬戸みずの店 => 妻之神",
+      "hasName": true,
+      "lat": 35.2577895,
+      "lon": 137.0884884,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Tu 13:50-14:34; Th 13:50-14:34; Sa 13:50-14:34; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20314315",
+      "name": "Bus 下半田川線: イオン瀬戸みずの店 => 妻之神",
+      "hasName": true,
+      "lat": 35.2666344,
+      "lon": 137.0884884,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Tu 15:30-17:25; Th 15:30-17:25 Sa 15:30-17:25; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20326116",
+      "name": "Bus 上之山線: 八草駅 => 山口駅 => 幡山支所 => 瀬戸口駅 => みどりのまち病院 => 瀬戸駅前",
+      "hasName": true,
+      "lat": 35.2011012,
+      "lon": 137.0922777,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Su 07:18-10:42; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20326117",
+      "name": "Bus 上之山線: 八草駅 => 瀬戸駅前",
+      "hasName": true,
+      "lat": 35.2011012,
+      "lon": 137.1027179,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Su 08:57-11:38; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20326118",
+      "name": "Bus 上之山線: 八草駅 => 山口駅 => 幡山支所 => 瀬戸口駅 => 瀬戸駅前",
+      "hasName": true,
+      "lat": 35.2011012,
+      "lon": 137.0922777,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Su 13:01-15:59; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20326119",
+      "name": "Bus 上之山線: 八草駅 => 山口駅 => 瀬戸口駅 => 瀬戸駅前",
+      "hasName": true,
+      "lat": 35.2011012,
+      "lon": 137.0939837,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Su 14:13-18:11; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20326120",
+      "name": "Bus 上之山線: 瀬戸駅前 => みどりのまち病院 => 瀬戸口駅 => 幡山支所 => 山口駅 => 八草駅",
+      "hasName": true,
+      "lat": 35.2011012,
+      "lon": 137.092294,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Su 08:11-12:50; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20326121",
+      "name": "Bus 上之山線: 瀬戸駅前 => 宝ヶ丘町 => 山口駅 => 八草駅",
+      "hasName": true,
+      "lat": 35.2011012,
+      "lon": 137.1027343,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Su 10:56-11:12; Mo-Su 17:24-17:40; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20326122",
+      "name": "Bus 上之山線: 瀬戸駅前 => 瀬戸口駅 => 幡山支所 => 山口駅 => 八草駅",
+      "hasName": true,
+      "lat": 35.2011012,
+      "lon": 137.092294,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Su 13:38-15:23; Mo-Su 18:18-18:48; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20326123",
+      "name": "Bus 上之山線: 瀬戸駅前 => 瀬戸口駅 => 山口駅 => 八草駅",
+      "hasName": true,
+      "lat": 35.2011012,
+      "lon": 137.0940188,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "50円", "source": "charge:conditional=50 JPY @ (disabled)" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Su 16:12-16:38; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20577607",
+      "name": "片草線 (上り15時頃～16時頃)",
+      "hasName": true,
+      "lat": 35.2511124,
+      "lon": 137.1404,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "150円", "source": "charge:conditional=150 JPY @ (disabled)" }
+      ],
+      "regularCharge": "300円",
+      "website": "https://www.city.seto.aichi.jp/docs/2024/05/16/00505308348/00505308348.html",
+      "openingHours": "Sa-Su off; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20577608",
+      "name": "上半田川線 (上り15時頃～16時頃)",
+      "hasName": true,
+      "lat": 35.256943,
+      "lon": 137.133425,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "150円", "source": "charge:conditional=150 JPY @ (disabled)" }
+      ],
+      "regularCharge": "300円",
+      "website": "https://www.city.seto.aichi.jp/docs/2024/05/16/00505308348/00505308348.html",
+      "openingHours": "Sa-Su off; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20577609",
+      "name": "岩屋堂線 (上り15時頃～16時頃)",
+      "hasName": true,
+      "lat": 35.2441793,
+      "lon": 137.1275036,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "150円", "source": "charge:conditional=150 JPY @ (disabled)" }
+      ],
+      "regularCharge": "300円",
+      "website": "https://www.city.seto.aichi.jp/docs/2024/05/16/00505308348/00505308348.html",
+      "openingHours": "Sa-Su off; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20577610",
+      "name": "岩屋堂線 (下り)",
+      "hasName": true,
+      "lat": 35.2441793,
+      "lon": 137.1307769,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "150円", "source": "charge:conditional=150 JPY @ (disabled)" }
+      ],
+      "regularCharge": "300円",
+      "website": "https://www.city.seto.aichi.jp/docs/2024/05/16/00505308348/00505308348.html",
+      "openingHours": "Sa-Su off; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20577612",
+      "name": "片草線 (下り)",
+      "hasName": true,
+      "lat": 35.2543132,
+      "lon": 137.1443031,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "150円", "source": "charge:conditional=150 JPY @ (disabled)" }
+      ],
+      "regularCharge": "300円",
+      "website": "https://www.city.seto.aichi.jp/docs/2024/05/16/00505308348/00505308348.html",
+      "openingHours": "Sa-Su off; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20577679",
+      "name": "本地おでかけバス (上り)",
+      "hasName": true,
+      "lat": 35.1982415,
+      "lon": 137.067491,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "150円", "source": "charge:conditional=150 JPY @ (disabled)" }
+      ],
+      "regularCharge": "300円",
+      "website": "https://www.city.seto.aichi.jp/docs/2024/05/16/00505308349/00505308349.html",
+      "openingHours": "Tu-Fr 14:16-16:12; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/20582753",
+      "name": "本地おでかけバス (下り)",
+      "hasName": true,
+      "lat": 35.1982415,
+      "lon": 137.067491,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": false, "label": "150円", "source": "charge:conditional=150 JPY @ (disabled)" }
+      ],
+      "regularCharge": "300円",
+      "website": "https://www.city.seto.aichi.jp/docs/2024/05/16/00505308349/00505308349.html",
+      "openingHours": "Tu-Fr 15:01-16:58; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/21012715",
+      "name": "Bus 1: 西ルート左回り",
+      "hasName": true,
+      "lat": 35.2076985,
+      "lon": 137.0264716,
+      "genre": "transport",
+      "discounts": [{ "target": "disabled", "free": true, "label": "無料", "source": "fee:disabled=no" }],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Fr 08:40-19:10; Sa-Su 09:10-17:40; PH 09:10-17:40; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/21012716",
+      "name": "Bus 2: 西ルート右回り",
+      "hasName": true,
+      "lat": 35.2076985,
+      "lon": 137.0264716,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": true, "label": "無料", "source": "fee:disabled=no" },
+        { "target": "assistant", "free": true, "label": "無料", "source": "fee:disabled_assistant=no" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Fr 08:10-18:40; Sa-Su 09:10-17:40; PH 09:10-17:40; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/21012722",
+      "name": "Bus 3: 東ルート左回り（森林公園経由）",
+      "hasName": true,
+      "lat": 35.2106754,
+      "lon": 137.0485692,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": true, "label": "無料", "source": "fee:disabled=no" },
+        { "target": "assistant", "free": true, "label": "無料", "source": "fee:disabled_assistant=no" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Fr 08:10-17:30; Sa-Su 09:10-17:40; PH 09:10-17:40; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/21012724",
+      "name": "Bus 3: 東ルート左回り",
+      "hasName": true,
+      "lat": 35.2092853,
+      "lon": 137.0485692,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": true, "label": "無料", "source": "fee:disabled=no" },
+        { "target": "assistant", "free": true, "label": "無料", "source": "fee:disabled_assistant=no" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Fr 17:10-18:38; Sa-Su off; PH off; Dec 29-Jan 03 off"
+    },
+    {
+      "id": "relation/21012725",
+      "name": "Bus 4: 東ルート右回り",
+      "hasName": true,
+      "lat": 35.2106754,
+      "lon": 137.0485692,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": true, "label": "無料", "source": "fee:disabled=no" },
+        { "target": "assistant", "free": true, "label": "無料", "source": "fee:disabled_assistant=no" }
+      ],
+      "regularCharge": "100円"
+    },
+    {
+      "id": "relation/21265541",
+      "name": "Bus 1:中央線（右回り）",
+      "hasName": true,
+      "lat": 35.1738799,
+      "lon": 137.0444509,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": true, "label": "無料", "source": "fee:disabled=no" },
+        { "target": "assistant", "free": true, "label": "無料", "source": "fee:disabled_assistant=no" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Fr 06:30-20:31; Sa-Su, PH 08:20-18:59; Dec 31-Jan 03 off"
+    },
+    {
+      "id": "relation/21265542",
+      "name": "Bus 2:中央線（左回り）",
+      "hasName": true,
+      "lat": 35.1738799,
+      "lon": 137.0444509,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": true, "label": "無料", "source": "fee:disabled=no" },
+        { "target": "assistant", "free": true, "label": "無料", "source": "fee:disabled_assistant=no" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Fr 07:20-19:59; Sa-Su, PH 09:55-18:00; Dec 31-Jan 03 off"
+    },
+    {
+      "id": "relation/21265543",
+      "name": "Bus 3:西部線（右回り）",
+      "hasName": true,
+      "lat": 35.1765863,
+      "lon": 137.0444758,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": true, "label": "無料", "source": "fee:disabled=no" },
+        { "target": "assistant", "free": true, "label": "無料", "source": "fee:disabled_assistant=no" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Fr 07:20-19:58; Sa-Su, PH 09:55-18:15; Dec 31-Jan 03 off"
+    },
+    {
+      "id": "relation/21265544",
+      "name": "Bus 4:西部線（左回り）",
+      "hasName": true,
+      "lat": 35.1766097,
+      "lon": 137.0444758,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": true, "label": "無料", "source": "fee:disabled=no" },
+        { "target": "assistant", "free": true, "label": "無料", "source": "fee:disabled_assistant=no" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Fr 06:30-20:30; Sa-Su, PH 08:20-18:54; Dec 31-Jan 03 off"
+    },
+    {
+      "id": "relation/21265545",
+      "name": "Bus 5:藤が丘線",
+      "hasName": true,
+      "lat": 35.1830847,
+      "lon": 137.0397014,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": true, "label": "無料", "source": "fee:disabled=no" },
+        { "target": "assistant", "free": true, "label": "無料", "source": "fee:disabled_assistant=no" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Fr 08:55-19:23; Sa-Su, PH 08:55-19:23; Dec 31-Jan 03 off"
+    },
+    {
+      "id": "relation/21266011",
+      "name": "Bus 6: 東部線（右回り）平日",
+      "hasName": true,
+      "lat": 35.1814562,
+      "lon": 137.0615081,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": true, "label": "無料", "source": "fee:disabled=no" },
+        { "target": "assistant", "free": true, "label": "無料", "source": "fee:disabled_assistant=no" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Fr 10:15-20:29; Sa-Su, PH off; Dec 31-Jan 03 off"
+    },
+    {
+      "id": "relation/21266012",
+      "name": "Bus 6: 東部線（右回り）土・休日",
+      "hasName": true,
+      "lat": 35.1814562,
+      "lon": 137.0621084,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": true, "label": "無料", "source": "fee:disabled=no" },
+        { "target": "assistant", "free": true, "label": "無料", "source": "fee:disabled_assistant=no" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Fr off; Sa-Su, PH 10:15-15:53; Dec 31-Jan 03 off"
+    },
+    {
+      "id": "relation/21266013",
+      "name": "Bus 7: 東部線（左回り）平日",
+      "hasName": true,
+      "lat": 35.1814562,
+      "lon": 137.0615081,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": true, "label": "無料", "source": "fee:disabled=no" },
+        { "target": "assistant", "free": true, "label": "無料", "source": "fee:disabled_assistant=no" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Fr 09:10-18:15; Sa-Su, PH off; Dec 31-Jan 03 off"
+    },
+    {
+      "id": "relation/21266014",
+      "name": "Bus 7: 東部線（左回り）土・休日",
+      "hasName": true,
+      "lat": 35.1814562,
+      "lon": 137.0621084,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": true, "label": "無料", "source": "fee:disabled=no" },
+        { "target": "assistant", "free": true, "label": "無料", "source": "fee:disabled_assistant=no" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Fr off; Sa-Su, PH 09:10-18:18; Dec 31-Jan 03 off"
+    },
+    {
+      "id": "relation/21266015",
+      "name": "Bus 8: 三ケ峯線",
+      "hasName": true,
+      "lat": 35.1753488,
+      "lon": 137.0677615,
+      "genre": "transport",
+      "discounts": [
+        { "target": "disabled", "free": true, "label": "無料", "source": "fee:disabled=no" },
+        { "target": "assistant", "free": true, "label": "無料", "source": "fee:disabled_assistant=no" }
+      ],
+      "regularCharge": "100円",
+      "openingHours": "Mo-Fr 07:20-17:12; Sa-Su, PH 09:10-17:15; Dec 31-Jan 03 off"
+    }
+  ]
+}
