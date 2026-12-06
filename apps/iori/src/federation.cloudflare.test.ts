@@ -3,6 +3,7 @@ import { SendActivityError } from '@fedify/fedify';
 import { FetchError } from '@fedify/vocab-runtime';
 import { describe, expect, it, vi } from 'vitest';
 
+import { createSqliteD1Fixture } from './adaptor/d1/__tests__/sqliteFixture.ts';
 import {
   createCloudflareFederationRuntime,
   decideQueueFailureAction,
@@ -13,7 +14,7 @@ import {
 import type { IoriWorkerEnv } from './workerEnv.ts';
 
 const workerEnv = {
-  DB: {} as never,
+  DB: createSqliteD1Fixture().binding,
   FEDIFY_KV: {} as never,
   FEDIFY_QUEUE: {} as never,
   UPLOADS: {} as never,
@@ -42,6 +43,32 @@ describe('createCloudflareFederationRuntime', () => {
     const parsed = await parseRuntimePath(path);
 
     expect(parsed?.type).toBe(type);
+  });
+});
+
+describe('createCloudflareFederationRuntime blocked inbox domains', () => {
+  it('returns an empty list when no domain is registered', async () => {
+    const { blockedInboxDomains } = await createCloudflareFederationRuntime(workerEnv, vi.fn());
+
+    expect(blockedInboxDomains).toEqual([]);
+  });
+
+  it('returns the domains registered in D1', async () => {
+    const fixture = createSqliteD1Fixture();
+    const userId = crypto.randomUUID();
+    fixture.sqlite.prepare('INSERT INTO users(userId, username, role) VALUES (?, ?, ?)').run(userId, 'owner', 'admin');
+    const insert = fixture.sqlite.prepare(
+      'INSERT INTO blocked_inbox_domains(domain, createdBy, createdAt) VALUES (?, ?, ?)',
+    );
+    insert.run('b.example', userId, 1_000);
+    insert.run('a.example', userId, 2_000);
+
+    const { blockedInboxDomains } = await createCloudflareFederationRuntime(
+      { ...workerEnv, DB: fixture.binding },
+      vi.fn(),
+    );
+
+    expect(blockedInboxDomains).toEqual(['a.example', 'b.example']);
   });
 });
 

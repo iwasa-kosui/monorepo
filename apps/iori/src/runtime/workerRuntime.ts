@@ -36,6 +36,12 @@ import { createD1BlockedActorsResolverByUserIdWithPagination } from '../adaptor/
 import { createD1BlockedActorUriResolverByUsername } from '../adaptor/d1/block/blockedActorUriResolverByUsername.ts';
 import { createD1BlockResolver } from '../adaptor/d1/block/blockResolver.ts';
 import { createD1MutedOrBlockedActorIdsResolverByUserId } from '../adaptor/d1/block/mutedOrBlockedActorIdsResolverByUserId.ts';
+import { createD1BlockedInboxDomainAddedStore } from '../adaptor/d1/blockedInboxDomain/blockedInboxDomainAddedStore.ts';
+import { createD1BlockedInboxDomainRemovedStore } from '../adaptor/d1/blockedInboxDomain/blockedInboxDomainRemovedStore.ts';
+import {
+  createD1AllBlockedInboxDomainsResolver,
+  createD1BlockedInboxDomainResolver,
+} from '../adaptor/d1/blockedInboxDomain/blockedInboxDomainResolvers.ts';
 import { createD1BlueskyCrosspostStatusReportResolver } from '../adaptor/d1/blueskyCrosspost/blueskyCrosspostStatusReportResolver.ts';
 import { createD1BookmarkCreatedStore } from '../adaptor/d1/bookmark/bookmarkCreatedStore.ts';
 import { createD1BookmarkDeletedStore } from '../adaptor/d1/bookmark/bookmarkDeletedStore.ts';
@@ -215,6 +221,7 @@ import { OwnerInviteCode } from '../domain/registration/ownerInviteCode.ts';
 import { createCloudflareFederationRuntime, type WaitUntil } from '../federation.cloudflare.ts';
 import { AcceptFollowRequestUseCase } from '../useCase/acceptFollowRequest.ts';
 import { AcceptUnfollowUseCase } from '../useCase/acceptUnfollow.ts';
+import { AddBlockedInboxDomainUseCase } from '../useCase/addBlockedInboxDomain.ts';
 import { AddDigestTopicUseCase } from '../useCase/addDigestTopic.ts';
 import { AddFeedSourceUseCase } from '../useCase/addFeedSource.ts';
 import { ChangeDigestTopicEnabledUseCase } from '../useCase/changeDigestTopicEnabled.ts';
@@ -256,12 +263,14 @@ import { notifyMentions } from '../useCase/helper/notifyMentions.ts';
 import { IsInstanceAdmin } from '../useCase/isInstanceAdmin.ts';
 import { IssueAuthorizationCodeUseCase } from '../useCase/issueAuthorizationCode.ts';
 import { IssueRegistrationInviteUseCase } from '../useCase/issueRegistrationInvite.ts';
+import { ListBlockedInboxDomainsUseCase } from '../useCase/listBlockedInboxDomains.ts';
 import { ListPasskeysUseCase } from '../useCase/listPasskeys.ts';
 import { ListRegistrationInvitesUseCase } from '../useCase/listRegistrationInvites.ts';
 import { ListRemoteActorFollowsUseCase } from '../useCase/listRemoteActorFollows.ts';
 import { PreviewDigestTopicsUseCase } from '../useCase/previewDigestTopics.ts';
 import { PublishArticleUseCase } from '../useCase/publishArticle.ts';
 import { RegisterOAuthApplicationUseCase } from '../useCase/registerOAuthApplication.ts';
+import { RemoveBlockedInboxDomainUseCase } from '../useCase/removeBlockedInboxDomain.ts';
 import { ResolveRemoteAccountUseCase } from '../useCase/resolveRemoteAccount.ts';
 import { ResolveRemotePostUseCase } from '../useCase/resolveRemotePost.ts';
 import { RevokeRegistrationInviteUseCase } from '../useCase/revokeRegistrationInvite.ts';
@@ -323,6 +332,7 @@ export const createWorkerRuntimePorts = async (
   waitUntil: WaitUntil,
 ): Promise<WorkerRuntimePorts> => {
   const federationRuntime = await createCloudflareFederationRuntime(env, waitUntil);
+  const { blockedInboxDomains } = federationRuntime;
   const blueskyCrosspost = createBlueskyCrosspostUseCases(env, waitUntil);
   const db = createD1Db(env.DB);
   const blueskyAccounts = createBlueskyAccounts(
@@ -649,8 +659,8 @@ export const createWorkerRuntimePorts = async (
         actorResolverById: createD1ActorResolverById(db),
         remotePostUpserter,
         blockedActorUriResolverByUsername: createD1BlockedActorUriResolverByUsername(db),
-        isBlockedUri: (uri) => isBlockedUri(uri),
-        lookupUrlResolver: createLookupUrlResolver({ isBlockedUri: (uri) => isBlockedUri(uri) }),
+        isBlockedUri: (uri) => isBlockedUri(uri, blockedInboxDomains),
+        lookupUrlResolver: createLookupUrlResolver({ isBlockedUri: (uri) => isBlockedUri(uri, blockedInboxDomains) }),
       }),
       markersResolverByUserId,
       notificationIdsResolverByUserIdAndCreatedAt: createD1NotificationIdsResolverByUserIdAndCreatedAt(db),
@@ -834,7 +844,7 @@ export const createWorkerRuntimePorts = async (
         remotePostPollVotesResolver: createD1RemotePostPollVotesResolverByPostIds(db),
         remotePostPollVotedStore: createD1RemotePostPollVotedStore(db),
         blockedActorUriResolverByUsername: createD1BlockedActorUriResolverByUsername(db),
-        isBlockedUri: (uri) => isBlockedUri(uri),
+        isBlockedUri: (uri) => isBlockedUri(uri, blockedInboxDomains),
       }),
       undoLikeUseCase: UndoLikeUseCase.create({
         sessionResolver,
@@ -913,15 +923,15 @@ export const createWorkerRuntimePorts = async (
           postResolverByUri,
           localPostResolverByUri,
           remotePostUpserter,
-          isBlockedUri: (uri) => isBlockedUri(uri),
+          isBlockedUri: (uri) => isBlockedUri(uri, blockedInboxDomains),
         }),
-        isBlockedUri: (uri) => isBlockedUri(uri),
+        isBlockedUri: (uri) => isBlockedUri(uri, blockedInboxDomains),
       }),
       getPostInteractionsUseCase: GetPostInteractionsUseCase.create({
         postResolver,
         storedPostInteractionsResolver: createD1StoredPostInteractionsResolver(db),
         remotePostInteractionsFetcher: createRemotePostInteractionsFetcher(),
-        isBlockedUri: (uri) => isBlockedUri(uri),
+        isBlockedUri: (uri) => isBlockedUri(uri, blockedInboxDomains),
       }),
       fetchRemoteOutboxUseCase: FetchRemoteOutboxUseCase.create({
         origin: env.ORIGIN,
@@ -931,7 +941,7 @@ export const createWorkerRuntimePorts = async (
         localPostUrisResolverByUris: createD1LocalPostUrisResolverByUris(db, env.ORIGIN),
         remotePostUpserter,
         blockedActorUriResolverByUsername: createD1BlockedActorUriResolverByUsername(db),
-        isBlockedUri: (uri) => isBlockedUri(uri),
+        isBlockedUri: (uri) => isBlockedUri(uri, blockedInboxDomains),
       }),
       listRemoteActorFollowsUseCase: ListRemoteActorFollowsUseCase.create({
         origin: env.ORIGIN,
@@ -941,7 +951,7 @@ export const createWorkerRuntimePorts = async (
         remoteActorCreatedStore: createD1RemoteActorCreatedStore(db),
         logoUriUpdatedStore: createD1LogoUriUpdatedStore(db),
         remoteActorProfileUpdatedStore: createD1RemoteActorProfileUpdatedStore(db),
-        isBlockedUri: (uri) => isBlockedUri(uri),
+        isBlockedUri: (uri) => isBlockedUri(uri, blockedInboxDomains),
       }),
     },
     articles: {
@@ -1071,6 +1081,20 @@ export const createWorkerRuntimePorts = async (
         registrationInviteResolver: createD1RegistrationInviteResolver(db),
         registrationInviteRevokedStore: createD1RegistrationInviteRevokedStore(db),
       }),
+      addBlockedInboxDomainUseCase: AddBlockedInboxDomainUseCase.create({
+        isInstanceAdmin,
+        blockedInboxDomainResolver: createD1BlockedInboxDomainResolver(db),
+        blockedInboxDomainAddedStore: createD1BlockedInboxDomainAddedStore(db),
+      }),
+      removeBlockedInboxDomainUseCase: RemoveBlockedInboxDomainUseCase.create({
+        isInstanceAdmin,
+        blockedInboxDomainResolver: createD1BlockedInboxDomainResolver(db),
+        blockedInboxDomainRemovedStore: createD1BlockedInboxDomainRemovedStore(db),
+      }),
+      listBlockedInboxDomainsUseCase: ListBlockedInboxDomainsUseCase.create({
+        isInstanceAdmin,
+        allBlockedInboxDomainsResolver: createD1AllBlockedInboxDomainsResolver(db),
+      }),
       isInstanceAdmin,
     },
     core: {
@@ -1135,6 +1159,7 @@ export const createWorkerRuntimePorts = async (
     },
     uploads,
     federation: federationRuntime.federation,
+    blockedInboxDomains,
     textGenerator,
     textEmbedder: workersAi === undefined ? undefined : createWorkersAiEmbedder(workersAi),
   };

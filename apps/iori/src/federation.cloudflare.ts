@@ -35,6 +35,7 @@ import { createD1RemoteActorCreatedStore } from './adaptor/d1/actor/remoteActorC
 import { createD1RemoteActorProfileUpdatedStore } from './adaptor/d1/actor/remoteActorProfileUpdatedStore.ts';
 import { createD1ArticleResolver } from './adaptor/d1/article/articleResolver.ts';
 import { createD1ArticleBodyResolver } from './adaptor/d1/articleBody/articleBodyResolver.ts';
+import { createD1AllBlockedInboxDomainsResolver } from './adaptor/d1/blockedInboxDomain/blockedInboxDomainResolvers.ts';
 import { createD1Db } from './adaptor/d1/client.ts';
 import { createD1FederatedTimelineItemCreatedStore } from './adaptor/d1/federatedTimeline/federatedTimelineItemCreatedStore.ts';
 import { createD1FederatedTimelineItemResolverByPostId } from './adaptor/d1/federatedTimeline/federatedTimelineItemResolverByPostId.ts';
@@ -199,6 +200,9 @@ export const createCloudflareFederationRuntime = async (
 ) => {
   const queue = createWorkersMessageQueue(env, waitUntil);
   const db = createD1Db(env.DB);
+  const blockedInboxDomains = (await createD1AllBlockedInboxDomainsResolver(db).resolve()).val.map(
+    (blocked) => blocked.domain,
+  );
   const userResolverByUsername = createD1UserResolverByUsername(db);
   const actorResolverByUserId = createD1ActorResolverByUserId(db);
   const actorsResolverByFollowingId = createD1ActorsResolverByFollowingId(db);
@@ -253,6 +257,7 @@ export const createCloudflareFederationRuntime = async (
     vapidSubject: env.VAPID_SUBJECT,
     vapidPublicKey: env.VAPID_PUBLIC_KEY,
     vapidPrivateKey: env.VAPID_PRIVATE_KEY,
+    blockedInboxDomains,
   });
   const relayResolverByActorUri = createD1RelayResolverByActorUri(db);
   const refetchRelayForwardedNoteTask = defineRefetchRelayForwardedNoteTask(federationBuilder, {
@@ -318,6 +323,7 @@ export const createCloudflareFederationRuntime = async (
   return {
     federation,
     queue,
+    blockedInboxDomains,
   } as const;
 };
 
