@@ -39,12 +39,12 @@ export const App = () => {
   const [genres, setGenres] = useState<ReadonlySet<GenreId>>(new Set());
   const [keyword, setKeyword] = useState('');
   const [freeOnly, setFreeOnly] = useState(false);
-  const [inViewOnly, setInViewOnly] = useState(false);
   const [origins, setOrigins] = useState<ReadonlySet<Origin>>(new Set(ORIGINS.map((o) => o.id)));
   const [bounds, setBounds] = useState<Bounds | undefined>(undefined);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [userLocation, setUserLocation] = useState<LatLon | undefined>(undefined);
   const [focus, setFocus] = useState<{ center: LatLon; zoom: number; seq: number } | undefined>(undefined);
+  const [fit, setFit] = useState<{ bounds: Bounds; seq: number } | undefined>(undefined);
   const [geoMessage, setGeoMessage] = useState<string | undefined>(undefined);
   const [picking, setPicking] = useState(false);
   const [draft, setDraft] = useState<SubmitDraft | undefined>(undefined);
@@ -67,11 +67,9 @@ export const App = () => {
   const genreCounts = useMemo(
     () =>
       countByGenre(
-        allPlaces.filter((p) =>
-          matchesFilter(p, { genres: new Set(), keyword, freeOnly, origins, bounds: inViewOnly ? bounds : undefined })
-        ),
+        allPlaces.filter((p) => matchesFilter(p, { genres: new Set(), keyword, freeOnly, origins, bounds })),
       ),
-    [allPlaces, keyword, freeOnly, origins, inViewOnly, bounds],
+    [allPlaces, keyword, freeOnly, origins, bounds],
   );
 
   const mapPlaces = useMemo(
@@ -79,16 +77,29 @@ export const App = () => {
     [allPlaces, genres, keyword, freeOnly, origins],
   );
 
+  // 一覧と検索は、地図に映っている範囲だけにする（全国分を並べると重く、探しにくいため）
   const listPlaces = useMemo(
     () =>
       sortPlaces(
-        inViewOnly && bounds
-          ? mapPlaces.filter((p) => matchesFilter(p, { genres, keyword, freeOnly, origins, bounds }))
-          : mapPlaces,
+        bounds ? mapPlaces.filter((p) => matchesFilter(p, { genres, keyword, freeOnly, origins, bounds })) : mapPlaces,
         userLocation,
       ),
-    [mapPlaces, inViewOnly, bounds, genres, keyword, freeOnly, origins, userLocation],
+    [mapPlaces, bounds, genres, keyword, freeOnly, origins, userLocation],
   );
+
+  // 条件に合うのに地図の外にある件数。キーワードで探したときや、範囲内に 1 件も無いときに案内する
+  const outsideCount = mapPlaces.length - listPlaces.length;
+  const showOutside = state.status === 'ready' && outsideCount > 0
+    && (keyword.trim() !== '' || listPlaces.length === 0);
+  const fitToMatches = () => {
+    if (mapPlaces.length === 0) return;
+    const lats = mapPlaces.map((p) => p.lat);
+    const lons = mapPlaces.map((p) => p.lon);
+    setFit((prev) => ({
+      bounds: { south: Math.min(...lats), west: Math.min(...lons), north: Math.max(...lats), east: Math.max(...lons) },
+      seq: (prev?.seq ?? 0) + 1,
+    }));
+  };
 
   const locate = () => {
     if (!('geolocation' in navigator)) {
@@ -143,7 +154,7 @@ export const App = () => {
     setDraft({ lat: at.lat, lon: at.lon, name: '', genre: 'other', osmId: undefined });
   }, []);
 
-  const activeFilterCount = Number(freeOnly) + Number(inViewOnly) + (ORIGINS.length - origins.size);
+  const activeFilterCount = Number(freeOnly) + (ORIGINS.length - origins.size);
 
   return (
     <div className='flex min-h-dvh flex-col bg-white font-sans text-solid-gray-800 md:h-dvh'>
@@ -275,15 +286,6 @@ export const App = () => {
                     />
                     無料の場所だけ
                   </label>
-                  <label className='flex items-center gap-3 py-1 text-std-16N-170'>
-                    <input
-                      type='checkbox'
-                      checked={inViewOnly}
-                      onChange={(e) => setInViewOnly(e.target.checked)}
-                      className={checkbox}
-                    />
-                    地図に映っている範囲だけ
-                  </label>
                   <fieldset className='pt-2'>
                     <legend className='text-std-16B-170'>情報源</legend>
                     {ORIGINS.map((o) => (
@@ -324,10 +326,17 @@ export const App = () => {
             {state.status === 'error' && `データを読み込めませんでした（${state.message}）`}
             {state.status === 'ready' && (
               <>
-                <strong className='text-std-17B-170'>{listPlaces.length}</strong>件
+                地図の範囲に<strong className='text-std-17B-170'>{listPlaces.length}</strong>件
               </>
             )}
           </p>
+          {showOutside && (
+            <div className='px-4 pb-3 md:px-6'>
+              <button type='button' onClick={fitToMatches} className={`${button.outline} ${button.sm}`}>
+                地図の外にも{outsideCount}件あります。地図を広げて表示
+              </button>
+            </div>
+          )}
 
           <ul
             id={ids.list}
@@ -424,6 +433,7 @@ export const App = () => {
             onSelect={setSelectedId}
             onBoundsChange={onBoundsChange}
             focus={focus}
+            fit={fit}
             userLocation={userLocation}
             popupActions={popupActions}
             onPick={picking ? onPick : undefined}
