@@ -8,6 +8,12 @@ OpenStreetMap（OSM）に登録された障害者割引・無料の情報を、�
 - API が使えないときは、画面がビルド時の `public/places.snapshot.json` を読む
 - 地図は Leaflet と OSM のタイル
 
+## 情報の出どころ
+
+- **OSM**: 施設ごとに OSM に登録された料金（下の表のタグ）
+- **制度**: `src/domain/rules.ts` の公式の割引ルールを、OSM の施設の名前・ブランドに当てはめたもの。ルールは公式ページで確かめ、`sourceUrl` と `checkedAt` を書く
+- **投稿**: 利用者の投稿。Durable Object（SQLite）に保存する。URL は書けない。同じ人は 1 日 10 件まで、1 分 5 件まで。別々の 3 人に通報されたら非表示。管理者は `wrangler secret put ADMIN_TOKEN` で設定したトークンで `DELETE /api/submissions/:id` できる
+
 ## 拾う OSM タグ
 
 | タグ                                                      | 意味                 |

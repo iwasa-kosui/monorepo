@@ -28,9 +28,9 @@ const cinemas = Rule.schema.parse({
 
 describe('Rule.matches', () => {
   it('名前の完全一致で当てる（空白や全角半角は無視）', () => {
-    expect(Rule.matches(museums, { name: '国立西洋美術館' })).toBe(true);
-    expect(Rule.matches(museums, { name: '国立 西洋美術館' })).toBe(true);
-    expect(Rule.matches(museums, { name: '国立西洋美術館前' })).toBe(false);
+    expect(Rule.matches(museums, { name: '国立西洋美術館', tourism: 'museum' })).toBe(true);
+    expect(Rule.matches(museums, { name: '国立 西洋美術館', tourism: 'museum' })).toBe(true);
+    expect(Rule.matches(museums, { name: '国立西洋美術館前', tourism: 'museum' })).toBe(false);
   });
   it('ブランドの部分一致と OSM の条件で当てる', () => {
     expect(Rule.matches(cinemas, { amenity: 'cinema', name: 'TOHOシネマズ 日比谷' })).toBe(true);
@@ -51,8 +51,8 @@ describe('Rule.toDiscounts', () => {
 describe('Rule.overpassStatements', () => {
   it('名前とブランドの文を作る', () => {
     expect(Rule.overpassStatements([museums, cinemas])).toEqual([
-      'nwr["name"~"^(国立西洋美術館)$"];',
-      'nwr["amenity"="cinema"][~"^(brand|brand:ja|operator|name)$"~"TOHOシネマズ|TOHO CINEMAS",i];',
+      'nwr["name"="国立西洋美術館"];',
+      'nwr["amenity"="cinema"];',
     ]);
   });
 });
@@ -74,6 +74,51 @@ describe('Place.fromOverpassElement とルール', () => {
           cinemas,
         ],
       ),
+    ).toBeUndefined();
+  });
+});
+
+describe('名前で当てるのは施設だけ', () => {
+  it('同じ名前の駅や案内板には当てない', () => {
+    expect(Rule.matches(museums, { name: '国立西洋美術館', public_transport: 'stop_position' })).toBe(false);
+    expect(Rule.matches(museums, { name: '国立西洋美術館', tourism: 'information' })).toBe(false);
+    expect(Rule.matches(museums, { name: '国立西洋美術館', tourism: 'museum' })).toBe(true);
+  });
+});
+
+describe('Place.fromOverpassResponse', () => {
+  it('近くにある同じ名前の施設を 1 つにまとめ、relation を残す', () => {
+    const tags = { name: '国立西洋美術館', tourism: 'museum' };
+    const places = Place.fromOverpassResponse(
+      {
+        elements: [
+          { type: 'node', id: 1, lat: 35.7155, lon: 139.7759, tags },
+          { type: 'relation', id: 2, center: { lat: 35.7154, lon: 139.776 }, tags },
+          { type: 'node', id: 3, lat: 34.0, lon: 135.0, tags },
+        ],
+      },
+      [museums],
+    );
+    expect(places.map((p) => p.id)).toEqual(['relation/2', 'node/3']);
+  });
+  it('ハングルだけの名前の場所は除く', () => {
+    expect(
+      Place.fromOverpassElement({
+        type: 'node',
+        id: 1,
+        lat: 35,
+        lon: 129,
+        tags: { amenity: 'cinema', name: 'TOHOシネマズ 조이' },
+      }, [cinemas]),
+    ).toBeDefined();
+    expect(
+      Place.fromOverpassElement({
+        type: 'node',
+        id: 1,
+        lat: 35,
+        lon: 129,
+        tags: { amenity: 'cinema', name: '조이엔시네마', 'charge:disabled': '0 KRW' },
+      }, [cinemas]),
     ).toBeUndefined();
   });
 });

@@ -84,6 +84,11 @@ export const Place = {
     const lon = el.lon ?? el.center?.lon;
     if (lat === undefined || lon === undefined) return undefined;
 
+    // 範囲に韓国の一部が入るので、ハングルだけの名前の場所は除く
+    const rawName = el.tags['name'] ?? '';
+    if (/[\uac00-\ud7af]/.test(rawName) && !/[\u3040-\u30ff]/.test(rawName) && el.tags['name:ja'] === undefined) {
+      return undefined;
+    }
     const matchedRules = rules.filter((r) => Rule.matches(r, el.tags));
     const discounts = [...extractDiscounts(el.tags), ...matchedRules.flatMap(Rule.toDiscounts)];
     if (discounts.length === 0) return undefined;
@@ -117,7 +122,42 @@ export const Place = {
       const place = Place.fromOverpassElement(el, rules);
       if (place) places.push(place);
     }
-    return places;
+    return Place.mergeDuplicates(places);
+  },
+  /**
+   * 同じ施設が点と面の両方で登録されていることがあるので、名前とジャンルが同じで
+   * 近くにあるものを 1 つにまとめる。relation > way > node の順に残す。
+   */
+  mergeDuplicates: (places: readonly Place[], withinKm = 1): Place[] => {
+    const rank = (p: Place) => (p.id.startsWith('relation/') ? 0 : p.id.startsWith('way/') ? 1 : 2);
+    const sorted = [...places].sort((a, b) => rank(a) - rank(b));
+    const kept: Place[] = [];
+    for (const p of sorted) {
+      const dup = p.hasName
+        ? kept.findIndex((k) =>
+          k.hasName && k.name === p.name && k.genre === p.genre && Place.distanceKm(k, p) <= withinKm
+        )
+        : -1;
+      const existing = dup >= 0 ? kept[dup] : undefined;
+      if (!existing) {
+        kept.push(p);
+        continue;
+      }
+      const seen = new Set(existing.discounts.map((d) => `${d.origin}|${d.target}|${d.source}`));
+      kept[dup] = {
+        ...existing,
+        discounts: [
+          ...existing.discounts,
+          ...p.discounts.filter((d) => !seen.has(`${d.origin}|${d.target}|${d.source}`)),
+        ],
+        regularCharge: existing.regularCharge ?? p.regularCharge,
+        website: existing.website ?? p.website,
+        openingHours: existing.openingHours ?? p.openingHours,
+        wheelchair: existing.wheelchair ?? p.wheelchair,
+        address: existing.address ?? p.address,
+      };
+    }
+    return kept;
   },
   osmUrl: (place: Place): string | undefined =>
     place.id.startsWith('submission/') ? undefined : `https://www.openstreetmap.org/${place.id}`,

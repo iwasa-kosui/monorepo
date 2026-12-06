@@ -41,8 +41,25 @@ const matchesFilter = (filter: string, tags: Tags): boolean => {
   return actual !== undefined && (value === '*' || actual === value);
 };
 
+/**
+ * 名前で当てるのは施設そのものだけ。同じ名前の駅・バス停・案内板・信号などを除く。
+ */
+const FACILITY_VALUES: Readonly<Record<string, readonly string[] | '*'>> = {
+  tourism: ['museum', 'gallery', 'zoo', 'aquarium', 'attraction', 'theme_park'],
+  leisure: ['park', 'garden', 'nature_reserve'],
+  amenity: ['arts_centre', 'cinema', 'theatre'],
+  historic: ['castle', 'palace', 'heritage', 'building', 'monument', 'archaeological_site'],
+  building: ['museum'],
+};
+
+export const isFacility = (tags: Tags): boolean =>
+  Object.entries(FACILITY_VALUES).some(([k, values]) => {
+    const v = tags[k];
+    return v !== undefined && (values === '*' || values.includes(v));
+  });
+
 const matchesName = (rule: Rule, tags: Tags): boolean => {
-  if (rule.match.names.length === 0) return false;
+  if (rule.match.names.length === 0 || !isFacility(tags)) return false;
   const wanted = new Set(rule.match.names.map(normalize));
   return NAME_KEYS.some((k) => {
     const v = tags[k];
@@ -85,22 +102,21 @@ export const Rule = {
     const statements = new Set<string>();
     const names = [...new Set(rules.flatMap((r) => r.match.names))];
     const escape = (s: string) => s.replace(/[\\^$.*+?()[\]{}|"]/g, '\\$&');
-    // 長すぎる正規表現を避けるため、名前は 30 件ずつに分ける
-    for (let i = 0; i < names.length; i += 30) {
-      const chunk = names.slice(i, i + 30).map(escape).join('|');
-      statements.add(`nwr["name"~"^(${chunk})$"];`);
-    }
+    const escapeValue = (s: string) => s.replace(/["\\]/g, '\\$&');
+    // 正規表現で名前を探すと Overpass が遅くなるので、完全一致の文を並べる
+    for (const name of names) statements.add(`nwr["name"="${escapeValue(name)}"];`);
     for (const r of rules) {
       if (r.match.brands.length === 0) continue;
-      const brandRe = r.match.brands.map(escape).join('|');
       const filter = r.match.osmFilter;
-      const filterPart = filter === null
-        ? ''
-        : (() => {
-          const [k, v] = filter.split('=') as [string, string];
-          return v === '*' ? `["${k}"]` : `["${k}"="${v}"]`;
-        })();
-      statements.add(`nwr${filterPart}[~"^(brand|brand:ja|operator|name)$"~"${brandRe}",i];`);
+      if (filter !== null) {
+        // キーの正規表現は Overpass で遅いので、種類（例: amenity=cinema）でまとめて取り、ブランドはコードで絞る
+        const [k, v] = filter.split('=') as [string, string];
+        statements.add(v === '*' ? `nwr["${k}"];` : `nwr["${k}"="${escapeValue(v)}"];`);
+      } else {
+        const brandRe = r.match.brands.map(escape).join('|');
+        statements.add(`nwr["brand"~"${brandRe}",i];`);
+        statements.add(`nwr["operator"~"${brandRe}",i];`);
+      }
     }
     return [...statements];
   },
