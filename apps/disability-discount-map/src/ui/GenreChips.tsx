@@ -9,13 +9,13 @@ type Props = Readonly<{
   counts: ReadonlyMap<GenreId, number> | undefined;
   onToggle: (id: GenreId) => void;
   onClear: () => void;
-  /** スマホ向け（シートの中）か、PC 向け（地図の上に浮かせる）か */
+  /** スマホ向け（検索バーの下に浮かせる）か、PC 向け（地図の上端に浮かせる）か */
   narrow: boolean;
   ref?: Ref<HTMLFieldSetElement>;
 }>;
 
 const chip = (checked: boolean, floating: boolean) =>
-  `flex min-h-11 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border py-1 pr-3 pl-1.5 text-dns-16N-130 peer-focus-visible:outline peer-focus-visible:outline-4 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-black peer-focus-visible:ring-2 peer-focus-visible:ring-yellow-300 ${
+  `flex min-h-10 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border py-1 pr-3 pl-1.5 text-dns-14N-130 peer-focus-visible:outline peer-focus-visible:outline-4 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-black peer-focus-visible:ring-2 peer-focus-visible:ring-yellow-300 ${
     checked
       ? 'border-key-900 bg-key-50 font-bold text-key-900'
       : `${
@@ -41,13 +41,14 @@ const Arrow = ({ dir, onClick }: Readonly<{ dir: 'left' | 'right'; onClick: () =
 );
 
 /**
- * ジャンルの絞り込み。どちらの画面でも横 1 列に並べてスクロールさせる。
- * - スマホ: シートの先頭。シートを下げてもここまで見える
- * - PC: Google マップのように地図の上端に浮かせる。左右の矢印とマウスホイールで送れる
+ * ジャンルの絞り込み。Google マップのように地図の上に浮かせ、横 1 列に並べてスクロールさせる。
+ * - スマホ: 検索バーのすぐ下。指で横に送る。場所を取らないよう件数は出さない
+ * - PC: 地図の上端。左右の矢印とマウスホイールで送れる
  */
 export const GenreChips = ({ selected, counts, onToggle, onClear, narrow, ref }: Props) => {
   const rowRef = useRef<HTMLDivElement>(null);
   const [edges, setEdges] = useState({ left: false, right: false });
+  // 矢印とホイールでの送りは PC だけ
   const floating = !narrow;
 
   const syncEdges = useCallback(() => {
@@ -85,19 +86,19 @@ export const GenreChips = ({ selected, counts, onToggle, onClear, narrow, ref }:
       ref={ref}
       className={floating
         ? 'pointer-events-none absolute left-[26rem] right-0 top-0 z-[650] min-w-0'
-        : 'min-w-0 border-b border-solid-gray-420 pb-3'}
+        : 'pointer-events-none absolute inset-x-0 top-[4.25rem] z-[790] min-w-0'}
     >
       <legend className='sr-only'>ジャンル（いくつでも選べます）</legend>
       <div className='relative'>
         <div
           ref={rowRef}
           onScroll={floating ? syncEdges : undefined}
-          className={`flex gap-2 overflow-x-auto [scrollbar-width:none] ${
-            floating ? 'px-3 py-3 [&>*]:pointer-events-auto' : 'px-4 py-1.5'
+          className={`flex gap-2 overflow-x-auto [scrollbar-width:none] [&>*]:pointer-events-auto ${
+            floating ? 'px-3 py-3' : 'px-3 pb-2 pt-1'
           }`}
         >
           {selected.size > 0 && (
-            <button type='button' onClick={onClear} className={`shrink-0 ${chip(false, floating)} pl-3 underline`}>
+            <button type='button' onClick={onClear} className={`shrink-0 ${chip(false, true)} pl-3 underline`}>
               選択を解除（{selected.size}）
             </button>
           )}
@@ -106,10 +107,10 @@ export const GenreChips = ({ selected, counts, onToggle, onClear, narrow, ref }:
             return (
               <label key={g.id} className='relative shrink-0'>
                 <input type='checkbox' checked={checked} onChange={() => onToggle(g.id)} className='peer sr-only' />
-                <span className={chip(checked, floating)}>
+                <span className={chip(checked, true)}>
                   <GenreIcon genre={g.id} />
                   {g.label}
-                  {counts && <span className='text-dns-14N-130'>{counts.get(g.id) ?? 0}</span>}
+                  {counts && floating && <span className='text-dns-14N-130'>{counts.get(g.id) ?? 0}</span>}
                   {checked && (
                     <svg aria-hidden='true' viewBox='0 0 24 24' className='size-4 fill-current'>
                       <path d='M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z' />

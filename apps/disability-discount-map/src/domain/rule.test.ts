@@ -148,3 +148,14 @@ describe('RULES', () => {
     expect(new Set(RULES.map((r) => r.title)).size).toBe(RULES.length);
   });
 });
+
+describe('Rule.overpassStatements と位置', () => {
+  it('位置を書いたルールの、まだ調べていない名前は探さない', () => {
+    const located = RULES.find((r) => r.location !== undefined && r.match.names.length > 0);
+    const plain = RULES.find((r) => r.location === undefined && r.match.names.length > 0);
+    if (!located || !plain) throw new Error('ルールが見つからない');
+    const statements = Rule.overpassStatements([located, plain]);
+    expect(statements).toContain(Rule.nameStatement(plain.match.names[0] as string));
+    expect(statements).not.toContain(Rule.nameStatement(located.match.names[0] as string));
+  });
+});

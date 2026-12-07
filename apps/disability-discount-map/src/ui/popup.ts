@@ -1,6 +1,7 @@
 import { Category } from '../domain/category.ts';
 import type { Discount } from '../domain/discount.ts';
 import { Genre } from '../domain/genre.ts';
+import { Photo } from '../domain/photo.ts';
 import { Place } from '../domain/place.ts';
 import { sharePlace } from './share.ts';
 
@@ -89,6 +90,24 @@ export const buildPopup = (place: Place, actions: PopupActions, withShare = true
   const category = Category.of(place);
   const kind = category === undefined ? Genre.info(place.genre).label : Category.info(category).label;
   const root = el('div', { className: 'popup' });
+  if (place.photo) {
+    // 写真そのものは飾りではなく場所の様子を伝えるので、名前を代わりの文にする。出典はすぐ下に出す
+    const figure = el('figure', { className: 'popup-photo' });
+    const img = document.createElement('img');
+    img.src = place.photo.url;
+    img.alt = `${place.name}の写真`;
+    img.width = place.photo.width;
+    img.height = place.photo.height;
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.referrerPolicy = 'no-referrer';
+    // 読めなかった写真は、壊れた絵と出典を出さずに消す
+    img.addEventListener('error', () => figure.remove());
+    const caption = el('figcaption', { className: 'popup-photo-credit' });
+    caption.append(link(place.photo.page, Photo.credit(place.photo)));
+    figure.append(img, caption);
+    root.append(figure);
+  }
   root.append(el('div', { className: 'popup-genre', text: kind }));
   root.append(el('h2', { className: 'popup-name', text: place.name }));
 

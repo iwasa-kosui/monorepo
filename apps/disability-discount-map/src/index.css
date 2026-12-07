@@ -53,25 +53,43 @@ body {
 }
 .place-marker-badge {
   position: absolute;
-  top: calc(100% - 4px);
+  top: calc(100% - 3px);
   left: 50%;
   transform: translateX(-50%);
-  padding: 0 4px;
-  border: 1px solid var(--color-solid-gray-900, #1a1a1a);
-  border-radius: 4px;
+  padding: 0 6px;
+  border-radius: 9999px;
   background: #fff;
   color: var(--color-solid-gray-900, #1a1a1a);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
   font-size: 11px;
   font-weight: 700;
-  line-height: 16px;
+  line-height: 17px;
   white-space: nowrap;
 }
 .hide-badges .place-marker-badge {
   display: none;
 }
 .place-marker-badge.is-free {
-  background: var(--color-solid-gray-900, #1a1a1a);
+  background: var(--color-green-900, #115a36);
   color: #fff;
+}
+/* 近くに大きく出した場所があるときの小さな点。押せる広さ（22px）の真ん中に描く */
+.place-marker.is-dot {
+  display: grid;
+  place-items: center;
+}
+.place-marker-dot {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid #fff;
+  border-radius: 9999px;
+  background: var(--genre-color);
+  box-shadow: 0 0 2px rgb(0 0 0 / 0.5);
+}
+.place-marker.is-dot.is-submission .place-marker-dot {
+  border: 1.5px dashed var(--genre-color);
+  background: #fff;
 }
 .place-marker.is-selected .place-marker-body {
   border: 3px solid #000;
@@ -317,4 +335,25 @@ body {
 .seo-fallback ul {
   list-style: disc;
   padding-left: 1.5rem;
+}
+
+/* 詳細の先頭に出す写真。縦長の写真でも詳細が隠れないよう高さを抑える */
+.popup-photo {
+  margin: 0 0 8px;
+}
+.popup-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 180px;
+  border-radius: 8px;
+  background: var(--color-solid-gray-100, #f2f2f2);
+  object-fit: cover;
+}
+.popup-photo-credit {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--color-solid-gray-700, #4d4d4d);
+  overflow-wrap: anywhere;
 }

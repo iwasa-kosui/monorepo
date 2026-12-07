@@ -1,9 +1,11 @@
 import L from 'leaflet';
 import { useEffect, useRef } from 'react';
 
+import { Category, type CategoryId } from '../domain/category.ts';
 import { Genre, type GenreId } from '../domain/genre.ts';
 import type { Place } from '../domain/place.ts';
 import { type PriceBadge, priceBadge } from '../domain/summary.ts';
+import { declutter, stableHash, type Tier } from './declutter.ts';
 import { GENRE_COLORS, genreIconSvg } from './genreIconSvg.ts';
 import { buildPopup, type PopupActions } from './popup.ts';
 
@@ -46,16 +48,46 @@ const escapeHtml = (s: string): string => s.replace(/[&<>"']/g, (c) => `&#${c.ch
 
 const badgeLabel = (badge: PriceBadge | undefined): string => (badge ? `、本人${badge.text}` : '');
 
-type MarkerKind = Readonly<{ genre: GenreId; isSubmission: boolean; label: string; badge: PriceBadge | undefined }>;
+/** 大きく出すマーカーどうしの間隔（px）。値札の幅も入れて決めている */
+const MARKER_SPACING = 52;
+/** ここまで寄ったら、重なっていてもすべて大きく出す */
+const SHOW_ALL_ZOOM = 17;
+
+type MarkerKind = Readonly<
+  {
+    genre: GenreId;
+    category: CategoryId | undefined;
+    isSubmission: boolean;
+    label: string;
+    badge: PriceBadge | undefined;
+  }
+>;
 
 // ジャンルはアイコンの形と色で見分ける（色だけに頼らない）。
 // 投稿は白抜き＋破線、選んだ場所は大きくして黒で縁取る（見た目は index.css の .place-marker）
-const markerIcon = ({ genre, isSubmission, badge }: MarkerKind, selected: boolean): L.DivIcon => {
+// 近くに大きく出した場所があるものは、小さな点にして地図を読めるようにする（tier が dot）。押せる広さは点より広く取る
+const markerIcon = (
+  { genre, category, isSubmission, badge }: MarkerKind,
+  selected: boolean,
+  tier: Tier = 'full',
+): L.DivIcon => {
+  if (tier === 'dot' && !selected) {
+    return L.divIcon({
+      className: `place-marker is-dot${isSubmission ? ' is-submission' : ''}`,
+      html: `<span class="place-marker-dot" style="--genre-color:${GENRE_COLORS[genre]}"></span>`,
+      iconSize: [22, 22],
+      iconAnchor: [11, 11],
+      tooltipAnchor: [0, -8],
+      popupAnchor: [0, -8],
+    });
+  }
   const size = selected ? 40 : 30;
   const classes = ['place-marker', isSubmission && 'is-submission', selected && 'is-selected'].filter(Boolean);
   return L.divIcon({
     className: classes.join(' '),
-    html: `<span class="place-marker-body" style="--genre-color:${GENRE_COLORS[genre]}">${genreIconSvg(genre)}</span>${
+    html: `<span class="place-marker-body" style="--genre-color:${GENRE_COLORS[genre]}">${
+      genreIconSvg(genre, category)
+    }</span>${
       badge
         ? `<span class="place-marker-badge${badge.free ? ' is-free' : ''}" aria-hidden="true">${
           escapeHtml(badge.text)
@@ -94,6 +126,9 @@ export const MapView = (
   const kindRef = useRef(new Map<string, MarkerKind>());
   const placesRef = useRef(new Map<string, Place>());
   const prevSelectedRef = useRef<string | undefined>(undefined);
+  const tierRef = useRef(new Map<string, Tier>());
+  /** 大きく出す場所を決めるときの優先の順 */
+  const priorityRef = useRef<readonly string[]>([]);
   const userMarkerRef = useRef<L.CircleMarker | null>(null);
   const onSelectRef = useRef(onSelect);
   const onBoundsChangeRef = useRef(onBoundsChange);
@@ -164,11 +199,43 @@ export const MapView = (
     const marker = markersRef.current.get(id);
     const kind = kindRef.current.get(id);
     if (!marker || !kind) return;
-    marker.setIcon(markerIcon(kind, selected));
+    const tier = tierRef.current.get(id) ?? 'full';
+    marker.setIcon(markerIcon(kind, selected, tier));
     marker.getElement()?.setAttribute('aria-label', kind.label);
-    marker.setZIndexOffset(selected ? 1000 : 0);
+    marker.setZIndexOffset(selected ? 1000 : tier === 'full' ? 100 : 0);
     syncTabIndex();
   };
+
+  // 今の縮尺で、どの場所を大きく出すかを決め直す。位置は縮尺だけで決まるので、地図を動かしただけでは変わらない
+  const retier = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    const zoom = map.getZoom();
+    const selected = prevSelectedRef.current;
+    const ids = selected !== undefined && markersRef.current.has(selected)
+      ? [selected, ...priorityRef.current.filter((id) => id !== selected)]
+      : priorityRef.current;
+    const points = ids.flatMap((id) => {
+      const marker = markersRef.current.get(id);
+      if (!marker) return [];
+      const p = map.project(marker.getLatLng(), zoom);
+      return [{ id, x: p.x, y: p.y }];
+    });
+    const tiers = declutter(points, zoom >= SHOW_ALL_ZOOM ? 0 : MARKER_SPACING);
+    for (const [id, tier] of tiers) {
+      if (tierRef.current.get(id) === tier) continue;
+      tierRef.current.set(id, tier);
+      const marker = markersRef.current.get(id);
+      const kind = kindRef.current.get(id);
+      if (!marker || !kind) continue;
+      marker.setIcon(markerIcon(kind, id === selected, tier));
+      marker.getElement()?.setAttribute('aria-label', kind.label);
+      marker.setZIndexOffset(id === selected ? 1000 : tier === 'full' ? 100 : 0);
+    }
+    syncTabIndex();
+  };
+  const retierRef = useRef(retier);
+  retierRef.current = retier;
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -187,6 +254,7 @@ export const MapView = (
     // 広域では札が重なって読めないので、ある程度寄ったときだけ出す
     const toggleBadges = () => containerRef.current?.classList.toggle('hide-badges', map.getZoom() < 10);
     map.on('zoomend', toggleBadges);
+    map.on('zoomend', () => retierRef.current());
     toggleBadges();
     map.on('click', (e: L.LeafletMouseEvent) => {
       const pick = onPickRef.current;
@@ -211,6 +279,7 @@ export const MapView = (
     const layer = layerRef.current;
     if (!layer) return;
     layer.clearLayers();
+    tierRef.current.clear();
     markersRef.current.clear();
     kindRef.current.clear();
     placesRef.current.clear();
@@ -219,6 +288,7 @@ export const MapView = (
     for (const place of ordered) {
       const kind: MarkerKind = {
         genre: place.genre,
+        category: Category.of(place),
         isSubmission: place.discounts.every((d) => d.origin === 'submission'),
         badge: priceBadge(place),
         label: `${place.name}（${Genre.info(place.genre).label}${badgeLabel(priceBadge(place))}）`,
@@ -237,9 +307,17 @@ export const MapView = (
       kindRef.current.set(place.id, kind);
       placesRef.current.set(place.id, place);
     }
+    // 無料の場所を先に、あとは ID から決まる順に。北や西の場所ばかりが大きく出ないようにする
+    priorityRef.current = [...places]
+      .sort((a, b) =>
+        Number(b.discounts.some((d) => d.target === 'disabled' && d.free))
+          - Number(a.discounts.some((d) => d.target === 'disabled' && d.free))
+        || stableHash(a.id) - stableHash(b.id)
+      )
+      .map((p) => p.id);
     const selected = prevSelectedRef.current;
     if (selected) setSelected(selected, true);
-    syncTabIndex();
+    retier();
   }, [places]);
 
   useEffect(() => {
@@ -253,6 +331,7 @@ export const MapView = (
       return;
     }
     setSelected(selectedId, true);
+    retier();
     const marker = markersRef.current.get(selectedId);
     const map = mapRef.current;
     if (!marker || !map) return;
