@@ -193,6 +193,87 @@ export const KANTO_SAITAMA_RULES: unknown[] = [
     match: { names: ['さいたま市岩槻人形博物館', '岩槻人形博物館'], brands: [], osmFilter: null },
     location: { lat: 35.951191, lon: 139.698959 }, // さいたま市岩槻区本町6-1-1
   },
+  {
+    id: 'saitama-omiya-bonsai-art-museum',
+    title: 'さいたま市大宮盆栽美術館',
+    genre: 'museum',
+    category: 'art_museum',
+    disabled: '半額',
+    assistant: '1名半額',
+    conditions:
+      '障害者手帳、受給者証など（ミライロID可）の提示。付き添いの介護者1人も対象。観覧料が対象（駐車場使用料は無料）',
+    eligibility: 'anyone',
+    evidence: '次の施設で、使用料が半額（10円未満切捨て）になります。●大宮盆栽美術館（駐車場使用料は無料）',
+    sourceUrl: 'https://www.city.saitama.lg.jp/002/003/004/003/001/p005696_d/fil/13_12syou-koukyouryoukin.pdf',
+    checkedAt: '2026-12-07',
+    match: { names: ['さいたま市大宮盆栽美術館', '大宮盆栽美術館'], brands: [], osmFilter: null },
+    location: { lat: 35.928982, lon: 139.633408 }, // さいたま市北区土呂町2丁目24番地3
+  },
+  {
+    id: 'saitama-mihashi-sogo-park-pool',
+    title: '三橋総合公園（屋内プール・体育館）',
+    genre: 'sports',
+    category: 'pool',
+    disabled: '半額',
+    assistant: '1名半額',
+    conditions: '障害者手帳を窓口で提示（ミライロID可）。介護者1人も対象（市の障害者福祉ガイドによる）',
+    eligibility: 'anyone',
+    evidence: '※障害者手帳をお持ちの方は、窓口で提示してください。上記料金の半額になります。',
+    sourceUrl: 'https://www.city.saitama.lg.jp/004/006/003/003/p033466.html',
+    checkedAt: '2026-12-07',
+    match: {
+      names: ['三橋総合公園', '三橋総合公園屋内プール', '三橋プール', '三橋総合公園体育館'],
+      brands: [],
+      osmFilter: null,
+    },
+    location: { lat: 35.912537, lon: 139.596725 }, // さいたま市西区三橋5-190
+  },
+  {
+    id: 'saitama-iwatsuki-bunka-park',
+    title: '岩槻文化公園（体育館など）',
+    genre: 'sports',
+    category: 'gym',
+    disabled: '半額',
+    assistant: '1名半額',
+    conditions: '障害者手帳を窓口で提示（ミライロID可）。介護者1人も対象（市の障害者福祉ガイドによる）',
+    eligibility: 'anyone',
+    evidence: '※障害者手帳をお持ちの方は、窓口で提示してください。上記料金の半額になります。',
+    sourceUrl: 'https://www.city.saitama.lg.jp/004/006/003/003/p033552.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['岩槻文化公園', '岩槻文化公園体育館'], brands: [], osmFilter: null },
+    location: { lat: 35.942547, lon: 139.724182 }, // さいたま市岩槻区大字村国229番地
+  },
+  {
+    id: 'saitama-owada-park-pool',
+    title: '大和田公園プール（夏季）',
+    genre: 'sports',
+    category: 'pool',
+    disabled: '半額',
+    assistant: '1名半額',
+    conditions: '障害者手帳を窓口で提示（ミライロID可）。介護者1人も対象（市の障害者福祉ガイドによる）',
+    eligibility: 'anyone',
+    evidence: '※障害者手帳をお持ちの方は、窓口で提示してください。上記料金の半額になります。',
+    sourceUrl: 'https://www.city.saitama.lg.jp/004/006/003/003/p033457.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['大和田公園プール', '大和田公園', 'さいたま市大和田公園プール'], brands: [], osmFilter: null },
+    location: { lat: 35.922512, lon: 139.641052 }, // さいたま市大宮区寿能町2-519
+  },
+  {
+    id: 'saitama-iwatsuki-onsui-pool',
+    title: '岩槻温水プール',
+    genre: 'sports',
+    category: 'pool',
+    disabled: '半額',
+    assistant: '1名半額',
+    conditions: '障害者手帳を窓口で提示。プール利用料金が対象',
+    eligibility: 'anyone',
+    evidence:
+      '※障害者手帳をお持ちの方は、上記のプール利用料金が半額になりますので、窓口で提示してください。なお、障害者1人につき介護者1人も半額になります。',
+    sourceUrl: 'https://www.city.saitama.lg.jp/004/006/003/003/p033931.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['岩槻温水プール', 'さいたま市岩槻温水プール'], brands: [], osmFilter: null },
+    location: { lat: 35.954430, lon: 139.704575 }, // さいたま市岩槻区本丸3-17-2
+  },
   // ---- 埼玉県川越市 ----
   {
     id: 'saitama-kawagoe-matsuri-kaikan',
@@ -894,5 +975,343 @@ export const KANTO_SAITAMA_RULES: unknown[] = [
       osmFilter: null,
     },
     location: { lat: 35.971844, lon: 139.375793 }, // 坂戸市にっさい花みず木1-3
+  },
+  // ---- 埼玉県狭山市 ----
+  {
+    id: 'saitama-sayama-chikozan-kodomo-zoo',
+    title: '狭山市立智光山公園こども動物園',
+    genre: 'leisure',
+    category: 'zoo',
+    disabled: '無料',
+    assistant: '1名無料',
+    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示。入園料が対象',
+    eligibility: 'anyone',
+    evidence: '※次の方は、入園料が免除されますので手帳をご提示ください 身体障害者手帳をお持ちの方及び介護者1名',
+    sourceUrl: 'https://www.city.sayama.saitama.jp/shisei/shisetsu/doubutsuen/dobutsuen/index.html',
+    checkedAt: '2026-12-07',
+    match: {
+      names: ['智光山公園こども動物園', '狭山市立智光山公園こども動物園', 'こども動物園'],
+      brands: [],
+      osmFilter: null,
+    },
+    location: { lat: 35.879810, lon: 139.393951 }, // 狭山市柏原864番地の1
+  },
+  // ---- 埼玉県幸手市 ----
+  {
+    id: 'saitama-satte-tenjin-no-yu',
+    title: '天神の湯（ウェルス幸手）',
+    genre: 'sports',
+    category: 'bath',
+    disabled: '無料',
+    assistant: '1名無料',
+    conditions: '身体障害者手帳・療育手帳で旅客運賃減額欄が「第1種」の方、または精神障害者保健福祉手帳1級の方',
+    eligibility: 'anyone',
+    evidence:
+      '身体障害者手帳又は療育手帳をお持ちの方で「旅客鉄道株式会社旅客運賃減額欄」に「第1種」と記載された方及びその方の付添人1名',
+    sourceUrl: 'https://www.city.satte.lg.jp/kurashi_tetsuduki/shisetsukensaku_yoyaku/facility_info/3682.html',
+    checkedAt: '2026-12-07',
+    match: {
+      names: ['天神の湯', 'ウェルス幸手', '幸手市保健福祉総合センター', 'ウェルス幸手 天神の湯'],
+      brands: [],
+      osmFilter: null,
+    },
+    location: { lat: 36.068832, lon: 139.737045 }, // 埼玉県幸手市大字天神島1030-1
+  },
+  // ---- 埼玉県久喜市 ----
+  {
+    id: 'saitama-kuki-sogo-gym',
+    title: '毎日興業アリーナ久喜（久喜市総合体育館）',
+    genre: 'sports',
+    category: 'gym',
+    disabled: '半額',
+    assistant: '1名半額',
+    conditions: '障がい者の方と同行する必要のある付添人1人。使用料が対象',
+    eligibility: 'anyone',
+    evidence:
+      '備考1：障がい者の方（同行する必要のある付添人1人を含む）、障がい者またはその介護者で組織する団体が利用する場合は上記の半額です。',
+    sourceUrl: 'https://www.city.kuki.lg.jp/shisei/shisetsu/sports/1006631.html',
+    checkedAt: '2026-12-07',
+    match: {
+      names: ['毎日興業アリーナ久喜', '毎日興業アリーナ 久喜', '久喜市総合体育館', '久喜市立総合体育館'],
+      brands: [],
+      osmFilter: null,
+    },
+    location: { lat: 36.055683, lon: 139.659042 }, // 久喜市江面1616
+  },
+  {
+    id: 'saitama-kuki-shobu-onsui-pool',
+    title: '菖蒲温水プール（アクレ）',
+    genre: 'sports',
+    category: 'pool',
+    disabled: '無料',
+    assistant: null,
+    conditions: '障害者手帳またはミライロIDを提示して申請（利用証を交付）',
+    eligibility: 'anyone',
+    evidence:
+      '備考2：障害者手帳をお持ちの方は申請により使用料が免除になります（手帳又はミライロIDを掲示いただければ利用証を交付します）。',
+    sourceUrl: 'https://www.city.kuki.lg.jp/shisei/shisetsu/sports/1006645.html',
+    checkedAt: '2026-12-07',
+    match: {
+      names: ['菖蒲温水プール', '菖蒲温水プール アクレ', '菖蒲温水プール（アクレ）', 'アクレ', '久喜市菖蒲温水プール'],
+      brands: [],
+      osmFilter: null,
+    },
+    location: { lat: 36.059982, lon: 139.608688 }, // 久喜市菖蒲町三箇164-1
+  },
+  {
+    id: 'saitama-kuki-washimiya-onsui-pool',
+    title: '鷲宮温水プール',
+    genre: 'sports',
+    category: 'pool',
+    disabled: '無料',
+    assistant: null,
+    conditions: '障害者手帳またはミライロIDを提示して申請（利用証を交付）',
+    eligibility: 'anyone',
+    evidence:
+      '備考2：障害者手帳をお持ちの方は申請により使用料が免除になります（手帳又はミライロIDを提示いただければ利用証を交付します）。',
+    sourceUrl: 'https://www.city.kuki.lg.jp/shisei/shisetsu/sports/1006647.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['鷲宮温水プール', '久喜市鷲宮温水プール'], brands: [], osmFilter: null },
+    location: { lat: 36.099899, lon: 139.670456 }, // 久喜市鷲宮6-4-1
+  },
+  // ---- 埼玉県所沢市 ----
+  {
+    id: 'saitama-tokorozawa-tomioka-chiku-gym',
+    title: '所沢市 富岡地区体育館',
+    genre: 'sports',
+    category: 'gym',
+    disabled: '半額（所沢市など5市の居住者は無料）',
+    assistant: '1名同じ',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示。所沢市・飯能市・狭山市・入間市・日高市の居住者と市内在勤・在学者は無料、それ以外は半額。介助者は障害者1人に対して1人',
+    eligibility: 'anyone',
+    evidence:
+      '市内、飯能市、狭山市、入間市及び日高市の居住者、市内在勤者並びに市内在学者について使用料を100％減免 ※1 上記対象外の方は50％減免となります。',
+    sourceUrl: 'https://www.city.tokorozawa.saitama.jp/shisetu/sportskoen/sports/sports20150331183501911.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['富岡地区体育館', '所沢市富岡地区体育館', '所沢市立富岡地区体育館'], brands: [], osmFilter: null },
+    location: { lat: 35.823975, lon: 139.450851 }, // 埼玉県所沢市北岩岡117番地の1
+  },
+  {
+    id: 'saitama-tokorozawa-kotesashi-chiku-gym',
+    title: '所沢市 小手指地区体育館',
+    genre: 'sports',
+    category: 'gym',
+    disabled: '半額（所沢市など5市の居住者は無料）',
+    assistant: '1名同じ',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示。所沢市・飯能市・狭山市・入間市・日高市の居住者と市内在勤・在学者は無料、それ以外は半額。介助者は障害者1人に対して1人',
+    eligibility: 'anyone',
+    evidence:
+      '市内、飯能市、狭山市、入間市及び日高市の居住者、市内在勤者並びに市内在学者について使用料を100％減免 ※1 上記対象外の方は50％減免となります。',
+    sourceUrl: 'https://www.city.tokorozawa.saitama.jp/shisetu/sportskoen/sports/sports20150331183501911.html',
+    checkedAt: '2026-12-07',
+    match: {
+      names: ['小手指地区体育館', '所沢市小手指地区体育館', '所沢市立小手指地区体育館'],
+      brands: [],
+      osmFilter: null,
+    },
+    location: { lat: 35.788158, lon: 139.426224 }, // 埼玉県所沢市北野南一丁目5番地の2
+  },
+  {
+    id: 'saitama-tokorozawa-yanase-chiku-gym',
+    title: '所沢市 柳瀬地区体育館',
+    genre: 'sports',
+    category: 'gym',
+    disabled: '半額（所沢市など5市の居住者は無料）',
+    assistant: '1名同じ',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示。所沢市・飯能市・狭山市・入間市・日高市の居住者と市内在勤・在学者は無料、それ以外は半額。介助者は障害者1人に対して1人',
+    eligibility: 'anyone',
+    evidence:
+      '市内、飯能市、狭山市、入間市及び日高市の居住者、市内在勤者並びに市内在学者について使用料を100％減免 ※1 上記対象外の方は50％減免となります。',
+    sourceUrl: 'https://www.city.tokorozawa.saitama.jp/shisetu/sportskoen/sports/sports20150331183501911.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['柳瀬地区体育館', '所沢市柳瀬地区体育館', '所沢市立柳瀬地区体育館'], brands: [], osmFilter: null },
+    location: { lat: 35.802795, lon: 139.523468 }, // 埼玉県所沢市城964番地の8
+  },
+  {
+    id: 'saitama-tokorozawa-mikajima-chiku-gym',
+    title: '所沢市 三ケ島地区体育館',
+    genre: 'sports',
+    category: 'gym',
+    disabled: '半額（所沢市など5市の居住者は無料）',
+    assistant: '1名同じ',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示。所沢市・飯能市・狭山市・入間市・日高市の居住者と市内在勤・在学者は無料、それ以外は半額。介助者は障害者1人に対して1人',
+    eligibility: 'anyone',
+    evidence:
+      '市内、飯能市、狭山市、入間市及び日高市の居住者、市内在勤者並びに市内在学者について使用料を100％減免 ※1 上記対象外の方は50％減免となります。',
+    sourceUrl: 'https://www.city.tokorozawa.saitama.jp/shisetu/sportskoen/sports/sports20150331183501911.html',
+    checkedAt: '2026-12-07',
+    match: {
+      names: ['三ケ島地区体育館', '所沢市三ケ島地区体育館', '所沢市立三ケ島地区体育館'],
+      brands: [],
+      osmFilter: null,
+    },
+    location: { lat: 35.797234, lon: 139.403656 }, // 埼玉県所沢市三ケ島5丁目1639番地の1
+  },
+  {
+    id: 'saitama-tokorozawa-shintokorozawa-chiku-gym',
+    title: '所沢市 新所沢地区体育館',
+    genre: 'sports',
+    category: 'gym',
+    disabled: '半額（所沢市など5市の居住者は無料）',
+    assistant: '1名同じ',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示。所沢市・飯能市・狭山市・入間市・日高市の居住者と市内在勤・在学者は無料、それ以外は半額。介助者は障害者1人に対して1人',
+    eligibility: 'anyone',
+    evidence:
+      '市内、飯能市、狭山市、入間市及び日高市の居住者、市内在勤者並びに市内在学者について使用料を100％減免 ※1 上記対象外の方は50％減免となります。',
+    sourceUrl: 'https://www.city.tokorozawa.saitama.jp/shisetu/sportskoen/sports/sports20150331183501911.html',
+    checkedAt: '2026-12-07',
+    match: {
+      names: ['新所沢地区体育館', '所沢市新所沢地区体育館', '所沢市立新所沢地区体育館'],
+      brands: [],
+      osmFilter: null,
+    },
+    location: { lat: 35.803864, lon: 139.451141 }, // 埼玉県所沢市緑町1丁目8番3号
+  },
+  // ---- 埼玉県長瀞町 ----
+  {
+    id: 'saitama-nagatoro-kyodo-shiryokan',
+    title: '長瀞町郷土資料館・旧新井家住宅',
+    genre: 'museum',
+    category: 'museum',
+    disabled: '半額（一般100円 / 小・中学生50円）',
+    assistant: null,
+    conditions: '障がい者手帳、受給者証などを窓口で提示。本人のみ割引',
+    eligibility: 'anyone',
+    evidence: '※障がい者の方はご本人様のみ割引となり、証明する物(障がい者手帳等)を持参の上、窓口にて提示が必要です。',
+    sourceUrl: 'https://www.town.nagatoro.saitama.jp/nagatoro-2/siryokan/',
+    checkedAt: '2026-12-07',
+    match: {
+      names: ['長瀞町郷土資料館', '長瀞町郷土資料館・旧新井家住宅', '旧新井家住宅', '郷土資料館'],
+      brands: [],
+      osmFilter: null,
+    },
+    location: { lat: 36.094967, lon: 139.102280 }, // 埼玉県秩父郡長瀞町大字長瀞1164番地
+  },
+  // ---- 埼玉県寄居町 ----
+  {
+    id: 'saitama-hachigata-castle-museum',
+    title: '鉢形城歴史館',
+    genre: 'museum',
+    category: 'museum',
+    disabled: '無料',
+    assistant: null,
+    conditions: '障害者手帳の提示。入館料が対象',
+    eligibility: 'anyone',
+    evidence: '70歳以上、中学生以下、障害者手帳をお持ちの方/無料',
+    sourceUrl: 'https://www.town.yorii.saitama.jp/map/hatigatajourekishikan-map.html',
+    checkedAt: '2026-12-07',
+    match: {
+      names: ['鉢形城歴史館', '鉢形城歴史館・寄居町埋蔵文化財センター', '寄居町鉢形城歴史館'],
+      brands: [],
+      osmFilter: null,
+    },
+    location: { lat: 36.105885, lon: 139.196487 }, // 埼玉県大里郡寄居町大字鉢形2496番地2
+  },
+  // ---- 埼玉県入間市 ----
+  {
+    id: 'saitama-iruma-alit',
+    title: '入間市博物館ALIT（アリット）',
+    genre: 'museum',
+    category: 'museum',
+    disabled: '無料',
+    assistant: '1名無料',
+    conditions:
+      '身体障害者手帳・精神障害者保健福祉手帳・療育手帳の持参（ミライロID可）。常設展示の観覧料が対象。介護者は障害者1人に対し1人まで',
+    eligibility: 'anyone',
+    evidence:
+      '注：身体障害者手帳、精神障害者保健福祉手帳または療育手帳をご持参の方および、その介護者（障害者1人に対し1人まで）無料',
+    sourceUrl: 'https://www.alit.city.iruma.saitama.jp/020/010/010/20200101230000.html',
+    checkedAt: '2026-12-07',
+    match: {
+      names: ['入間市博物館', '入間市博物館ALIT', '入間市博物館 ALIT', '入間市博物館アリット', 'ALIT'],
+      brands: [],
+      osmFilter: null,
+    },
+    location: { lat: 35.801502, lon: 139.366623 }, // 埼玉県入間市大字二本木100番地
+  },
+  {
+    id: 'saitama-iruma-shimin-gym',
+    title: '入間市市民体育館',
+    genre: 'sports',
+    category: 'gym',
+    disabled: '無料',
+    assistant: null,
+    conditions: '障害者手帳（種別を問わず）を窓口で提示（ミライロID可）',
+    eligibility: 'anyone',
+    evidence: '窓口で障害者手帳（種別を問わず）を提示した場合、料金の免除が受けられます。',
+    sourceUrl: 'https://www.city.iruma.saitama.jp/search_shisetsu/119/7374.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['入間市市民体育館', '入間市民体育館', '市民体育館'], brands: [], osmFilter: null },
+    location: { lat: 35.833881, lon: 139.391068 }, // 入間市豊岡4-2-1
+  },
+  {
+    id: 'saitama-iruma-budokan',
+    title: '入間市武道館',
+    genre: 'sports',
+    category: 'gym',
+    disabled: '無料',
+    assistant: null,
+    conditions: '障害者手帳（種別を問わず）を窓口で提示（ミライロID可）',
+    eligibility: 'anyone',
+    evidence: '窓口で障害者手帳（種別を問わず）を提示した場合、料金の免除が受けられます。',
+    sourceUrl: 'https://www.city.iruma.saitama.jp/search_shisetsu/119/7374.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['入間市武道館', '入間市立武道館', '武道館'], brands: [], osmFilter: null },
+    location: { lat: 35.845058, lon: 139.375473 }, // 入間市鍵山3-10-20
+  },
+  // ---- 埼玉県加須市 ----
+  {
+    id: 'saitama-cess',
+    title: '埼玉県環境科学国際センター（展示館）',
+    genre: 'museum',
+    category: 'science',
+    disabled: '無料',
+    assistant: null,
+    conditions:
+      '障害者手帳、受給者証など（ミライロIDは一部の施設を除き可）の提示。入場料が対象。埼玉県の減免条例による',
+    eligibility: 'anyone',
+    evidence:
+      '障害者のかたが県の施設を利用する場合に一部の利用料金等を減免しています。 埼玉県環境科学国際センター入場料 免除',
+    sourceUrl: 'https://www.pref.saitama.lg.jp/a0604/genmen.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['埼玉県環境科学国際センター', '環境科学国際センター', '彩かんかん'], brands: [], osmFilter: null },
+    location: { lat: 36.085587, lon: 139.560028 }, // 埼玉県加須市上種足914
+  },
+  // ---- 埼玉県さいたま市 ----
+  {
+    id: 'saitama-sainokuni-arts-theater-parking',
+    title: '彩の国さいたま芸術劇場の駐車場',
+    genre: 'parking',
+    category: 'parking',
+    disabled: '無料',
+    assistant: null,
+    conditions: '障害者手帳を1階の総合インフォメーションで提示（無料サービス券を交付）',
+    eligibility: 'anyone',
+    evidence:
+      '※障害者手帳をお持ちの方は、1階の総合インフォメーションで手帳を提示していただければ、無料サービス券を交付します。',
+    sourceUrl: 'https://www.saf.or.jp/arthall/access/',
+    checkedAt: '2026-12-07',
+    match: { names: ['彩の国さいたま芸術劇場', '彩の国さいたま芸術劇場駐車場'], brands: [], osmFilter: null },
+    location: { lat: 35.876030, lon: 139.621567 }, // さいたま市中央区上峰3-15-1
+  },
+  {
+    id: 'saitama-saitama-kaikan-parking',
+    title: '埼玉会館の駐車場',
+    genre: 'parking',
+    category: 'parking',
+    disabled: '無料',
+    assistant: null,
+    conditions: '障害者手帳を入庫時に本人が提示',
+    eligibility: 'anyone',
+    evidence: '※ 障害者手帳をお持ちの方は、入庫時にご提示頂くと駐車料金が免除されますのでお申し付けください。',
+    sourceUrl: 'https://www.saf.or.jp/saitama/access/',
+    checkedAt: '2026-12-07',
+    match: { names: ['埼玉会館', '埼玉会館駐車場'], brands: [], osmFilter: null },
+    location: { lat: 35.857227, lon: 139.652298 }, // 埼玉県さいたま市浦和区高砂3-1-4
   },
 ];
