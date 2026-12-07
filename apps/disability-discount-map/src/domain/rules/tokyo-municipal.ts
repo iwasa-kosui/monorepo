@@ -165,8 +165,8 @@ export const TOKYO_MUNICIPAL_RULES: unknown[] = [
       '区内在住で身体障害者手帳・愛の手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証等をお持ちの方',
     sourceUrl: 'https://www.city.minato.tokyo.jp/kenko/fukushi/shogaisha/shakaisanka/kuritsushisetsu-menjo.html',
     checkedAt: '2026-12-06',
-    match: { names: ['港区スポーツセンター', 'みなとパーク芝浦'], brands: [], osmFilter: null },
-    location: { lat: 35.6465, lon: 139.75178 },
+    match: { names: ['港区スポーツセンター'], brands: [], osmFilter: null },
+    location: { lat: 35.6462, lon: 139.75166 },
   },
   {
     id: 'mori-art-museum-tokyo-city-view',
@@ -319,6 +319,7 @@ export const TOKYO_MUNICIPAL_RULES: unknown[] = [
       brands: [],
       osmFilter: null,
     },
+    location: { lat: 35.70497, lon: 139.70766 },
   },
   {
     id: 'shinjuku-sports-center',
@@ -331,6 +332,7 @@ export const TOKYO_MUNICIPAL_RULES: unknown[] = [
     sourceUrl: 'https://www.city.shinjuku.lg.jp/kusei/community01_002079.html',
     checkedAt: '2026-12-06',
     match: { names: ['新宿スポーツセンター', '新宿区立新宿スポーツセンター'], brands: [], osmFilter: null },
+    location: { lat: 35.70467, lon: 139.7046 },
   },
   {
     id: 'tokyo-opera-city-art-gallery',
@@ -359,6 +361,7 @@ export const TOKYO_MUNICIPAL_RULES: unknown[] = [
     sourceUrl: 'https://www.city.shinjuku.lg.jp/kusei/community01_002079.html',
     checkedAt: '2026-12-06',
     match: { names: ['四谷スポーツスクエア', '新宿区立四谷スポーツスクエア'], brands: [], osmFilter: null },
+    location: { lat: 35.68767, lon: 139.72905 },
   },
   // ---- 東京都文京区 ----
   {
@@ -523,6 +526,7 @@ export const TOKYO_MUNICIPAL_RULES: unknown[] = [
       'https://www.city.sumida.lg.jp/kenko_fukushi/syougai/tetyou_soudan/syougaifukushitebiki.files/R8fure-10.pdf',
     checkedAt: '2026-12-06',
     match: { names: ['両国屋内プール', '墨田区立両国屋内プール'], brands: [], osmFilter: null },
+    location: { lat: 35.69864, lon: 139.79617 },
   },
   {
     id: 'sumida-hokusai-museum',
@@ -614,7 +618,7 @@ export const TOKYO_MUNICIPAL_RULES: unknown[] = [
     sourceUrl: 'https://www.city.koto.lg.jp/222010/fukushi/shogaisha/shikumi/documents/18koukyouryoukinn.pdf',
     checkedAt: '2026-12-06',
     match: { names: ['越中島プール', '江東区越中島プール'], brands: [], osmFilter: null },
-    location: { lat: 35.66871, lon: 139.78964 },
+    location: { lat: 35.66846, lon: 139.78983 },
   },
   {
     id: 'koto-fukagawa-edo-museum',
@@ -639,6 +643,7 @@ export const TOKYO_MUNICIPAL_RULES: unknown[] = [
     sourceUrl: 'https://www.city.koto.lg.jp/222010/fukushi/shogaisha/shikumi/documents/18koukyouryoukinn.pdf',
     checkedAt: '2026-12-06',
     match: { names: ['深川北スポーツセンター', '江東区深川北スポーツセンター'], brands: [], osmFilter: null },
+    location: { lat: 35.67621, lon: 139.80482 },
   },
   {
     id: 'koto-higashisuna-sports-center',
@@ -651,6 +656,7 @@ export const TOKYO_MUNICIPAL_RULES: unknown[] = [
     sourceUrl: 'https://www.city.koto.lg.jp/222010/fukushi/shogaisha/shikumi/documents/18koukyouryoukinn.pdf',
     checkedAt: '2026-12-06',
     match: { names: ['東砂スポーツセンター', '江東区東砂スポーツセンター'], brands: [], osmFilter: null },
+    location: { lat: 35.67925, lon: 139.8385 },
   },
   {
     id: 'koto-kameido-sports-center',
@@ -688,6 +694,7 @@ export const TOKYO_MUNICIPAL_RULES: unknown[] = [
     sourceUrl: 'https://www.city.koto.lg.jp/222010/fukushi/shogaisha/shikumi/documents/18koukyouryoukinn.pdf',
     checkedAt: '2026-12-06',
     match: { names: ['江東区スポーツ会館'], brands: [], osmFilter: null },
+    location: { lat: 35.68409, lon: 139.82176 },
   },
   {
     id: 'tokyo-aquatics-centre',
@@ -700,6 +707,7 @@ export const TOKYO_MUNICIPAL_RULES: unknown[] = [
     sourceUrl: 'https://www.tef.or.jp/tac/',
     checkedAt: '2026-12-06',
     match: { names: ['東京アクアティクスセンター'], brands: [], osmFilter: null },
+    location: { lat: 35.65205, lon: 139.81189 },
   },
   {
     id: 'tokyo-raids-war-damage-center',
@@ -941,6 +949,7 @@ export const TOKYO_MUNICIPAL_RULES: unknown[] = [
     sourceUrl: 'https://www.city.setagaya.lg.jp/02408/9003.html',
     checkedAt: '2026-12-06',
     match: { names: ['宮本三郎記念美術館', '世田谷美術館分館 宮本三郎記念美術館'], brands: [], osmFilter: null },
+    location: { lat: 35.60471, lon: 139.66634 },
   },
   {
     id: 'setagaya-mukai-junkichi-atelier',
@@ -973,7 +982,7 @@ export const TOKYO_MUNICIPAL_RULES: unknown[] = [
     genre: 'museum',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '障害のある人と付き添い1人は無料（区民でなくても対象と読めるが、心配なら施設に確認）',
+    conditions: '障害のある人と付き添いの人（1人）は無料。区民でなくても対象',
     sourceUrl: 'https://www.city.shibuya.tokyo.jp/shisetsu/bunka-shisetsu/asakura/asakura_00004.html',
     checkedAt: '2026-12-06',
     match: { names: ['旧朝倉家住宅'], brands: [], osmFilter: null },
@@ -1018,6 +1027,18 @@ export const TOKYO_MUNICIPAL_RULES: unknown[] = [
       osmFilter: null,
     },
     location: { lat: 35.65644, lon: 139.71254 },
+  },
+  {
+    id: 'shoto-museum',
+    title: '渋谷区立松濤美術館',
+    genre: 'museum',
+    disabled: '無料',
+    assistant: '1名無料',
+    conditions: '障がい者手帳の提示。入館料は展覧会ごとに異なる',
+    sourceUrl: 'https://www.city.shibuya.tokyo.jp/contents/living-in-shibuya/ja/future/cultural-facilities.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['渋谷区立松濤美術館', '松濤美術館'], brands: [], osmFilter: null },
+    location: { lat: 35.65868, lon: 139.69179 },
   },
   {
     id: 'tokyo-metropolitan-gymnasium',
@@ -1105,6 +1126,7 @@ export const TOKYO_MUNICIPAL_RULES: unknown[] = [
     sourceUrl: 'https://www.city.kita.lg.jp/culture-tourism-sports/sports/1010385/1010387/1010425/1010426.html',
     checkedAt: '2026-12-06',
     match: { names: ['パノラマプール十条台', '北区立パノラマプール十条台'], brands: [], osmFilter: null },
+    location: { lat: 35.75807, lon: 139.72998 },
   },
   {
     id: 'kita-summer-pools',
@@ -1382,6 +1404,7 @@ export const TOKYO_MUNICIPAL_RULES: unknown[] = [
     sourceUrl: 'https://play2020.jp/faq/?section=museum',
     checkedAt: '2026-12-06',
     match: { names: ['PLAY! MUSEUM', 'プレイミュージアム'], brands: [], osmFilter: null },
+    location: { lat: 35.70374, lon: 139.41185 },
   },
   {
     id: 'tamashin-museum',
@@ -1701,6 +1724,7 @@ export const TOKYO_MUNICIPAL_RULES: unknown[] = [
     sourceUrl: 'https://www.city.hino.lg.jp/shisetsu/sports/pool/1005910.html',
     checkedAt: '2026-12-06',
     match: { names: ['東部会館温水プール', '日野市東部会館温水プール'], brands: [], osmFilter: null },
+    location: { lat: 35.66687, lon: 139.42351 },
   },
   // ---- 東京都国分寺市 ----
   {
@@ -1718,6 +1742,7 @@ export const TOKYO_MUNICIPAL_RULES: unknown[] = [
       brands: [],
       osmFilter: null,
     },
+    location: { lat: 35.69339, lon: 139.4727 },
   },
   // ---- 東京都東大和市 ----
   {
@@ -1874,6 +1899,7 @@ export const TOKYO_MUNICIPAL_RULES: unknown[] = [
     sourceUrl: 'https://www.city.nishitokyo.lg.jp/sisetu/sports/sogo.html',
     checkedAt: '2026-12-06',
     match: { names: ['西東京市総合体育館'], brands: [], osmFilter: null },
+    location: { lat: 35.71961, lon: 139.53012 },
   },
   // ---- 東京都日の出町 ----
   {
@@ -1976,7 +2002,7 @@ export const TOKYO_MUNICIPAL_RULES: unknown[] = [
       brands: [],
       osmFilter: null,
     },
-    location: { lat: 34.75611, lon: 139.35175 },
+    location: { lat: 34.75611, lon: 139.35177 },
   },
   // ---- 東京都新島村 ----
   {
