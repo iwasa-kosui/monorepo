@@ -99,6 +99,9 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "way/236243818"
   ],
   "グリーンドームねったいかん": [],
+  "こどもの国": [
+    "way/147428294"
+  ],
   "コニカミノルタ サイエンスドーム": [
     "node/1420767670"
   ],
@@ -265,6 +268,9 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "わんダフルネイチャーヴィレッジ": [
     "way/967293565"
   ],
+  "愛らんどセンター 御神火温泉": [],
+  "愛ランドセンター 御神火温泉": [],
+  "愛らんどセンター御神火温泉": [],
   "綾部市天文館パオ": [
     "node/2310870660"
   ],
@@ -278,7 +284,12 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "node/1420977377",
     "way/403664332"
   ],
+  "伊豆大島ミュージアム": [],
+  "伊豆大島ミュージアム – ジオノス –": [],
   "伊豆大島ミュージアム ジオノス": [],
+  "伊豆大島火山博物館": [
+    "node/1420766922"
+  ],
   "井の頭自然文化園": [
     "way/153789019"
   ],
@@ -680,6 +691,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "御所野縄文博物館": [
     "way/240000368"
   ],
+  "御神火温泉": [],
   "向井潤吉アトリエ館": [
     "node/1056757093"
   ],
@@ -1034,6 +1046,9 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   ],
   "新選組のふるさと歴史館": [
     "way/1318991893"
+  ],
+  "新島村博物館": [
+    "node/1420780862"
   ],
   "新美南吉記念館": [
     "way/675609772"
