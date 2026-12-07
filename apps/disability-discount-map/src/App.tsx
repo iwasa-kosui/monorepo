@@ -18,8 +18,9 @@ import { placesBounds, suggest, type Suggestion } from './domain/search.ts';
 import { Submission } from './domain/submission.ts';
 import { summarize } from './domain/summary.ts';
 import { reportSubmission } from './ui/api.ts';
-import { button, checkbox, focusRing, link } from './ui/dads.ts';
+import { button, focusRing, link } from './ui/dads.ts';
 import { FilterChips } from './ui/FilterChips.tsx';
+import { FilterDialog } from './ui/FilterDialog.tsx';
 import { GenreChips } from './ui/GenreChips.tsx';
 import { GenreIcon } from './ui/GenreIcon.tsx';
 import { type Bounds, type LatLon, MapView } from './ui/MapView.tsx';
@@ -68,6 +69,7 @@ const toggled = <T,>(set: ReadonlySet<T>, id: T): Set<T> => {
 
 export const App = () => {
   const ids = { keyword: useId(), list: useId(), map: useId() };
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const state = usePlaces();
   const subs = useSubmissions();
   // 条件を付けた URL（?q=…&genre=…）で開いたら、その条件から始める
@@ -91,9 +93,10 @@ export const App = () => {
   // 地図の上に浮かぶ部品（スマホは検索バー、PC はジャンル）。場所を見せるときはこの下に寄せる
   const [searchRef, searchBottom] = useOverlayBottom<HTMLFormElement>(narrow);
   const [chipsRef, chipsBottom] = useOverlayBottom<HTMLFieldSetElement>(narrow);
-  const mapTopInset = narrow ? searchBottom : chipsBottom;
+  // スマホではジャンルも検索バーの下に浮かせるので、どちらの画面でもジャンルの下端までが隠れる
+  const mapTopInset = Math.max(searchBottom, chipsBottom);
   // スマホで一覧を広げきっても、検索バーは隠さない
-  const sheet = useBottomSheet(narrow, narrow ? searchBottom + 8 : 0);
+  const sheet = useBottomSheet(narrow, narrow ? mapTopInset + 4 : 0);
   const { setSnap } = sheet;
   // スマホで地図を見せたい操作のあとは、一覧を下げて地図を広くする
   const showMap = useCallback(() => {
@@ -354,6 +357,17 @@ export const App = () => {
   const anyFilter = genres.size + categories.size + conditions.size > 0 || prefecture !== undefined
     || keyword.trim() !== '';
 
+  const genreChips = (
+    <GenreChips
+      ref={chipsRef}
+      selected={genres}
+      counts={state.status === 'ready' ? genreCounts : undefined}
+      onToggle={toggleGenre}
+      onClear={() => setGenres(new Set())}
+      narrow={narrow}
+    />
+  );
+
   const statusText: ReactNode = state.status === 'loading'
     ? 'データを読み込んでいます'
     : state.status === 'error'
@@ -429,6 +443,8 @@ export const App = () => {
               : undefined}
             post={{ onClick: togglePicking, disabled: !subs.available, pressed: picking }}
           />
+          {/* スマホでは Google マップのように、ジャンルを検索バーのすぐ下に浮かせる */}
+          {narrow && genreChips}
         </div>
         <aside
           ref={sheet.refs.sheetRef}
@@ -465,102 +481,29 @@ export const App = () => {
                 <span className='h-1.5 w-10 rounded-full bg-solid-gray-420' />
               </button>
               {/* 読み上げは下の一覧の前にある件数で行う */}
-              <p aria-hidden='true' className='px-4 pb-1 text-dns-16N-130'>{statusText}</p>
+              <p aria-hidden='true' className='px-4 pb-0.5 text-dns-16N-130'>{statusText}</p>
             </div>
           )}
           {/* PC では地図の上端に浮かせる（aside は位置の基準にしないので、外側の入れ物に対して置かれる） */}
-          <div className='max-md:touch-pan-x'>
-            <GenreChips
-              ref={narrow ? sheet.refs.peekRef : chipsRef}
-              selected={genres}
-              counts={state.status === 'ready' ? genreCounts : undefined}
-              onToggle={toggleGenre}
-              onClear={() => setGenres(new Set())}
-              narrow={narrow}
-            />
-          </div>
-          <div className='max-md:touch-pan-x'>
+          {!narrow && genreChips}
+          {/* シートを下げきっても、ここまでは見せる */}
+          <div ref={sheet.refs.peekRef} className='max-md:touch-pan-x md:pt-1'>
             <FilterChips
               conditions={conditions}
               onToggleCondition={toggleCondition}
               available={availableConditions}
               categories={categories}
               onRemoveCategory={toggleCategory}
-              extras={[
-                {
-                  id: 'chain',
-                  label: 'チェーン店も表示',
-                  pressed: showChains,
-                  onToggle: () => setShowChains((v) => !v),
-                },
-                {
-                  id: 'parking',
-                  label: '駐車場も表示',
-                  pressed: showParking,
-                  onToggle: () => setShowParking((v) => !v),
-                },
-              ].map((e) => ({ ...e, pressed: e.pressed || explicit, disabled: explicit }))}
+              onOpenFilters={() => setFiltersOpen(true)}
+              filterCount={genres.size + categories.size + conditions.size + (prefecture === undefined ? 0 : 1)
+                + Number(showChains && !explicit) + Number(showParking && !explicit)}
               prefecture={prefecture}
-              prefectureCounts={prefectureCounts}
-              onPrefecture={choosePrefecture}
+              onClearPrefecture={() => setPrefecture(undefined)}
             />
           </div>
-          <div className='space-y-2 border-b border-solid-gray-420 px-4 pb-3 pt-1 md:px-6'>
-            <div className='flex flex-wrap items-center justify-between gap-x-4'>
-              <details className='group min-w-0 flex-1 open:basis-full'>
-                <summary className='inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-4 text-std-16B-170 text-key-900 underline underline-offset-[calc(3/16*1rem)] hover:decoration-[calc(3/16*1rem)] focus-visible:bg-yellow-300 focus-visible:outline focus-visible:outline-4 focus-visible:outline-black [&::-webkit-details-marker]:hidden'>
-                  <svg
-                    aria-hidden='true'
-                    viewBox='0 0 24 24'
-                    className='size-5 shrink-0 transition-transform group-open:rotate-180'
-                  >
-                    <path fill='currentColor' d='M12 17.1 3 8l1-1 8 8 8-8 1 1z' />
-                  </svg>
-                  種類で絞る{categories.size > 0 && (
-                    <span className='text-dns-14N-130'>（{categories.size}件を指定中）</span>
-                  )}
-                </summary>
-                <div className='mt-2 space-y-1 pl-1'>
-                  <fieldset>
-                    <legend className='sr-only'>種類</legend>
-                    <div className='grid grid-cols-2 gap-x-3'>
-                      {Category.all().filter((c) => categories.has(c.id) || (categoryCounts.get(c.id) ?? 0) > 0).map((
-                        c,
-                      ) => (
-                        <label key={c.id} className='flex items-start gap-2 py-1 text-std-16N-170'>
-                          <input
-                            type='checkbox'
-                            checked={categories.has(c.id)}
-                            onChange={() => toggleCategory(c.id)}
-                            className={`${checkbox} mt-0.5`}
-                          />
-                          <span>
-                            {c.label}
-                            <span className='ml-1 text-dns-14N-130 text-solid-gray-700'>
-                              {categoryCounts.get(c.id) ?? 0}
-                            </span>
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                    {state.status === 'ready' && categoryCounts.size === 0 && categories.size === 0 && (
-                      <p className='py-1 text-dns-14N-130 text-solid-gray-700'>地図の範囲に場所がありません</p>
-                    )}
-                  </fieldset>
-                </div>
-              </details>
-              {!narrow && (
-                <button
-                  type='button'
-                  onClick={locate}
-                  className={`${button.text} ${button.sm} self-start mt-1`}
-                >
-                  現在地から探す
-                </button>
-              )}
-            </div>
-            {geoMessage && <p role='status' className='text-dns-14N-130 text-solid-gray-700'>{geoMessage}</p>}
-          </div>
+          {geoMessage && (
+            <p role='status' className='px-4 pt-2 text-dns-14N-130 text-solid-gray-700 md:px-6'>{geoMessage}</p>
+          )}
 
           {notice && (
             <div
@@ -572,9 +515,16 @@ export const App = () => {
           )}
 
           {/* スマホでは同じ件数をシートの上端に出しているので、ここは読み上げ用にだけ残す */}
-          <p className='px-4 pb-2 pt-4 text-dns-16N-130 max-md:sr-only md:px-6' aria-live='polite'>
-            {statusText}
-          </p>
+          <div className='flex items-center justify-between gap-3 px-4 max-md:contents md:px-6 md:pb-2 md:pt-3'>
+            <p className='text-dns-16N-130 max-md:sr-only' aria-live='polite'>
+              {statusText}
+            </p>
+            {!narrow && (
+              <button type='button' onClick={locate} className={`${button.text} ${button.sm} shrink-0`}>
+                現在地から探す
+              </button>
+            )}
+          </div>
           {state.status === 'ready' && inViewCount === 0 && listPlaces.length > 0 && (
             <div className='px-4 pb-3 md:px-6'>
               <button type='button' onClick={fitToMatches} className={`${button.outline} ${button.sm}`}>
@@ -607,28 +557,30 @@ export const App = () => {
                       showMap();
                     }}
                     aria-current={selected}
-                    className={`block w-full border-l-4 px-4 py-3 text-left hover:bg-solid-gray-50 md:px-6 ${
+                    className={`block w-full border-l-4 px-4 py-2.5 text-left hover:bg-solid-gray-50 md:px-6 ${
                       selected ? 'border-key-900 bg-key-50' : 'border-transparent'
                     } focus-visible:outline focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-black`}
                   >
-                    <span className='flex items-baseline justify-between gap-2 text-dns-14N-130 text-solid-gray-700'>
-                      <span className='flex items-center gap-1.5'>
-                        <GenreIcon genre={p.genre} />
-                        {placeKind(p)}
+                    <span className='flex items-start gap-2.5'>
+                      <span className='mt-1'>
+                        <GenreIcon genre={p.genre} category={Category.of(p)} />
                       </span>
-                      {userLocation && <span>{formatDistance(Place.distanceKm(userLocation, p))}</span>}
-                    </span>
-                    <span className='mt-1 block text-std-17B-170 text-solid-gray-900'>{p.name}</span>
-                    {(p.area ?? p.address) && (
-                      <span className='block text-dns-14N-130 text-solid-gray-700'>
-                        {p.area ? Place.areaLabel(p.area) : p.address}
+                      <span className='min-w-0 flex-1'>
+                        <span className='block text-std-17B-170 leading-snug text-solid-gray-900'>{p.name}</span>
+                        <span className='block text-dns-14N-130 text-solid-gray-700'>
+                          {[
+                            placeKind(p),
+                            p.area ? Place.areaLabel(p.area) : p.address,
+                            userLocation ? formatDistance(Place.distanceKm(userLocation, p)) : undefined,
+                          ].filter(Boolean).join('・')}
+                        </span>
+                        <span className='mt-0.5 flex flex-wrap gap-x-3 text-dns-16N-130'>
+                          <DiscountText who='本人' discount={s.disabled} />
+                          <DiscountText who='介助者' discount={s.assistant} />
+                        </span>
                       </span>
-                    )}
-                    <span className='flex flex-wrap gap-x-3 text-std-16N-170'>
-                      <DiscountText who='本人' discount={s.disabled} />
-                      <DiscountText who='介助者' discount={s.assistant} />
                     </span>
-                    <span className='mt-1 flex flex-wrap items-center gap-x-3 gap-y-1'>
+                    <span className='ml-[1.875rem] flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden'>
                       {s.origin === 'submission' && <SubmissionChip />}
                       {Condition.residentsOnly(p) && (
                         <span className='inline-flex items-center rounded-4 border border-solid-gray-700 bg-white px-1.5 py-0.5 text-dns-14N-120 text-solid-gray-800'>
@@ -772,6 +724,39 @@ export const App = () => {
         )}
       </div>
 
+      {filtersOpen && (
+        <FilterDialog
+          onClose={() => setFiltersOpen(false)}
+          count={listPlaces.length}
+          anyFilter={genres.size + categories.size + conditions.size > 0 || prefecture !== undefined || showChains
+            || showParking}
+          // キーワードはこの画面に無いので、そのまま残す
+          onClear={() => {
+            setGenres(new Set());
+            setCategories(new Set());
+            setConditions(new Set());
+            setPrefecture(undefined);
+            setShowChains(false);
+            setShowParking(false);
+          }}
+          conditions={conditions}
+          availableConditions={availableConditions}
+          onToggleCondition={toggleCondition}
+          prefecture={prefecture}
+          prefectureCounts={prefectureCounts}
+          onPrefecture={choosePrefecture}
+          genres={genres}
+          genreCounts={genreCounts}
+          onToggleGenre={toggleGenre}
+          categories={categories}
+          categoryCounts={categoryCounts}
+          onToggleCategory={toggleCategory}
+          extras={[
+            { id: 'chain', label: 'チェーン店も表示', pressed: showChains, onToggle: () => setShowChains((v) => !v) },
+            { id: 'parking', label: '駐車場も表示', pressed: showParking, onToggle: () => setShowParking((v) => !v) },
+          ].map((e) => ({ ...e, pressed: e.pressed || explicit, disabled: explicit }))}
+        />
+      )}
       {draft && (
         <SubmitForm
           key={`${draft.lat},${draft.lon},${draft.osmId ?? ''}`}

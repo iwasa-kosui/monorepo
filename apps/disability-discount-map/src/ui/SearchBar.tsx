@@ -52,7 +52,7 @@ const SuggestionRow = ({ suggestion: s }: Readonly<{ suggestion: Suggestion }>) 
   if (s.kind === 'category') {
     return (
       <>
-        <GenreIcon genre={Category.info(s.category).genre} />
+        <GenreIcon genre={Category.info(s.category).genre} category={s.category} />
         <span className='min-w-0 flex-1 truncate text-std-16B-170'>{s.label}</span>
         <span className='shrink-0 text-dns-14N-130 text-solid-gray-700'>種類・{s.count}件</span>
       </>
@@ -70,7 +70,7 @@ const SuggestionRow = ({ suggestion: s }: Readonly<{ suggestion: Suggestion }>) 
   const d = summarize(s.place).disabled;
   return (
     <>
-      <GenreIcon genre={s.place.genre} />
+      <GenreIcon genre={s.place.genre} category={Category.of(s.place)} />
       <span className='min-w-0 flex-1'>
         <span className='block truncate text-std-16B-170'>{s.place.name}</span>
         {s.place.area && (

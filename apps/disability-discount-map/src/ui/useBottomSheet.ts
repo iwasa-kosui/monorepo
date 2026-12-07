@@ -41,7 +41,7 @@ type Gesture = {
 export const useBottomSheet = (enabled: boolean, topInset: number) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
-  const peekRef = useRef<HTMLFieldSetElement>(null);
+  const peekRef = useRef<HTMLDivElement>(null);
   const scrollerRef = useRef<HTMLUListElement>(null);
   const [snap, setSnap] = useState<Snap>('half');
   const [container, setContainer] = useState(0);
