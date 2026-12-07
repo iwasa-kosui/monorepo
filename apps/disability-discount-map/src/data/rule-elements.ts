@@ -9,6 +9,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "node/6778941189"
   ],
   "Benesse Star Dome": [],
+  "BOTANICA MUSEUM": [],
   "BumB 東京スポーツ文化館": [
     "way/1467973204"
   ],
@@ -117,6 +118,9 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "グリーンランド": [
     "node/9630667117",
     "relation/18516989"
+  ],
+  "こてはし温水プール": [
+    "node/4879591224"
   ],
   "こどもの国": [
     "way/147428294"
@@ -280,9 +284,11 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "ポーラ美術館": [
     "way/388180518"
   ],
+  "ホキ美術館": [],
   "ポケパーク カントー": [
     "way/1476514970"
   ],
+  "ボタニカミュージアム": [],
   "ほたるいかミュージアム": [
     "node/1420913141",
     "node/7228983486"
@@ -301,6 +307,8 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "ミッドランドシネマ名古屋空港": [
     "node/943364252"
   ],
+  "みつわ台第2公園プール": [],
+  "みつわ台第2公園水泳プール": [],
   "ミュージアムパーク茨城県自然博物館": [
     "way/447141839"
   ],
@@ -383,6 +391,9 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "稲城市民プール": [
     "way/111556719"
   ],
+  "稲毛海浜公園プール": [
+    "way/143179260"
+  ],
   "茨城県近代美術館": [
     "way/95100374"
   ],
@@ -420,6 +431,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "node/1420790339"
   ],
   "荏原畠山美術館": [],
+  "栄町立体駐車場": [],
   "永青文庫": [
     "way/372572644"
   ],
@@ -521,6 +533,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "花の駅生駒高原": [
     "node/13851754901"
   ],
+  "花の美術館": [],
   "花巻市博物館": [
     "way/245393263"
   ],
@@ -807,6 +820,9 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "絹谷幸二 天空美術館": [
     "node/12782416201"
   ],
+  "見浜園": [
+    "way/1222912385"
+  ],
   "元離宮二条城": [],
   "原鉄道模型博物館": [
     "node/2253958411"
@@ -817,6 +833,8 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "玄武洞ミュージアム": [
     "way/1012139510"
   ],
+  "古市場公園プール": [],
+  "古市場公園水泳プール": [],
   "古代オリエント博物館": [
     "node/1420771074"
   ],
@@ -842,6 +860,8 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "向島百花園": [
     "way/43837106"
   ],
+  "幸町公園プール": [],
+  "幸町公園水泳プール": [],
   "広島平和記念資料館": [
     "relation/9521566"
   ],
@@ -891,6 +911,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "way/198148147",
     "way/540892146"
   ],
+  "高洲スポーツセンター": [],
   "高松塚壁画館": [
     "node/1423093823"
   ],
@@ -1387,6 +1408,10 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "青函トンネル記念館": [
     "node/462263857"
   ],
+  "青葉の森公園西口駐車場": [],
+  "青葉の森公園駐車場": [],
+  "青葉の森公園南口駐車場": [],
+  "青葉の森公園北口駐車場": [],
   "石正美術館": [
     "way/656624524"
   ],
@@ -1430,6 +1455,12 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "千代女の里俳句館": [
     "way/374678545"
   ],
+  "千葉ポートタワー": [
+    "way/604291866"
+  ],
+  "千葉県障害者スポーツ・レクリエーションセンター": [],
+  "千葉県障害者スポーツレクリエーションセンター": [],
+  "千葉県幕張新都心地下駐車場": [],
   "千葉県立関宿城博物館": [
     "way/245803721"
   ],
@@ -1445,6 +1476,22 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "千葉県立美術館": [
     "way/23991653"
   ],
+  "千葉公園プール": [],
+  "千葉公園水泳プール": [],
+  "千葉市こてはし温水プール": [],
+  "千葉市栄町立体駐車場": [],
+  "千葉市科学館": [
+    "node/6886812265"
+  ],
+  "千葉市花の美術館": [],
+  "千葉市高洲スポーツセンター": [],
+  "千葉市動物公園": [
+    "way/471714222"
+  ],
+  "千葉市美術館": [
+    "node/1420728819"
+  ],
+  "千葉市北谷津温水プール": [],
   "川越市立博物館": [
     "relation/11727249",
     "way/868558929"
@@ -2174,6 +2221,9 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "北上市立博物館": [
     "way/264972826"
   ],
+  "北谷津温水プール": [
+    "node/3699252730"
+  ],
   "北澤美術館": [
     "node/4395630983"
   ],
@@ -2191,6 +2241,10 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "way/1094025332"
   ],
   "魔法の文学館": [],
+  "幕張メッセ 駐車場": [],
+  "幕張メッセ駐車場": [],
+  "幕張海浜公園見浜園": [],
+  "幕張新都心地下駐車場": [],
   "蓑虫庵": [
     "node/8090874720",
     "way/1169754697",
@@ -2238,6 +2292,8 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   ],
   "野村不動産いなぎアリーナ": [],
   "靖國神社遊就館": [],
+  "有吉公園プール": [],
+  "有吉公園水泳プール": [],
   "有馬玩具博物館": [
     "way/262669640"
   ],
