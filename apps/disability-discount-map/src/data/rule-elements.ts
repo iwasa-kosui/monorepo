@@ -68,6 +68,8 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "アドベンチャーワールド": [
     "way/248451390"
   ],
+  "アビスタ": [],
+  "アビスタ駐車場": [],
   "あべのアポロシネマ": [
     "node/7597262686"
   ],
@@ -119,6 +121,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "node/9630667117",
     "relation/18516989"
   ],
+  "けやきプラザ駐車場": [],
   "こてはし温水プール": [
     "node/4879591224"
   ],
@@ -145,6 +148,8 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "さがみ湖MORI MORI": [
     "way/539541663"
   ],
+  "さわやかちば県民プラザ": [],
+  "さわやかちば県民プラザ駐車場": [],
   "サンシャイン国際水族館": [
     "node/1420765129"
   ],
@@ -262,6 +267,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   ],
   "ヒノトントンZOO": [],
   "ヒノトントンZOO（羽村市動物公園）": [],
+  "ひばりが丘市民プール": [],
   "ひめゆり平和祈念資料館": [
     "node/602895164"
   ],
@@ -537,9 +543,13 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "花巻市博物館": [
     "way/245393263"
   ],
+  "我孫子市営けやきプラザ駐車場": [],
+  "我孫子市杉村楚人冠記念館": [],
+  "我孫子市生涯学習センター駐車場": [],
   "我孫子市鳥の博物館": [
     "node/1420739526"
   ],
+  "我孫子市白樺文学館": [],
   "賀川豊彦記念・松沢資料館": [],
   "賀川豊彦記念松沢資料館": [
     "node/1420798228"
@@ -644,6 +654,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "吉野ヶ里歴史公園": [
     "relation/18919143"
   ],
+  "逆井市民プール": [],
   "宮城県美術館": [
     "way/226831546"
   ],
@@ -820,6 +831,8 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "絹谷幸二 天空美術館": [
     "node/12782416201"
   ],
+  "県立柏の葉公園駐車場": [],
+  "県立八千代広域公園駐車場": [],
   "見浜園": [
     "way/1222912385"
   ],
@@ -840,6 +853,10 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   ],
   "古代蓮の里": [
     "way/186236840"
+  ],
+  "戸定邸": [],
+  "戸定歴史館": [
+    "node/1420739546"
   ],
   "五島美術館": [
     "node/1420766636"
@@ -978,6 +995,9 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "佐久市立近代美術館": [
     "way/1318950415"
   ],
+  "佐倉市立美術館": [
+    "node/1420725229"
+  ],
   "佐野美術館": [
     "node/1420977549"
   ],
@@ -1065,6 +1085,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "四万十川学遊館": [
     "way/549286487"
   ],
+  "市川市東山魁夷記念館": [],
   "市川市動植物園": [
     "way/595972708"
   ],
@@ -1095,6 +1116,8 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "室生犀星記念館": [
     "node/1420929245"
   ],
+  "手賀沼親水広場 水の館": [],
+  "手賀沼親水広場・水の館": [],
   "首里城": [
     "node/4828423125"
   ],
@@ -1174,6 +1197,10 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   ],
   "松岡美術館": [
     "node/1420786033"
+  ],
+  "松戸市戸定歴史館": [],
+  "松戸市立博物館": [
+    "node/1302700215"
   ],
   "松江城": [
     "way/299654325"
@@ -1346,9 +1373,14 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "吹上しょうぶ公園": [
     "way/156944000"
   ],
+  "水の館": [],
+  "水の館プラネタリウム": [],
   "水元総合スポーツセンター": [],
   "水木しげる記念館": [
     "way/415677361"
+  ],
+  "杉村楚人冠記念館": [
+    "node/12076198804"
   ],
   "杉並区立郷土博物館": [
     "way/807500706"
@@ -1511,6 +1543,9 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "浅虫水族館": [
     "way/768727788"
   ],
+  "船戸市民プール": [
+    "way/1082783757"
+  ],
   "倉敷市立自然史博物館": [
     "way/273290495"
   ],
@@ -1608,6 +1643,8 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "大倉集古館": [
     "node/1420772919"
   ],
+  "大津ヶ丘中央公園市民プール": [],
+  "大津ケ丘中央公園市民プール": [],
   "大塚国際美術館": [
     "relation/4205190"
   ],
@@ -1847,6 +1884,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "way/1345358120"
   ],
   "東砂スポーツセンター": [],
+  "東山魁夷記念館": [],
   "東山植物園": [],
   "東山動植物園": [
     "way/50894728"
@@ -1973,12 +2011,24 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "node/1421000008"
   ],
   "芭蕉記念館": [],
+  "柏の葉公園第1駐車場": [],
+  "柏の葉公園第2駐車場": [],
+  "柏の葉公園駐車場": [],
   "柏崎市立博物館": [
     "way/583257984"
+  ],
+  "柏市ひばりが丘市民プール": [],
+  "柏市逆井市民プール": [],
+  "柏市船戸市民プール": [],
+  "柏西口第一公園市民プール": [
+    "way/495369674"
   ],
   "白い恋人パーク": [
     "node/2422507432",
     "way/1227702384"
+  ],
+  "白樺文学館": [
+    "way/1169376567"
   ],
   "白根記念渋谷区郷土博物館": [
     "node/4975003383"
@@ -2015,6 +2065,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   ],
   "八王子市歴史・郷土ミュージアム": [],
   "八王子歴史・郷土ミュージアム": [],
+  "八千代広域公園駐車場": [],
   "八木山ベニーランド": [
     "way/345490247"
   ],
@@ -2221,6 +2272,9 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "北上市立博物館": [
     "way/264972826"
   ],
+  "北総花の丘公園第1駐車場": [],
+  "北総花の丘公園第2駐車場": [],
+  "北総花の丘公園駐車場": [],
   "北谷津温水プール": [
     "node/3699252730"
   ],
