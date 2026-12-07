@@ -23,6 +23,7 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -50,13 +51,23 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q osmium-tool
 
-      # 日本全体の OSM のデータ（約 2GB）。Geofabrik が使えなければ openstreetmap.fr から取る
+      # 日本全体の OSM のデータ（約 2GB）。Geofabrik が使えなければ openstreetmap.fr から取る。
+      # つながったまま止まることがあるので、1 か所 15 分まで・1 分平均で 1MB/s を下回ったら打ち切って次へ移る
       - name: Download OpenStreetMap data
+        timeout-minutes: 35
         run: |
-          curl -fsSL --retry 3 --retry-delay 30 -o "$RUNNER_TEMP/japan.osm.pbf" \
+          for url in \
             https://download.geofabrik.de/asia/japan-latest.osm.pbf \
-          || curl -fsSL --retry 3 --retry-delay 30 -o "$RUNNER_TEMP/japan.osm.pbf" \
-            https://download.openstreetmap.fr/extracts/asia/japan-latest.osm.pbf
+            https://download.openstreetmap.fr/extracts/asia/japan-latest.osm.pbf; do
+            echo "取得: $url"
+            if curl -fSL --retry 2 --retry-delay 20 --connect-timeout 30 --max-time 900 \
+              --speed-limit 1000000 --speed-time 60 -o "$RUNNER_TEMP/japan.osm.pbf" "$url"; then
+              ls -l "$RUNNER_TEMP/japan.osm.pbf"
+              exit 0
+            fi
+            echo "失敗: $url"
+          done
+          exit 1
 
       # 今配っている件数の 9 割より少なければ、取り出しの失敗を疑って止める（今のデータは配られたまま残る）
       - name: Build places data
