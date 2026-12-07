@@ -3,10 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>障害者割引マップ</title>
+    <title>
+      障害者割引マップ | 障害者手帳で割引・無料になる施設を地図で探す
+    </title>
     <meta
       name="description"
-      content="障害者手帳で割引・無料になる博物館・動物園・公園・映画館などを、ジャンルや地名で探して地図で見られます。"
+      content="障害者手帳（身体・療育・精神）で割引・無料になる博物館・美術館・動物園・水族館・公園・映画館・テーマパークなどを、ジャンルや地名、現在地から地図で探せます。介助者の料金や条件、公式ページへのリンクつき。"
     />
     <meta name="theme-color" content="#0017c1" />
     <link
@@ -14,14 +16,25 @@
       href="https://disability-discount-map.kosui.workers.dev/"
     />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+    <!-- AI 向けの案内（https://llmstxt.org/）。中身はビルド時に scripts/seo-plugin.ts が書き出す -->
+    <link
+      rel="alternate"
+      type="text/markdown"
+      href="/llms.txt"
+      title="llms.txt"
+    />
 
     <!-- OGP（共有したときの表示）。og:image は絶対 URL でないと読まないサービスがある -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="障害者割引マップ" />
-    <meta property="og:title" content="障害者割引マップ" />
+    <meta
+      property="og:title"
+      content="障害者割引マップ | 障害者手帳で割引・無料になる施設を地図で探す"
+    />
     <meta
       property="og:description"
-      content="障害者手帳で割引・無料になる場所の地図"
+      content="障害者手帳で割引・無料になる博物館・動物園・公園・映画館などを、地図とジャンル・地名で探せます。"
     />
     <meta
       property="og:url"

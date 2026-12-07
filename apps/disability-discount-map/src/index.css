@@ -249,3 +249,35 @@ body {
 .place-sheet-body .popup-name {
   padding-right: 3rem;
 }
+
+/* JS を動かさない読み手（検索エンジン・AI のクローラー）向けの本文。React が描くと置き換わる */
+.seo-fallback {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+  line-height: 1.7;
+}
+.seo-fallback h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+.seo-fallback h2 {
+  margin-top: 1.5rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.seo-fallback h3 {
+  margin-top: 1rem;
+  font-weight: 700;
+}
+.seo-fallback a {
+  color: var(--color-key-900, #0017c1);
+  text-decoration: underline;
+}
+.seo-fallback p {
+  margin-top: 0.5rem;
+}
+.seo-fallback ul {
+  list-style: disc;
+  padding-left: 1.5rem;
+}
