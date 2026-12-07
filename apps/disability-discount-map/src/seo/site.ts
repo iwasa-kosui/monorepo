@@ -270,7 +270,7 @@ ${
       )
       .join('\n')
   }
-<footer><p>このほか、OpenStreetMap に登録された料金と利用者の投稿は<a href="/">地図</a>で見られます。地図データ © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></p></footer>
+<footer><p>このほか、OpenStreetMap に登録された料金と利用者の投稿は<a href="/">地図</a>で見られます。地図データ © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>、店舗データ © <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></p></footer>
 </main>
 </body>
 </html>
@@ -300,7 +300,7 @@ ${groups.map((g) => `- ${g.label}: ${g.rules.length} 件`).join('\n')}
 
 ## データ
 
-- [施設のデータ（JSON）](${absolute('/api/places')}): OpenStreetMap と制度から作った施設の一覧
+- [施設のデータ（JSON）](${absolute('/api/places')}): OpenStreetMap・Overture Maps と制度から作った施設の一覧
 
 ## よくある質問
 

@@ -130,6 +130,12 @@ export const buildPopup = (place: Place, actions: PopupActions, withShare = true
     if (v === undefined) continue;
     dl.append(el('dt', { text: k }), el('dd', { text: v }));
   }
+  if (place.phone) {
+    // 電話はその場で掛けられるようにする（新しいタブは開かない）
+    const tel = el('a', { text: place.phone });
+    tel.href = `tel:${place.phone.replace(/[^0-9+]/g, '')}`;
+    dl.append(el('dt', { text: '電話' }), el('dd', {}, [tel]));
+  }
   if (dl.childNodes.length > 0) root.append(dl);
 
   const links = el('div', { className: 'popup-links' });
