@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cycle, settle, snapHeights } from './sheet.ts';
+import { cycle, detailHeights, settle, snapHeights } from './sheet.ts';
 
 const heights = snapHeights(800, 180);
 
@@ -39,5 +39,20 @@ describe('cycle', () => {
     expect(cycle('peek')).toBe('half');
     expect(cycle('half')).toBe('full');
     expect(cycle('full')).toBe('peek');
+  });
+});
+
+describe('detailHeights', () => {
+  it('中身が短ければ、中身の高さで半分に出す', () => {
+    expect(detailHeights(300, 800, 80)).toEqual({ peek: 0, half: 300, full: 720 });
+  });
+  it('中身が長ければ、入れ物の 6 割で止める', () => {
+    expect(detailHeights(1200, 800, 80).half).toBe(480);
+  });
+  it('半分が広げきった高さを超えない', () => {
+    expect(detailHeights(1200, 300, 200)).toEqual({ peek: 0, half: 100, full: 100 });
+  });
+  it('払って下げれば閉じる位置まで下がる', () => {
+    expect(settle(detailHeights(300, 800, 80), 280, -1)).toBe('peek');
   });
 });
