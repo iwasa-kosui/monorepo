@@ -7,6 +7,7 @@ import { KANTO_IBARAKI_RULES } from './rules/kanto-ibaraki.ts';
 import { KANTO_KANAGAWA_OTHER_RULES } from './rules/kanto-kanagawa-other.ts';
 import { KANTO_KANAGAWA_YOKOHAMA_KAWASAKI_RULES } from './rules/kanto-kanagawa-yokohama-kawasaki.ts';
 import { KANTO_PUBLIC_RULES } from './rules/kanto-public.ts';
+import { KANTO_SAITAMA_RULES } from './rules/kanto-saitama.ts';
 import { KANTO_TOCHIGI_RULES } from './rules/kanto-tochigi.ts';
 import { KANTO_TOKYO_23KU_RULES } from './rules/kanto-tokyo-23ku.ts';
 import { KANTO_TOKYO_TAMA_RULES } from './rules/kanto-tokyo-tama.ts';
@@ -375,6 +376,7 @@ export const RULES: readonly Rule[] = [
   ...KANTO_IBARAKI_RULES,
   ...KANTO_KANAGAWA_OTHER_RULES,
   ...KANTO_KANAGAWA_YOKOHAMA_KAWASAKI_RULES,
+  ...KANTO_SAITAMA_RULES,
   ...KANTO_TOCHIGI_RULES,
   ...KANTO_TOKYO_23KU_RULES,
   ...KANTO_TOKYO_TAMA_RULES,
