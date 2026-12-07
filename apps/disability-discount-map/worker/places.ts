@@ -1,5 +1,5 @@
 import { PLACE_AREAS } from '../src/data/place-areas.ts';
-import { buildOverpassQuery, OVERPASS_ENDPOINTS } from '../src/domain/overpass.ts';
+import { buildOverpassQuery, incompleteReason, OVERPASS_ENDPOINTS } from '../src/domain/overpass.ts';
 import { Place, type PlacesResponse } from '../src/domain/place.ts';
 import { RULES } from '../src/domain/rules.ts';
 
@@ -27,6 +27,11 @@ export const fetchFromOverpass = async (): Promise<PlacesResponse> => {
         json = JSON.parse(text);
       } catch {
         errors.push(`${endpoint}: not JSON`);
+        continue;
+      }
+      const incomplete = incompleteReason(json);
+      if (incomplete !== undefined) {
+        errors.push(`${endpoint}: incomplete (${incomplete})`);
         continue;
       }
       const places = Place.withAreas(Place.fromOverpassResponse(json, RULES), PLACE_AREAS);
