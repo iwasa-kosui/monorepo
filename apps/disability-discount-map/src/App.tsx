@@ -513,6 +513,9 @@ export const App = () => {
               </div>
             </details>
             <p>
+              <a className={link} href='/discounts/'>割引の制度の一覧</a>
+            </p>
+            <p>
               地図データ ©{' '}
               <a
                 className={link}
