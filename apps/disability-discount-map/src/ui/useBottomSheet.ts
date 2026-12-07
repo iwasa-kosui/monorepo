@@ -190,3 +190,25 @@ export const useOverlayBottom = <T extends HTMLElement>(layout: unknown) => {
   }, [layout]);
   return [ref, bottom] as const;
 };
+
+/**
+ * 入れ物の下端に重ねた部品の上端（offsetParent の上端から、px）。部品が無ければ undefined。
+ * @param layout 部品を出し入れしたら測り直すための値
+ */
+export const useOverlayTop = <T extends HTMLElement>(layout: unknown) => {
+  const ref = useRef<T>(null);
+  const [top, setTop] = useState<number | undefined>(undefined);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) {
+      setTop(undefined);
+      return;
+    }
+    const measure = () => setTop(el.offsetTop);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [layout]);
+  return [ref, top] as const;
+};

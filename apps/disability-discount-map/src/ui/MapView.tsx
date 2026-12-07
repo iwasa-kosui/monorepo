@@ -30,6 +30,10 @@ type Props = Readonly<{
   coveredTop: number;
   /** 利用者が地図を指やマウスで動かし始めたとき */
   onUserPan: () => void;
+  /** false なら選んだ場所の吹き出しを出さない（スマホでは画面の下に詳細を出すため） */
+  showPopup: boolean;
+  /** マーカー以外の地図の場所を押したとき（投稿する場所を選んでいるときは呼ばない） */
+  onBackgroundClick: () => void;
 }>;
 
 // 最初は東京（23 区と多摩の東部）を映す
@@ -79,6 +83,8 @@ export const MapView = (
     coveredHeight,
     coveredTop,
     onUserPan,
+    showPopup,
+    onBackgroundClick,
   }: Props,
 ) => {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -86,6 +92,7 @@ export const MapView = (
   const layerRef = useRef<L.LayerGroup | null>(null);
   const markersRef = useRef(new Map<string, L.Marker>());
   const kindRef = useRef(new Map<string, MarkerKind>());
+  const placesRef = useRef(new Map<string, Place>());
   const prevSelectedRef = useRef<string | undefined>(undefined);
   const userMarkerRef = useRef<L.CircleMarker | null>(null);
   const onSelectRef = useRef(onSelect);
@@ -95,6 +102,10 @@ export const MapView = (
   const coveredRef = useRef(coveredHeight);
   const onUserPanRef = useRef(onUserPan);
   const coveredTopRef = useRef(coveredTop);
+  const showPopupRef = useRef(showPopup);
+  const onBackgroundClickRef = useRef(onBackgroundClick);
+  showPopupRef.current = showPopup;
+  onBackgroundClickRef.current = onBackgroundClick;
   coveredRef.current = coveredHeight;
   coveredTopRef.current = coveredTop;
   onUserPanRef.current = onUserPan;
@@ -122,10 +133,31 @@ export const MapView = (
     map.setView(map.unproject(map.project(at, zoom).add([0, shift]), zoom), zoom, { animate: false });
   };
 
+  // マーカーと値札が端に掛からないよう、少し内側まで入っていれば見えているとみなす
   const isUncovered = (map: L.Map, at: L.LatLng): boolean => {
     const p = map.latLngToContainerPoint(at);
     const size = map.getSize();
-    return p.x >= 0 && p.y >= coveredTopRef.current && p.x <= size.x && p.y <= size.y - coveredRef.current;
+    const m = 32;
+    return p.x >= m && p.y >= coveredTopRef.current + m && p.x <= size.x - m
+      && p.y <= size.y - coveredRef.current - m;
+  };
+
+  // 選んだ場所の吹き出しを開く。スマホでは画面の下に詳細を出すので開かない
+  const openPopup = (id: string) => {
+    const map = mapRef.current;
+    const marker = markersRef.current.get(id);
+    const place = placesRef.current.get(id);
+    if (!map || !marker || !place || !showPopupRef.current) return;
+    L.popup({
+      maxWidth: 320,
+      // 選んだマーカー（40px）の上端に吹き出しの先を合わせる
+      offset: L.point(0, 7 - 20),
+      // 上に浮かぶ検索バーやジャンルの下に吹き出しが潜らないようにする
+      autoPanPaddingTopLeft: L.point(8, coveredTopRef.current + 8),
+    })
+      .setLatLng(marker.getLatLng())
+      .setContent(buildPopup(place, popupActionsRef.current))
+      .openOn(map);
   };
 
   const setSelected = (id: string, selected: boolean) => {
@@ -156,7 +188,11 @@ export const MapView = (
     const toggleBadges = () => containerRef.current?.classList.toggle('hide-badges', map.getZoom() < 10);
     map.on('zoomend', toggleBadges);
     toggleBadges();
-    map.on('click', (e: L.LeafletMouseEvent) => onPickRef.current?.({ lat: e.latlng.lat, lon: e.latlng.lng }));
+    map.on('click', (e: L.LeafletMouseEvent) => {
+      const pick = onPickRef.current;
+      if (pick) pick({ lat: e.latlng.lat, lon: e.latlng.lng });
+      else onBackgroundClickRef.current();
+    });
     report();
     // 全画面にしたときなど、入れ物の大きさが変わったら地図を描き直す
     const resize = new ResizeObserver(() => map.invalidateSize());
@@ -177,6 +213,7 @@ export const MapView = (
     layer.clearLayers();
     markersRef.current.clear();
     kindRef.current.clear();
+    placesRef.current.clear();
     // Tab で移る順番を、地図上の見た目の順（北から南、同じ高さなら西から東）にそろえる
     const ordered = [...places].sort((a, b) => b.lat - a.lat || a.lon - b.lon);
     for (const place of ordered) {
@@ -187,18 +224,18 @@ export const MapView = (
         label: `${place.name}（${Genre.info(place.genre).label}${badgeLabel(priceBadge(place))}）`,
       };
       const marker = L.marker([place.lat, place.lon], { icon: markerIcon(kind, false), riseOnHover: true });
-      marker.bindPopup(() => buildPopup(place, popupActionsRef.current), {
-        maxWidth: 320,
-        // 上に浮かぶ検索バーやジャンルの下に吹き出しが潜らないようにする
-        autoPanPaddingTopLeft: L.point(8, coveredTopRef.current + 8),
-      });
       marker.bindTooltip(place.name, { direction: 'top' });
-      marker.on('click', () => onSelectRef.current(place.id));
+      marker.on('click', () => {
+        // 選んだままの場所を押したときは、閉じた吹き出しを開き直す
+        if (prevSelectedRef.current === place.id) openPopup(place.id);
+        else onSelectRef.current(place.id);
+      });
       // キーボードで移動したときに、読み上げで場所の名前がわかるようにする
       marker.on('add', () => marker.getElement()?.setAttribute('aria-label', kind.label));
       marker.addTo(layer);
       markersRef.current.set(place.id, marker);
       kindRef.current.set(place.id, kind);
+      placesRef.current.set(place.id, place);
     }
     const selected = prevSelectedRef.current;
     if (selected) setSelected(selected, true);
@@ -211,7 +248,10 @@ export const MapView = (
       setSelected(prev, false);
     }
     prevSelectedRef.current = selectedId;
-    if (!selectedId) return;
+    if (!selectedId) {
+      mapRef.current?.closePopup();
+      return;
+    }
     setSelected(selectedId, true);
     const marker = markersRef.current.get(selectedId);
     const map = mapRef.current;
@@ -219,8 +259,27 @@ export const MapView = (
     if (!isUncovered(map, marker.getLatLng()) || map.getZoom() < 12) {
       centerOn(map, marker.getLatLng(), Math.max(map.getZoom(), 14));
     }
-    marker.openPopup();
+    map.closePopup();
+    openPopup(selectedId);
   }, [selectedId]);
+
+  // 下に重なる部品が高くなって、選んだ場所が隠れたら見える所まで動かす（スマホで詳細を出したときなど）
+  const prevCoveredRef = useRef(coveredHeight);
+  useEffect(() => {
+    const grew = coveredHeight > prevCoveredRef.current;
+    prevCoveredRef.current = coveredHeight;
+    const map = mapRef.current;
+    const marker = selectedId ? markersRef.current.get(selectedId) : undefined;
+    if (grew && map && marker && !isUncovered(map, marker.getLatLng())) {
+      centerOn(map, marker.getLatLng(), map.getZoom());
+    }
+  }, [coveredHeight]);
+
+  // スマホと PC を行き来したら、吹き出しを出すかどうかを合わせる
+  useEffect(() => {
+    mapRef.current?.closePopup();
+    if (showPopup && prevSelectedRef.current) openPopup(prevSelectedRef.current);
+  }, [showPopup]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -260,14 +319,6 @@ export const MapView = (
         .addTo(map);
     }
   }, [userLocation]);
-
-  // 上に浮かぶ部品の高さが変わったら、吹き出しを開いたときの寄せ方も合わせる
-  useEffect(() => {
-    for (const marker of markersRef.current.values()) {
-      const popup = marker.getPopup();
-      if (popup) popup.options.autoPanPaddingTopLeft = L.point(8, coveredTop + 8);
-    }
-  }, [coveredTop, places]);
 
   useEffect(() => {
     containerRef.current?.classList.toggle('picking', onPick !== undefined);
