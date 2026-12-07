@@ -13,11 +13,12 @@ import { GenreChips } from './ui/GenreChips.tsx';
 import { GenreIcon } from './ui/GenreIcon.tsx';
 import { type Bounds, type LatLon, MapView } from './ui/MapView.tsx';
 import { OriginChip } from './ui/OriginChip.tsx';
+import { PlaceSheet } from './ui/PlaceSheet.tsx';
 import type { PopupActions } from './ui/popup.ts';
 import { SearchBar } from './ui/SearchBar.tsx';
 import { cycle } from './ui/sheet.ts';
 import { type SubmitDraft, SubmitForm } from './ui/SubmitForm.tsx';
-import { useBottomSheet, useIsNarrow, useOverlayBottom } from './ui/useBottomSheet.ts';
+import { useBottomSheet, useIsNarrow, useOverlayBottom, useOverlayTop } from './ui/useBottomSheet.ts';
 import { usePlaces, useSubmissions } from './ui/useData.ts';
 
 const formatDistance = (km: number): string => (km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)}km`);
@@ -84,6 +85,14 @@ export const App = () => {
     () => [...(state.status === 'ready' ? state.data.places : []), ...subs.submissions.map(Submission.toPlace)],
     [state, subs.submissions],
   );
+  const selectedPlace = useMemo(
+    () => (selectedId ? allPlaces.find((p) => p.id === selectedId) : undefined),
+    [allPlaces, selectedId],
+  );
+  const detailOpen = narrow && selectedPlace !== undefined;
+  const closeDetail = useCallback(() => setSelectedId(undefined), []);
+  // スマホで選んだ場所の詳細は、吹き出しではなく画面の下に出す。地図はその上に場所を寄せる
+  const [detailRef, detailTop] = useOverlayTop<HTMLElement>(detailOpen);
 
   const toggleGenre = (id: GenreId) =>
     setGenres((prev) => {
@@ -519,9 +528,13 @@ export const App = () => {
             userLocation={userLocation}
             popupActions={popupActions}
             onPick={picking ? onPick : undefined}
-            coveredHeight={sheet.coveredHeight}
+            coveredHeight={detailOpen && detailTop !== undefined
+              ? Math.max(sheet.coveredHeight, sheet.container - detailTop)
+              : sheet.coveredHeight}
             coveredTop={mapFull ? 0 : mapTopInset}
             onUserPan={showMap}
+            showPopup={!narrow}
+            onBackgroundClick={closeDetail}
           />
           <button
             type='button'
@@ -556,6 +569,9 @@ export const App = () => {
             </div>
           )}
         </div>
+        {detailOpen && selectedPlace && (
+          <PlaceSheet ref={detailRef} place={selectedPlace} actions={popupActions} onClose={closeDetail} />
+        )}
       </div>
 
       {draft && (
