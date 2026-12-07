@@ -148,7 +148,9 @@ export const Rule = {
   overpassStatements: (rules: readonly Rule[], resolvedNames: ReadonlySet<string> = new Set()): string[] => {
     const statements = new Set<string>();
     const escape = (s: string) => s.replace(/[\\^$.*+?()[\]{}|"]/g, '\\$&');
-    for (const name of Rule.names(rules)) {
+    // 位置を書いたルールは、要素に当たらなくてもその位置に場所を出せるので、まだ調べていない名前は探さない。
+    // ルールを足した直後に名前の文が増えて、取得が時間切れになるのを防ぐ（調べ終われば ID で取る）
+    for (const name of Rule.names(rules.filter((r) => r.location === undefined))) {
       if (!resolvedNames.has(name)) statements.add(Rule.nameStatement(name));
     }
     for (const r of rules) {
