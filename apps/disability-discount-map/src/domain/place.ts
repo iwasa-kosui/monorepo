@@ -11,7 +11,7 @@ import { Rule, RULE_LOCATION_RADIUS_KM } from './rule.ts';
 const PlaceIdSym = Symbol('PlaceId');
 const PlaceIdSchema = z
   .string()
-  .regex(/^(?:(?:node|way|relation)\/\d+|submission\/[0-9a-f-]{36}|rule\/[a-z0-9-]+)$/)
+  .regex(/^(?:(?:node|way|relation)\/\d+|submission\/[0-9a-f-]{36}|overture\/[0-9a-f-]{36}|rule\/[a-z0-9-]+)$/)
   .brand(PlaceIdSym);
 export type PlaceId = z.infer<typeof PlaceIdSchema>;
 
@@ -30,6 +30,8 @@ export const PlaceSchema = z.object({
   discounts: z.array(DiscountSchema).min(1),
   regularCharge: z.string().optional(),
   website: z.string().optional(),
+  /** 電話番号（Overture Maps から） */
+  phone: z.string().optional(),
   openingHours: z.string().optional(),
   wheelchair: z.string().optional(),
   address: z.string().optional(),
@@ -197,6 +199,7 @@ export const Place = {
         chain: existing.chain ?? p.chain,
         regularCharge: existing.regularCharge ?? p.regularCharge,
         website: existing.website ?? p.website,
+        phone: existing.phone ?? p.phone,
         openingHours: existing.openingHours ?? p.openingHours,
         wheelchair: existing.wheelchair ?? p.wheelchair,
         address: existing.address ?? p.address,
@@ -237,7 +240,7 @@ export const Place = {
   prefecture: (place: Place): Prefecture | undefined => Prefecture.of(place.area) ?? Prefecture.of(place.address),
   /** 一覧に出す地域（都道府県と市区町村。町名は長くなるので出さない） */
   areaLabel: (area: string): string => area.split(' ')[0] ?? area,
-  /** OSM の要素の場所なら「node/123」などを返す。投稿やルールの位置から作った場所は undefined */
+  /** OSM の要素の場所なら「node/123」などを返す。投稿やルールの位置、Overture から作った場所は undefined */
   osmId: (place: Place): string | undefined => (/^(node|way|relation)\//.test(place.id) ? place.id : undefined),
   osmUrl: (place: Place): string | undefined => {
     const id = Place.osmId(place);
@@ -251,6 +254,14 @@ export const Place = {
 /** API が返すデータ */
 export const PlacesResponseSchema = z.object({
   fetchedAt: z.string(),
+  /** データの出どころと使用許諾（配ったデータを使う人のため） */
+  attribution: z.string().optional(),
   places: z.array(PlaceSchema),
 });
 export type PlacesResponse = z.infer<typeof PlacesResponseSchema>;
+
+/** places.json に書く出典。Overture の places は CDLA Permissive 2.0 などで、許諾の文面を示して配る */
+export const PLACES_ATTRIBUTION = [
+  '© OpenStreetMap contributors (ODbL 1.0, https://www.openstreetmap.org/copyright)',
+  'Overture Maps Foundation (CDLA Permissive 2.0 https://cdla.dev/permissive-2-0/ ほか。提供元ごとの許諾: https://docs.overturemaps.org/attribution/#places)',
+].join(' / ');

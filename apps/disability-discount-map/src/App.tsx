@@ -666,6 +666,20 @@ export const App = () => {
               >
                 OpenStreetMap contributors
               </a>
+              、店舗データ ©{' '}
+              <a
+                className={link}
+                href='https://docs.overturemaps.org/attribution/'
+                target='_blank'
+                rel='noopener noreferrer'
+              >
+                Overture Maps Foundation
+              </a>
+              （
+              <a className={link} href='https://cdla.dev/permissive-2-0/' target='_blank' rel='noopener noreferrer'>
+                CDLA Permissive 2.0
+              </a>
+              ほか）
             </p>
           </footer>
         </aside>

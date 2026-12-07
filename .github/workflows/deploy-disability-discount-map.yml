@@ -69,6 +69,12 @@ jobs:
           done
           exit 1
 
+      # Overture Maps の places から、台帳の施設とチェーンの店に当たりうるものを取り出す（S3 を DuckDB で直接読む）。
+      # 台帳の施設の位置・公式サイト・電話・住所を補い、OSM に無いチェーンの店を足すのに使う
+      - name: Download Overture Maps places
+        timeout-minutes: 15
+        run: pnpm --filter disability-discount-map run overture "$RUNNER_TEMP/overture.json"
+
       # 今配っている件数の 9 割より少なければ、取り出しの失敗を疑って止める（今のデータは配られたまま残る）
       - name: Build places data
         run: |
@@ -76,7 +82,8 @@ jobs:
             | node -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>console.log(Math.floor(JSON.parse(s).places.length*0.9)))' \
             || echo 1000)
           echo "最低の件数: $MIN"
-          pnpm --filter disability-discount-map run build:places "$RUNNER_TEMP/japan.osm.pbf" --min "$MIN"
+          pnpm --filter disability-discount-map run build:places "$RUNNER_TEMP/japan.osm.pbf" \
+            --overture "$RUNNER_TEMP/overture.json" --min "$MIN"
 
       - name: Build
         run: pnpm --filter disability-discount-map run build
