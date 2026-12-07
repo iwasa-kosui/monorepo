@@ -266,4 +266,30 @@ export const THEME_PARK_RULES: unknown[] = [
     checkedAt: '2026-12-06',
     match: { names: ['マザー牧場'], brands: [], osmFilter: null },
   },
+  {
+    id: 'tokyo-disneyland',
+    title: '東京ディズニーランドの障がいのある方向けパークチケット',
+    genre: 'leisure',
+    disabled: '障がいのある方向けの1デーパスポート（日により変動する価格）',
+    assistant: '同伴者1名も同じチケットを購入できる',
+    conditions:
+      '対象の証明書（障がい者手帳など）を持つ人が買える専用チケット。1枚でどちらかのパークに開園から1日入れる。対象の証明書と価格は公式サイトで確認',
+    sourceUrl: 'https://faq.tokyodisneyresort.jp/answer/6ab8d1211abfe9de6a1221a2/',
+    checkedAt: '2026-12-07',
+    match: { names: ['東京ディズニーランド'], brands: [], osmFilter: null },
+    location: { lat: 35.63266, lon: 139.88114 },
+  },
+  {
+    id: 'tokyo-disneysea',
+    title: '東京ディズニーシーの障がいのある方向けパークチケット',
+    genre: 'leisure',
+    disabled: '障がいのある方向けの1デーパスポート（日により変動する価格）',
+    assistant: '同伴者1名も同じチケットを購入できる',
+    conditions:
+      '対象の証明書（障がい者手帳など）を持つ人が買える専用チケット。1枚でどちらかのパークに開園から1日入れる。対象の証明書と価格は公式サイトで確認',
+    sourceUrl: 'https://faq.tokyodisneyresort.jp/answer/6ab8d1211abfe9de6a1221a2/',
+    checkedAt: '2026-12-07',
+    match: { names: ['東京ディズニーシー'], brands: [], osmFilter: null },
+    location: { lat: 35.62725, lon: 139.88314 },
+  },
 ];

@@ -26,3 +26,13 @@ export const OVERPASS_ENDPOINTS = [
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
   'https://overpass.private.coffee/api/interpreter',
 ] as const;
+
+/**
+ * Overpass は処理が時間切れなどで止まっても HTTP 200 で途中までの結果を返し、remark に理由を書く。
+ * 途中までの結果をキャッシュしないよう、remark があれば不完全とみなしてその文を返す。
+ */
+export const incompleteReason = (json: unknown): string | undefined => {
+  if (typeof json !== 'object' || json === null) return undefined;
+  const remark = (json as { remark?: unknown }).remark;
+  return typeof remark === 'string' && remark.trim() !== '' ? remark.trim() : undefined;
+};
