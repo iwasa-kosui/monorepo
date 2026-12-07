@@ -2,7 +2,8 @@
 // OSM の要素に付いている wikimedia_commons（File:…）か、wikidata の項目の画像（P18）を使う。
 // 出典を書けば使えるライセンスの写真だけを残し、作者とライセンスも一緒に書く。
 // 既に求めた場所は取り直さない（--all で全部取り直す）。
-// 使い方: pnpm photos [--all]
+// Overpass が使えないときは、pnpm build:places --elements で書いた要素のタグを使える（--elements <ファイル>）。
+// 使い方: pnpm photos [--all] [--elements <ファイル>]
 import { readFileSync, writeFileSync } from 'node:fs';
 
 import { PLACE_PHOTOS } from '../src/data/place-photos.ts';
@@ -24,6 +25,8 @@ const HEADERS = { 'User-Agent': 'disability-discount-map/1.0 (photo fetcher)' };
 const snapshotPath = new URL('../public/places.snapshot.json', import.meta.url);
 const outPath = new URL('../src/data/place-photos.ts', import.meta.url);
 const all = process.argv.includes('--all');
+const elementsIndex = process.argv.indexOf('--elements');
+const elementsFile = elementsIndex >= 0 ? process.argv[elementsIndex + 1] : undefined;
 
 const isOsmId = (id: string): boolean => /^(node|way|relation)\/\d+$/.test(id);
 const chunks = <T>(items: readonly T[], size: number): T[][] =>
@@ -42,14 +45,24 @@ const liveIds: string[] = await (async () => {
     return [];
   }
 })();
-const targets = [...new Set([...Object.values(RULE_ELEMENTS).flat(), ...snapshotIds, ...liveIds])].filter(isOsmId);
+type Element = { type: string; id: number; tags?: Record<string, string> };
+const given: Element[] | undefined = elementsFile === undefined
+  ? undefined
+  : (JSON.parse(readFileSync(elementsFile, 'utf8')) as { elements: Element[] }).elements;
+const targets = [
+  ...new Set([
+    ...Object.values(RULE_ELEMENTS).flat(),
+    ...snapshotIds,
+    ...liveIds,
+    ...(given ?? []).map((e) => `${e.type}/${e.id}`),
+  ]),
+].filter(isOsmId);
 
 const photos: Record<string, Photo> = all ? {} : { ...PLACE_PHOTOS };
 const missing = targets.filter((id) => photos[id] === undefined);
 console.log(`${targets.length} 件中 ${missing.length} 件を調べる`);
 
 // 1. OSM のタグ
-type Element = { type: string; id: number; tags?: Record<string, string> };
 const fetchTags = async (ids: readonly string[]): Promise<Element[]> => {
   const query = `[out:json][timeout:90];(${idStatements(ids).join('')});out tags;`;
   for (let round = 0; round < 3; round++) {
@@ -75,8 +88,17 @@ const fetchTags = async (ids: readonly string[]): Promise<Element[]> => {
 const files = new Map<string, string>();
 /** 場所の id → Wikidata の項目 */
 const items = new Map<string, string>();
-for (const part of chunks(missing, 800)) {
-  for (const el of await fetchTags(part)) {
+const missingSet = new Set(missing);
+const tagged: Element[] = given !== undefined
+  ? given.filter((e) => missingSet.has(`${e.type}/${e.id}`))
+  : await (async () => {
+    // Overpass に負担をかけないよう、1 つずつ問い合わせる
+    const out: Element[] = [];
+    for (const part of chunks(missing, 800)) out.push(...(await fetchTags(part)));
+    return out;
+  })();
+{
+  for (const el of tagged) {
     const id = `${el.type}/${el.id}`;
     const commons = el.tags?.['wikimedia_commons'];
     const wikidata = el.tags?.['wikidata']?.split(';')[0]?.trim();

@@ -47,6 +47,7 @@
     "dev:worker": "vite build && wrangler dev",
     "areas": "node scripts/fetch-areas.ts",
     "resolve": "node scripts/resolve-rules.ts",
-    "photos": "node scripts/fetch-photos.ts"
+    "photos": "node scripts/fetch-photos.ts",
+    "build:places": "node scripts/build-places.ts"
   }
 }

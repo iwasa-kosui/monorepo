@@ -4,8 +4,11 @@ OpenStreetMap（OSM）に登録された障害者割引・無料の情報を、�
 
 ## 仕組み
 
-- Cloudflare Workers の `/api/places` が Overpass API から日本周辺の該当データを取り、エッジにキャッシュする（6 時間で取り直し、失敗したら古いデータを返す）
-- API が使えないときは、画面がビルド時の `public/places.snapshot.json` を読む
+- GitHub Actions が毎日、Geofabrik の日本全体の OSM のデータ（.osm.pbf）を落とし、`pnpm build:places` で `public/places.json` を作ってデプロイする。Overpass API には頼らない
+  - osmium で施設・割引のタグ・ルールの種類の要素に絞り、名前とブランドでルールの候補を選んでから照らす（`src/domain/osm-extract.ts`）
+  - 今配っている件数の 9 割より少なければ、取り出しの失敗を疑ってデプロイしない
+- Cloudflare Workers の `/api/places` は `/places.json` を返す。無ければリポジトリに置いた予備の `public/places.snapshot.json` を返す
+- API が使えないときは、画面も `public/places.snapshot.json` を読む
 - 地図は Leaflet と OSM のタイル
 
 ## 情報の出どころ
@@ -61,7 +64,10 @@ OpenStreetMap（OSM）に登録された障害者割引・無料の情報を、�
 ```bash
 pnpm dev          # 画面だけ（API はスナップショットに落ちる）
 pnpm dev:worker   # Worker 込み
-pnpm snapshot     # スナップショットを取り直す
+pnpm build:places <japan-latest.osm.pbf>  # 場所のデータを作る（osmium が要る）
+pnpm snapshot     # 作ったデータを予備のスナップショットに写す
+pnpm areas        # 新しい場所の市区町村を国土地理院の逆ジオコーダで求める
+pnpm photos -- --elements <file>  # 写真を Wikimedia Commons から集める（build:places --elements で書いた要素を使う）
 pnpm deploy       # wrangler deploy
 ```
 

@@ -18,12 +18,13 @@
   "durable_objects": {
     "bindings": [
       { "name": "SUBMISSIONS", "class_name": "SubmissionStore" },
-      { "name": "PLACES", "class_name": "PlacesStore" },
     ],
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["SubmissionStore"] },
     { "tag": "v2", "new_sqlite_classes": ["PlacesStore"] },
+    // 場所のデータは GitHub Actions で毎日作って静的ファイルで配るようにしたので、Overpass から取り直す置き場は消す
+    { "tag": "v3", "deleted_classes": ["PlacesStore"] },
   ],
   "ratelimits": [
     {
