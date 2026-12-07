@@ -20,7 +20,7 @@ for (const endpoint of OVERPASS_ENDPOINTS) {
     const json: unknown = await res.json();
     const incomplete = incompleteReason(json);
     if (incomplete !== undefined) throw new Error(`incomplete: ${incomplete}`);
-    const places = Place.withAreas(Place.fromOverpassResponse(json, RULES), PLACE_AREAS);
+    const places = Place.withAreas(Place.fromOverpassResponse(json, RULES), PLACE_AREAS, RULES);
     if (places.length === 0) throw new Error('empty');
     const out = new URL('../public/places.snapshot.json', import.meta.url);
     writeFileSync(out, JSON.stringify({ fetchedAt: new Date().toISOString(), places }) + '\n');

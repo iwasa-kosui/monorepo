@@ -1,8 +1,10 @@
 import { z } from 'zod';
 
-import { type Discount, DiscountSchema, extractDiscounts, formatCharge } from './discount.ts';
+import { Category } from './category.ts';
+import { DiscountSchema, extractDiscounts, formatCharge } from './discount.ts';
 import { Genre } from './genre.ts';
 import { distanceKm } from './geo.ts';
+import { Prefecture } from './prefecture.ts';
 import { Rule, RULE_LOCATION_RADIUS_KM } from './rule.ts';
 
 const PlaceIdSym = Symbol('PlaceId');
@@ -19,6 +21,10 @@ export const PlaceSchema = z.object({
   lat: z.number().min(-90).max(90),
   lon: z.number().min(-180).max(180),
   genre: Genre.schema,
+  /** ジャンルより細かい種類。見分けられなければ無い */
+  category: Category.schema.optional(),
+  /** 全国・地域のチェーンの店なら true（店が多いので、地図では最初は出さない） */
+  chain: z.boolean().optional(),
   /** 少なくとも 1 件の割引情報を持つ */
   discounts: z.array(DiscountSchema).min(1),
   regularCharge: z.string().optional(),
@@ -99,6 +105,8 @@ export const Place = {
     const classified = Genre.classify(el.tags);
     const genre = classified === 'other' && matchedRules[0] ? matchedRules[0].genre : classified;
     const name = pickName(el.tags);
+    const category = matchedRules.find((r) => r.category !== undefined)?.category
+      ?? Category.classify({ tags: el.tags, name: name ?? '', genre });
     const charge = el.tags['charge'];
 
     const result = PlaceSchema.safeParse({
@@ -108,6 +116,8 @@ export const Place = {
       lat,
       lon,
       genre,
+      category,
+      chain: matchedRules.some(Rule.isChain) ? true : undefined,
       discounts,
       regularCharge: charge === undefined ? undefined : formatCharge(charge),
       website: normalizeWebsite(el.tags['website'] ?? el.tags['contact:website'] ?? el.tags['url']),
@@ -149,6 +159,9 @@ export const Place = {
         lat: loc.lat,
         lon: loc.lon,
         genre: rule.genre,
+        category: rule.category
+          ?? Category.classify({ tags: {}, name, genre: rule.genre })
+          ?? Category.classify({ tags: {}, name: rule.title, genre: rule.genre }),
         discounts: Rule.toDiscounts(rule),
       })];
     }),
@@ -178,6 +191,7 @@ export const Place = {
           ...existing.discounts,
           ...p.discounts.filter((d) => !seen.has(`${d.origin}|${d.target}|${d.source}`)),
         ],
+        chain: existing.chain ?? p.chain,
         regularCharge: existing.regularCharge ?? p.regularCharge,
         website: existing.website ?? p.website,
         openingHours: existing.openingHours ?? p.openingHours,
@@ -187,12 +201,31 @@ export const Place = {
     }
     return kept;
   },
-  /** 座標から求めた地域（src/data/place-areas.ts）を付ける */
-  withAreas: (places: readonly Place[], areas: Readonly<Record<string, string>>): Place[] =>
-    places.map((p) => {
-      const area = areas[p.id];
+  /**
+   * 座標から求めた地域（src/data/place-areas.ts）を付ける。
+   * その場所の地域がまだ無ければ、当たったルールの位置（rule/<ルールの id>）の地域を使う。
+   * ルールの位置に出していた場所が、あとから OSM の施設に当たるようになっても地域が消えないようにするため
+   */
+  withAreas: (
+    places: readonly Place[],
+    areas: Readonly<Record<string, string>>,
+    rules: readonly Rule[] = [],
+  ): Place[] => {
+    const located = rules.filter((r) => r.location !== undefined && areas[`rule/${r.id}`] !== undefined);
+    return places.map((p) => {
+      const area = areas[p.id]
+        ?? located.flatMap((r) =>
+          r.location !== undefined
+            && distanceKm(r.location, p) <= RULE_LOCATION_RADIUS_KM
+            && p.discounts.some((d) => d.origin === 'rule' && d.source === r.title)
+            ? [areas[`rule/${r.id}`]]
+            : []
+        )[0];
       return area === undefined ? p : { ...p, area };
-    }),
+    });
+  },
+  /** 都道府県。地域も住所も分からなければ undefined */
+  prefecture: (place: Place): Prefecture | undefined => Prefecture.of(place.area) ?? Prefecture.of(place.address),
   /** 一覧に出す地域（都道府県と市区町村。町名は長くなるので出さない） */
   areaLabel: (area: string): string => area.split(' ')[0] ?? area,
   /** OSM の要素の場所なら「node/123」などを返す。投稿やルールの位置から作った場所は undefined */
@@ -201,7 +234,6 @@ export const Place = {
     const id = Place.osmId(place);
     return id === undefined ? undefined : `https://www.openstreetmap.org/${id}`;
   },
-  origins: (place: Place): ReadonlySet<Discount['origin']> => new Set(place.discounts.map((d) => d.origin)),
   isFree: (place: Place): boolean => place.discounts.some((d) => d.target === 'disabled' && d.free),
   /** 2 点間の距離（km） */
   distanceKm,

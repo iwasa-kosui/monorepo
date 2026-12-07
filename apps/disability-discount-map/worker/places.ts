@@ -34,7 +34,7 @@ export const fetchFromOverpass = async (): Promise<PlacesResponse> => {
         errors.push(`${endpoint}: incomplete (${incomplete})`);
         continue;
       }
-      const places = Place.withAreas(Place.fromOverpassResponse(json, RULES), PLACE_AREAS);
+      const places = Place.withAreas(Place.fromOverpassResponse(json, RULES), PLACE_AREAS, RULES);
       if (places.length === 0) {
         errors.push(`${endpoint}: empty`);
         continue;

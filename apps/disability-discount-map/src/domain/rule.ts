@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { Category } from './category.ts';
 import type { Discount } from './discount.ts';
 import { Genre } from './genre.ts';
 import { distanceKm, type LatLon } from './geo.ts';
@@ -16,6 +17,15 @@ export const RuleSchema = z.object({
   /** 介助者の扱い。無ければ null */
   assistant: z.string().min(1).nullable(),
   conditions: z.string(),
+  /**
+   * 誰が対象か。residents は、その自治体に住む人（在勤・在学を含むことがある）だけが対象。
+   * 細かい範囲は conditions に書く
+   */
+  eligibility: z.enum(['anyone', 'residents']).default('anyone'),
+  /** 公式ページのうち、割引を示している文の引用。確かめ直すときの手がかりにする */
+  evidence: z.string().min(1).optional(),
+  /** 施設の種類。名前やタグから決まらないときに書く */
+  category: Category.schema.optional(),
   sourceUrl: z.url(),
   checkedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   match: z.object({
@@ -103,6 +113,8 @@ const isFreeLabel = (label: string): boolean => /^(無料|0円)/.test(label.trim
 
 export const Rule = {
   schema: RuleSchema,
+  /** ブランドで多くの店に当てるルール（チェーン）か */
+  isChain: (rule: Rule): boolean => rule.match.brands.length > 0 && rule.location === undefined,
   matches: (rule: Rule, tags: Tags): boolean => matchesName(rule, tags) || matchesBrand(rule, tags),
   /** 位置も見て当てる。location の無いルールは位置を問わない */
   matchesAt: (rule: Rule, tags: Tags, at: LatLon): boolean =>
@@ -114,6 +126,7 @@ export const Rule = {
       origin: 'rule' as const,
       sourceUrl: rule.sourceUrl,
       note: rule.conditions === '' ? undefined : `${rule.conditions}（${rule.checkedAt} 時点）`,
+      ...(rule.eligibility === 'residents' ? { residentsOnly: true } : {}),
     };
     const out: Discount[] = [{ target: 'disabled', free: isFreeLabel(rule.disabled), label: rule.disabled, ...common }];
     if (rule.assistant !== null) {

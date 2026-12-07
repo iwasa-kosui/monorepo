@@ -68,13 +68,22 @@ describe('filter', () => {
     lon: 139.76,
     tags: { name: '東京の美術館', tourism: 'museum', 'charge:disabled': '300 JPY' },
   })!;
-  const base = { genres: new Set<never>(), keyword: '', freeOnly: false, origins: new Set<never>(), bounds: undefined };
+  const base = {
+    genres: new Set<never>(),
+    categories: new Set<never>(),
+    keyword: '',
+    conditions: new Set<never>(),
+    prefecture: undefined,
+    hideChains: false,
+    hideParking: false,
+    bounds: undefined,
+  };
 
   it('ジャンルで絞る', () => {
     expect([a, b].filter((p) => matchesFilter(p, { ...base, genres: new Set(['museum'] as const) }))).toEqual([b]);
   });
   it('無料のみで絞る', () => {
-    expect([a, b].filter((p) => matchesFilter(p, { ...base, freeOnly: true }))).toEqual([a]);
+    expect([a, b].filter((p) => matchesFilter(p, { ...base, conditions: new Set(['free'] as const) }))).toEqual([a]);
   });
   it('全角・半角を区別せずに名前で絞る', () => {
     expect([a, b].filter((p) => matchesFilter(p, { ...base, keyword: '東京' }))).toEqual([b]);
@@ -93,9 +102,11 @@ describe('filter', () => {
     const bounds = { south: 35, west: 139, north: 36, east: 140 };
     expect([a, b].filter((p) => matchesFilter(p, { ...base, bounds }))).toEqual([b]);
   });
-  it('情報の出どころで絞る', () => {
-    expect([a, b].filter((p) => matchesFilter(p, { ...base, origins: new Set(['rule'] as const) }))).toEqual([]);
-    expect([a, b].filter((p) => matchesFilter(p, { ...base, origins: new Set(['osm'] as const) }))).toEqual([a, b]);
+  it('都道府県で絞る（地域が分からない場所は当たらない）', () => {
+    const [tachikawa] = Place.withAreas([a], { [a.id]: '東京都立川市 緑町' });
+    expect(matchesFilter(tachikawa!, { ...base, prefecture: '東京都' })).toBe(true);
+    expect(matchesFilter(tachikawa!, { ...base, prefecture: '京都府' })).toBe(false);
+    expect(matchesFilter(a, { ...base, prefecture: '東京都' })).toBe(false);
   });
   it('ジャンルごとに数える', () => {
     expect(Object.fromEntries(countByGenre([a, b]))).toEqual({ worship: 1, museum: 1 });
@@ -139,5 +150,30 @@ describe('ルールの位置（location）', () => {
   it('OSM に何も無くても位置から場所を作る', () => {
     const places = Place.fromOverpassResponse({ elements: [] }, [sword]);
     expect(places.map((p) => p.id)).toEqual(['rule/test-sword-museum']);
+  });
+});
+
+describe('Place.withAreas', () => {
+  it('その場所の地域が無ければ、当たったルールの位置の地域を使う', () => {
+    const rule = Rule.schema.parse({
+      id: 'test-hall',
+      title: 'テスト館',
+      genre: 'museum',
+      disabled: '無料',
+      assistant: null,
+      conditions: '',
+      sourceUrl: 'https://example.com/',
+      checkedAt: '2026-12-06',
+      match: { names: ['テスト館'], brands: [], osmFilter: null },
+      location: { lat: 35.7, lon: 139.4 },
+    });
+    const osm = Place.fromOverpassElement(
+      { type: 'node', id: 9, lat: 35.7001, lon: 139.4001, tags: { name: 'テスト館', tourism: 'museum' } },
+      [rule],
+    )!;
+    const areas = { 'rule/test-hall': '東京都立川市 緑町' };
+    expect(Place.withAreas([osm], areas, [rule])[0]?.area).toBe('東京都立川市 緑町');
+    expect(Place.withAreas([osm], areas)[0]?.area).toBeUndefined();
+    expect(Place.prefecture(Place.withAreas([osm], areas, [rule])[0]!)).toBe('東京都');
   });
 });

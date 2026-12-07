@@ -1,6 +1,6 @@
+import { Category } from '../domain/category.ts';
 import type { Discount } from '../domain/discount.ts';
 import { Genre } from '../domain/genre.ts';
-import { ORIGINS } from '../domain/origin.ts';
 import { Place } from '../domain/place.ts';
 import { sharePlace } from './share.ts';
 
@@ -47,14 +47,9 @@ export type PopupActions = Readonly<{
 }>;
 
 const discountGroup = (origin: Discount['origin'], discounts: readonly Discount[]): HTMLElement => {
-  const info = ORIGINS.find((o) => o.id === origin);
   const box = el('section', { className: `popup-group popup-group-${origin}` });
-  box.append(
-    el('h3', {
-      className: 'popup-group-title',
-      text: origin === 'submission' ? `${info?.label ?? origin}（未確認）` : (info?.label ?? origin),
-    }),
-  );
+  // 確かめていない投稿だけは、そうと分かるように見出しを付ける
+  if (origin === 'submission') box.append(el('h3', { className: 'popup-group-title', text: '利用者の投稿（未確認）' }));
   const list = el('ul', { className: 'popup-discounts' });
   for (const d of discounts) {
     const li = el('li');
@@ -62,6 +57,7 @@ const discountGroup = (origin: Discount['origin'], discounts: readonly Discount[
       el('span', { className: 'popup-who', text: d.target === 'disabled' ? '本人' : '介助者' }),
       el('strong', { className: d.free ? 'popup-free' : '', text: d.label }),
     );
+    if (d.residentsOnly) li.append(el('span', { className: 'popup-tag', text: '住民限定' }));
     list.append(li);
   }
   box.append(list);
@@ -69,13 +65,14 @@ const discountGroup = (origin: Discount['origin'], discounts: readonly Discount[
   for (const d of discounts) sources.set(`${d.source}|${d.sourceUrl ?? ''}|${d.note ?? ''}`, d);
   for (const d of sources.values()) {
     if (d.note) box.append(el('div', { className: 'popup-note', text: d.note }));
-    const src = el('div', { className: 'popup-source' });
+    // 出典のページがあるか、投稿の日付だけを出す（地図データのタグは利用者には意味が無いので出さない）
     if (d.sourceUrl) {
+      const src = el('div', { className: 'popup-source' });
       src.append('出典: ', link(d.sourceUrl, d.source));
-    } else {
-      src.append(origin === 'osm' ? `タグ: ${d.source}` : d.source);
+      box.append(src);
+    } else if (origin === 'submission') {
+      box.append(el('div', { className: 'popup-source', text: d.source }));
     }
-    box.append(src);
   }
   return box;
 };
@@ -89,15 +86,19 @@ export const shareMessage = (result: Awaited<ReturnType<typeof sharePlace>>): st
  * @param withShare 共有ボタンを入れるか（スマホの詳細パネルは自前で上端に出すので入れない）
  */
 export const buildPopup = (place: Place, actions: PopupActions, withShare = true): HTMLElement => {
-  const info = Genre.info(place.genre);
+  const category = Category.of(place);
+  const kind = category === undefined ? Genre.info(place.genre).label : Category.info(category).label;
   const root = el('div', { className: 'popup' });
-  root.append(el('div', { className: 'popup-genre', text: info.label }));
+  root.append(el('div', { className: 'popup-genre', text: kind }));
   root.append(el('h2', { className: 'popup-name', text: place.name }));
 
-  for (const o of ORIGINS) {
-    const ds = place.discounts.filter((d) => d.origin === o.id);
-    if (ds.length > 0) root.append(discountGroup(o.id, ds));
-  }
+  // 公式に案内された割引があれば、同じ施設の地図データの料金は重ねて出さない
+  const verified = (['rule', 'osm'] as const)
+    .map((o) => ({ o, ds: place.discounts.filter((d) => d.origin === o) }))
+    .find(({ ds }) => ds.length > 0);
+  if (verified) root.append(discountGroup(verified.o, verified.ds));
+  const posted = place.discounts.filter((d) => d.origin === 'submission');
+  if (posted.length > 0) root.append(discountGroup('submission', posted));
 
   const rows: [string, string | undefined][] = [
     ['通常料金', place.regularCharge],
@@ -115,7 +116,7 @@ export const buildPopup = (place: Place, actions: PopupActions, withShare = true
   const links = el('div', { className: 'popup-links' });
   if (place.website) links.append(link(place.website, '公式サイト'));
   const osm = Place.osmUrl(place);
-  if (osm) links.append(link(osm, 'OSMで見る・直す'));
+  if (osm) links.append(link(osm, '地図データを直す'));
   if (links.childNodes.length > 0) root.append(links);
 
   const buttons = el('div', { className: 'popup-actions' });
