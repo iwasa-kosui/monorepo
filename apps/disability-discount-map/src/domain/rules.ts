@@ -10,6 +10,7 @@ import { NATIONWIDE_06_RULES } from './rules/nationwide-06.ts';
 import { NATIONWIDE_07_RULES } from './rules/nationwide-07.ts';
 import { REGIONAL_SIGHT_RULES } from './rules/regional-sights.ts';
 import { THEME_PARK_RULES } from './rules/theme-parks.ts';
+import { TOKYO_MUNICIPAL_RULES } from './rules/tokyo-municipal.ts';
 import { ZOO_AQUARIUM_RULES } from './rules/zoo-aquarium.ts';
 
 /**
@@ -100,6 +101,8 @@ const RAW_RULES: unknown[] = [
         '国立科学博物館筑波実験植物園',
         '自然教育園',
         '国立科学博物館附属自然教育園',
+        '独立行政法人国立科学博物館附属自然教育園',
+        '国立科学博物館 自然教育園',
       ],
       brands: [],
       osmFilter: null,
@@ -139,7 +142,15 @@ const RAW_RULES: unknown[] = [
     sourceUrl: 'https://www.tokyo-zoo.net/ueno/visitor-info/tickets/index.html',
     checkedAt: '2026-12-06',
     match: {
-      names: ['恩賜上野動物園', '上野動物園', '多摩動物公園', '葛西臨海水族園', '井の頭自然文化園'],
+      names: [
+        '恩賜上野動物園',
+        '上野動物園',
+        '恩賜上野動物園（東園）',
+        '恩賜上野動物園（西園）',
+        '多摩動物公園',
+        '葛西臨海水族園',
+        '井の頭自然文化園',
+      ],
       brands: [],
       osmFilter: null,
     },
@@ -348,4 +359,5 @@ export const RULES: readonly Rule[] = [
   ...NATIONWIDE_05_RULES,
   ...NATIONWIDE_06_RULES,
   ...NATIONWIDE_07_RULES,
+  ...TOKYO_MUNICIPAL_RULES,
 ].map((r) => Rule.schema.parse(r));

@@ -12,6 +12,8 @@ OpenStreetMap（OSM）に登録された障害者割引・無料の情報を、�
 
 - **OSM**: 施設ごとに OSM に登録された料金（下の表のタグ）
 - **制度**: `src/domain/rules.ts` の公式の割引ルールを、OSM の施設の名前・ブランドに当てはめたもの。ルールは公式ページで確かめ、`sourceUrl` と `checkedAt` を書く
+  - 1 施設だけのルールには `location`（緯度経度）を書く。書いたルールはその近く（2km 以内）の OSM の施設にだけ当てるので、同じ名前の別の土地の施設や移転前の古い点には当たらない
+  - 近くに当たる OSM の施設が無ければ、`location` の位置に場所を出す（id は `rule/<ルールの id>`）。OSM に無い施設や、名前・種類が違う施設も地図に出せる
 - **投稿**: 利用者の投稿。Durable Object（SQLite）に保存する。URL は書けない。同じ人は 1 日 10 件まで、1 分 5 件まで。別々の 3 人に通報されたら非表示。管理者は `wrangler secret put ADMIN_TOKEN` で設定したトークンで `DELETE /api/submissions/:id` できる
 
 ## 拾う OSM タグ

@@ -185,7 +185,7 @@ export const App = () => {
           lon: place.lon,
           name: place.hasName ? place.name : '',
           genre: place.genre,
-          osmId: place.id,
+          osmId: Place.osmId(place),
         }),
       onReport: async (place) => {
         await reportSubmission(place.id.slice('submission/'.length));

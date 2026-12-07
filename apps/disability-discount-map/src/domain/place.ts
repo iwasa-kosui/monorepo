@@ -2,12 +2,13 @@ import { z } from 'zod';
 
 import { type Discount, DiscountSchema, extractDiscounts, formatCharge } from './discount.ts';
 import { Genre } from './genre.ts';
-import { Rule } from './rule.ts';
+import { distanceKm } from './geo.ts';
+import { Rule, RULE_LOCATION_RADIUS_KM } from './rule.ts';
 
 const PlaceIdSym = Symbol('PlaceId');
 const PlaceIdSchema = z
   .string()
-  .regex(/^(?:(?:node|way|relation)\/\d+|submission\/[0-9a-f-]{36})$/)
+  .regex(/^(?:(?:node|way|relation)\/\d+|submission\/[0-9a-f-]{36}|rule\/[a-z0-9-]+)$/)
   .brand(PlaceIdSym);
 export type PlaceId = z.infer<typeof PlaceIdSchema>;
 
@@ -91,7 +92,7 @@ export const Place = {
     if (/[\uac00-\ud7af]/.test(rawName) && !/[\u3040-\u30ff]/.test(rawName) && el.tags['name:ja'] === undefined) {
       return undefined;
     }
-    const matchedRules = rules.filter((r) => Rule.matches(r, el.tags));
+    const matchedRules = rules.filter((r) => Rule.matchesAt(r, el.tags, { lat, lon }));
     const discounts = [...extractDiscounts(el.tags), ...matchedRules.flatMap(Rule.toDiscounts)];
     if (discounts.length === 0) return undefined;
 
@@ -124,8 +125,33 @@ export const Place = {
       const place = Place.fromOverpassElement(el, rules);
       if (place) places.push(place);
     }
-    return Place.mergeDuplicates(places);
+    const merged = Place.mergeDuplicates(places);
+    return [...merged, ...Place.fromRuleLocations(rules, merged)];
   },
+  /**
+   * location のあるルールのうち、近くの OSM の場所に当たらなかったものを、その位置の場所にする。
+   * OSM に施設が無い・施設の種類が違う・名前が違うときでも地図に出すため。
+   */
+  fromRuleLocations: (rules: readonly Rule[], places: readonly Place[]): Place[] =>
+    rules.flatMap((rule) => {
+      const loc = rule.location;
+      if (loc === undefined) return [];
+      const covered = places.some((p) =>
+        p.discounts.some((d) => d.origin === 'rule' && d.source === rule.title)
+        && distanceKm(loc, p) <= RULE_LOCATION_RADIUS_KM
+      );
+      if (covered) return [];
+      const name = rule.match.names[0] ?? rule.title;
+      return [PlaceSchema.parse({
+        id: `rule/${rule.id}`,
+        name,
+        hasName: true,
+        lat: loc.lat,
+        lon: loc.lon,
+        genre: rule.genre,
+        discounts: Rule.toDiscounts(rule),
+      })];
+    }),
   /**
    * 同じ施設が点と面の両方で登録されていることがあるので、名前とジャンルが同じで
    * 近くにあるものを 1 つにまとめる。relation > way > node の順に残す。
@@ -169,19 +195,16 @@ export const Place = {
     }),
   /** 一覧に出す地域（都道府県と市区町村。町名は長くなるので出さない） */
   areaLabel: (area: string): string => area.split(' ')[0] ?? area,
-  osmUrl: (place: Place): string | undefined =>
-    place.id.startsWith('submission/') ? undefined : `https://www.openstreetmap.org/${place.id}`,
+  /** OSM の要素の場所なら「node/123」などを返す。投稿やルールの位置から作った場所は undefined */
+  osmId: (place: Place): string | undefined => (/^(node|way|relation)\//.test(place.id) ? place.id : undefined),
+  osmUrl: (place: Place): string | undefined => {
+    const id = Place.osmId(place);
+    return id === undefined ? undefined : `https://www.openstreetmap.org/${id}`;
+  },
   origins: (place: Place): ReadonlySet<Discount['origin']> => new Set(place.discounts.map((d) => d.origin)),
   isFree: (place: Place): boolean => place.discounts.some((d) => d.target === 'disabled' && d.free),
   /** 2 点間の距離（km） */
-  distanceKm: (a: Readonly<{ lat: number; lon: number }>, b: Readonly<{ lat: number; lon: number }>): number => {
-    const R = 6371;
-    const toRad = (deg: number) => (deg * Math.PI) / 180;
-    const dLat = toRad(b.lat - a.lat);
-    const dLon = toRad(b.lon - a.lon);
-    const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLon / 2) ** 2;
-    return 2 * R * Math.asin(Math.sqrt(h));
-  },
+  distanceKm,
 } as const;
 
 /** API が返すデータ */

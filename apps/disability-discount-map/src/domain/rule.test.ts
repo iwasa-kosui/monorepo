@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { Place } from './place.ts';
 import { Rule } from './rule.ts';
+import { RULES } from './rules.ts';
 
 const museums = Rule.schema.parse({
   id: 'test-museums',
@@ -31,6 +32,16 @@ describe('Rule.matches', () => {
     expect(Rule.matches(museums, { name: '国立西洋美術館', tourism: 'museum' })).toBe(true);
     expect(Rule.matches(museums, { name: '国立 西洋美術館', tourism: 'museum' })).toBe(true);
     expect(Rule.matches(museums, { name: '国立西洋美術館前', tourism: 'museum' })).toBe(false);
+  });
+  it('体育館・プール・温泉・プラネタリウムも名前で当てる', () => {
+    const pool = {
+      ...museums,
+      match: { ...museums.match, names: ['東京体育館', 'もえぎの湯', 'まるちたいけんドーム'] },
+    };
+    expect(Rule.matches(pool, { name: '東京体育館', leisure: 'sports_centre' })).toBe(true);
+    expect(Rule.matches(pool, { name: 'もえぎの湯', amenity: 'public_bath' })).toBe(true);
+    expect(Rule.matches(pool, { name: 'まるちたいけんドーム', amenity: 'planetarium' })).toBe(true);
+    expect(Rule.matches(pool, { name: '東京体育館', highway: 'bus_stop' })).toBe(false);
   });
   it('ブランドの部分一致と OSM の条件で当てる', () => {
     expect(Rule.matches(cinemas, { amenity: 'cinema', name: 'TOHOシネマズ 日比谷' })).toBe(true);
@@ -120,5 +131,12 @@ describe('Place.fromOverpassResponse', () => {
         tags: { amenity: 'cinema', name: '조이엔시네마', 'charge:disabled': '0 KRW' },
       }, [cinemas]),
     ).toBeUndefined();
+  });
+});
+
+describe('RULES', () => {
+  it('id とタイトルが重ならない（位置から場所を出すかをタイトルで見分けるため）', () => {
+    expect(new Set(RULES.map((r) => r.id)).size).toBe(RULES.length);
+    expect(new Set(RULES.map((r) => r.title)).size).toBe(RULES.length);
   });
 });
