@@ -93,7 +93,9 @@ export const GenreChips = ({ selected, counts, onToggle, onClear, narrow, ref }:
         <div
           ref={rowRef}
           onScroll={floating ? syncEdges : undefined}
-          className={`flex gap-2 overflow-x-auto [scrollbar-width:none] [&>*]:pointer-events-auto ${
+          // 横に送る入れ物そのものも操作を受けるようにする。iPhone の Safari は、pointer-events: none の入れ物を
+          // 指で横にスクロールしないため（中のチップだけを押せるようにしても送れない）
+          className={`pointer-events-auto flex touch-pan-x gap-2 overflow-x-auto overscroll-x-contain [scrollbar-width:none] ${
             floating ? 'px-3 py-3' : 'px-3 pb-2 pt-1'
           }`}
         >
