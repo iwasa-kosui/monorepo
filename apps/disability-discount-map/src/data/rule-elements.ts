@@ -71,6 +71,9 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "アクセサリーミュージアム": [
     "node/1975902790"
   ],
+  "あけの元気館": [
+    "way/419716841"
+  ],
   "アサヒグループ大山崎山荘美術館": [],
   "アサヒビール大山崎山荘美術館": [
     "way/477804152"
@@ -91,6 +94,13 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "way/494912192"
   ],
   "いなぎアリーナ": [],
+  "イバライド": [],
+  "いばらきフラワーパーク": [],
+  "いぶきの湯": [
+    "way/688134468"
+  ],
+  "ウエストパーク1000": [],
+  "ウエストパーク１０００": [],
   "オーエンス健康プラザ": [
     "node/7164287118"
   ],
@@ -102,6 +112,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "node/1423626575",
     "way/308165442"
   ],
+  "おもちゃと人形自動車博物館": [],
   "おもちゃ王国": [
     "way/353828288"
   ],
@@ -114,9 +125,11 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "かごしま水族館": [
     "way/196458884"
   ],
+  "かたくりの湯": [],
   "かみつけの里博物館": [
     "way/245636388"
   ],
+  "かみね市民プール": [],
   "カメイ美術館": [
     "node/2288615204"
   ],
@@ -131,6 +144,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "node/3341847140"
   ],
   "ギャラクシティ まるちたいけんドーム": [],
+  "きららの里": [],
   "くらしの植物苑": [
     "way/236243818"
   ],
@@ -152,6 +166,8 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   ],
   "ぐんま天文台": [],
   "けやきプラザ駐車場": [],
+  "ごぜんやま温泉保養センター 四季彩館": [],
+  "ごぜんやま温泉保養センター四季彩館": [],
   "こてはし温水プール": [
     "node/4879591224"
   ],
@@ -166,6 +182,11 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   ],
   "コニカミノルタサイエンスドーム": [],
   "コミュニティープール": [],
+  "こもちの湯": [],
+  "こもれび 森のイバライド": [],
+  "こもれび森のイバライド": [
+    "way/92838883"
+  ],
   "サイエンスドーム八王子": [],
   "さいたま水族館": [
     "way/64443213"
@@ -179,6 +200,8 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "さがみ湖MORI MORI": [
     "way/539541663"
   ],
+  "サクリエ": [],
+  "ささの湯": [],
   "さわやかちば県民プラザ": [],
   "さわやかちば県民プラザ駐車場": [],
   "サンシャイン国際水族館": [
@@ -194,6 +217,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "サンリオピューロランド": [
     "way/28328111"
   ],
+  "しおじの湯": [],
   "したまちミュージアム": [
     "way/145344198"
   ],
@@ -209,16 +233,23 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "ジブリパーク": [
     "node/12193590953"
   ],
+  "しもだて美術館": [
+    "way/422205266"
+  ],
   "ジャパン・スネークセンター": [],
   "ジャパンスネークセンター": [
     "node/1420708996"
   ],
+  "じゅうおう市民プール": [],
   "ジョイポリス": [
     "way/328162162"
   ],
   "シルク博物館": [
     "node/1420813339"
   ],
+  "しんとう温泉 ふれあい館": [],
+  "しんとう温泉ふれあい館": [],
+  "スカイランドパーク": [],
   "スヌーピーミュージアム": [
     "way/730831050"
   ],
@@ -232,6 +263,11 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "way/444853841"
   ],
   "せせらぎの湯": [],
+  "ダチョウ王国": [],
+  "ダチョウ王国 石岡ファーム": [
+    "node/5610314621"
+  ],
+  "ダチョウ王国石岡ファーム": [],
   "たばこと塩の博物館": [
     "way/135838556"
   ],
@@ -245,12 +281,20 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "ちひろ美術館・東京": [
     "node/1420764135"
   ],
+  "つくばウェルネスパーク": [
+    "node/6548588040",
+    "way/472718461"
+  ],
   "つくばエキスポセンター": [
     "way/382222852"
+  ],
+  "つくばわんわんランド": [
+    "way/384774527"
   ],
   "つつじが岡公園": [
     "way/483898629"
   ],
+  "つつじヶ丘駅": [],
   "つるつる温泉": [],
   "テアトルサンク": [
     "node/2185597639"
@@ -262,6 +306,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "node/5294765210",
     "node/5302036026"
   ],
+  "どうぶつとみんなのいえ": [],
   "トヨタ産業技術記念館": [
     "way/582752051"
   ],
@@ -289,6 +334,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "ニンテンドーミュージアム": [
     "way/263330850"
   ],
+  "ぬく森の湯": [],
   "のぼりべつクマ牧場": [
     "way/832883030"
   ],
@@ -314,6 +360,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "ヒノトントンZOO": [],
   "ヒノトントンZOO（羽村市動物公園）": [],
   "ひばりが丘市民プール": [],
+  "ひまわりの館": [],
   "ひめゆり平和祈念資料館": [
     "node/602895164"
   ],
@@ -327,7 +374,11 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "node/4571243203"
   ],
   "フクシ・エンタープライズ南平アリーナ": [],
+  "ふるさと学習館": [],
   "ふれあいスポーツプラザ": [],
+  "ふれあいの里石岡ひまわりの館": [],
+  "ふれあいプラザ": [],
+  "ふれあい館": [],
   "プレイミュージアム": [],
   "ベネッセ スタードーム": [],
   "ベネッセスタードーム": [],
@@ -360,11 +411,15 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "まるちたいけんドーム": [
     "node/6533745696"
   ],
+  "みずとぴあ藤岡": [
+    "way/618208001"
+  ],
   "ミッドランドシネマ名古屋空港": [
     "node/943364252"
   ],
   "みつわ台第2公園プール": [],
   "みつわ台第2公園水泳プール": [],
+  "みどり市かたくりの湯": [],
   "ミュージアムパーク茨城県自然博物館": [
     "way/447141839"
   ],
@@ -375,8 +430,19 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "もののけの里": [
     "way/1094025331"
   ],
+  "もみじの湯": [],
+  "やまがたすこやかランド 三太の湯": [],
+  "やまがたすこやかランド三太の湯": [
+    "way/466642201",
+    "way/686282492"
+  ],
   "ゆうあいピック記念温水プール": [],
+  "ゆうゆう十王": [],
   "ユーランド新田": [],
+  "ゆっくら健康館": [
+    "way/104127635"
+  ],
+  "よう・そろー": [],
   "よこはま動物園ズーラシア": [
     "way/59203234"
   ],
@@ -403,6 +469,10 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "node/5158749023"
   ],
   "レゴランド・ディスカバリー・センター東京": [],
+  "ロックハート城": [
+    "node/5800381615",
+    "way/612849701"
+  ],
   "ロマンスカーミュージアム": [
     "way/840547397"
   ],
@@ -418,9 +488,15 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "綾部市天文館パオ": [
     "node/2310870660"
   ],
+  "安中市ふるさと学習館": [
+    "node/1420710413"
+  ],
+  "安中市学習の森ふるさと学習館": [],
   "安曇野ちひろ美術館": [
     "node/5407448918"
   ],
+  "伊香保 おもちゃと人形 自動車博物館": [],
+  "伊香保おもちゃと人形自動車博物館": [],
   "伊香保グリーン牧場": [
     "node/6410922888"
   ],
@@ -455,6 +531,8 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "井の頭自然文化園": [
     "way/153789019"
   ],
+  "磯部温泉 恵みの湯": [],
+  "磯部温泉恵みの湯": [],
   "一関市博物館": [
     "way/245395408"
   ],
@@ -473,15 +551,23 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "稲毛海浜公園プール": [
     "way/143179260"
   ],
+  "茨城トヨタ スポーツパークうしく": [],
+  "茨城県フラワーパーク": [
+    "way/451808336"
+  ],
   "茨城県近代美術館": [
     "way/95100374"
   ],
+  "茨城県天心記念五浦美術館": [],
   "茨城県陶芸美術館": [
     "node/4191897333"
   ],
+  "茨城県立歴史館": [],
   "茨城自然博物館": [
     "node/1166402855"
   ],
+  "茨城大学五浦美術文化研究所": [],
+  "茨城大学五浦美術文化研究所六角堂": [],
   "印刷博物館": [
     "node/1420770935"
   ],
@@ -503,6 +589,9 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "羽村市動物公園": [
     "way/161786418"
   ],
+  "碓氷峠の森公園交流館": [],
+  "碓氷峠の森公園交流館 峠の湯": [],
+  "碓氷峠の森公園交流館「峠の湯」": [],
   "碓氷峠鉄道文化むら": [
     "way/478865314"
   ],
@@ -549,6 +638,9 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "way/614167048"
   ],
   "奥多摩温泉もえぎの湯": [],
+  "奥日立きららの里": [
+    "way/458968838"
+  ],
   "横山大観記念館": [
     "way/511585927"
   ],
@@ -605,6 +697,11 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "下関市立しものせき水族館・海響館": [
     "way/221599485"
   ],
+  "下妻市ふるさと博物館": [
+    "way/394752726"
+  ],
+  "下仁田ジオパーク 下仁田町自然史館": [],
+  "下仁田町自然史館": [],
   "下町風俗資料館": [],
   "加賀伝統工芸村 ゆのくにの森": [
     "node/5210382419",
@@ -631,6 +728,10 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "way/456596502"
   ],
   "華蔵寺遊園地": [],
+  "霞ケ浦 どうぶつとみんなのいえ": [
+    "way/1231872575"
+  ],
+  "霞ケ浦どうぶつとみんなのいえ": [],
   "我孫子市営けやきプラザ駐車場": [],
   "我孫子市杉村楚人冠記念館": [],
   "我孫子市生涯学習センター駐車場": [],
@@ -654,6 +755,9 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "角野栄子児童文学館": [],
   "角野栄子児童文学館（魔法の文学館）": [
     "way/1220677132"
+  ],
+  "楽山園": [
+    "way/498309157"
   ],
   "掛川花鳥園": [
     "way/1429931910"
@@ -756,6 +860,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "node/2706119458"
   ],
   "宮本三郎記念美術館": [],
+  "宮脇駅": [],
   "旧河原家住宅": [],
   "旧岩崎邸庭園": [
     "way/577424968"
@@ -763,6 +868,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "旧古河庭園": [
     "way/33078986"
   ],
+  "旧弘道館": [],
   "旧佐倉順天堂": [],
   "旧芝離宮恩賜庭園": [
     "way/4848909"
@@ -790,6 +896,15 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "旧齋藤家別邸": [
     "way/351038885"
   ],
+  "牛久阿弥陀大佛": [],
+  "牛久運動公園": [
+    "way/379031791"
+  ],
+  "牛久運動公園体育館": [],
+  "牛久大仏": [
+    "node/332552286"
+  ],
+  "牛久大仏（牛久阿弥陀大仏）": [],
   "牛伏ドリームセンター": [],
   "鋸山ロープウェイ": [],
   "鋸山ロープウェー": [],
@@ -835,6 +950,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "京都府立植物園": [
     "way/98106475"
   ],
+  "恐竜センター": [],
   "橋の科学館": [
     "way/691204174"
   ],
@@ -903,10 +1019,12 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "熊本城": [
     "way/375062710"
   ],
+  "桑原巨守彫刻美術館": [],
   "桑山美術館": [
     "node/1423989216"
   ],
   "桑都の杜": [],
+  "群馬ガラス工芸美術館": [],
   "群馬サファリパーク": [
     "node/1420713158"
   ],
@@ -946,6 +1064,9 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   ],
   "郡山市立美術館": [
     "way/556726582"
+  ],
+  "恵みの湯": [
+    "way/427396080"
   ],
   "恵那峡ワンダーランド": [
     "way/497399486"
@@ -988,6 +1109,13 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "玄武洞ミュージアム": [
     "way/1012139510"
   ],
+  "古河市篆刻美術館": [],
+  "古河文学館": [
+    "way/808270966"
+  ],
+  "古河歴史博物館": [
+    "way/808270961"
+  ],
   "古市場公園プール": [],
   "古市場公園水泳プール": [],
   "古代オリエント博物館": [
@@ -1000,9 +1128,14 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "戸定歴史館": [
     "node/1420739546"
   ],
+  "五浦六角堂": [],
   "五島美術館": [
     "node/1420766636"
   ],
+  "吾妻峡温泉 天狗の湯": [
+    "way/184614487"
+  ],
+  "吾妻峡温泉天狗の湯": [],
   "後楽園": [
     "way/82602383"
   ],
@@ -1023,11 +1156,15 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "向島百花園": [
     "way/43837106"
   ],
+  "好文亭": [
+    "way/382405576"
+  ],
   "幸町公園プール": [],
   "幸町公園水泳プール": [],
   "広島平和記念資料館": [
     "relation/9521566"
   ],
+  "弘道館": [],
   "江戸ワンダーランド日光江戸村": [
     "way/192646740"
   ],
@@ -1075,6 +1212,10 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "高崎市タワー美術館": [
     "node/1420714321"
   ],
+  "高崎市営ウエストパーク1000": [],
+  "高崎市営高松地下駐車場": [],
+  "高崎市営城址第二地下駐車場": [],
+  "高崎市営城址地下駐車場": [],
   "高崎市観音塚考古資料館": [],
   "高崎市牛伏ドリームセンター": [],
   "高崎市山田かまち美術館": [],
@@ -1091,6 +1232,14 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "way/222876366"
   ],
   "高崎市浜川プール": [],
+  "高崎白衣大観音": [
+    "node/1736439895"
+  ],
+  "高山温泉 いぶきの湯": [],
+  "高山温泉 ふれあいプラザ": [],
+  "高山温泉いぶきの湯": [],
+  "高山温泉ふれあいプラザ": [],
+  "高山社跡": [],
   "高山陣屋": [
     "way/240742820"
   ],
@@ -1102,6 +1251,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "way/540892146"
   ],
   "高洲スポーツセンター": [],
+  "高松地下駐車場": [],
   "高松塚壁画館": [
     "node/1423093823"
   ],
@@ -1211,6 +1361,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "埼玉県立歴史資料館": [
     "node/1420170528"
   ],
+  "桜山公園駐車場": [],
   "札幌シネマフロンティア": [
     "node/9270901104"
   ],
@@ -1224,6 +1375,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "三河武士のやかた家康館": [
     "relation/3105117"
   ],
+  "三太の湯": [],
   "三鷹市山本有三記念館": [
     "node/13881644034"
   ],
@@ -1259,6 +1411,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "山本有三記念館": [
     "way/735010164"
   ],
+  "四季彩館": [],
   "四国水族館": [
     "way/670470323"
   ],
@@ -1289,6 +1442,8 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "way/334122319"
   ],
   "児童文化センター": [],
+  "慈眼院": [],
+  "耳飾り館": [],
   "自然教育園": [],
   "鹿児島県立博物館": [
     "way/304383999"
@@ -1323,11 +1478,20 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "秋田市立千秋美術館": [
     "node/4568671983"
   ],
+  "十王総合健康福祉センター": [],
   "十日町市博物館": [
     "way/353307002"
   ],
   "十和田市現代美術館": [
     "way/556758191"
+  ],
+  "渋川スカイランドパーク": [],
+  "渋川市地域福祉センターこもちの湯": [],
+  "渋川市徳冨蘆花記念文学館": [],
+  "渋川市美術館": [],
+  "渋川市美術館・桑原巨守彫刻美術館": [],
+  "渋川市民プール": [
+    "way/498692399"
   ],
   "渋沢史料館": [
     "way/334122306"
@@ -1341,7 +1505,10 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   ],
   "書道博物館": [],
   "勝海舟記念館": [],
+  "商船三井さんふらわあ 大洗フェリーターミナル": [],
   "小金井市立はけの森美術館": [],
+  "小吹運動公園": [],
+  "小吹運動公園屋内プール": [],
   "小石川後楽園": [
     "way/20028327"
   ],
@@ -1369,6 +1536,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "小野市立好古館": [
     "node/1423060911"
   ],
+  "小野上温泉センター": [],
   "少年科学館": [],
   "昭和のくらし博物館": [
     "node/2101334472"
@@ -1430,6 +1598,9 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "城島高原パーク": [
     "way/539542304"
   ],
+  "城址第二地下駐車場": [],
+  "城址地下駐車場": [],
+  "常陸太田市温水プール": [],
   "新潟県立近代美術館": [
     "way/465147705"
   ],
@@ -1504,6 +1675,9 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "森林総研 多摩森林科学園": [],
   "森林総合研究所多摩森林科学園": [],
   "森鷗外記念館": [],
+  "榛東村耳飾り館": [
+    "way/741668470"
+  ],
   "榛名山ロープウェイ": [],
   "榛名山ロープウェー": [],
   "榛名歴史民俗資料館": [
@@ -1562,6 +1736,9 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "神奈川県立歴史博物館": [
     "way/88383441"
   ],
+  "神流町恐竜センター": [
+    "node/1420712695"
+  ],
   "諏訪市博物館": [
     "way/246449709"
   ],
@@ -1577,6 +1754,28 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "水の館": [],
   "水の館プラネタリウム": [],
   "水元総合スポーツセンター": [],
+  "水戸サン・アビリティーズ": [],
+  "水戸サンアビリティーズ": [],
+  "水戸駅南口自転車駐車場": [],
+  "水戸駅南口自転車等駐車場": [],
+  "水戸駅北口自転車駐車場": [],
+  "水戸駅北口地下自転車駐車場": [],
+  "水戸駅北口地下自転車等駐車場": [],
+  "水戸芸術館": [
+    "way/95187732"
+  ],
+  "水戸芸術館 塔": [],
+  "水戸芸術館タワー": [],
+  "水戸芸術館現代美術ギャラリー": [],
+  "水戸芸術館塔": [],
+  "水戸市小吹運動公園屋内プール": [],
+  "水戸市小吹温水プール": [],
+  "水戸市植物公園": [
+    "way/92422664"
+  ],
+  "水戸市立博物館": [
+    "way/322463556"
+  ],
   "水木しげる記念館": [
     "way/415677361"
   ],
@@ -1586,6 +1785,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "杉並区立郷土博物館": [
     "way/807500706"
   ],
+  "世界文化遺産 高山社跡": [],
   "世田谷区立世田谷美術館": [],
   "世田谷区立中央図書館プラネタリウム": [],
   "世田谷美術館": [
@@ -1652,6 +1852,13 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "青葉の森公園駐車場": [],
   "青葉の森公園南口駐車場": [],
   "青葉の森公園北口駐車場": [],
+  "石岡B&G海洋センター": [],
+  "石岡ふれあいの里ひまわりの館": [],
+  "石岡市B&G海洋センター": [],
+  "石岡市屋内温水プール": [],
+  "石岡市海洋センター": [],
+  "石岡市立石岡小学校屋内温水プール": [],
+  "石岡小学校屋内温水プール": [],
   "石正美術館": [
     "way/656624524"
   ],
@@ -1683,6 +1890,10 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "node/2965564826"
   ],
   "赤城自然園": [],
+  "赤塚駅南口自転車駐車場": [],
+  "赤塚駅南口自転車等駐車場": [],
+  "赤塚駅北口自転車駐車場": [],
+  "赤塚駅北口自転車等駐車場": [],
   "切手の博物館": [
     "node/1420767889"
   ],
@@ -1802,6 +2013,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "村内美術館": [
     "node/1420782243"
   ],
+  "多賀武道館": [],
   "多胡碑記念館": [
     "way/246580239"
   ],
@@ -1823,6 +2035,10 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "体感！しだみ古墳群ミュージアム": [
     "node/10608062347"
   ],
+  "袋田の滝": [],
+  "袋田の滝トンネル": [],
+  "袋田の滝観瀑トンネル": [],
+  "袋田観瀑施設": [],
   "鯛の浦遊覧船": [],
   "鯛ノ浦遊覧船": [],
   "鯛の浦遊覧船乗り場": [],
@@ -1882,6 +2098,16 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "大須演芸場": [
     "node/1977718893"
   ],
+  "大洗フェリーターミナル": [],
+  "大洗マリンタワー": [
+    "way/390555911"
+  ],
+  "大洗港フェリーターミナル": [],
+  "大洗町健康福祉センター ゆっくら健康館": [],
+  "大洗町健康福祉センターゆっくら健康館": [],
+  "大洗町幕末と明治の博物館": [
+    "node/4155937222"
+  ],
   "大倉集古館": [
     "node/1420772919"
   ],
@@ -1938,6 +2164,10 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "竹久夢二伊香保記念館": [
     "node/1420712843"
   ],
+  "筑波山ケーブルカー": [],
+  "筑波山ロープウェイ": [],
+  "筑波山ロープウェー": [],
+  "筑波山鋼索鉄道": [],
   "筑波実験植物園": [],
   "中央図書館プラネタリウム": [
     "way/1121506737"
@@ -2001,6 +2231,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "長野県立美術館": [
     "way/220350604"
   ],
+  "長野原町やんば天明泥流ミュージアム": [],
   "鳥羽水族館": [
     "way/183967154"
   ],
@@ -2025,6 +2256,8 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "天橋立ビューランド": [
     "way/539368280"
   ],
+  "天狗の湯": [],
+  "天心記念五浦美術館": [],
   "天体望遠鏡博物館": [
     "node/1423735558"
   ],
@@ -2182,8 +2415,12 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "node/1423757231",
     "way/562256391"
   ],
+  "藤岡市民プール みずとぴあ藤岡": [],
   "同一庵藍民芸館": [
     "way/452353960"
+  ],
+  "峠の湯": [
+    "node/10869765338"
   ],
   "徳川美術館": [
     "node/1423985718"
@@ -2202,6 +2439,9 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   ],
   "徳島県立文学書道館": [
     "way/311853815"
+  ],
+  "徳冨蘆花記念文学館": [
+    "node/1420711179"
   ],
   "独立行政法人国立科学博物館附属自然教育園": [
     "node/3822459246"
@@ -2260,8 +2500,24 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "日野市立南平体育館": [
     "way/750721688"
   ],
+  "日立シビックセンター": [],
+  "日立シビックセンター科学館": [
+    "node/6052536889"
+  ],
+  "日立シビックセンター天球劇場": [],
+  "日立市かみね市民プール": [],
   "日立市かみね動物園": [
     "relation/6003632"
+  ],
+  "日立市じゅうおう市民プール": [],
+  "日立市郷土博物館": [
+    "way/245437870"
+  ],
+  "日立市十王総合健康福祉センター": [],
+  "日立市多賀武道館": [],
+  "日立市日立武道館": [],
+  "日立武道館": [
+    "way/1191527274"
   ],
   "熱海トリックアート迷宮館": [
     "way/564247126"
@@ -2293,6 +2549,8 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "node/2422507432",
     "way/1227702384"
   ],
+  "白衣大観音": [],
+  "白井温泉こもちの湯": [],
   "白井市プラネタリウム館": [],
   "白井市文化センター": [],
   "白井市文化センター・プラネタリウム": [],
@@ -2344,6 +2602,9 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "板橋区立美術館": [
     "way/156324994"
   ],
+  "板谷波山記念館": [
+    "node/4907469134"
+  ],
   "飛鳥山博物館": [],
   "飛鳥資料館": [
     "node/1423058418"
@@ -2358,6 +2619,8 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "美幌博物館": [
     "way/477705168"
   ],
+  "美和 ささの湯": [],
+  "美和ささの湯": [],
   "彦根城": [
     "way/209262408",
     "way/363244224"
@@ -2393,9 +2656,12 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "浜川プール": [
     "way/973242977"
   ],
+  "浜平温泉 しおじの湯": [],
+  "浜平温泉しおじの湯": [],
   "浜離宮恩賜庭園": [
     "way/7836744"
   ],
+  "不二洞": [],
   "富岡市立美術博物館": [],
   "富岡市立美術博物館・福沢一郎記念美術館": [
     "way/224243921"
@@ -2527,6 +2793,8 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "房総のむら": [
     "way/1149555676"
   ],
+  "北茨城市漁業歴史資料館": [],
+  "北茨城市漁業歴史資料館よう・そろー": [],
   "北海道博物館": [
     "way/452425410"
   ],
@@ -2589,11 +2857,15 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "幕張メッセ駐車場": [],
   "幕張海浜公園見浜園": [],
   "幕張新都心地下駐車場": [],
+  "幕末と明治の博物館": [],
   "蓑虫庵": [
     "node/8090874720",
     "way/1169754697",
     "way/1169754698"
   ],
+  "妙義ふれあいプラザ": [],
+  "妙義ふれあいプラザ もみじの湯": [],
+  "妙義温泉もみじの湯": [],
   "夢の島熱帯植物館": [],
   "夢美術館": [],
   "名古屋アンパンマンこどもミュージアム&パーク": [],
@@ -2657,10 +2929,19 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "way/251132400"
   ],
   "夕焼小焼ふれあいの里": [],
+  "予科練平和記念館": [
+    "node/921130817"
+  ],
   "利根の湯": [],
+  "里美温泉保養センター ぬく森の湯": [],
+  "里美温泉保養センターぬく森の湯": [
+    "way/686463757"
+  ],
   "立命館大学国際平和ミュージアム": [
     "way/102298936"
   ],
+  "竜神大吊り橋": [],
+  "竜神大吊橋": [],
   "龍子記念館": [],
   "両国屋内プール": [],
   "林原美術館": [
@@ -2688,6 +2969,7 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "way/562011608"
   ],
   "蓮沼海浜公園ウォーターガーデン": [],
+  "六角堂（茨城大学五浦美術文化研究所）": [],
   "六義園": [
     "way/249498496"
   ],
@@ -2704,6 +2986,8 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
     "node/8999969150",
     "way/476016290"
   ],
+  "偕楽園 表門前駐車場": [],
+  "偕楽園表門前駐車場": [],
   "檜原 森のおもちゃ美術館": [],
   "檜原森のおもちゃ美術館": [
     "node/11191874078"
@@ -2714,6 +2998,9 @@ export const RULE_ELEMENTS: Readonly<Record<string, readonly string[]>> = {
   "滄浪泉園緑地": [],
   "漱石山房記念館": [
     "way/168230264"
+  ],
+  "篆刻美術館": [
+    "way/808704506"
   ],
   "蓼科テディベア美術館": [
     "node/4395595785"

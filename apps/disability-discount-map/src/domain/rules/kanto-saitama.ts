@@ -810,7 +810,7 @@ export const KANTO_SAITAMA_RULES: unknown[] = [
     evidence: '減額の範囲 使用料の半額を減額します。 減額となる施設一覧 スポーツ施設 各市立体育館',
     sourceUrl: 'https://www.city.koshigaya.saitama.jp/kurashi_shisei/fukushi/syogaisien/joseigenmen/genmen.html',
     checkedAt: '2026-12-07',
-    match: { names: ['越谷市立総合体育館', '越谷市総合体育館', '総合体育館'], brands: [], osmFilter: null },
+    match: { names: ['越谷市立総合体育館', '越谷市総合体育館'], brands: [], osmFilter: null },
     location: { lat: 35.903126, lon: 139.813766 }, // 埼玉県越谷市増林二丁目33番地
   },
   // ---- 埼玉県春日部市 ----
@@ -1186,7 +1186,7 @@ export const KANTO_SAITAMA_RULES: unknown[] = [
     sourceUrl: 'https://www.town.nagatoro.saitama.jp/nagatoro-2/siryokan/',
     checkedAt: '2026-12-07',
     match: {
-      names: ['長瀞町郷土資料館', '長瀞町郷土資料館・旧新井家住宅', '旧新井家住宅', '郷土資料館'],
+      names: ['長瀞町郷土資料館', '長瀞町郷土資料館・旧新井家住宅', '旧新井家住宅'],
       brands: [],
       osmFilter: null,
     },
