@@ -8,11 +8,17 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     category: 'ropeway',
     disabled: '大人片道250円 / 小児120円',
     assistant: '1名同額（割引運賃）',
-    conditions: '身体・知的・精神の障がい者手帳またはミライロIDをキップ売場で提示。往復は大人500円・小児240円。ケーブルカーのみ（リフトは割引なし）。窓口または自動券売機で購入',
-    evidence: '障がい者（身体障がい者、知的障がい者及び精神障がい者）の方は、各自治体で発行する手帳をキップ売場にご提示いただくと上記の割引が適用されます。障害者手帳アプリ「 ミライロID 」もご利用いただけます。',
+    conditions:
+      '身体・知的・精神の障がい者手帳またはミライロIDをキップ売場で提示。往復は大人500円・小児240円。ケーブルカーのみ（リフトは割引なし）。窓口または自動券売機で購入',
+    evidence:
+      '障がい者（身体障がい者、知的障がい者及び精神障がい者）の方は、各自治体で発行する手帳をキップ売場にご提示いただくと上記の割引が適用されます。障害者手帳アプリ「 ミライロID 」もご利用いただけます。',
     sourceUrl: 'https://www.takaotozan.co.jp/timeprice/',
     checkedAt: '2026-12-07',
-    match: { names: ['高尾山ケーブルカー', '高尾登山ケーブル', '高尾登山電鉄', '清滝駅', '清滝'], brands: [], osmFilter: null },
+    match: {
+      names: ['高尾山ケーブルカー', '高尾登山ケーブル', '高尾登山電鉄', '清滝駅', '清滝'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 35.632401, lon: 139.261963 },
   },
   {
@@ -23,7 +29,8 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     disabled: '無料',
     assistant: null,
     conditions: '障害者手帳を受付で提示。トレーニング室の2時間利用分の使用料が免除。駐車場も手帳と駐車券の提示で免除',
-    evidence: '障害者手帳をお持ちの方は、受付に手帳を提示していただければトレーニング室2時間利用分の使用料が免除になります。',
+    evidence:
+      '障害者手帳をお持ちの方は、受付に手帳を提示していただければトレーニング室2時間利用分の使用料が免除になります。',
     sourceUrl: 'https://www.hachioji.esforta.jp/usage-fee/',
     checkedAt: '2026-12-07',
     match: { names: ['エスフォルタアリーナ八王子', '八王子市総合体育館'], brands: [], osmFilter: null },
@@ -66,7 +73,8 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     disabled: '100円',
     assistant: null,
     conditions: '個人利用（開放）の料金。障害者手帳の提示で駐車場料金も免除（出庫前に駐車券と手帳を受付へ）',
-    evidence: '障害者手帳をお持ちの方は駐車場料金が免除になります。出庫前に駐車券と障害者手帳を持って、受付にて無料処理を受けてください。',
+    evidence:
+      '障害者手帳をお持ちの方は駐車場料金が免除になります。出庫前に駐車券と障害者手帳を持って、受付にて無料処理を受けてください。',
     sourceUrl: 'https://www.city.machida.tokyo.jp/bunka/sport/sport/sport08.html',
     checkedAt: '2026-12-07',
     match: { names: ['サン町田旭体育館', '町田市立サン町田旭体育館'], brands: [], osmFilter: null },
@@ -80,11 +88,17 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     category: 'gym',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '身体障害者手帳・精神障害者保健福祉手帳・愛の手帳などを使用前に総合受付で申告。トレーニング室（市内200円・市外400円/3時間）。温水プールの免除は市内在住・在勤・在学者と姉妹都市・友好都市の住民のみ',
-    evidence: '注記：身体障害者手帳、精神障害者保健福祉手帳、戦傷病者手帳、被爆者健康手帳、愛の手帳（これに類する療育手帳等を含む。）、障害者基本法（昭和45年法律第84号）第2条第1号に規定する障害者であることを明らかにすることができる書類をお持ちの方、並びに介助者（1名）は、施設の使用前にご申告いただいた場合は使用料が免除となりますので、総合受付までお越しください。',
+    conditions:
+      '身体障害者手帳・精神障害者保健福祉手帳・愛の手帳などを使用前に総合受付で申告。トレーニング室（市内200円・市外400円/3時間）。温水プールの免除は市内在住・在勤・在学者と姉妹都市・友好都市の住民のみ',
+    evidence:
+      '注記：身体障害者手帳、精神障害者保健福祉手帳、戦傷病者手帳、被爆者健康手帳、愛の手帳（これに類する療育手帳等を含む。）、障害者基本法（昭和45年法律第84号）第2条第1号に規定する障害者であることを明らかにすることができる書類をお持ちの方、並びに介助者（1名）は、施設の使用前にご申告いただいた場合は使用料が免除となりますので、総合受付までお越しください。',
     sourceUrl: 'https://www.city.fuchu.tokyo.jp/shisetu/supotu/taikukan/syougaigakusyuu.html',
     checkedAt: '2026-12-07',
-    match: { names: ['府中市生涯学習センター', '生涯学習センター', '府中市生涯学習センター温水プール'], brands: [], osmFilter: null },
+    match: {
+      names: ['府中市生涯学習センター', '生涯学習センター', '府中市生涯学習センター温水プール'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 35.678925, lon: 139.496475 },
   },
   {
@@ -98,7 +112,11 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     evidence: '各種障がい手帳等をご提示いただいた場合、無料となります。',
     sourceUrl: 'https://www.city.fuchu.tokyo.jp/shisetu/supotu/puru/sogopu-ru.html',
     checkedAt: '2026-12-07',
-    match: { names: ['郷土の森総合プール', '府中市郷土の森総合プール', '府中市民プール'], brands: [], osmFilter: null },
+    match: {
+      names: ['郷土の森総合プール', '府中市郷土の森総合プール', '府中市民総合プール'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 35.657131, lon: 139.478149 },
   },
   // ---- 東京都多摩市 ----
@@ -109,8 +127,10 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     category: 'gym',
     disabled: '半額',
     assistant: null,
-    conditions: '身体障害者手帳・愛の手帳・精神障害者保健福祉手帳を受付窓口で提示。個人利用（大人1回270円、市外は倍額）',
-    evidence: '※ 障がいをお持ちの方は表示金額の半額となります。（受付窓口にて身体障害者手帳、愛の手帳、精神障害保健福祉手帳の提示が必要となります。）',
+    conditions:
+      '身体障害者手帳・愛の手帳・精神障害者保健福祉手帳を受付窓口で提示。個人利用（大人1回270円、市外は倍額）',
+    evidence:
+      '※ 障がいをお持ちの方は表示金額の半額となります。（受付窓口にて身体障害者手帳、愛の手帳、精神障害保健福祉手帳の提示が必要となります。）',
     sourceUrl: 'https://tama-sports.com/facility/gym',
     checkedAt: '2026-12-07',
     match: { names: ['多摩市立総合体育館', '多摩市総合体育館'], brands: [], osmFilter: null },
@@ -123,11 +143,16 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     category: 'pool',
     disabled: '半額',
     assistant: null,
-    conditions: '障がい者手帳を窓口で提示（法人回数利用券は除く）。付き添いの入場は条件により異なる。本人または付き添いが運転する車の駐車場は無料',
+    conditions:
+      '障がい者手帳を窓口で提示（法人回数利用券は除く）。付き添いの入場は条件により異なる。本人または付き添いが運転する車の駐車場は無料',
     evidence: '障がい者手帳をご提示の方は、料金が半額になります。（法人回数利用券は除く）',
     sourceUrl: 'https://www.tama-pool.org/informations/fee/',
     checkedAt: '2026-12-07',
-    match: { names: ['アクアブルー多摩', '多摩市立温水プール', '多摩市立温水プール アクアブルー多摩'], brands: [], osmFilter: null },
+    match: {
+      names: ['アクアブルー多摩', '多摩市立温水プール', '多摩市立温水プール アクアブルー多摩'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 35.612259, lon: 139.414017 },
   },
   // ---- 東京都武蔵野市 ----
@@ -138,12 +163,25 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     category: 'gym',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '武蔵野市内在住で身体障害者手帳・愛の手帳（療育手帳）・精神障害者保健福祉手帳などを持つ方。事前に「プラチナカード」の交付を受けて提示。個人使用のみ（教室は有料）。駐車場料金も無料',
+    conditions:
+      '武蔵野市内在住で身体障害者手帳・愛の手帳（療育手帳）・精神障害者保健福祉手帳などを持つ方。事前に「プラチナカード」の交付を受けて提示。個人使用のみ（教室は有料）。駐車場料金も無料',
     eligibility: 'residents',
-    evidence: '武蔵野市内在住の障害者が武蔵野総合体育館を利用する場合プラチナカードの提示で、メインアリーナ・卓球室・トレーニング室・プール等施設利用（個人使用に限る）料金および駐車場料金が無料になります。(教室は有料です)',
-    sourceUrl: 'https://www.city.musashino.lg.jp/heiwa_bunka_sports/sports_taikengakushu/shogaisha_sports_recreation/1027139.html',
+    evidence:
+      '武蔵野市内在住の障害者が武蔵野総合体育館を利用する場合プラチナカードの提示で、メインアリーナ・卓球室・トレーニング室・プール等施設利用（個人使用に限る）料金および駐車場料金が無料になります。(教室は有料です)',
+    sourceUrl:
+      'https://www.city.musashino.lg.jp/heiwa_bunka_sports/sports_taikengakushu/shogaisha_sports_recreation/1027139.html',
     checkedAt: '2026-12-07',
-    match: { names: ['武蔵野総合体育館', '武蔵野市立武蔵野総合体育館', '武蔵野温水プール', '武蔵野市立武蔵野温水プール', '武蔵野市総合体育館'], brands: [], osmFilter: null },
+    match: {
+      names: [
+        '武蔵野総合体育館',
+        '武蔵野市立武蔵野総合体育館',
+        '武蔵野温水プール',
+        '武蔵野市立武蔵野温水プール',
+        '武蔵野市総合体育館',
+      ],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 35.718010, lon: 139.567001 },
   },
   // ---- 東京都青梅市 ----
@@ -154,11 +192,17 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     category: 'ropeway',
     disabled: '大人片道350円 / 小児180円',
     assistant: '1名同額（盲ろう者は通訳・介助員2名まで）',
-    conditions: '身体・知的・精神の障がい者手帳をキップ売場で提示。普通運賃は大人片道700円・小児350円。往復は大人700円・小児350円',
-    evidence: '※障がい者（身体障がい者、知的障がい者及び精神障がい者）の方は、各自治体で発行する手帳をキップ売場にご提示いただくと上記の割引が適用されます。',
+    conditions:
+      '身体・知的・精神の障がい者手帳をキップ売場で提示。普通運賃は大人片道700円・小児350円。往復は大人700円・小児350円',
+    evidence:
+      '※障がい者（身体障がい者、知的障がい者及び精神障がい者）の方は、各自治体で発行する手帳をキップ売場にご提示いただくと上記の割引が適用されます。',
     sourceUrl: 'https://www.mitaketozan.co.jp/timetable.html',
     checkedAt: '2026-12-07',
-    match: { names: ['御岳登山鉄道', '御岳山ケーブルカー', '御岳ケーブル', '滝本駅', '滝本'], brands: [], osmFilter: null },
+    match: {
+      names: ['御岳登山鉄道', '御岳山ケーブルカー', '御岳ケーブル', '滝本駅', '滝本'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 35.798351, lon: 139.162048 },
   },
   // ---- 東京都八王子市 ----
@@ -201,7 +245,11 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     evidence: '障害者手帳をお持ちの方と介護の付き添いの方は、利用料金が無料でご利用いただけます。',
     sourceUrl: 'https://www.city.hachioji.tokyo.jp/shisetsu/104/p012082.html',
     checkedAt: '2026-12-07',
-    match: { names: ['東浅川保健福祉センター', '東浅川保健福祉センタープール', '八王子市東浅川保健福祉センター'], brands: [], osmFilter: null },
+    match: {
+      names: ['東浅川保健福祉センター', '東浅川保健福祉センタープール', '八王子市東浅川保健福祉センター'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 35.645088, lon: 139.293137 },
   },
   {
@@ -214,22 +262,12 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     evidence: '障害者手帳をお持ちの方は、受付に手帳を提示していただければ、利用料が免除になります。',
     sourceUrl: 'https://www.tobuki-sp.jp/price.html',
     checkedAt: '2026-12-07',
-    match: { names: ['戸吹スポーツ公園', '八王子市戸吹スポーツ公園', '戸吹スポーツ公園スケートパーク'], brands: [], osmFilter: null },
+    match: {
+      names: ['戸吹スポーツ公園', '八王子市戸吹スポーツ公園', '戸吹スポーツ公園スケートパーク'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 35.700718, lon: 139.292725 },
-  },
-  {
-    id: 'tama-murauchi-art-museum',
-    title: '村内美術館',
-    genre: 'museum',
-    category: 'art_museum',
-    disabled: '無料',
-    assistant: null,
-    conditions: '障害者手帳の提示。本人のみ無料（一般600円）',
-    evidence: '・障害者手帳をお持ちの方は、本人のみ入館無料',
-    sourceUrl: 'https://www.murauchi.net/museum/guidance.html',
-    checkedAt: '2026-12-07',
-    match: { names: ['村内美術館'], brands: [], osmFilter: null },
-    location: { lat: 35.678921, lon: 139.335983 },
   },
   {
     id: 'tama-takao-trick-art-museum',
@@ -237,11 +275,16 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     genre: 'leisure',
     disabled: '大人1,450円 / 中高生950円 / 小学生600円 / 幼児400円',
     assistant: null,
-    conditions: '障がい者割引（個人）。通常は大人1,650円・中高生1,150円・小学生800円・幼児600円（2026年7月1日からの料金）',
+    conditions:
+      '障がい者割引（個人）。通常は大人1,650円・中高生1,150円・小学生800円・幼児600円（2026年7月1日からの料金）',
     evidence: '障がい者割引 2026年7月1日より | 個人 | 団体(10名以上) ※1 ※付き添いも同じ | 大人 | 1,450円 | 1,350円 |',
     sourceUrl: 'https://www.trickart.jp/sp/ticket/',
     checkedAt: '2026-12-07',
-    match: { names: ['高尾山トリックアート美術館', 'トリックアート美術館', '東京高尾山トリックアート美術館'], brands: [], osmFilter: null },
+    match: {
+      names: ['高尾山トリックアート美術館', 'トリックアート美術館', '東京高尾山トリックアート美術館'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 35.631748, lon: 139.271729 },
   },
   // ---- 東京都立川市 ----
@@ -270,7 +313,11 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     evidence: '高校生・６０歳以上・障がい者 | 200円 | 400円 |',
     sourceUrl: 'https://shibasaki-sports.com/pool/',
     checkedAt: '2026-12-07',
-    match: { names: ['柴崎市民体育館', '立川市柴崎市民体育館', '立川市柴崎市民体育館プール'], brands: [], osmFilter: null },
+    match: {
+      names: ['柴崎市民体育館', '立川市柴崎市民体育館', '立川市柴崎市民体育館プール'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 35.688026, lon: 139.410614 },
   },
   // ---- 東京都三鷹市 ----
@@ -281,12 +328,23 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     category: 'gym',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '三鷹市内在住の障がいのある方。障がい者手帳を提示。プールなどの個人利用料金（大人2時間400円）が全額免除',
+    conditions:
+      '三鷹市内在住の障がいのある方。障がい者手帳を提示。プールなどの個人利用料金（大人2時間400円）が全額免除',
     eligibility: 'residents',
-    evidence: '市内在住の障がいのあるかたが利用される場合は、障がい者手帳をご提示いただくことで、ご本人とその付添人のかた（1名）の料金が全額免除されます。',
+    evidence:
+      '市内在住の障がいのあるかたが利用される場合は、障がい者手帳をご提示いただくことで、ご本人とその付添人のかた（1名）の料金が全額免除されます。',
     sourceUrl: 'https://www.city.mitaka.lg.jp/c_service/067/067469.html',
     checkedAt: '2026-12-07',
-    match: { names: ['SUBARU総合スポーツセンター', '三鷹市総合スポーツセンター', '三鷹中央防災公園・元気創造プラザ', '元気創造プラザ'], brands: [], osmFilter: null },
+    match: {
+      names: [
+        'SUBARU総合スポーツセンター',
+        '三鷹市総合スポーツセンター',
+        '三鷹中央防災公園・元気創造プラザ',
+        '元気創造プラザ',
+      ],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 35.681446, lon: 139.561462 },
   },
   // ---- 東京都調布市 ----
@@ -297,9 +355,11 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     category: 'gym',
     disabled: '大人200円 / 子ども70円',
     assistant: '1名同額',
-    conditions: '調布市内在住で心身に障害がある方。障害者手帳を提示。体育室の個人利用（大人400円・子ども150円）。トレーニング室・屋内プールも減額あり',
+    conditions:
+      '調布市内在住で心身に障害がある方。障害者手帳を提示。体育室の個人利用（大人400円・子ども150円）。トレーニング室・屋内プールも減額あり',
     eligibility: 'residents',
-    evidence: '〇市内在住で心身に障害がある方は減額利用（大人200円／子ども70円）ができます。付き添いの方も1人まで同様です。障害者手帳を提示ください。',
+    evidence:
+      '〇市内在住で心身に障害がある方は減額利用（大人200円／子ども70円）ができます。付き添いの方も1人まで同様です。障害者手帳を提示ください。',
     sourceUrl: 'https://www.city.chofu.lg.jp/documents/2475/kojin.pdf',
     checkedAt: '2026-12-07',
     match: { names: ['調布市総合体育館'], brands: [], osmFilter: null },
@@ -313,11 +373,16 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     category: 'gym',
     disabled: '無料',
     assistant: null,
-    conditions: '障がい者手帳を提示。スポーツホールの個人開放・トレーニングルーム（大人1回200円・子供50円）の使用料が免除',
+    conditions:
+      '障がい者手帳を提示。スポーツホールの個人開放・トレーニングルーム（大人1回200円・子供50円）の使用料が免除',
     evidence: '※障がい者手帳の交付を受けた者が、障がい者手帳を提示して使用するとき 免除',
     sourceUrl: 'https://www.omesports.net/facility/gymnasium',
     checkedAt: '2026-12-07',
-    match: { names: ['住友金属鉱山アリーナ青梅', '青梅市総合体育館', '青梅市立総合体育館'], brands: [], osmFilter: null },
+    match: {
+      names: ['住友金属鉱山アリーナ青梅', '青梅市総合体育館', '青梅市立総合体育館'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 35.780708, lon: 139.284500 },
   },
   {
@@ -342,11 +407,17 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     category: 'gym',
     disabled: '半額',
     assistant: null,
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の交付を受けている方。屋内温水プールは140円（通常290円/2時間）。駐車場も総合受付で手帳を提示し認証を受けると50円（通常100円）',
-    evidence: '障害のあるかた（身体障害者手帳、療育手帳又は精神障害者保健福祉手帳の交付を受けているかた）の使用料金は半額です。',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の交付を受けている方。屋内温水プールは140円（通常290円/2時間）。駐車場も総合受付で手帳を提示し認証を受けると50円（通常100円）',
+    evidence:
+      '障害のあるかた（身体障害者手帳、療育手帳又は精神障害者保健福祉手帳の交付を受けているかた）の使用料金は半額です。',
     sourceUrl: 'https://www.city.akishima.lg.jp/bunka/sports/1004531/1007540/1004542.html',
     checkedAt: '2026-12-07',
-    match: { names: ['昭島市総合スポーツセンター', '昭島市総合スポーツセンター屋内温水プール'], brands: [], osmFilter: null },
+    match: {
+      names: ['昭島市総合スポーツセンター', '昭島市総合スポーツセンター屋内温水プール'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 35.703926, lon: 139.385193 },
   },
   // ---- 東京都小金井市 ----
@@ -386,12 +457,18 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     category: 'pool',
     disabled: '無料',
     assistant: '無料（必要な範囲）',
-    conditions: '国分寺市内に住所があり、身体障害者手帳・愛の手帳・精神障害者保健福祉手帳を持つ方。手帳を持参して「オパール会員証」の交付を受ける。個人利用が対象',
+    conditions:
+      '国分寺市内に住所があり、身体障害者手帳・愛の手帳・精神障害者保健福祉手帳を持つ方。手帳を持参して「オパール会員証」の交付を受ける。個人利用が対象',
     eligibility: 'residents',
-    evidence: '次の施設の使用料が「無料」となります。また障害者については、介護者（必要な範囲に限る） も無料となります。',
+    evidence:
+      '次の施設の使用料が「無料」となります。また障害者については、介護者（必要な範囲に限る） も無料となります。',
     sourceUrl: 'https://www.kokubunji-sports.net/opal/',
     checkedAt: '2026-12-07',
-    match: { names: ['国分寺市民室内プール', '市民室内プール', '国分寺市立市民室内プール'], brands: [], osmFilter: null },
+    match: {
+      names: ['国分寺市民室内プール', '市民室内プール', '国分寺市立市民室内プール'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 35.705685, lon: 139.465408 },
   },
   {
@@ -401,12 +478,18 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     category: 'gym',
     disabled: '無料',
     assistant: '無料（必要な範囲）',
-    conditions: '国分寺市内に住所があり、身体障害者手帳・愛の手帳・精神障害者保健福祉手帳を持つ方。手帳を持参して「オパール会員証」の交付を受ける。個人利用が対象',
+    conditions:
+      '国分寺市内に住所があり、身体障害者手帳・愛の手帳・精神障害者保健福祉手帳を持つ方。手帳を持参して「オパール会員証」の交付を受ける。個人利用が対象',
     eligibility: 'residents',
-    evidence: '次の施設の使用料が「無料」となります。また障害者については、介護者（必要な範囲に限る） も無料となります。',
+    evidence:
+      '次の施設の使用料が「無料」となります。また障害者については、介護者（必要な範囲に限る） も無料となります。',
     sourceUrl: 'https://www.kokubunji-sports.net/opal/',
     checkedAt: '2026-12-07',
-    match: { names: ['国分寺市民スポーツセンター', '市民スポーツセンター', '国分寺市立市民スポーツセンター'], brands: [], osmFilter: null },
+    match: {
+      names: ['国分寺市民スポーツセンター', '市民スポーツセンター', '国分寺市立市民スポーツセンター'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 35.710835, lon: 139.474091 },
   },
   {
@@ -416,12 +499,18 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     category: 'gym',
     disabled: '無料',
     assistant: '無料（必要な範囲）',
-    conditions: '国分寺市内に住所があり、身体障害者手帳・愛の手帳・精神障害者保健福祉手帳を持つ方。手帳を持参して「オパール会員証」の交付を受ける。個人利用が対象',
+    conditions:
+      '国分寺市内に住所があり、身体障害者手帳・愛の手帳・精神障害者保健福祉手帳を持つ方。手帳を持参して「オパール会員証」の交付を受ける。個人利用が対象',
     eligibility: 'residents',
-    evidence: '次の施設の使用料が「無料」となります。また障害者については、介護者（必要な範囲に限る） も無料となります。',
+    evidence:
+      '次の施設の使用料が「無料」となります。また障害者については、介護者（必要な範囲に限る） も無料となります。',
     sourceUrl: 'https://www.kokubunji-sports.net/opal/',
     checkedAt: '2026-12-07',
-    match: { names: ['国分寺市民ひかりスポーツセンター', 'ひかりスポーツセンター', '市民ひかりスポーツセンター'], brands: [], osmFilter: null },
+    match: {
+      names: ['国分寺市民ひかりスポーツセンター', 'ひかりスポーツセンター', '市民ひかりスポーツセンター'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 35.702618, lon: 139.444641 },
   },
   // ---- 東京都国立市 ----
@@ -432,9 +521,11 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     category: 'gym',
     disabled: '無料',
     assistant: null,
-    conditions: '国立市民（在学・在勤は含まない）で、身体障害者手帳・愛の手帳（療育手帳）・精神障害者保健福祉手帳などを持つ方。窓口で申請して「スマイルカード」の交付を受ける',
+    conditions:
+      '国立市民（在学・在勤は含まない）で、身体障害者手帳・愛の手帳（療育手帳）・精神障害者保健福祉手帳などを持つ方。窓口で申請して「スマイルカード」の交付を受ける',
     eligibility: 'residents',
-    evidence: '総合体育館と南市民プラザトレーニング室を無料でご利用いただけるスマイルカード（黄色）は、現在は東京都多摩障害者スポーツセンターの改修工事に伴う暫定措置として発行していますが、２０１９年６月２４日に国立市の規則が改正され、２０１９年７月以降は本格実施となります。',
+    evidence:
+      '総合体育館と南市民プラザトレーニング室を無料でご利用いただけるスマイルカード（黄色）は、現在は東京都多摩障害者スポーツセンターの改修工事に伴う暫定措置として発行していますが、２０１９年６月２４日に国立市の規則が改正され、２０１９年７月以降は本格実施となります。',
     sourceUrl: 'https://kuzaidan.or.jp/gym/info/20190701/',
     checkedAt: '2026-12-07',
     match: { names: ['くにたち市民総合体育館', 'FSXアリーナ', '国立市民総合体育館'], brands: [], osmFilter: null },
@@ -448,11 +539,21 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     category: 'gym',
     disabled: '100円（中学生以下50円）',
     assistant: null,
-    conditions: '個人利用料金（2時間まで。一般200円・中学生以下100円）。超過1時間につき50円（中学生以下30円）',
+    conditions:
+      '個人利用料金（2時間まで。一般200円・中学生以下100円）。超過1時間につき50円（中学生以下30円）。スポーツセンター利用時の駐車場は障害者手帳またはミライロIDの提示で無料',
     evidence: '心身障害者（一般） | 100円 |',
     sourceUrl: 'https://www.higashimurayama-sportscenter.jp/personal/',
     checkedAt: '2026-12-07',
-    match: { names: ['東村山市民スポーツセンター', '東村山市立市民スポーツセンター'], brands: [], osmFilter: null },
+    match: {
+      names: [
+        '東村山市民スポーツセンター',
+        '東村山市立市民スポーツセンター',
+        'TAC東村山スポーツセンター',
+        'TAC東村山市民スポーツセンター',
+      ],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 35.761127, lon: 139.479584 },
   },
   // ---- 東京都東久留米市 ----
@@ -463,11 +564,16 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     category: 'gym',
     disabled: '無料',
     assistant: null,
-    conditions: '身体障がい者手帳・愛の手帳・精神障害者保健福祉手帳のいずれかを持つ方。個人利用料金（体育室・トレーニングルーム一般400円、プール350円/2時間）が免除',
+    conditions:
+      '身体障がい者手帳・愛の手帳・精神障害者保健福祉手帳のいずれかを持つ方。個人利用料金（体育室・トレーニングルーム一般400円、プール350円/2時間）が免除',
     evidence: '※ 身体障がい者手帳・愛の手帳･精神障害者保健福祉手帳のいずれかをお持ちの方は、免除となります。',
     sourceUrl: 'https://www.shisetsu-tds.jp/tokyo-higashikurume-sc/fee/',
     checkedAt: '2026-12-07',
-    match: { names: ['東久留米市スポーツセンター', '東京ドームスポーツセンター東久留米', '東久留米市立スポーツセンター'], brands: [], osmFilter: null },
+    match: {
+      names: ['東久留米市スポーツセンター', '東京ドームスポーツセンター東久留米', '東久留米市立スポーツセンター'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 35.761650, lon: 139.544754 },
   },
   // ---- 東京都西東京市 ----
@@ -478,8 +584,10 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     category: 'gym',
     disabled: '無料（西東京・小平・東村山・東久留米・清瀬の市民以外は半額）',
     assistant: null,
-    conditions: '利用時に1階受付で手帳等を提示。西東京市民（小平市・東村山市・東久留米市・清瀬市民、在勤・在学を含む）は全額免除、それ以外の方は半額。個人開放・トレーニング室・温水プール',
-    evidence: '①西東京市民（小平市・東村山市・東久留米市・清瀬市民の方、在勤・在学 含む） ⇒ 全額免除 ②それ以外の方 ⇒ 半額',
+    conditions:
+      '利用時に1階受付で手帳等を提示。西東京市民（小平市・東村山市・東久留米市・清瀬市民、在勤・在学を含む）は全額免除、それ以外の方は半額。個人開放・トレーニング室・温水プール',
+    evidence:
+      '①西東京市民（小平市・東村山市・東久留米市・清瀬市民の方、在勤・在学 含む） ⇒ 全額免除 ②それ以外の方 ⇒ 半額',
     sourceUrl: 'https://www.shisetsu-tds.jp/tokyo-nishitokyo-sportscenter/fee-2/',
     checkedAt: '2026-12-07',
     match: { names: ['西東京市スポーツセンター', 'スポーツセンター'], brands: [], osmFilter: null },
@@ -492,11 +600,22 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     category: 'gym',
     disabled: '無料（西東京・小平・東村山・東久留米・清瀬の市民以外は半額）',
     assistant: null,
-    conditions: '障がいのある方の個人利用料金を免除。西東京市・小平市・東村山市・東久留米市・清瀬市の市民でない方は半額',
-    evidence: '※障がいのある方、生活保護を受給している方などは、個人利用料金が免除となります（西東京市、小平市、東村山市、東久留米市、清瀬市の市民でない方は、2分の1が減額となります）。',
+    conditions:
+      '障がいのある方の個人利用料金を免除。西東京市・小平市・東村山市・東久留米市・清瀬市の市民でない方は半額',
+    evidence:
+      '※障がいのある方、生活保護を受給している方などは、個人利用料金が免除となります（西東京市、小平市、東村山市、東久留米市、清瀬市の市民でない方は、2分の1が減額となります）。',
     sourceUrl: 'https://www.shisetsu-tds.jp/tokyo-nishitokyo-kiratto/fee/',
     checkedAt: '2026-12-07',
-    match: { names: ['きらっと', '西東京市南町スポーツ・文化交流センター', '南町スポーツ・文化交流センター', '南町スポーツ・文化交流センターきらっと'], brands: [], osmFilter: null },
+    match: {
+      names: [
+        'きらっと',
+        '西東京市南町スポーツ・文化交流センター',
+        '南町スポーツ・文化交流センター',
+        '南町スポーツ・文化交流センターきらっと',
+      ],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 35.725616, lon: 139.537292 },
   },
   // ---- 東京都福生市 ----
@@ -522,26 +641,12 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     disabled: '無料',
     assistant: '無料（介護の付き添い）',
     conditions: '障害者手帳を管理棟1階受付で提示。大人2時間200円・小人100円。夏季のみ営業',
-    evidence: '※障害者手帳をお持ちの方と介護の付き添いの方は、利用料金が無料でご利用いただけます。管理棟１階受付にて障害者手帳をご提示ください。',
+    evidence:
+      '※障害者手帳をお持ちの方と介護の付き添いの方は、利用料金が無料でご利用いただけます。管理棟１階受付にて障害者手帳をご提示ください。',
     sourceUrl: 'https://fussa-pool.info/guide/',
     checkedAt: '2026-12-07',
     match: { names: ['福生市営プール', '福生市民プール'], brands: [], osmFilter: null },
     location: { lat: 35.734360, lon: 139.321335 },
-  },
-  // ---- 東京都羽村市 ----
-  {
-    id: 'tama-hamura-swimming-center',
-    title: '羽村市スイミングセンター',
-    genre: 'sports',
-    category: 'pool',
-    disabled: '無料',
-    assistant: '無料（付添いが必要な場合）',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳を事務室窓口で提示',
-    evidence: '4 | 身体障害者手帳、療育手帳、精神障害者保健福祉手帳を提示する方と、その方が付添いを必要とする場合で付添い人が使用するとき。 | 免除 |',
-    sourceUrl: 'https://www.city.hamura.tokyo.jp/0000013611.html',
-    checkedAt: '2026-12-07',
-    match: { names: ['羽村市スイミングセンター', 'スイミングセンター', '羽村市立スイミングセンター'], brands: [], osmFilter: null },
-    location: { lat: 35.768574, lon: 139.329285 },
   },
   // ---- 東京都狛江市 ----
   {
@@ -551,9 +656,11 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     category: 'pool',
     disabled: '無料',
     assistant: '無料（申し出が必要）',
-    conditions: '狛江市内在住で身体障害者手帳・精神障害者保健福祉手帳・愛の手帳を持つ方。プール受付に手帳を提示（コピー可）。夏季のみ営業',
+    conditions:
+      '狛江市内在住で身体障害者手帳・精神障害者保健福祉手帳・愛の手帳を持つ方。プール受付に手帳を提示（コピー可）。夏季のみ営業',
     eligibility: 'residents',
-    evidence: '・市内在住で身体障害者手帳、精神障害者保健福祉手帳または愛の手帳をお持ちの方は無料となります。プール受付に手帳をご提示ください。（手帳はコピー可）介護者の方はその旨を申し出てください。',
+    evidence:
+      '・市内在住で身体障害者手帳、精神障害者保健福祉手帳または愛の手帳をお持ちの方は無料となります。プール受付に手帳をご提示ください。（手帳はコピー可）介護者の方はその旨を申し出てください。',
     sourceUrl: 'https://www.komae-sponavi.net/wp-content/uploads/2024/06/1719017033.pdf',
     checkedAt: '2026-12-07',
     match: { names: ['狛江市民プール', '狛江市立市民プール'], brands: [], osmFilter: null },
@@ -569,7 +676,8 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     assistant: null,
     conditions: 'あきる野市内在住・在勤・在学で障がい者手帳を持つ方。個人利用料金が免除',
     eligibility: 'residents',
-    evidence: '※２市内の障がい者、児の⽅（市内在住・在勤・在学で障がい者⼿帳を有する⽅）が使⽤する場合は使⽤料が免除されます。',
+    evidence:
+      '※２市内の障がい者、児の⽅（市内在住・在勤・在学で障がい者⼿帳を有する⽅）が使⽤する場合は使⽤料が免除されます。',
     sourceUrl: 'https://akigawa-gymnasium.com/gym/',
     checkedAt: '2026-12-07',
     match: { names: ['秋川体育館', 'あきる野市秋川体育館', 'あきる野市立秋川体育館'], brands: [], osmFilter: null },
@@ -584,7 +692,8 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     assistant: null,
     conditions: 'あきる野市内在住・在勤・在学で障がい者手帳を持つ方。屋内プールの個人利用料金が免除',
     eligibility: 'residents',
-    evidence: '※2市内の障がい者、児の方（市内在住・在勤・在学で障がい者手帳を有する方）が使用する場合は使用料が免除されます。',
+    evidence:
+      '※2市内の障がい者、児の方（市内在住・在勤・在学で障がい者手帳を有する方）が使用する場合は使用料が免除されます。',
     sourceUrl: 'https://akiruno-pool.com/indoor_pool/',
     checkedAt: '2026-12-07',
     match: { names: ['あきる野市民プール', 'あきる野市立市民プール', '市民プール'], brands: [], osmFilter: null },
@@ -615,10 +724,15 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     assistant: null,
     conditions: 'あきる野市内在住・在勤・在学で障がい者手帳を持つ方。温水プールなどの個人利用料金が免除',
     eligibility: 'residents',
-    evidence: '※２市内の障がい者、児の方（市内在住・在勤・在学で障がい者手帳を有する方）が使用する場合は使用料が免除されます。',
+    evidence:
+      '※２市内の障がい者、児の方（市内在住・在勤・在学で障がい者手帳を有する方）が使用する場合は使用料が免除されます。',
     sourceUrl: 'https://akiruno-fineplaza.com/pool/',
     checkedAt: '2026-12-07',
-    match: { names: ['五日市ファインプラザ', '横川観光ファインプラザ', 'あきる野市五日市ファインプラザ', 'ファインプラザ'], brands: [], osmFilter: null },
+    match: {
+      names: ['五日市ファインプラザ', '横川観光ファインプラザ', 'あきる野市五日市ファインプラザ', 'ファインプラザ'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 35.729313, lon: 139.255981 },
   },
   // ---- 東京都大島町 ----
@@ -643,11 +757,458 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     category: 'bus',
     disabled: '5割引き',
     assistant: '5割引き（必要と認められた場合）',
-    conditions: '身体障害者手帳・療育手帳（愛の手帳）・精神障害者保健福祉手帳またはミライロIDを提示。普通旅客運賃が5割引き、定期旅客運賃は3割引き',
+    conditions:
+      '身体障害者手帳・療育手帳（愛の手帳）・精神障害者保健福祉手帳またはミライロIDを提示。普通旅客運賃が5割引き、定期旅客運賃は3割引き',
     evidence: '※各手帳のご提示にて割引運賃を運用いたします。「 ミライロID 」もご利用いただけます。',
     sourceUrl: 'https://www.oshima-bus.com/rosen-bus.html',
     checkedAt: '2026-12-07',
-    match: { names: ['大島バス', '大島旅客自動車', '大島バス 本社', '大島旅客自動車株式会社'], brands: [], osmFilter: null },
+    match: {
+      names: ['大島バス', '大島旅客自動車', '大島バス 本社', '大島旅客自動車株式会社'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 34.751469, lon: 139.353592 },
+  },
+  // ---- 東京都府中市 ----
+  {
+    id: 'tama-fuchu-sogo-taiikukan',
+    title: '郷土の森総合体育館（府中市立総合体育館）',
+    genre: 'sports',
+    category: 'gym',
+    disabled: '無料',
+    assistant: '1名無料',
+    conditions:
+      '身体障害者手帳・精神障害者保健福祉手帳・愛の手帳（療育手帳）などを使用前に受付で申告。一般公開（個人利用。市内大人150円・市外300円）の使用料が免除',
+    evidence:
+      '身体障害者手帳、精神障害者福祉手帳、戦傷病者手帳、被爆者健康手帳、愛の手帳（これに類する療育手帳等を含む。）、障害者基本法（昭和45年法律第84号）第2条第1号に規定する障害者であることを明らかにすることができる書類をお持ちの方、並びに介助者（1名）は、施設の使用前にご申告いただいた場合は使用料が免除となりますので受付までお越しください。',
+    sourceUrl: 'https://www.city.fuchu.tokyo.jp/shisetu/supotu/taikukan/sogo/sogo.html',
+    checkedAt: '2026-12-07',
+    match: {
+      names: ['郷土の森総合体育館', '府中市立総合体育館', '府中市総合体育館', '府中市郷土の森総合体育館'],
+      brands: [],
+      osmFilter: null,
+    },
+    location: { lat: 35.657131, lon: 139.478149 },
+  },
+  {
+    id: 'tama-fuchu-sakaecho-taiikukan',
+    title: '府中市立栄町体育館',
+    genre: 'sports',
+    category: 'gym',
+    disabled: '無料',
+    assistant: '1名無料',
+    conditions:
+      '身体障害者手帳・精神障害者保健福祉手帳・愛の手帳（療育手帳）などを使用前に受付で申告。体育室の一般公開（個人利用）の使用料が免除',
+    evidence:
+      '身体障害者手帳、精神障害者福祉手帳、戦傷病者手帳、被爆者健康手帳、愛の手帳（これに類する療育手帳等を含む。）、障害者基本法（昭和45年法律第84号）第2条第1号に規定する障害者であることを明らかにすることができる書類をお持ちの方、並びに介助者（1名）は、施設の使用前にご申告いただいた場合は使用料が免除となりますので受付までお越しください。',
+    sourceUrl: 'https://www.city.fuchu.tokyo.jp/shisetu/supotu/taikukan/sakaecho.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['栄町体育館', '府中市立栄町体育館', '府中市栄町体育館'], brands: [], osmFilter: null },
+    location: { lat: 35.688755, lon: 139.482880 },
+  },
+  {
+    id: 'tama-fuchu-yotuya-taiikukan',
+    title: '府中市立四谷体育館',
+    genre: 'sports',
+    category: 'gym',
+    disabled: '無料',
+    assistant: '1名無料',
+    conditions:
+      '身体障害者手帳・精神障害者保健福祉手帳・愛の手帳（療育手帳）などを使用前に受付で申告。体育室の一般公開（個人利用）の使用料が免除',
+    evidence:
+      '身体障害者手帳、精神障害者福祉手帳、戦傷病者手帳、被爆者健康手帳、愛の手帳（これに類する療育手帳等を含む。）、障害者基本法（昭和45年法律第84号）第2条第1号に規定する障害者であることを明らかにすることができる書類をお持ちの方、並びに介助者（1名）は、施設の使用前にご申告いただいた場合は使用料が免除となりますので受付までお越しください。',
+    sourceUrl: 'https://www.city.fuchu.tokyo.jp/shisetu/supotu/taikukan/yotuya.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['四谷体育館', '府中市立四谷体育館', '府中市四谷体育館'], brands: [], osmFilter: null },
+    location: { lat: 35.664448, lon: 139.441193 },
+  },
+  {
+    id: 'tama-fuchu-shiraitodai-taiikukan',
+    title: '府中市立白糸台体育館',
+    genre: 'sports',
+    category: 'gym',
+    disabled: '無料',
+    assistant: '1名無料',
+    conditions:
+      '身体障害者手帳・精神障害者保健福祉手帳・愛の手帳（療育手帳）などを使用前に受付で申告。体育室の一般公開（個人利用）の使用料が免除',
+    evidence:
+      '身体障害者手帳、精神障害者福祉手帳、戦傷病者手帳、被爆者健康手帳、愛の手帳（これに類する療育手帳等を含む。）、障害者基本法（昭和45年法律第84号）第2条第1号に規定する障害者であることを明らかにすることができる書類をお持ちの方、並びに介助者（1名）は、施設の使用前にご申告いただいた場合は使用料が免除となりますので受付までお越しください。',
+    sourceUrl: 'https://www.city.fuchu.tokyo.jp/shisetu/supotu/taikukan/shiraitodai.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['白糸台体育館', '府中市立白糸台体育館', '府中市白糸台体育館'], brands: [], osmFilter: null },
+    location: { lat: 35.671268, lon: 139.507584 },
+  },
+  {
+    id: 'tama-fuchu-oshidate-taiikukan',
+    title: '府中市立押立体育館',
+    genre: 'sports',
+    category: 'gym',
+    disabled: '無料',
+    assistant: '1名無料',
+    conditions:
+      '身体障害者手帳・精神障害者保健福祉手帳・愛の手帳（療育手帳）などを使用前に受付で申告。体育室の一般公開（個人利用）の使用料が免除',
+    evidence:
+      '身体障害者手帳、精神障害者福祉手帳、戦傷病者手帳、被爆者健康手帳、愛の手帳（これに類する療育手帳等を含む。）、障害者基本法（昭和45年法律第84号）第2条第1号に規定する障害者であることを明らかにすることができる書類をお持ちの方、並びに介助者（1名）は、施設の使用前にご申告いただいた場合は使用料が免除となりますので受付までお越しください。',
+    sourceUrl: 'https://www.city.fuchu.tokyo.jp/shisetu/supotu/taikukan/oshidate.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['押立体育館', '府中市立押立体育館', '府中市押立体育館'], brands: [], osmFilter: null },
+    location: { lat: 35.659325, lon: 139.512466 },
+  },
+  {
+    id: 'tama-fuchu-honshuku-taiikukan',
+    title: '府中市立本宿体育館',
+    genre: 'sports',
+    category: 'gym',
+    disabled: '無料',
+    assistant: '1名無料',
+    conditions:
+      '身体障害者手帳・精神障害者保健福祉手帳・愛の手帳（療育手帳）などを使用前に受付で申告。体育室の一般公開（個人利用）の使用料が免除',
+    evidence:
+      '身体障害者手帳、精神障害者福祉手帳、戦傷病者手帳、被爆者健康手帳、愛の手帳（これに類する療育手帳等を含む。）、障害者基本法（昭和45年法律第84号）第2条第1号に規定する障害者であることを明らかにすることができる書類をお持ちの方、並びに介助者（1名）は、施設の使用前にご申告いただいた場合は使用料が免除となりますので受付までお越しください。',
+    sourceUrl: 'https://www.city.fuchu.tokyo.jp/shisetu/supotu/taikukan/honshuku.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['本宿体育館', '府中市立本宿体育館', '府中市本宿体育館'], brands: [], osmFilter: null },
+    location: { lat: 35.679390, lon: 139.459915 },
+  },
+  {
+    id: 'tama-fuchu-hiyoshi-taiikukan',
+    title: '府中市立日吉体育館',
+    genre: 'sports',
+    category: 'gym',
+    disabled: '無料',
+    assistant: '1名無料',
+    conditions:
+      '身体障害者手帳・精神障害者保健福祉手帳・愛の手帳（療育手帳）などを使用前に受付で申告。体育室の一般公開（個人利用）の使用料が免除',
+    evidence:
+      '身体障害者手帳、精神障害者福祉手帳、戦傷病者手帳、被爆者健康手帳、愛の手帳（これに類する療育手帳等を含む。）、障害者基本法（昭和45年法律第84号）第2条第1号に規定する障害者であることを明らかにすることができる書類をお持ちの方、並びに介助者（1名）は、施設の使用前にご申告いただいた場合は使用料が免除となりますので受付までお越しください。',
+    sourceUrl: 'https://www.city.fuchu.tokyo.jp/shisetu/supotu/taikukan/hiyoshi.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['日吉体育館', '府中市立日吉体育館', '府中市日吉体育館'], brands: [], osmFilter: null },
+    location: { lat: 35.668465, lon: 139.491455 },
+  },
+  {
+    id: 'tama-fuchu-shimin-pool',
+    title: '府中市民プール',
+    genre: 'sports',
+    category: 'pool',
+    disabled: '無料',
+    assistant: '1名無料',
+    conditions:
+      '身体障害者手帳・精神障害者保健福祉手帳・愛の手帳（療育手帳）などを使用前に受付で申告。入場料金（昼間 大人100円、市外は倍額）が免除。夏季のみ営業',
+    evidence:
+      '身体障害者手帳、精神障害者福祉手帳、戦傷病者手帳、被爆者健康手帳、愛の手帳（これに類する療育手帳等を含む。）、障害者基本法（昭和45年法律第84号）第2条第1号に規定する障害者であることを明らかにすることができる書類をお持ちの方、並びに介助者（1名）は、施設の使用前にご申告いただいた場合は使用料が免除となりますので受付までお越しください。',
+    sourceUrl: 'https://www.city.fuchu.tokyo.jp/shisetu/supotu/puru/shimin.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['府中市民プール', '府中市立市民プール', '府中市市民プール'], brands: [], osmFilter: null },
+    location: { lat: 35.675175, lon: 139.477081 },
+  },
+  {
+    id: 'tama-fuchu-nishifu-pool',
+    title: '西府プール',
+    genre: 'sports',
+    category: 'pool',
+    disabled: '無料',
+    assistant: '1名無料',
+    conditions:
+      '身体障害者手帳・精神障害者保健福祉手帳・愛の手帳（療育手帳）などを使用前に受付で申告。入場料金が免除。夏季のみ営業',
+    evidence:
+      '身体障害者手帳、精神障害者福祉手帳、戦傷病者手帳、被爆者健康手帳、愛の手帳（これに類する療育手帳等を含む。）、障害者基本法（昭和45年法律第84号）第2条第1号に規定する障害者であることを明らかにすることができる書類をお持ちの方、並びに介助者（1名）は、施設の使用前にご申告いただいた場合は使用料が免除となりますので受付までお越しください。',
+    sourceUrl: 'https://www.city.fuchu.tokyo.jp/shisetu/supotu/puru/nishifu.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['西府プール', '府中市西府プール', '府中市立西府プール'], brands: [], osmFilter: null },
+    location: { lat: 35.672493, lon: 139.454834 },
+  },
+  // ---- 東京都町田市 ----
+  {
+    id: 'tama-machida-machida-daiichi-chu-pool',
+    title: '町田第一中学校温水プール',
+    genre: 'sports',
+    category: 'pool',
+    disabled: '150円',
+    assistant: null,
+    conditions: '市立学校温水プールの開放。大人460円が障がい者は150円（回数券11枚1,500円）',
+    evidence: '障がい者 | 150円 | 1500円 |',
+    sourceUrl: 'https://www.city.machida.tokyo.jp/bunka/sport/sport/sport05.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['町田第一中学校温水プール', '町田市立町田第一中学校温水プール'], brands: [], osmFilter: null },
+    location: { lat: 35.550667, lon: 139.446320 },
+  },
+  {
+    id: 'tama-machida-minami-chu-pool',
+    title: '南中学校温水プール',
+    genre: 'sports',
+    category: 'pool',
+    disabled: '150円',
+    assistant: null,
+    conditions: '市立学校温水プールの開放。大人460円が障がい者は150円（回数券11枚1,500円）',
+    evidence: '障がい者 | 150円 | 1500円 |',
+    sourceUrl: 'https://www.city.machida.tokyo.jp/bunka/sport/sport/sport05.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['南中学校温水プール', '町田市立南中学校温水プール'], brands: [], osmFilter: null },
+    location: { lat: 35.526649, lon: 139.462250 },
+  },
+  {
+    id: 'tama-machida-tsurukawa-chu-pool',
+    title: '鶴川中学校温水プール',
+    genre: 'sports',
+    category: 'pool',
+    disabled: '150円',
+    assistant: null,
+    conditions: '市立学校温水プールの開放。大人460円が障がい者は150円（回数券11枚1,500円）',
+    evidence: '障がい者 | 150円 | 1500円 |',
+    sourceUrl: 'https://www.city.machida.tokyo.jp/bunka/sport/sport/sport05.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['鶴川中学校温水プール', '町田市立鶴川中学校温水プール'], brands: [], osmFilter: null },
+    location: { lat: 35.594269, lon: 139.452881 },
+  },
+  // ---- 東京都八王子市 ----
+  {
+    id: 'tama-ryonan-pool',
+    title: '陵南プール',
+    genre: 'sports',
+    category: 'pool',
+    disabled: '無料',
+    assistant: '無料（介護の付添）',
+    conditions: '障害者手帳の提示。屋外プール（大人2時間250円・中学生以下100円）。夏季のみ営業',
+    evidence: '障害者手帳をお持ちの方と介護の付添の方は、無料でご利用いただけます。',
+    sourceUrl: 'https://www.city.hachioji.tokyo.jp/shisetsu/104/p012079.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['陵南プール', '陵南公園プール', '八王子市陵南プール'], brands: [], osmFilter: null },
+    location: { lat: 35.647804, lon: 139.291794 },
+  },
+  // ---- 東京都武蔵野市 ----
+  {
+    id: 'tama-musashino-pool-okugai',
+    title: '武蔵野プール（屋外）',
+    genre: 'sports',
+    category: 'pool',
+    disabled: '無料',
+    assistant: null,
+    conditions: '武蔵野市内在住で障害者手帳・愛の手帳を持つ方。「プラチナカード」を使用。夏季のみ営業',
+    eligibility: 'residents',
+    evidence: '市内在住の障害者手帳・愛の手帳をお持ちの方（プラチナカード使用）:無料',
+    sourceUrl: 'https://www.musashino.or.jp/sports/1001550/1001567.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['武蔵野プール', '武蔵野市立武蔵野プール', '武蔵野市営プール'], brands: [], osmFilter: null },
+    location: { lat: 35.719570, lon: 139.568512 },
+  },
+  // ---- 東京都多摩市 ----
+  {
+    id: 'tama-tama-budokan',
+    title: '多摩市立武道館',
+    genre: 'sports',
+    category: 'gym',
+    disabled: '半額',
+    assistant: null,
+    conditions:
+      '身体障害者手帳・愛の手帳・精神障害者保健福祉手帳を受付窓口で提示。個人開放・個人使用（大人1回210円、市外は倍額）',
+    evidence:
+      '※障がいをお持ちの方は表示金額（大人の利用料）の半額となります。（受付窓口で身体障害者手帳、愛の手帳、精神障害者保健福祉手帳をご提示ください。）',
+    sourceUrl: 'https://tama-sports.com/wp/images/%E6%AD%A6%E9%81%93%E9%A4%A8.pdf',
+    checkedAt: '2026-12-07',
+    match: { names: ['多摩市立武道館', '多摩市武道館'], brands: [], osmFilter: null },
+    location: { lat: 35.625046, lon: 139.460327 },
+  },
+  {
+    id: 'tama-tama-rikujo-kyogijo',
+    title: '多摩市立陸上競技場',
+    genre: 'sports',
+    disabled: '半額',
+    assistant: null,
+    conditions:
+      '身体障害者手帳・愛の手帳・精神障害者保健福祉手帳を受付窓口で提示。個人開放（大人1回210円、市外は倍額）',
+    evidence:
+      '※障がいをお持ちの方は表示金額（大人の利用料）の半額となります。（受付窓口で身体障害者手帳、愛の手帳、精神障害者保健福祉手帳をご提示ください。）',
+    sourceUrl: 'https://tama-sports.com/wp/images/%E9%99%B8%E4%B8%8A%E7%AB%B6%E6%8A%80%E5%A0%B4.pdf',
+    checkedAt: '2026-12-07',
+    match: { names: ['多摩市立陸上競技場', '多摩市陸上競技場', '多摩東公園陸上競技場'], brands: [], osmFilter: null },
+    location: { lat: 35.625046, lon: 139.460327 },
+  },
+  // ---- 東京都調布市 ----
+  {
+    id: 'tama-chofu-chowa-sho-pool',
+    title: '調和小学校屋内プール',
+    genre: 'sports',
+    category: 'pool',
+    disabled: '半額',
+    assistant: '1名半額',
+    conditions:
+      '調布市内在住で身体障害者手帳・精神障害者保健福祉手帳・愛の手帳を持つ方。券売機でチケットを購入し、手帳と一緒にプール受付で提示。大人400円（2時間30分）・200円（1時間15分）が半額。超過料金は対象外',
+    eligibility: 'residents',
+    evidence:
+      '市内在住の身体障害者手帳・精神障害者保健福祉手帳・愛の手帳をお持ちの方及び付添いの方(1名) 使用料が半額で使用できます。該当するチケットを券売機で購入のうえ、手帳と一緒にプール受付窓口にご提示ください。',
+    sourceUrl: 'https://www.city.chofu.lg.jp/040070/p026102.html',
+    checkedAt: '2026-12-07',
+    match: {
+      names: ['調和小学校屋内プール', '調和小学校プール', '調布市立調和小学校屋内プール', '調和小プール'],
+      brands: [],
+      osmFilter: null,
+    },
+    location: { lat: 35.651386, lon: 139.573730 },
+  },
+  // ---- 東京都清瀬市 ----
+  {
+    id: 'tama-kiyose-shiawase-mirai-fitness',
+    title: '清瀬市しあわせ未来センター フィットネスルーム',
+    genre: 'sports',
+    category: 'gym',
+    disabled: '半額',
+    assistant: null,
+    conditions: '清瀬市在住・在勤・在学の障害のある方。障害者手帳を提示。利用料（清瀬市民300円）が半額',
+    eligibility: 'residents',
+    evidence: '清瀬市在住・在勤・在学の障害をお持ちの方は、障害者手帳をご提示ください。上記の金額が半額になります。',
+    sourceUrl: 'https://www.city.kiyose.lg.jp/kenkouiryouhukusi/kenkousyokuiku/kenkouzukuri/1004165.html',
+    checkedAt: '2026-12-07',
+    match: {
+      names: ['しあわせ未来センター', '清瀬市しあわせ未来センター', 'しあわせ未来センター フィットネスルーム'],
+      brands: [],
+      osmFilter: null,
+    },
+    location: { lat: 35.785568, lon: 139.526550 },
+  },
+  // ---- 東京都小平市 ----
+  {
+    id: 'tama-kodaira-hagiyama-takkyushitsu',
+    title: '萩山公園卓球室',
+    genre: 'sports',
+    disabled: '半額',
+    assistant: '1名半額',
+    conditions:
+      '身体障害者手帳・精神障害者保健福祉手帳・療育手帳（愛の手帳）を持つ方。個人利用の利用料金が半額（2024年4月1日から）',
+    evidence: '以下に該当する方は、利用料金が半額になります。',
+    sourceUrl: 'https://www.city.kodaira.tokyo.jp/kurashi/111/111487.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['萩山公園卓球室', '小平市立萩山公園卓球室'], brands: [], osmFilter: null },
+    location: { lat: 35.738640, lon: 139.476959 },
+  },
+  // ---- 東京都福生市 ----
+  {
+    id: 'tama-fussa-chuo-taiikukan',
+    title: '福生市中央体育館',
+    genre: 'sports',
+    category: 'gym',
+    disabled: '無料',
+    assistant: null,
+    conditions: '障害者の個人利用が対象（東京都のTOKYOパラスポーツ・ナビの掲載による）',
+    evidence: '障害者の個人利用は無料',
+    sourceUrl: 'https://www.tokyo-parasports-navi.metro.tokyo.lg.jp/facilities/1617',
+    checkedAt: '2026-12-07',
+    match: { names: ['福生市中央体育館', '中央体育館', '福生市立中央体育館'], brands: [], osmFilter: null },
+    location: { lat: 35.734661, lon: 139.322449 },
+  },
+  // ---- 東京都大島町 ----
+  {
+    id: 'tama-tokaikisen-motomachi-port',
+    title: '東海汽船（大島・元町港）',
+    genre: 'transport',
+    category: 'ferry',
+    disabled: '50%割引',
+    assistant: '1名50%割引',
+    conditions:
+      '身体・知的・精神の障がい者手帳（全等級）。インターネットまたは電話で予約後、窓口で手帳を提示して購入。乗船券のみに適用（セット旅行・往復きっぷ等は対象外）',
+    evidence:
+      '身体障がい 本人(手帳所持の方)＋介護者1名 知的障がい 本人(手帳所持の方)＋介護者1名 精神障がい 本人(手帳所持の方)＋介護者1名',
+    sourceUrl: 'https://www.tokaikisen.co.jp/boarding/discount/',
+    checkedAt: '2026-12-07',
+    match: {
+      names: ['元町港船客待合所', '元町港', '元町港客船ターミナル', '東海汽船 大島元町港'],
+      brands: [],
+      osmFilter: null,
+    },
+    location: { lat: 34.752048, lon: 139.351440 },
+  },
+  {
+    id: 'tama-tokaikisen-okata-port',
+    title: '東海汽船（大島・岡田港）',
+    genre: 'transport',
+    category: 'ferry',
+    disabled: '50%割引',
+    assistant: '1名50%割引',
+    conditions:
+      '身体・知的・精神の障がい者手帳（全等級）。インターネットまたは電話で予約後、窓口で手帳を提示して購入。乗船券のみに適用（セット旅行・往復きっぷ等は対象外）',
+    evidence:
+      '身体障がい 本人(手帳所持の方)＋介護者1名 知的障がい 本人(手帳所持の方)＋介護者1名 精神障がい 本人(手帳所持の方)＋介護者1名',
+    sourceUrl: 'https://www.tokaikisen.co.jp/boarding/discount/',
+    checkedAt: '2026-12-07',
+    match: {
+      names: ['岡田港船客待合所', '岡田港', '岡田港客船ターミナル', '東海汽船 大島岡田港'],
+      brands: [],
+      osmFilter: null,
+    },
+    location: { lat: 34.789165, lon: 139.392166 },
+  },
+  // ---- 東京都昭島市 ----
+  {
+    id: 'tama-akishima-mihori-taiikukan',
+    title: 'みほり体育館',
+    genre: 'sports',
+    category: 'gym',
+    disabled: '大人100円 / 子ども20円',
+    assistant: null,
+    conditions: '障害のある方の個人利用料金（1回2時間）。通常は体育室 大人200円・子ども（中学生以下）50円',
+    evidence: '障害のあるかたの利用料金 施設名 | 子ども（中学生以下） | 大人 | 体育室 | 20円 | 100円 |',
+    sourceUrl: 'https://www.city.akishima.lg.jp/bunka/sports/1004531/1004537.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['みほり体育館', '昭島市みほり体育館', '昭島市立みほり体育館'], brands: [], osmFilter: null },
+    location: { lat: 35.716454, lon: 139.353180 },
+  },
+  // ---- 東京都青梅市 ----
+  {
+    id: 'tama-ome-wakagusa-kodomo-pool',
+    title: 'わかぐさ公園こどもプール',
+    genre: 'sports',
+    category: 'pool',
+    disabled: '無料',
+    assistant: '1名無料',
+    conditions: '障がい者手帳の提示。小学生以下1回50円・付添人（高校生以上）150円。夏季のみ営業',
+    evidence: '本人と付添い１名まで無料。※障がい者手帳の提示が必要です。',
+    sourceUrl: 'https://www.omesports.net/facility/wakagusa-pool',
+    checkedAt: '2026-12-07',
+    match: {
+      names: ['わかぐさ公園こどもプール', '青梅市わかぐさ公園こどもプール', 'わかぐさ公園プール'],
+      brands: [],
+      osmFilter: null,
+    },
+    location: { lat: 35.784069, lon: 139.296021 },
+  },
+  // ---- 東京都三鷹市 ----
+  {
+    id: 'tama-mitaka-yoshimura-akira-shosai',
+    title: '三鷹市吉村昭書斎',
+    genre: 'museum',
+    category: 'museum',
+    disabled: '無料',
+    assistant: '1名無料',
+    conditions: '障害者手帳を所持する方。書斎棟の入館料（100円）が対象（交流棟は誰でも無料）',
+    evidence: '※中学生以下及び障害者手帳を所持するかたと、その介助をするかた1名は無料です。',
+    sourceUrl: 'https://www.city.mitaka.lg.jp/c_service/107/107854.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['三鷹市吉村昭書斎', '吉村昭書斎'], brands: [], osmFilter: null },
+    location: { lat: 35.696266, lon: 139.584152 },
+  },
+  // ---- 東京都立川市 ----
+  {
+    id: 'tama-tachikawa-kodomo-mirai-center-parking',
+    title: '立川市子ども未来センター・タイムズ（立川まんがぱーく提携駐車場）',
+    genre: 'parking',
+    category: 'parking',
+    disabled: '無料',
+    assistant: null,
+    conditions:
+      '立川まんがぱーく（子ども未来センター）と提携駐車場を利用した障害者の方。2階総合受付で駐車券と障害者手帳を提示。当日の開館時間内のみ受付。駐車料金が対象で、まんがぱーくの入館料の割引ではない',
+    evidence:
+      '※施設と提携駐車場を利用された障害者の方は、２階総合受付で駐車券と障害者手帳をご提示頂ければ無料となります。',
+    sourceUrl: 'https://mangapark.jp/guide/access/',
+    checkedAt: '2026-12-07',
+    match: {
+      names: [
+        '立川市子ども未来センター・タイムズ',
+        'タイムズ立川市子ども未来センター',
+        '立川市子ども未来センター駐車場',
+      ],
+      brands: [],
+      osmFilter: null,
+    },
+    location: { lat: 35.693916, lon: 139.418854 },
   },
 ];

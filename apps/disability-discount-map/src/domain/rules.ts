@@ -1,6 +1,15 @@
 import { Rule } from './rule.ts';
 import { CHAIN_RULES } from './rules/chains.ts';
+import { CHAIN_02_RULES } from './rules/chains-02.ts';
+import { KANTO_CHIBA_RULES } from './rules/kanto-chiba.ts';
+import { KANTO_GUNMA_RULES } from './rules/kanto-gunma.ts';
+import { KANTO_IBARAKI_RULES } from './rules/kanto-ibaraki.ts';
+import { KANTO_KANAGAWA_OTHER_RULES } from './rules/kanto-kanagawa-other.ts';
+import { KANTO_KANAGAWA_YOKOHAMA_KAWASAKI_RULES } from './rules/kanto-kanagawa-yokohama-kawasaki.ts';
 import { KANTO_PUBLIC_RULES } from './rules/kanto-public.ts';
+import { KANTO_TOCHIGI_RULES } from './rules/kanto-tochigi.ts';
+import { KANTO_TOKYO_23KU_RULES } from './rules/kanto-tokyo-23ku.ts';
+import { KANTO_TOKYO_TAMA_RULES } from './rules/kanto-tokyo-tama.ts';
 import { NATIONWIDE_01_RULES } from './rules/nationwide-01.ts';
 import { NATIONWIDE_02_RULES } from './rules/nationwide-02.ts';
 import { NATIONWIDE_03_RULES } from './rules/nationwide-03.ts';
@@ -360,4 +369,13 @@ export const RULES: readonly Rule[] = [
   ...NATIONWIDE_06_RULES,
   ...NATIONWIDE_07_RULES,
   ...TOKYO_MUNICIPAL_RULES,
+  ...CHAIN_02_RULES,
+  ...KANTO_CHIBA_RULES,
+  ...KANTO_GUNMA_RULES,
+  ...KANTO_IBARAKI_RULES,
+  ...KANTO_KANAGAWA_OTHER_RULES,
+  ...KANTO_KANAGAWA_YOKOHAMA_KAWASAKI_RULES,
+  ...KANTO_TOCHIGI_RULES,
+  ...KANTO_TOKYO_23KU_RULES,
+  ...KANTO_TOKYO_TAMA_RULES,
 ].map((r) => Rule.schema.parse(r));

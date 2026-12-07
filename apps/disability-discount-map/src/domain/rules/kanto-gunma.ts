@@ -59,11 +59,10 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '本人と同額',
     conditions: '都道府県知事が発行した手帳等またはミライロIDの提示。付添人を必要とする場合は付添人も同額',
     eligibility: 'anyone',
-    evidence:
-      '障がい者：都道府県知事が発行した手帳等を提示した者',
+    evidence: '障がい者：都道府県知事が発行した手帳等を提示した者',
     sourceUrl: 'https://www.city.shibukawa.lg.jp/kankou-site/kankou/000357/000360/p000203.html',
     checkedAt: '2026-12-07',
-    match: { names: ['伊香保ロープウェイ', '伊香保ロープウェイ 不如帰駅', '不如帰駅'], brands: [], osmFilter: null },
+    match: { names: ['伊香保ロープウェイ', '伊香保ロープウェイ 不如帰駅'], brands: [], osmFilter: null },
     location: { lat: 36.494984, lon: 138.924347 },
   },
   {
@@ -75,8 +74,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '入浴料（大人600円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '障碍者 150円',
+    evidence: '障碍者 150円',
     sourceUrl: 'https://www.ikaho-kankou.com/spring/spa1/',
     checkedAt: '2026-12-07',
     match: { names: ['伊香保温泉露天風呂', '伊香保露天風呂'], brands: [], osmFilter: null },
@@ -91,8 +89,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '都道府県知事が発行した証明書（手帳等）の提示。大人800円が対象',
     eligibility: 'anyone',
-    evidence:
-      '障害者＝都道府県知事が発行した証明書（手帳等）をお持ちの方',
+    evidence: '障害者＝都道府県知事が発行した証明書（手帳等）をお持ちの方',
     sourceUrl: 'https://www.city.shibukawa.lg.jp/kankou-site/kankou/000357/000361/p003077.html',
     checkedAt: '2026-12-07',
     match: { names: ['石段の湯', '伊香保温泉 石段の湯'], brands: [], osmFilter: null },
@@ -107,8 +104,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名まで同額',
     conditions: '証明書の提示。入場料（大人1,800円・小人900円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '障がい者1名につき付添1名まで割引となります。',
+    evidence: '障がい者1名につき付添1名まで割引となります。',
     sourceUrl: 'https://www.greenbokujo.jp/price/',
     checkedAt: '2026-12-07',
     match: { names: ['伊香保グリーン牧場'], brands: [], osmFilter: null },
@@ -139,11 +135,14 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名半額',
     conditions: '障がい者手帳の提示。美術館チケットブースで当日券を購入',
     eligibility: 'anyone',
-    evidence:
-      '障がい者手帳をお持ちのご本人及び付添者（1名まで）は、障がい者手帳のご提示で当日券の半額となります。',
+    evidence: '障がい者手帳をお持ちのご本人及び付添者（1名まで）は、障がい者手帳のご提示で当日券の半額となります。',
     sourceUrl: 'https://www.e-tix.jp/haramuseum_arc/',
     checkedAt: '2026-12-07',
-    match: { names: ['原美術館ARC', 'ハラ ミュージアム アーク', 'ハラミュージアムアーク'], brands: [], osmFilter: null },
+    match: {
+      names: ['原美術館ARC', 'ハラ ミュージアム アーク', 'ハラミュージアムアーク'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.503574, lon: 138.949646 },
   },
   // ---- 前橋市 ----
@@ -156,8 +155,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '身体障害者手帳・精神障害者保健福祉手帳・療育手帳を管理棟で提示。利用券・回数利用券・団体料金が対象',
     eligibility: 'anyone',
-    evidence:
-      '利用券/回数利用券/団体料金をそれぞれ半額にいたします。',
+    evidence: '利用券/回数利用券/団体料金をそれぞれ半額にいたします。',
     sourceUrl: 'https://lunapark.maebashi-park.com/guide/',
     checkedAt: '2026-12-07',
     match: { names: ['るなぱあく', '前橋市中央児童遊園', '前橋市中央児童遊園るなぱあく'], brands: [], osmFilter: null },
@@ -176,7 +174,11 @@ export const KANTO_GUNMA_RULES: unknown[] = [
       '特別企画展開催期間以外の料金は、一般：100円、高校生以下及び各種障がい者手帳をお持ちの方とその介護者は無料です。',
     sourceUrl: 'https://www.maebashibungakukan.jp/ryokin',
     checkedAt: '2026-12-07',
-    match: { names: ['前橋文学館', '萩原朔太郎記念・水と緑と詩のまち前橋文学館', '水と緑と詩のまち前橋文学館'], brands: [], osmFilter: null },
+    match: {
+      names: ['前橋文学館', '萩原朔太郎記念・水と緑と詩のまち前橋文学館', '水と緑と詩のまち前橋文学館'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.393875, lon: 139.072357 },
   },
   {
@@ -188,15 +190,14 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '障害者手帳等の提示。展覧会やイベントによって取扱いが異なる場合あり',
     eligibility: 'anyone',
-    evidence:
-      '障害者手帳等をお持ちの方と付き添いの方1名は、観覧料は無料です。',
+    evidence: '障害者手帳等をお持ちの方と付き添いの方1名は、観覧料は無料です。',
     sourceUrl: 'https://artsmaebashi.jp/faq/',
     checkedAt: '2026-12-07',
     match: { names: ['アーツ前橋'], brands: [], osmFilter: null },
     location: { lat: 36.390331, lon: 139.071289 },
   },
   {
-    id: 'gunma-gunma-flower-park',
+    id: 'gunma-flower-park',
     title: 'ぐんまフラワーパーク',
     genre: 'garden',
     category: 'botanical',
@@ -208,7 +209,11 @@ export const KANTO_GUNMA_RULES: unknown[] = [
       'また障害者手帳(身体障害者手帳・療育手帳・精神障害者保健福祉手帳)をご提示して頂いた場合、ご本人様と付添の方1名様が無料でご入園出来ます。',
     sourceUrl: 'https://www.flower-park.jp/faq/',
     checkedAt: '2026-12-07',
-    match: { names: ['ぐんまフラワーパーク', 'Gunma Flower Park+', 'ぐんまフラワーパークプラス'], brands: [], osmFilter: null },
+    match: {
+      names: ['ぐんまフラワーパーク', 'Gunma Flower Park+', 'ぐんまフラワーパークプラス'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.456093, lon: 139.175903 },
   },
   {
@@ -224,7 +229,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
       '身体障害者手帳、療育手帳、精神障害者保健福祉手帳をお持ちの方とその介護者1名は料金が半額となります。証明できるものをお持ちください。',
     sourceUrl: 'https://shikishima-park.org/facility/pool.html',
     checkedAt: '2026-12-07',
-    match: { names: ['群馬県立敷島公園水泳場', '敷島公園水泳場', 'ハタ・敷島アリーナ'], brands: [], osmFilter: null },
+    match: { names: ['群馬県立敷島公園水泳場', '敷島公園水泳場'], brands: [], osmFilter: null },
     location: { lat: 36.411572, lon: 139.053207 },
   },
   // ---- 高崎市 ----
@@ -269,8 +274,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示。染色工芸館の入館料が対象',
     eligibility: 'anyone',
-    evidence:
-      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の交付を受けた方および付き添いの方1名',
+    evidence: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の交付を受けた方および付き添いの方1名',
     sourceUrl: 'https://www.city.takasaki.gunma.jp/site/senryou/6559.html',
     checkedAt: '2026-12-07',
     match: { names: ['高崎市染料植物園', '染料植物園'], brands: [], osmFilter: null },
@@ -317,8 +321,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '障害者手帳等の提示。観覧料が対象',
     eligibility: 'anyone',
-    evidence:
-      '群馬県立土屋文明記念文学館 観覧料 本人とその介護者1名は料金無料',
+    evidence: '群馬県立土屋文明記念文学館 観覧料 本人とその介護者1名は料金無料',
     sourceUrl: 'https://www.pref.gunma.jp/page/168379.html',
     checkedAt: '2026-12-07',
     match: { names: ['群馬県立土屋文明記念文学館', '土屋文明記念文学館'], brands: [], osmFilter: null },
@@ -350,22 +353,26 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示。観覧料が対象',
     eligibility: 'anyone',
-    evidence:
-      '身体障害者手帳・療育手帳または精神障害者保健福祉手帳を持つ人とその介助者1人は無料',
+    evidence: '身体障害者手帳・療育手帳または精神障害者保健福祉手帳を持つ人とその介助者1人は無料',
     sourceUrl: 'https://www.city.tomioka.lg.jp/www/contents/1394159028138/index.html',
     checkedAt: '2026-12-07',
-    match: { names: ['富岡市立美術博物館', '富岡市立美術博物館・福沢一郎記念美術館', '福沢一郎記念美術館'], brands: [], osmFilter: null },
+    match: {
+      names: ['富岡市立美術博物館', '富岡市立美術博物館・福沢一郎記念美術館', '福沢一郎記念美術館'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.263817, lon: 138.868835 },
   },
   // ---- 太田市 ----
   {
-    id: 'gunma-gunma-kodomonokuni-jidokaikan',
+    id: 'gunma-kodomonokuni-jidokaikan',
     title: 'ぐんまこどもの国児童会館',
     genre: 'leisure',
     category: 'science',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示。プラネタリウム（スペースシアター）観覧料が対象',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示。プラネタリウム（スペースシアター）観覧料が対象',
     eligibility: 'anyone',
     evidence:
       '身体障害者手帳もしくは、療育手帳、精神障害者保健福祉手帳の交付を受けた方と、その介護者の方1名は無料です。',
@@ -376,7 +383,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
   },
   // ---- 桐生市 ----
   {
-    id: 'gunma-gunma-insect-world',
+    id: 'gunma-insect-world',
     title: '群馬県立ぐんま昆虫の森',
     genre: 'leisure',
     category: 'nature',
@@ -401,8 +408,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示。つつじまつり期間の入園料が対象',
     eligibility: 'anyone',
-    evidence:
-      '身体障害者手帳もしくは療育手帳もしくは精神障害者保健福祉手帳をお持ちの方とその介護者（1名）の方',
+    evidence: '身体障害者手帳もしくは療育手帳もしくは精神障害者保健福祉手帳をお持ちの方とその介護者（1名）の方',
     sourceUrl: 'https://www.city.tatebayashi.gunma.jp/tsutsuji/010/120/20201111112422.html',
     checkedAt: '2026-12-07',
     match: { names: ['つつじが岡公園', '群馬県立つつじが岡公園', '館林つつじが岡公園'], brands: [], osmFilter: null },
@@ -422,8 +428,13 @@ export const KANTO_GUNMA_RULES: unknown[] = [
       'はい。障害者手帳（身体、療育、精神）の提示をお願いします。なお、第1種（A1）の同伴者1名も割引対象となります。',
     sourceUrl: 'https://tanigawadake-joch.com/faq/',
     checkedAt: '2026-12-07',
-    match: { names: ['谷川岳ロープウェイ', '谷川岳ロープウェイ 土合口駅', '谷川岳ヨッホ'], brands: [], osmFilter: null },
-    location: { lat: 36.8479, lon: 138.951431 },
+    match: {
+      names: ['谷川岳ロープウェイ', '谷川岳ロープウェイ 土合口駅', '谷川岳ヨッホ'],
+      brands: [],
+      osmFilter: null,
+    },
+    // 住所が大字までしか引けず地理院の結果が施設から 2km 以上ずれるため、OpenStreetMap（Nominatim）の施設名検索で求めた座標
+    location: { lat: 36.827277, lon: 138.955824 },
   },
   // ---- 前橋市 ----
   {
@@ -503,7 +514,11 @@ export const KANTO_GUNMA_RULES: unknown[] = [
       '身体障害者手帳、療育手帳又は精神障害者保健福祉手帳の交付を受けている者及び付添人 ※付添人は2人まで プールの個人利用料（310円）100%減免',
     sourceUrl: 'https://www.city.maebashi.gunma.jp/soshiki/fukushibu/shogaifukushi/oshirase/34671.html',
     checkedAt: '2026-12-07',
-    match: { names: ['前橋総合運動公園コミュニティープール', 'コミュニティープール', '前橋総合運動公園 温水プール'], brands: [], osmFilter: null },
+    match: {
+      names: ['前橋総合運動公園コミュニティープール', 'コミュニティープール', '前橋総合運動公園 温水プール'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.377941, lon: 139.160767 },
   },
   {
@@ -515,8 +530,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳またはミライロIDの提示。利用料（520円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '身体障害者手帳、療育手帳又は精神障害者保健福祉手帳の交付を受けている者 利用料の減免（520円→310円）',
+    evidence: '身体障害者手帳、療育手帳又は精神障害者保健福祉手帳の交付を受けている者 利用料の減免（520円→310円）',
     sourceUrl: 'https://www.city.maebashi.gunma.jp/soshiki/fukushibu/shogaifukushi/oshirase/34671.html',
     checkedAt: '2026-12-07',
     match: { names: ['粕川温泉元気ランド'], brands: [], osmFilter: null },
@@ -531,11 +545,14 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳またはミライロIDの提示。利用料（520円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '身体障害者手帳、療育手帳又は精神障害者保健福祉手帳の交付を受けている者 利用料の減免（520円→310円）',
+    evidence: '身体障害者手帳、療育手帳又は精神障害者保健福祉手帳の交付を受けている者 利用料の減免（520円→310円）',
     sourceUrl: 'https://www.city.maebashi.gunma.jp/soshiki/fukushibu/shogaifukushi/oshirase/34671.html',
     checkedAt: '2026-12-07',
-    match: { names: ['富士見温泉見晴らしの湯ふれあい館', '富士見温泉 見晴らしの湯 ふれあい館', '見晴らしの湯ふれあい館'], brands: [], osmFilter: null },
+    match: {
+      names: ['富士見温泉見晴らしの湯ふれあい館', '富士見温泉 見晴らしの湯 ふれあい館', '見晴らしの湯ふれあい館'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.469204, lon: 139.093994 },
   },
   {
@@ -547,8 +564,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳またはミライロIDの提示。利用料（520円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '身体障害者手帳、療育手帳又は精神障害者保健福祉手帳の交付を受けている者 利用料の減免（520円→310円）',
+    evidence: '身体障害者手帳、療育手帳又は精神障害者保健福祉手帳の交付を受けている者 利用料の減免（520円→310円）',
     sourceUrl: 'https://www.city.maebashi.gunma.jp/soshiki/fukushibu/shogaifukushi/oshirase/34671.html',
     checkedAt: '2026-12-07',
     match: { names: ['あいのやまの湯', '荻窪温泉あいのやまの湯'], brands: [], osmFilter: null },
@@ -563,8 +579,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '障がい者手帳等の提示。券売機で無料観覧券を求める。プラネタリウム観覧料が対象',
     eligibility: 'anyone',
-    evidence:
-      '障がい者手帳等をお持ちの方はご提示ください。本人及び付添人1名は免除となります。',
+    evidence: '障がい者手帳等をお持ちの方はご提示ください。本人及び付添人1名は免除となります。',
     sourceUrl: 'https://www.city.maebashi.gunma.jp/soshiki/kyoiku/jidobunkasenta/plane/17563.html',
     checkedAt: '2026-12-07',
     match: { names: ['前橋市児童文化センター', '児童文化センター'], brands: [], osmFilter: null },
@@ -579,11 +594,10 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '障がい者手帳をスタッフに提示。入浴料金（大人 平日600円・休日700円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '※障がい者手帳をスタッフにご提示ください。',
+    evidence: '※障がい者手帳をスタッフにご提示ください。',
     sourceUrl: 'https://maebashi-akagi.jp/enjoy/relax',
     checkedAt: '2026-12-07',
-    match: { names: ['まえばし赤城の湯', '道の駅まえばし赤城'], brands: [], osmFilter: null },
+    match: { names: ['まえばし赤城の湯'], brands: [], osmFilter: null },
     location: { lat: 36.447002, lon: 139.04689 },
   },
   // ---- 高崎市 ----
@@ -612,8 +626,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '障害者手帳またはミライロIDの提示。入館料が対象',
     eligibility: 'anyone',
-    evidence:
-      '障害者とその付き添いの方1名は無料（障害者手帳または障害者手帳アプリ「ミライロID」をご提示ください。）',
+    evidence: '障害者とその付き添いの方1名は無料（障害者手帳または障害者手帳アプリ「ミライロID」をご提示ください。）',
     sourceUrl: 'https://www.city.takasaki.gunma.jp/site/cultural-assets/4643.html',
     checkedAt: '2026-12-07',
     match: { names: ['高崎市榛名歴史民俗資料館', '榛名歴史民俗資料館'], brands: [], osmFilter: null },
@@ -628,8 +641,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '無料',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示。入館料が対象',
     eligibility: 'anyone',
-    evidence:
-      '身体障害者手帳、療育手帳、精神障害者保健福祉手帳の交付を受けた方、および付き添いの方は無料',
+    evidence: '身体障害者手帳、療育手帳、精神障害者保健福祉手帳の交付を受けた方、および付き添いの方は無料',
     sourceUrl: 'https://www.city.takasaki.gunma.jp/site/cultural-assets/2392.html',
     checkedAt: '2026-12-07',
     match: { names: ['高崎市観音塚考古資料館', '観音塚考古資料館'], brands: [], osmFilter: null },
@@ -660,8 +672,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示。プラネタリウム観覧料が対象',
     eligibility: 'anyone',
-    evidence:
-      '身体障害者手帳、療育手帳及び精神障害者保健福祉手帳保持者と介護者1人',
+    evidence: '身体障害者手帳、療育手帳及び精神障害者保健福祉手帳保持者と介護者1人',
     sourceUrl: 'https://www.takasaki-foundation.or.jp/t-kagakukan/planet.php',
     checkedAt: '2026-12-07',
     match: { names: ['高崎市少年科学館', '少年科学館'], brands: [], osmFilter: null },
@@ -674,7 +685,8 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     category: 'pool',
     disabled: '一般200円 / 3歳～中学生100円',
     assistant: '1名まで同額',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の交付を受けた方。申請が必要。利用料金（一般410円）が対象',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の交付を受けた方。申請が必要。利用料金（一般410円）が対象',
     eligibility: 'anyone',
     evidence:
       '・身体障害者手帳・療育手帳･精神障害者保健福祉手帳の交付を受けた方 3歳～中学生 220円 ⇒ 100円 一般 410円 ⇒ 200円 ※障がい者の方の付添者は1名まで減額です。',
@@ -692,12 +704,12 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '手帳の提示。利用料金（市外の中学生以上730円、市内320円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '※障害者の方は手帳を提示してください。',
+    evidence: '※障害者の方は手帳を提示してください。',
     sourceUrl: 'https://takasaki-shakyo.or.jp/src/jigyo/seseraginoyu.htm',
     checkedAt: '2026-12-07',
     match: { names: ['せせらぎの湯', '倉渕福祉センター', '倉渕福祉センターせせらぎの湯'], brands: [], osmFilter: null },
-    location: { lat: 36.42564, lon: 138.752655 },
+    // 住所が大字までしか引けず地理院の結果が施設から 2km 以上ずれるため、OpenStreetMap（Nominatim）の施設名検索で求めた座標
+    location: { lat: 36.42361, lon: 138.776559 },
   },
   {
     id: 'gunma-ushibuse-dream-center',
@@ -706,10 +718,10 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     category: 'bath',
     disabled: '310円（高崎市内の方は200円）',
     assistant: null,
-    conditions: '障害者手帳・療育手帳・精神障害者保健福祉手帳の交付を受けている方。休憩料金（市外の大人620円、市内410円）が対象',
+    conditions:
+      '障害者手帳・療育手帳・精神障害者保健福祉手帳の交付を受けている方。休憩料金（市外の大人620円、市内410円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '60歳以上の方、障害者手帳、療育手帳又は精神障害者保健福祉手帳の交付を受けている方',
+    evidence: '60歳以上の方、障害者手帳、療育手帳又は精神障害者保健福祉手帳の交付を受けている方',
     sourceUrl: 'https://www.city.takasaki.gunma.jp/page/2524.html',
     checkedAt: '2026-12-07',
     match: { names: ['牛伏ドリームセンター', '高崎市牛伏ドリームセンター'], brands: [], osmFilter: null },
@@ -724,8 +736,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: 'プール・トレーニングの料金（大人310円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '■ 障害者（付き添い1名） | 無料',
+    evidence: '■ 障害者（付き添い1名） | 無料',
     sourceUrl: 'https://www.gunma-nsp.com/shinmachi/riyou/',
     checkedAt: '2026-12-07',
     match: { names: ['高崎市新町温水プール', '新町温水プール'], brands: [], osmFilter: null },
@@ -745,7 +756,11 @@ export const KANTO_GUNMA_RULES: unknown[] = [
       '※上記個人使用料金は、身体障がい者手帳、療育手帳もしくは精神障がい者保健福祉手帳の交付のある方と介護者1名又は、65歳以上の方は半額になります。',
     sourceUrl: 'https://www.gunma-sports.or.jp/sportscenter/rink/',
     checkedAt: '2026-12-07',
-    match: { names: ['群馬県総合スポーツセンター伊香保リンク', '伊香保リンク', '高崎健康福祉大学伊香保リンク'], brands: [], osmFilter: null },
+    match: {
+      names: ['群馬県総合スポーツセンター伊香保リンク', '伊香保リンク', '高崎健康福祉大学伊香保リンク'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.491695, lon: 138.920456 },
   },
   {
@@ -757,8 +772,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '障害者手帳・療育手帳の提示。入園料（大人1,000円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '・障害者手帳、療育手帳をお持ちのご本人様と介添えの方（1名）は無料となります。',
+    evidence: '・障害者手帳、療育手帳をお持ちのご本人様と介添えの方（1名）は無料となります。',
     sourceUrl: 'https://akagishizenen.jp/information/',
     checkedAt: '2026-12-07',
     match: { names: ['赤城自然園'], brands: [], osmFilter: null },
@@ -806,8 +820,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '障害者手帳の提示。入館料（100円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '100円（中学生以下無料、障害者手帳お持ちの方と介助1名は無料）',
+    evidence: '100円（中学生以下無料、障害者手帳お持ちの方と介助1名は無料）',
     sourceUrl: 'https://www.city.ota.gunma.jp/page/1065623.html',
     checkedAt: '2026-12-07',
     match: { names: ['高山彦九郎記念館', '太田市立高山彦九郎記念館'], brands: [], osmFilter: null },
@@ -822,11 +835,10 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '障害者手帳の提示。入園料（大人1,000円・子供500円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '・障害者手帳をお持ちの方 … 半額（手帳をご呈示ください）',
+    evidence: '・障害者手帳をお持ちの方 … 半額（手帳をご呈示ください）',
     sourceUrl: 'https://www.snake-center.com/info',
     checkedAt: '2026-12-07',
-    match: { names: ['ジャパンスネークセンター', 'ジャパン・スネークセンター', '日本蛇族学術研究所'], brands: [], osmFilter: null },
+    match: { names: ['ジャパンスネークセンター', 'ジャパン・スネークセンター'], brands: [], osmFilter: null },
     location: { lat: 36.361282, lon: 139.32251 },
   },
   {
@@ -836,7 +848,8 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     category: 'park',
     disabled: '半額',
     assistant: '1名半額',
-    conditions: '身体障がい者手帳・療育手帳・精神障害者保健福祉手帳など証明できるものを持参。サイクルモノレール・サマーボブスレーなど有料遊具の料金が対象',
+    conditions:
+      '身体障がい者手帳・療育手帳・精神障害者保健福祉手帳など証明できるものを持参。サイクルモノレール・サマーボブスレーなど有料遊具の料金が対象',
     eligibility: 'anyone',
     evidence:
       '身体障がい者手帳、療育手帳、精神障害者保健福祉手帳をお持ちの方及びその介護者（1名）、指定難病・小児慢性特定疾患に関する書類（受給者証または登録者証）をお持ちの方及びその介護者（1名）65歳以上の方は、料金が半額になります。',
@@ -858,7 +871,11 @@ export const KANTO_GUNMA_RULES: unknown[] = [
       '障がい者が太田市内の健康福祉増進センター等を利用する際、手帳（身体障害者手帳、療育手帳、精神障害者保健福祉手帳）の提示により利用料の減免又は一部減免を受けることができます。',
     sourceUrl: 'https://www.city.ota.gunma.jp/uploaded/life/43028_56355_misc.pdf',
     checkedAt: '2026-12-07',
-    match: { names: ['尾島温泉利根の湯', '尾島温泉 利根の湯', '利根の湯', '太田市尾島健康福祉増進センター'], brands: [], osmFilter: null },
+    match: {
+      names: ['尾島温泉利根の湯', '尾島温泉 利根の湯', '利根の湯', '太田市尾島健康福祉増進センター'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.256512, lon: 139.344009 },
   },
   {
@@ -885,7 +902,8 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     category: 'theme_park',
     disabled: '半額',
     assistant: null,
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳を窓口で提示し、当日に割引申請書で申し込む。のりもの券が対象',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳を窓口で提示し、当日に割引申請書で申し込む。のりもの券が対象',
     eligibility: 'anyone',
     evidence:
       '障がい者割引（個人） | 手帳（身体障害者手帳 ・療育手帳 ・精神障害者保険福祉手帳）をお持ちになり、窓口にてご提示ください。 | 50%',
@@ -904,11 +922,14 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料（15歳以上、中学生を除く）',
     conditions: '障がい者手帳等の提示。入館料（大人 平日680円・土日祝990円）が対象。幼児は割引なし',
     eligibility: 'anyone',
-    evidence:
-      '※障がい者に同伴の方（中学生を除く15歳以上で、障がい者1名につき1名まで）は入館料が無料になります',
+    evidence: '※障がい者に同伴の方（中学生を除く15歳以上で、障がい者1名につき1名まで）は入館料が無料になります',
     sourceUrl: 'https://caribbe.info/price/',
     checkedAt: '2026-12-07',
-    match: { names: ['カリビアンビーチ', '桐生市新里温水プール', '新里温水プール カリビアンビーチ'], brands: [], osmFilter: null },
+    match: {
+      names: ['カリビアンビーチ', '桐生市新里温水プール', '新里温水プール カリビアンビーチ'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.398956, lon: 139.236588 },
   },
   // ---- 伊勢崎市 ----
@@ -921,16 +942,19 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '無料',
     conditions: '伊勢崎市在住の方。障害者手帳の提示。プール使用料（一般320円）が対象',
     eligibility: 'residents',
-    evidence:
-      '伊勢崎市在住の障害者（障害者手帳所持者）・障害者付添人（介護者）は一人につき、無料とする。',
+    evidence: '伊勢崎市在住の障害者（障害者手帳所持者）・障害者付添人（介護者）は一人につき、無料とする。',
     sourceUrl: 'https://www.city.isesaki.lg.jp/material/files/group/34/azumaryoukin.pdf',
     checkedAt: '2026-12-07',
-    match: { names: ['あずまウォーターランド', '伊勢崎市あずまウォーターランド', 'K.K KOBAYASHI あずまウォーターランド'], brands: [], osmFilter: null },
+    match: {
+      names: ['あずまウォーターランド', '伊勢崎市あずまウォーターランド', 'K.K KOBAYASHI あずまウォーターランド'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.346752, lon: 139.254288 },
   },
   // ---- 高山村 ----
   {
-    id: 'gunma-gunma-tenmondai',
+    id: 'gunma-tenmondai',
     title: '県立ぐんま天文台',
     genre: 'museum',
     category: 'science',
@@ -938,12 +962,12 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '障害者手帳等の提示。観覧料が対象',
     eligibility: 'anyone',
-    evidence:
-      '障害をお持ちの方と付き添いの方1名は観覧料が免除されます。障害者手帳等をご提示ください。',
+    evidence: '障害をお持ちの方と付き添いの方1名は観覧料が免除されます。障害者手帳等をご提示ください。',
     sourceUrl: 'https://www.astron.pref.gunma.jp/guidance/fee.html',
     checkedAt: '2026-12-07',
     match: { names: ['群馬県立ぐんま天文台', '県立ぐんま天文台', 'ぐんま天文台'], brands: [], osmFilter: null },
-    location: { lat: 36.621689, lon: 138.959335 },
+    // 公式ページに記載の緯度経度（北緯36°35′47″、東経138°58′22″）
+    location: { lat: 36.59639, lon: 138.97278 },
   },
   // ---- 渋川市 ----
   {
@@ -955,11 +979,14 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳を持参し初回に申請（利用証を発行）',
     eligibility: 'anyone',
-    evidence:
-      '障害のある方、またその介護が必要な場合、介護者１名は無料',
+    evidence: '障害のある方、またその介護が必要な場合、介護者１名は無料',
     sourceUrl: 'https://yuuaipic-pool.com/?page_id=11',
     checkedAt: '2026-12-07',
-    match: { names: ['群馬県立ゆうあいピック記念温水プール', 'ゆうあいピック記念温水プール'], brands: [], osmFilter: null },
+    match: {
+      names: ['群馬県立ゆうあいピック記念温水プール', 'ゆうあいピック記念温水プール'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.475456, lon: 138.965027 },
   },
   // ---- 伊勢崎市 ----
@@ -981,7 +1008,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
   },
   // ---- 前橋市 ----
   {
-    id: 'gunma-gunma-shogai-gakushu-center',
+    id: 'gunma-shogai-gakushu-center',
     title: '群馬県生涯学習センター プラネタリウム',
     genre: 'museum',
     category: 'science',
@@ -989,15 +1016,14 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '障害者手帳等の提示。プラネタリウム観覧料が対象',
     eligibility: 'anyone',
-    evidence:
-      '○障害者手帳等をお持ちの場合、ご本人とその介護者1名',
+    evidence: '○障害者手帳等をお持ちの場合、ご本人とその介護者1名',
     sourceUrl: 'https://gllcenter.gsn.ed.jp/eb6f6008a48f748e7ab9feb681b62278/fc9f2ec9650a70b6fc5612dbfe9ca269',
     checkedAt: '2026-12-07',
     match: { names: ['群馬県生涯学習センター', '群馬県生涯学習センター少年科学館'], brands: [], osmFilter: null },
     location: { lat: 36.376938, lon: 139.084702 },
   },
   {
-    id: 'gunma-gunma-sogo-sports-center',
+    id: 'gunma-sogo-sports-center',
     title: '群馬県総合スポーツセンター（ALSOKぐんま総合スポーツセンター）',
     genre: 'sports',
     category: 'gym',
@@ -1009,11 +1035,21 @@ export const KANTO_GUNMA_RULES: unknown[] = [
       '群馬県総合スポーツセンター（ＡＬＳＯＫぐんま総合スポーツセンター） 施設利用料（体育施設） 本人とその介助1名は料金半額',
     sourceUrl: 'https://www.pref.gunma.jp/page/168379.html',
     checkedAt: '2026-12-07',
-    match: { names: ['群馬県総合スポーツセンター', 'ALSOKぐんま総合スポーツセンター', 'ALSOKぐんまアリーナ', 'ぐんまアリーナ', 'ALSOKぐんまアイスアリーナ'], brands: [], osmFilter: null },
+    match: {
+      names: [
+        '群馬県総合スポーツセンター',
+        'ALSOKぐんま総合スポーツセンター',
+        'ALSOKぐんまアリーナ',
+        'ぐんまアリーナ',
+        'ALSOKぐんまアイスアリーナ',
+      ],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.43652, lon: 139.040268 },
   },
   {
-    id: 'gunma-gunma-kinro-fukushi-center',
+    id: 'gunma-kinro-fukushi-center',
     title: '群馬県勤労福祉センター',
     genre: 'sports',
     category: 'gym',
@@ -1021,8 +1057,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名半額',
     conditions: '障害者手帳またはミライロIDの提示。体育館・テニスコートなど体育施設の個人利用が対象',
     eligibility: 'anyone',
-    evidence:
-      '群馬県勤労福祉センター 施設利用料（体育施設） 個人利用：本人とその介護者1名は料金半額',
+    evidence: '群馬県勤労福祉センター 施設利用料（体育施設） 個人利用：本人とその介護者1名は料金半額',
     sourceUrl: 'https://www.pref.gunma.jp/page/168379.html',
     checkedAt: '2026-12-07',
     match: { names: ['群馬県勤労福祉センター'], brands: [], osmFilter: null },
@@ -1038,8 +1073,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名同額',
     conditions: '障がい手帳の提示。入館料（大人600円・小中学生300円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '障がい手帳をお持ちの方とその介護者1名：大人 300円、小中学生 150円',
+    evidence: '障がい手帳をお持ちの方とその介護者1名：大人 300円、小中学生 150円',
     sourceUrl: 'https://www.city.midori.gunma.jp/tomihiro/',
     checkedAt: '2026-12-07',
     match: { names: ['富弘美術館', 'みどり市立富弘美術館'], brands: [], osmFilter: null },
@@ -1054,8 +1088,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示。観覧料が対象',
     eligibility: 'anyone',
-    evidence:
-      '※身体障害者手帳・療育手帳または精神障害者保健福祉手帳をお持ちの方とその介護者1名は無料',
+    evidence: '※身体障害者手帳・療育手帳または精神障害者保健福祉手帳をお持ちの方とその介護者1名は無料',
     sourceUrl: 'https://www.city.midori.gunma.jp/iwajuku/',
     checkedAt: '2026-12-07',
     match: { names: ['岩宿博物館', 'みどり市岩宿博物館'], brands: [], osmFilter: null },
@@ -1070,11 +1103,14 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示。観覧料が対象',
     eligibility: 'anyone',
-    evidence:
-      '※身体障害者手帳・療育手帳または精神障害者保健福祉手帳をお持ちの方とその介助者1名は無料',
+    evidence: '※身体障害者手帳・療育手帳または精神障害者保健福祉手帳をお持ちの方とその介助者1名は無料',
     sourceUrl: 'https://www.city.midori.gunma.jp/conodont/',
     checkedAt: '2026-12-07',
-    match: { names: ['みどり市大間々博物館', '大間々博物館', 'コノドント館', 'みどり市大間々博物館（コノドント館）'], brands: [], osmFilter: null },
+    match: {
+      names: ['みどり市大間々博物館', '大間々博物館', 'コノドント館', 'みどり市大間々博物館（コノドント館）'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.435471, lon: 139.2742 },
   },
   {
@@ -1086,12 +1122,12 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名5割引',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示。鍾乳洞・湿生植物園の入場料（大人400円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '※身体障害者手帳、療育手帳または精神障害者保健福祉手帳をお持ちの方とその介助者1名は5割引',
+    evidence: '※身体障害者手帳、療育手帳または精神障害者保健福祉手帳をお持ちの方とその介助者1名は5割引',
     sourceUrl: 'https://r.goope.jp/odairanosato/free/shinsuikouen',
     checkedAt: '2026-12-07',
     match: { names: ['小平鍾乳洞', '小平の里', '小平の里鍾乳洞公園'], brands: [], osmFilter: null },
-    location: { lat: 36.49033, lon: 139.320312 },
+    // 住所が大字までしか引けず地理院の結果が施設から 2km 以上ずれるため、OpenStreetMap（Nominatim）の施設名検索で求めた座標
+    location: { lat: 36.464545, lon: 139.307191 },
   },
   {
     id: 'gunma-watarase-keikoku-railway',
@@ -1106,7 +1142,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
       'おからだの不自由なお客様（身体障がい者・知的障がい者・精神障がい者）と介護するお客様がご乗車される場合は、下記のとおり割引運賃が適用されます。',
     sourceUrl: 'https://www.watetsu.com/rail-info/ticket_barrierfree.php',
     checkedAt: '2026-12-07',
-    match: { names: ['わたらせ渓谷鐵道', 'わたらせ渓谷鐵道 大間々駅', '大間々駅'], brands: [], osmFilter: null },
+    match: { names: ['わたらせ渓谷鐵道', 'わたらせ渓谷鐵道 大間々駅'], brands: [], osmFilter: null },
     location: { lat: 36.434502, lon: 139.277298 },
   },
   // ---- 館林市 ----
@@ -1135,8 +1171,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '障害者手帳等またはミライロIDの提示。入館料が対象（プラネタリウムは有料）',
     eligibility: 'anyone',
-    evidence:
-      '障害者手帳等をお持ちのかたとその介助者（1名）',
+    evidence: '障害者手帳等をお持ちのかたとその介助者（1名）',
     sourceUrl: 'https://www.city.tatebayashi.gunma.jp/kagakukan/030/030/20201222162632.html',
     checkedAt: '2026-12-07',
     match: { names: ['向井千秋記念子ども科学館', 'たてばやし向井千秋記念子ども科学館'], brands: [], osmFilter: null },
@@ -1149,10 +1184,10 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     category: 'pool',
     disabled: '無料',
     assistant: null,
-    conditions: '館林市および近隣市町（板倉町・明和町・千代田町・大泉町・邑楽町・太田市・桐生市・みどり市・足利市・佐野市）在住の方。リハビリ等での利用。障がい者手帳を持参し事務局で減免申請',
+    conditions:
+      '館林市および近隣市町（板倉町・明和町・千代田町・大泉町・邑楽町・太田市・桐生市・みどり市・足利市・佐野市）在住の方。リハビリ等での利用。障がい者手帳を持参し事務局で減免申請',
     eligibility: 'residents',
-    evidence:
-      '○市内の障がい者がリハビリ等で温水プール・浴室を利用する場合は利用料を減免（無料）といたします。',
+    evidence: '○市内の障がい者がリハビリ等で温水プール・浴室を利用する場合は利用料を減免（無料）といたします。',
     sourceUrl: 'https://www.tate-shakyo.or.jp/20240313103622',
     checkedAt: '2026-12-07',
     match: { names: ['館林市総合福祉センター', '総合福祉センター'], brands: [], osmFilter: null },
@@ -1172,7 +1207,11 @@ export const KANTO_GUNMA_RULES: unknown[] = [
       '障害者等（障害者の日常生活及び社会生活を総合的に支援するための法律第4条第1項に規定する障害者その他の障害者又は同条第2項に規定する障害児）が使用するとき',
     sourceUrl: 'https://www.town.ora.gunma.jp/orabiyori/050/010/symbol-tower.html',
     checkedAt: '2026-12-07',
-    match: { names: ['シンボルタワー未来MiRAi', '邑楽町シンボルタワー未来MiRAi', '邑楽タワー', '邑楽町シンボルタワー'], brands: [], osmFilter: null },
+    match: {
+      names: ['シンボルタワー未来MiRAi', '邑楽町シンボルタワー未来MiRAi', '邑楽町シンボルタワー'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.252743, lon: 139.462158 },
   },
   // ---- 大泉町 ----
@@ -1189,7 +1228,11 @@ export const KANTO_GUNMA_RULES: unknown[] = [
       '※身体障害者手帳、療育手帳または精神障害者保健福祉手帳の交付を受けている方及びその介助者（1名）は、無料になります。',
     sourceUrl: 'https://izumino-mori.jp/pages/26/',
     checkedAt: '2026-12-07',
-    match: { names: ['いずみ総合公園町民プール', '大泉町いずみ総合公園町民プール', 'いずみ総合公園 町民プール'], brands: [], osmFilter: null },
+    match: {
+      names: ['いずみ総合公園町民プール', '大泉町いずみ総合公園町民プール', 'いずみ総合公園 町民プール'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.251472, lon: 139.423492 },
   },
   // ---- 沼田市 ----
@@ -1200,7 +1243,8 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     category: 'bath',
     disabled: '2時間500円',
     assistant: null,
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳のいずれか。2時間（大人800円）のほか4時間700円・6時間900円・1日1,000円',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳のいずれか。2時間（大人800円）のほか4時間700円・6時間900円・1日1,000円',
     eligibility: 'anyone',
     evidence:
       '※障害者とは、知事が交付する「身体障害者手帳」、「療育手帳」 もしくは、「精神障害者保健福祉手帳」のいずれかをお持ちの方。',
@@ -1218,8 +1262,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示。観覧料金（大人110円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '身体障害者手帳、療育手帳または精神障害者保健福祉手帳の交付を受けている方と その付き添いの方1名は無料。',
+    evidence: '身体障害者手帳、療育手帳または精神障害者保健福祉手帳の交付を受けている方と その付き添いの方1名は無料。',
     sourceUrl: 'https://www.city.numata.gunma.jp/kanko/bunka/1006877/1001838.html',
     checkedAt: '2026-12-07',
     match: { names: ['生方記念文庫', '沼田市生方記念文庫'], brands: [], osmFilter: null },
@@ -1239,7 +1282,8 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     sourceUrl: 'https://www.tambara.co.jp/lavenderpark/info/',
     checkedAt: '2026-12-07',
     match: { names: ['たんばらラベンダーパーク'], brands: [], osmFilter: null },
-    location: { lat: 36.643967, lon: 139.042801 },
+    // 住所が大字までしか引けず地理院の結果が施設から 2km 以上ずれるため、OpenStreetMap（Nominatim）の施設名検索で求めた座標
+    location: { lat: 36.776682, lon: 139.072409 },
   },
   // ---- 川場村 ----
   {
@@ -1251,12 +1295,12 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '障害者手帳などの提示。料金（高校生以上200円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '※未就学児、障害者手帳などをお持ちの方とその介護者１名は免除規定あり。',
+    evidence: '※未就学児、障害者手帳などをお持ちの方とその介護者１名は免除規定あり。',
     sourceUrl: 'https://kanko.vill.kawaba.gunma.jp/history/000605.html',
     checkedAt: '2026-12-07',
     match: { names: ['川場村歴史民俗資料館'], brands: [], osmFilter: null },
-    location: { lat: 36.700844, lon: 139.083984 },
+    // 住所が大字までしか引けず地理院の結果が施設から 2km 以上ずれるため、OpenStreetMap（Nominatim）の施設名検索で求めた座標
+    location: { lat: 36.693029, lon: 139.105415 },
   },
   // ---- 片品村 ----
   {
@@ -1268,12 +1312,12 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '入館料金（大人 平日900円・土日祝1,000円）が対象。小人は平日400円・土日祝450円',
     eligibility: 'anyone',
-    evidence:
-      '障がい者割引 | 平日 ： 大人700円・小人400円 土日祝日 ： 大人800円・小人450円',
+    evidence: '障がい者割引 | 平日 ： 大人700円・小人400円 土日祝日 ： 大人800円・小人450円',
     sourceUrl: 'https://oze-katashina.info/hanasakunoyu/price/',
     checkedAt: '2026-12-07',
     match: { names: ['花咲の湯', '花の駅・片品 花咲の湯', '花の駅片品 花咲の湯'], brands: [], osmFilter: null },
-    location: { lat: 36.78606, lon: 139.175323 },
+    // 住所が大字までしか引けず地理院の結果が施設から 2km 以上ずれるため、OpenStreetMap（Nominatim）の施設名検索で求めた座標
+    location: { lat: 36.750527, lon: 139.199458 },
   },
   {
     id: 'gunma-hokkorinoyu',
@@ -1284,11 +1328,14 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '入浴料金（大人650円・小人450円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '障がい者割引 | 大人：450円・小人：350円・幼児：無料',
+    evidence: '障がい者割引 | 大人：450円・小人：350円・幼児：無料',
     sourceUrl: 'https://oze-katashina.info/hokkorinoyu/price/',
     checkedAt: '2026-12-07',
-    match: { names: ['ほっこりの湯', '寄居山温泉 ほっこりの湯', '寄居山温泉ほっこりの湯'], brands: [], osmFilter: null },
+    match: {
+      names: ['ほっこりの湯', '寄居山温泉 ほっこりの湯', '寄居山温泉ほっこりの湯'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.775787, lon: 139.231995 },
   },
   {
@@ -1300,11 +1347,10 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名500円引き',
     conditions: '障害者手帳の提示。他の割引サービスとの併用不可',
     eligibility: 'anyone',
-    evidence:
-      '障害者手帳をお持ちのお客様は、ご本人様と同伴の介助者1名様が上記料金より500円引きでご利用いただけます。',
+    evidence: '障害者手帳をお持ちのお客様は、ご本人様と同伴の介助者1名様が上記料金より500円引きでご利用いただけます。',
     sourceUrl: 'https://www.marunuma.jp/green/ropeway/',
     checkedAt: '2026-12-07',
-    match: { names: ['日光白根山ロープウェイ', '丸沼高原', '丸沼高原スキー場'], brands: [], osmFilter: null },
+    match: { names: ['日光白根山ロープウェイ'], brands: [], osmFilter: null },
     location: { lat: 36.807655, lon: 139.328308 },
   },
   {
@@ -1315,12 +1361,12 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '障害者手帳の提示。本人のみ。リフト1日券・5時間券が対象',
     eligibility: 'anyone',
-    evidence:
-      '障害者手帳提示で本人のみ1日券／5時間券を1,000円引',
+    evidence: '障害者手帳提示で本人のみ1日券／5時間券を1,000円引',
     sourceUrl: 'https://www.oze-iwakura.co.jp/ski/price/',
     checkedAt: '2026-12-07',
     match: { names: ['ホワイトワールド尾瀬岩鞍', '尾瀬岩鞍スキー場'], brands: [], osmFilter: null },
-    location: { lat: 36.823448, lon: 139.230331 },
+    // 住所が大字までしか引けず地理院の結果が施設から 2km 以上ずれるため、OpenStreetMap（Nominatim）の施設名検索で求めた座標
+    location: { lat: 36.822306, lon: 139.206614 },
   },
   // ---- みなかみ町 ----
   {
@@ -1331,12 +1377,16 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '本人のみ。リフト1日券が対象（中高生4,900円・小学生4,100円・シニア5,900円）',
     eligibility: 'anyone',
-    evidence:
-      '障がい者割引 | 障がい者ご本人様のみ 大人6,400円 中高生4,900円 小学生4,100円 シニア5,900円',
+    evidence: '障がい者割引 | 障がい者ご本人様のみ 大人6,400円 中高生4,900円 小学生4,100円 シニア5,900円',
     sourceUrl: 'https://hodaigi.jp/lift-price/',
     checkedAt: '2026-12-07',
-    match: { names: ['宝台樹スキー場', '群馬みなかみほうだいぎスキー場', 'ほうだいぎスキー場'], brands: [], osmFilter: null },
-    location: { lat: 36.913986, lon: 139.075333 },
+    match: {
+      names: ['宝台樹スキー場', '群馬みなかみほうだいぎスキー場', 'ほうだいぎスキー場'],
+      brands: [],
+      osmFilter: null,
+    },
+    // 住所が大字までしか引けず地理院の結果が施設から 2km 以上ずれるため、OpenStreetMap（Nominatim）の施設名検索で求めた座標
+    location: { lat: 36.831495, lon: 139.083947 },
   },
   {
     id: 'gunma-mantenboshinoyu',
@@ -1347,11 +1397,14 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '都道府県知事が交付する障がい者手帳の提示。3時間券（大人950円）のほか5時間券950円・1日券1,150円',
     eligibility: 'anyone',
-    evidence:
-      '※障がい者の方は、都道府県知事が交付する障がい者手帳をご提示下さい。',
+    evidence: '※障がい者の方は、都道府県知事が交付する障がい者手帳をご提示下さい。',
     sourceUrl: 'https://www.mantenboshinoyu.com/',
     checkedAt: '2026-12-07',
-    match: { names: ['まんてん星の湯', '猿ヶ京温泉まんてん星の湯', '猿ヶ京温泉 まんてん星の湯'], brands: [], osmFilter: null },
+    match: {
+      names: ['まんてん星の湯', '猿ヶ京温泉まんてん星の湯', '猿ヶ京温泉 まんてん星の湯'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.728718, lon: 138.883148 },
   },
   {
@@ -1363,8 +1416,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '都道府県知事が交付する障害者手帳の提示。3時間券（大人700円）が対象。5時間券は700円',
     eligibility: 'anyone',
-    evidence:
-      '※障がい者の方は、都道府県知事が交付する障害者手帳をご提示ください。',
+    evidence: '※障がい者の方は、都道府県知事が交付する障害者手帳をご提示ください。',
     sourceUrl: 'https://www.onsenyushinkan.com/%E3%81%94%E5%88%A9%E7%94%A8%E6%A1%88%E5%86%85/',
     checkedAt: '2026-12-07',
     match: { names: ['遊神館', '奥平温泉遊神館', '奥平温泉 遊神館'], brands: [], osmFilter: null },
@@ -1377,13 +1429,19 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     category: 'bath',
     disabled: '350円（町内居住者は250円）',
     assistant: null,
-    conditions: '知事が交付する身体障害者手帳・療育手帳・精神障害者保健福祉手帳のいずれか。2時間以内の利用料金（町外の大人600円）が対象。3〜11歳は無料',
+    conditions:
+      '知事が交付する身体障害者手帳・療育手帳・精神障害者保健福祉手帳のいずれか。2時間以内の利用料金（町外の大人600円）が対象。3〜11歳は無料',
     eligibility: 'anyone',
     evidence:
       '・料金表の身体障害者には、知事が交付する身体障害者手帳、療育手帳又は精神障害者保健福祉手帳のいずれかを有する方が該当します。',
-    sourceUrl: 'https://www.town.minakami.gunma.jp/politics/13sisetu/onsen/files/20260701_mitsumine_kaitei_ryoukinhyou.pdf',
+    sourceUrl:
+      'https://www.town.minakami.gunma.jp/politics/13sisetu/onsen/files/20260701_mitsumine_kaitei_ryoukinhyou.pdf',
     checkedAt: '2026-12-07',
-    match: { names: ['三峰の湯', 'みなかみ町営温泉センター', 'みなかみ町営温泉センター三峰の湯'], brands: [], osmFilter: null },
+    match: {
+      names: ['三峰の湯', 'みなかみ町営温泉センター', 'みなかみ町営温泉センター三峰の湯'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.69643, lon: 139.011536 },
   },
   {
@@ -1395,11 +1453,14 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '身体障害者手帳を有する方。2時間券（大人600円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '身体障害者 （身体障害者手帳を有する者） ２時間券 380円',
+    evidence: '身体障害者 （身体障害者手帳を有する者） ２時間券 600円 330円 380円 380円',
     sourceUrl: 'https://www.town.minakami.gunma.jp/politics/13sisetu/files/20230928_huuwanoyu_ryoukinhyou.pdf',
     checkedAt: '2026-12-07',
-    match: { names: ['風和の湯', '上牧風和の湯', '上牧 風和の湯', 'みなかみ町ふれあい・やすらぎ温泉センター'], brands: [], osmFilter: null },
+    match: {
+      names: ['風和の湯', '上牧風和の湯', '上牧 風和の湯', 'みなかみ町ふれあい・やすらぎ温泉センター'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.736141, lon: 138.982254 },
   },
   {
@@ -1411,8 +1472,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '身体障害者手帳を有する方。料金（一般の大人600円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '身体障害者（身体障害者手帳を有する者） 380円 170円',
+    evidence: '身体障害者（身体障害者手帳を有する者） 380円 170円',
     sourceUrl: 'https://www.town.minakami.gunma.jp/politics/13sisetu/files/20230928_hureaikouryuukan_ryoukinhyou.pdf',
     checkedAt: '2026-12-07',
     match: { names: ['みなかみ町ふれあい交流館', 'ふれあい交流館'], brands: [], osmFilter: null },
@@ -1428,12 +1488,16 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '入館料（6時間、一般の大人600円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '子ども・障がい者 500円',
+    evidence: '子ども・障がい者 500円',
     sourceUrl: 'https://www.vill.showa.gunma.jp/kurashi/kankou/kankou/shisetsu/2019-0220-1400-12.html',
     checkedAt: '2026-12-07',
-    match: { names: ['昭和の湯', '昭和村総合福祉センター 昭和の湯', '昭和村温泉 昭和の湯'], brands: [], osmFilter: null },
-    location: { lat: 36.623234, lon: 139.100266 },
+    match: {
+      names: ['昭和の湯', '昭和村総合福祉センター 昭和の湯', '昭和村温泉 昭和の湯'],
+      brands: [],
+      osmFilter: null,
+    },
+    // 住所が大字までしか引けず地理院の結果が施設から 2km 以上ずれるため、OpenStreetMap（Nominatim）の施設名検索で求めた座標
+    location: { lat: 36.641046, lon: 139.066975 },
   },
   // ---- 中之条町 ----
   {
@@ -1445,12 +1509,12 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '2時間の料金（大人600円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '2時間：大人600円、子供400円、障がい者400円',
+    evidence: '2時間：大人600円、子供400円、障がい者400円',
     sourceUrl: 'https://nakanojo-kanko.jp/shima/hotsprings/seiryu/',
     checkedAt: '2026-12-07',
     match: { names: ['四万清流の湯', '四万温泉 清流の湯', '清流の湯'], brands: [], osmFilter: null },
-    location: { lat: 36.689247, lon: 138.764984 },
+    // 住所が大字までしか引けず地理院の結果が施設から 2km 以上ずれるため、OpenStreetMap（Nominatim）の施設名検索で求めた座標
+    location: { lat: 36.674504, lon: 138.784203 },
   },
   {
     id: 'gunma-nakanojo-musee',
@@ -1461,11 +1525,19 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示。観覧料（一般200円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '「身体障害者手帳」「療育手帳」「精神障害者保健福祉手帳」をお持ちの方とその介護者1名は無料',
+    evidence: '「身体障害者手帳」「療育手帳」「精神障害者保健福祉手帳」をお持ちの方とその介護者1名は無料',
     sourceUrl: 'https://www.town.nakanojo.gunma.jp/site/myuze/3222.html',
     checkedAt: '2026-12-07',
-    match: { names: ['中之条町歴史と民俗の博物館「ミュゼ」', '中之条町歴史と民俗の博物館', 'ミュゼ', '中之条町歴史と民俗の博物館ミュゼ'], brands: [], osmFilter: null },
+    match: {
+      names: [
+        '中之条町歴史と民俗の博物館「ミュゼ」',
+        '中之条町歴史と民俗の博物館',
+        'ミュゼ',
+        '中之条町歴史と民俗の博物館ミュゼ',
+      ],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.588867, lon: 138.842422 },
   },
   {
@@ -1475,10 +1547,10 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     category: 'garden',
     disabled: '半額',
     assistant: '1名半額',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳などを受付窓口で提示。入園料は季節変動制（12月～2月は無料）',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳などを受付窓口で提示。入園料は季節変動制（12月～2月は無料）',
     eligibility: 'anyone',
-    evidence:
-      '障害者手帳※2をお持ちの方 及び介護者の方１名 | ご来園日の入園料金より半額',
+    evidence: '障害者手帳※2をお持ちの方 及び介護者の方１名 | ご来園日の入園料金より半額',
     sourceUrl: 'https://nakanojo-g.jp/openfee',
     checkedAt: '2026-12-07',
     match: { names: ['中之条ガーデンズ'], brands: [], osmFilter: null },
@@ -1493,12 +1565,12 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '障がい者手帳の提示。入浴料金（大人500円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '※障がい者手帳をお持ちの方は300円',
+    evidence: '※障がい者手帳をお持ちの方は300円',
     sourceUrl: 'https://www.92hanamame.com/page2',
     checkedAt: '2026-12-07',
-    match: { names: ['応徳温泉くつろぎの湯', 'くつろぎの湯', '応徳温泉 くつろぎの湯', '道の駅六合'], brands: [], osmFilter: null },
-    location: { lat: 36.602005, lon: 138.62088 },
+    match: { names: ['応徳温泉くつろぎの湯', 'くつろぎの湯', '応徳温泉 くつろぎの湯'], brands: [], osmFilter: null },
+    // 住所が大字までしか引けず地理院の結果が施設から 2km 以上ずれるため、OpenStreetMap（Nominatim）の施設名検索で求めた座標
+    location: { lat: 36.607651, lon: 138.638856 },
   },
   {
     id: 'gunma-shiriyaki-bentennoyu',
@@ -1509,12 +1581,12 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '障がい者手帳の提示。町外者の料金（一般500円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '300円 | 3歳以上小学生以下 | 障がい者手帳をお持ちの方',
+    evidence: '300円 | 3歳以上小学生以下 | 障がい者手帳をお持ちの方',
     sourceUrl: 'https://www.town.nakanojo.gunma.jp/soshiki/12/7682.html',
     checkedAt: '2026-12-07',
     match: { names: ['弁天の湯', '尻焼温泉 弁天の湯', '尻焼温泉弁天の湯'], brands: [], osmFilter: null },
-    location: { lat: 36.679115, lon: 138.614883 },
+    // 住所が大字までしか引けず地理院の結果が施設から 2km 以上ずれるため、OpenStreetMap（Nominatim）の施設名検索で求めた座標
+    location: { lat: 36.648131, lon: 138.640768 },
   },
   // ---- 長野原町 ----
   {
@@ -1526,8 +1598,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名半額',
     conditions: '障害者手帳などの提示。入館料（一般600円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '障害者手帳などをお持ちの方とその介護者（１名）は半額',
+    evidence: '障害者手帳などをお持ちの方とその介護者（１名）は半額',
     sourceUrl: 'https://www.town.naganohara.gunma.jp/yamba-museum/guide.html',
     checkedAt: '2026-12-07',
     match: { names: ['やんば天明泥流ミュージアム', '長野原町やんば天明泥流ミュージアム'], brands: [], osmFilter: null },
@@ -1543,12 +1614,12 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '入館料（中学生以上500円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '3歳未満 3歳〜小学生 中学生以上 障害者 無料 250円 500円 250円',
+    evidence: '3歳未満 3歳〜小学生 中学生以上 障害者 無料 250円 500円 250円',
     sourceUrl: 'https://agatsumakyo.jp/relax/',
     checkedAt: '2026-12-07',
-    match: { names: ['天狗の湯', '吾妻峡温泉 天狗の湯', '吾妻峡温泉天狗の湯', '道の駅あがつま峡'], brands: [], osmFilter: null },
-    location: { lat: 36.546268, lon: 138.757431 },
+    match: { names: ['天狗の湯', '吾妻峡温泉 天狗の湯', '吾妻峡温泉天狗の湯'], brands: [], osmFilter: null },
+    // 住所が大字までしか引けず地理院の結果が施設から 2km 以上ずれるため、OpenStreetMap（Nominatim）の施設名検索で求めた座標
+    location: { lat: 36.57029, lon: 138.735589 },
   },
   // ---- 高山村 ----
   {
@@ -1560,12 +1631,12 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名同額',
     conditions: '手帳の提示。入場料金（大人1,300円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '手帳お持ちの方ご本人様と、付き添いの方 1名様に割引が適応されます。',
+    evidence: '手帳お持ちの方ご本人様と、付き添いの方 1名様に割引が適応されます。',
     sourceUrl: 'https://lockheart.info/ticket/',
     checkedAt: '2026-12-07',
     match: { names: ['ロックハート城'], brands: [], osmFilter: null },
-    location: { lat: 36.620834, lon: 138.943619 },
+    // 住所が大字までしか引けず地理院の結果が施設から 2km 以上ずれるため、OpenStreetMap（Nominatim）の施設名検索で求めた座標
+    location: { lat: 36.632034, lon: 138.988275 },
   },
   {
     id: 'gunma-takayama-fureai-plaza',
@@ -1580,7 +1651,11 @@ export const KANTO_GUNMA_RULES: unknown[] = [
       '障がい者とは、身体障害者手帳・療育手帳・精神障害者保健福祉手帳をお持ちの方です。入館の際、手帳をご提示ください。',
     sourceUrl: 'https://www.takayama-kanko.jp/fureai/riyo.html',
     checkedAt: '2026-12-07',
-    match: { names: ['高山温泉ふれあいプラザ', 'ふれあいプラザ', '高山温泉 ふれあいプラザ', '道の駅中山盆地'], brands: [], osmFilter: null },
+    match: {
+      names: ['高山温泉ふれあいプラザ', 'ふれあいプラザ', '高山温泉 ふれあいプラザ'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.621689, lon: 138.959335 },
   },
   {
@@ -1592,8 +1667,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '入館料（大人 平日400円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '障がい者(３歳以上) | 200円',
+    evidence: '障がい者(３歳以上) | 200円',
     sourceUrl: 'https://www.takayama-kanko.jp/info/onsen/ibukinoyu.html',
     checkedAt: '2026-12-07',
     match: { names: ['いぶきの湯', '高山温泉 いぶきの湯', '高山温泉いぶきの湯'], brands: [], osmFilter: null },
@@ -1609,8 +1683,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '障害者手帳（身体・療育・精神）の提示。入場料（一般500円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '障害者手帳（身体・療育・精神）の交付を受けている方および介助者1名は無料',
+    evidence: '障害者手帳（身体・療育・精神）の交付を受けている方および介助者1名は無料',
     sourceUrl: 'https://www.city.fujioka.gunma.jp/soshiki/kyoikuiinkai/bunkazaihogo/2/2/2-03/1089.html',
     checkedAt: '2026-12-07',
     match: { names: ['高山社跡', '世界文化遺産 高山社跡'], brands: [], osmFilter: null },
@@ -1625,12 +1698,12 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '桜山公園料金所で障害者手帳を提示。駐車料金（普通車500円、春・秋の開花シーズンに徴収）が対象',
     eligibility: 'anyone',
-    evidence:
-      '障害者手帳をお持ちの方は桜山公園料金所にて障害者手帳をご提示ください。駐車料金が無料となります。',
+    evidence: '障害者手帳をお持ちの方は桜山公園料金所にて障害者手帳をご提示ください。駐車料金が無料となります。',
     sourceUrl: 'https://www.city.fujioka.gunma.jp/soshiki/onisisogoshisho/nigiwaikanko/1/sakurayamakouenakusesu.html',
     checkedAt: '2026-12-07',
-    match: { names: ['桜山公園', '桜山公園駐車場', '県立森林公園桜山'], brands: [], osmFilter: null },
-    location: { lat: 36.16082, lon: 138.994827 },
+    match: { names: ['桜山公園駐車場'], brands: [], osmFilter: null },
+    // 住所が大字までしか引けず地理院の結果が施設から 2km 以上ずれるため、OpenStreetMap（Nominatim）の施設名検索で求めた座標
+    location: { lat: 36.16364, lon: 139.020804 },
   },
   {
     id: 'gunma-mizutopia-fujioka',
@@ -1658,11 +1731,14 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '障害者手帳（身体障害者手帳・療育手帳・精神障害者保健福祉手帳）またはミライロIDの提示。本人のみ',
     eligibility: 'anyone',
-    evidence:
-      '減免の内容：利用料 3時間620円から3時間400円、超過料金 1時間ごと200円から100円',
+    evidence: '減免の内容：利用料 3時間620円から3時間400円、超過料金 1時間ごと200円から100円',
     sourceUrl: 'https://www.city.tomioka.lg.jp/www/contents/1779239214686/index.html',
     checkedAt: '2026-12-07',
-    match: { names: ['もみじの湯', '妙義ふれあいプラザ', '妙義温泉もみじの湯', '妙義ふれあいプラザ もみじの湯'], brands: [], osmFilter: null },
+    match: {
+      names: ['もみじの湯', '妙義ふれあいプラザ', '妙義温泉もみじの湯', '妙義ふれあいプラザ もみじの湯'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.300114, lon: 138.761276 },
   },
   // ---- 安中市 ----
@@ -1673,10 +1749,10 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     category: 'bath',
     disabled: '3時間400円',
     assistant: null,
-    conditions: '知事が交付する身体障がい者手帳・療育手帳・精神保健福祉手帳。3時間（大人600円）のほか6時間600円・1日1,000円',
+    conditions:
+      '知事が交付する身体障がい者手帳・療育手帳・精神保健福祉手帳。3時間（大人600円）のほか6時間600円・1日1,000円',
     eligibility: 'anyone',
-    evidence:
-      '障がい者とは、知事が交付する身体障がい者手帳、療育手帳、精神保健福祉手帳を有する人をさします。',
+    evidence: '障がい者とは、知事が交付する身体障がい者手帳、療育手帳、精神保健福祉手帳を有する人をさします。',
     sourceUrl: 'https://www.megumi-spa.com/price/',
     checkedAt: '2026-12-07',
     match: { names: ['恵みの湯', '磯部温泉恵みの湯', '磯部温泉 恵みの湯'], brands: [], osmFilter: null },
@@ -1691,11 +1767,14 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '障がい者手帳の提示。入館料（一般100円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '障がい者手帳をお持ちの方（付添1名まで） | 無料',
+    evidence: '障がい者手帳をお持ちの方（付添1名まで） | 無料',
     sourceUrl: 'https://www.city.annaka.lg.jp/site/gakushunomori/2125.html',
     checkedAt: '2026-12-07',
-    match: { names: ['ふるさと学習館', '安中市学習の森ふるさと学習館', '安中市ふるさと学習館', '学習の森'], brands: [], osmFilter: null },
+    match: {
+      names: ['ふるさと学習館', '安中市学習の森ふるさと学習館', '安中市ふるさと学習館'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.292137, lon: 138.894669 },
   },
   {
@@ -1707,11 +1786,14 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '障がい者手帳を持参。3時間まで（大人700円・土日祝800円）のほか6時間600円・終日700円',
     eligibility: 'anyone',
-    evidence:
-      '障がい者とは、障がい者手帳をお持ちの人をいいます。ご利用の際は手帳をご持参ください。',
+    evidence: '障がい者とは、障がい者手帳をお持ちの人をいいます。ご利用の際は手帳をご持参ください。',
     sourceUrl: 'https://www.city.annaka.lg.jp/page/2096.html',
     checkedAt: '2026-12-07',
-    match: { names: ['峠の湯', '碓氷峠の森公園交流館 峠の湯', '碓氷峠の森公園交流館「峠の湯」', '碓氷峠の森公園交流館'], brands: [], osmFilter: null },
+    match: {
+      names: ['峠の湯', '碓氷峠の森公園交流館 峠の湯', '碓氷峠の森公園交流館「峠の湯」', '碓氷峠の森公園交流館'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 36.353168, lon: 138.716736 },
   },
   // ---- 甘楽町 ----
@@ -1722,13 +1804,12 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     category: 'garden',
     disabled: '無料',
     assistant: null,
-    conditions: '障害者手帳を持参。観覧料（高校生以上300円）の免除制度',
+    conditions: '障害者手帳を持参。観覧料（高校生以上300円）の免除制度（楽山園観覧料減免申請書の様式あり）',
     eligibility: 'anyone',
-    evidence:
-      '●観覧料免除 障害者手帳持参の方、学校行事の引率、旅行業関係者などには観覧料免除制度があります。',
+    evidence: '●観覧料免除 障害者手帳持参の方、学校行事の引率、旅行業関係者などには観覧料免除制度があります。',
     sourceUrl: 'https://www.town.kanra.lg.jp/kyouiku/bunkazai/map/20120330191558.html',
     checkedAt: '2026-12-07',
-    match: { names: ['楽山園', '国指定名勝 楽山園'], brands: [], osmFilter: null },
+    match: { names: ['楽山園'], brands: [], osmFilter: null },
     location: { lat: 36.228195, lon: 138.914276 },
   },
   // ---- 下仁田町 ----
@@ -1741,8 +1822,7 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '障害者手帳の提示。入館料（一般200円）が対象',
     eligibility: 'anyone',
-    evidence:
-      '※障害者手帳持参の方及びその介護者（1名）は入館料免除 （手帳の提示をお願いします）',
+    evidence: '※障害者手帳持参の方及びその介護者（1名）は入館料免除 （手帳の提示をお願いします）',
     sourceUrl: 'https://www.shimonita-geopark.jp/shizenshikan/',
     checkedAt: '2026-12-07',
     match: { names: ['下仁田町自然史館', '下仁田ジオパーク 下仁田町自然史館'], brands: [], osmFilter: null },
@@ -1758,11 +1838,311 @@ export const KANTO_GUNMA_RULES: unknown[] = [
     assistant: null,
     conditions: '料金（大人800円・小学生500円）から100円引き',
     eligibility: 'anyone',
-    evidence:
-      '・障害者割引: -100円',
+    evidence: '・障害者割引: -100円',
     sourceUrl: 'https://tenkukairou.com/fujidou/',
     checkedAt: '2026-12-07',
-    match: { names: ['不二洞', '関東一の鍾乳洞 不二洞'], brands: [], osmFilter: null },
+    match: { names: ['不二洞'], brands: [], osmFilter: null },
     location: { lat: 36.071224, lon: 138.76944 },
+  },
+  // ---- 渋川市 ----
+  {
+    id: 'gunma-shibukawa-skyland-park',
+    title: '渋川スカイランドパーク',
+    genre: 'leisure',
+    category: 'theme_park',
+    disabled: '無料（入園料）',
+    assistant: '無料',
+    conditions: '障害者手帳の提示。入園料（おとな500円・こども300円）が対象。のりもの料金は別',
+    eligibility: 'anyone',
+    evidence: '障害者及び付添 ※障害者手帳をご提示ください | 無料',
+    sourceUrl: 'https://www.skyland89.jp/guide/',
+    checkedAt: '2026-12-07',
+    match: { names: ['渋川スカイランドパーク', 'スカイランドパーク'], brands: [], osmFilter: null },
+    location: { lat: 36.50634, lon: 138.962372 },
+  },
+  {
+    id: 'gunma-shibukawa-city-museum',
+    title: '渋川市美術館・桑原巨守彫刻美術館',
+    genre: 'museum',
+    category: 'art_museum',
+    disabled: '無料',
+    assistant: '1名無料',
+    conditions: '障害者手帳の提示。企画展示室の観覧料が対象（常設展示室は無料）',
+    eligibility: 'anyone',
+    evidence: '（補足）中学生以下、65歳以上、障害者手帳をお持ちの方とその付き添い1名は無料です。',
+    sourceUrl: 'https://www.city.shibukawa.lg.jp/kankou/000370/000371/p010271.html',
+    checkedAt: '2026-12-07',
+    match: {
+      names: ['渋川市美術館', '渋川市美術館・桑原巨守彫刻美術館', '桑原巨守彫刻美術館'],
+      brands: [],
+      osmFilter: null,
+    },
+    location: { lat: 36.49202, lon: 138.99794 },
+  },
+  {
+    id: 'gunma-tokutomi-roka-bungakukan',
+    title: '徳冨蘆花記念文学館',
+    genre: 'museum',
+    category: 'museum',
+    disabled: '無料',
+    assistant: '1名無料',
+    conditions: '障がい者手帳等の提示。入館料が対象',
+    eligibility: 'anyone',
+    evidence: 'ただし、障がい者手帳等をお持ちの方と付き添いの方1名まで無料です。',
+    sourceUrl: 'https://www.city.shibukawa.lg.jp/kyouiku/000141/000143/p000148.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['徳冨蘆花記念文学館', '渋川市徳冨蘆花記念文学館'], brands: [], osmFilter: null },
+    location: { lat: 36.500648, lon: 138.916306 },
+  },
+  {
+    id: 'gunma-onogami-onsen-center',
+    title: '小野上温泉センター',
+    genre: 'sports',
+    category: 'bath',
+    disabled: '2時間250円',
+    assistant: null,
+    conditions: '確認できるものを持参。小人と同一料金。2時間（大人410円）のほか3時間300円',
+    eligibility: 'anyone',
+    evidence: '市内在住の65歳以上の方、障がい者の方も小人と同一料金です（確認できるものをお持ちください）',
+    sourceUrl: 'https://www.city.shibukawa.lg.jp/kankou-site/kankou/000357/000361/p000214.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['小野上温泉センター'], brands: [], osmFilter: null },
+    location: { lat: 36.555981, lon: 138.904175 },
+  },
+  {
+    id: 'gunma-komochinoyu',
+    title: '渋川市地域福祉センター こもちの湯',
+    genre: 'sports',
+    category: 'bath',
+    disabled: '無料',
+    assistant: null,
+    conditions: '渋川市内在住の方（市外在住の方は300円）',
+    eligibility: 'residents',
+    evidence: '70歳以上の方、障害のある方、小学校就学前の児童 | 無料 | ３００円',
+    sourceUrl: 'https://shibukawa-csw.or.jp/pages/60/',
+    checkedAt: '2026-12-07',
+    match: {
+      names: ['こもちの湯', '渋川市地域福祉センターこもちの湯', '白井温泉こもちの湯'],
+      brands: [],
+      osmFilter: null,
+    },
+    location: { lat: 36.515385, lon: 139.013199 },
+  },
+  // ---- 吉岡町 ----
+  {
+    id: 'gunma-ikaho-omocha-museum',
+    title: '伊香保おもちゃと人形自動車博物館',
+    genre: 'museum',
+    category: 'museum',
+    disabled: '大人1,300円 / 中学生・高校生800円',
+    assistant: null,
+    conditions: '障害者手帳などの提示。本人のみ。全館共通入館料（大人1,500円）が対象',
+    eligibility: 'anyone',
+    evidence:
+      '障害者手帳などお持ちの方(ご本人のみ) 大人： 1,300円(税込） 中学生・高校生： 800円(税込） 幼児(4歳から)・小学生：500円 (税込)',
+    sourceUrl: 'http://www.ikaho-omocha.jp/04info.html',
+    checkedAt: '2026-12-07',
+    match: {
+      names: ['伊香保おもちゃと人形自動車博物館', '伊香保 おもちゃと人形 自動車博物館', 'おもちゃと人形自動車博物館'],
+      brands: [],
+      osmFilter: null,
+    },
+    location: { lat: 36.461811, lon: 138.971695 },
+  },
+  // ---- 高崎市 ----
+  {
+    id: 'gunma-takasaki-byakue-daikannon',
+    title: '高崎白衣大観音（胎内拝観）',
+    genre: 'worship',
+    category: 'temple',
+    disabled: '無料',
+    assistant: null,
+    conditions: '障害者手帳の提示。胎内拝観費用（高校生以上300円）が対象',
+    eligibility: 'anyone',
+    evidence: '※障害者手帳をお持ちの方は提示して頂ければ無料です',
+    sourceUrl: 'https://takasakikannon.or.jp/about_jigenin.php',
+    checkedAt: '2026-12-07',
+    match: { names: ['高崎白衣大観音', '白衣大観音', '慈眼院'], brands: [], osmFilter: null },
+    location: { lat: 36.310848, lon: 138.980164 },
+  },
+  {
+    id: 'gunma-takasaki-takamatsu-chika-parking',
+    title: '高崎市営 高松地下駐車場',
+    genre: 'parking',
+    category: 'parking',
+    disabled: '5割引',
+    assistant: null,
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳のいずれか。本人が運転または同乗。出庫の際に手帳と駐車券を料金所の係員に提示',
+    eligibility: 'anyone',
+    evidence: '身体障害者手帳、療育手帳、精神障害者保健福祉手帳のいずれかをお持ちの人が運転、または同乗している場合',
+    sourceUrl: 'https://www.city.takasaki.gunma.jp/page/3780.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['高松地下駐車場', '高崎市営高松地下駐車場'], brands: [], osmFilter: null },
+    location: { lat: 36.323921, lon: 139.001572 },
+  },
+  {
+    id: 'gunma-takasaki-joshi-chika-parking',
+    title: '高崎市営 城址地下駐車場',
+    genre: 'parking',
+    category: 'parking',
+    disabled: '5割引',
+    assistant: null,
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳のいずれか。本人が運転または同乗。出庫の際に手帳と駐車券を料金所の係員に提示',
+    eligibility: 'anyone',
+    evidence: '身体障害者手帳、療育手帳、精神障害者保健福祉手帳のいずれかをお持ちの人が運転、または同乗している場合',
+    sourceUrl: 'https://www.city.takasaki.gunma.jp/page/3780.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['城址地下駐車場', '高崎市営城址地下駐車場'], brands: [], osmFilter: null },
+    location: { lat: 36.323921, lon: 139.001572 },
+  },
+  {
+    id: 'gunma-takasaki-joshi-daini-chika-parking',
+    title: '高崎市営 城址第二地下駐車場',
+    genre: 'parking',
+    category: 'parking',
+    disabled: '5割引',
+    assistant: null,
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳のいずれか。本人が運転または同乗。出庫の際に手帳と駐車券を料金所の係員に提示',
+    eligibility: 'anyone',
+    evidence: '身体障害者手帳、療育手帳、精神障害者保健福祉手帳のいずれかをお持ちの人が運転、または同乗している場合',
+    sourceUrl: 'https://www.city.takasaki.gunma.jp/page/3780.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['城址第二地下駐車場', '高崎市営城址第二地下駐車場'], brands: [], osmFilter: null },
+    location: { lat: 36.321316, lon: 139.003265 },
+  },
+  {
+    id: 'gunma-takasaki-west-park-1000',
+    title: 'ウエストパーク1000（高崎市営駐車場）',
+    genre: 'parking',
+    category: 'parking',
+    disabled: '半額',
+    assistant: null,
+    conditions: '身体障害者手帳4級以上の方。1・2階の有人窓口で精算。午後10時30分〜午前7時30分の出庫は除く',
+    eligibility: 'anyone',
+    evidence: '※身体障害者手帳４級以上の方は半額 （午後10時30分〜午前7時30分までの出庫は除く）',
+    sourceUrl: 'https://toshiseibi-takasaki.jp/west.html',
+    checkedAt: '2026-12-07',
+    match: {
+      names: ['ウエストパーク1000', 'ウエストパーク１０００', '高崎市営ウエストパーク1000'],
+      brands: [],
+      osmFilter: null,
+    },
+    location: { lat: 36.320683, lon: 139.009995 },
+  },
+  // ---- 渋川市 ----
+  {
+    id: 'gunma-shibukawa-shimin-pool',
+    title: '渋川市民プール',
+    genre: 'sports',
+    category: 'pool',
+    disabled: '無料',
+    assistant: '無料',
+    conditions: '個人利用に限る。利用料金（大人250円）が対象',
+    eligibility: 'anyone',
+    evidence: '障害者及びその付添人の利用料金は、個人利用に限り無料とする。',
+    sourceUrl: 'https://shibukawa-foundation.or.jp/202006/facility018.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['渋川市民プール'], brands: [], osmFilter: null },
+    location: { lat: 36.460342, lon: 139.032227 },
+  },
+  {
+    id: 'gunma-glass-art-museum',
+    title: '群馬ガラス工芸美術館',
+    genre: 'museum',
+    category: 'art_museum',
+    disabled: '550円',
+    assistant: null,
+    conditions: '入館料（大人1,100円）が対象',
+    eligibility: 'anyone',
+    evidence: '大人1,100円／大学・高校生880円／中学・小学生660円／障がい者550円',
+    sourceUrl: 'http://www.ggart.co.jp/link.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['群馬ガラス工芸美術館'], brands: [], osmFilter: null },
+    location: { lat: 36.499607, lon: 138.953125 },
+  },
+  // ---- 榛東村 ----
+  {
+    id: 'gunma-shinto-mimikazarikan',
+    title: '榛東村耳飾り館',
+    genre: 'museum',
+    category: 'museum',
+    disabled: '半額（100円）',
+    assistant: null,
+    conditions: '障害者手帳の提示。本人のみ。常設展示室観覧料（一般200円）が対象',
+    eligibility: 'anyone',
+    evidence: '障害者手帳をお持ちの方は半額（100円）',
+    sourceUrl: 'https://www.vill.shinto.gunma.jp/mimikazari/index.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['榛東村耳飾り館', '耳飾り館'], brands: [], osmFilter: null },
+    location: { lat: 36.450081, lon: 138.9702 },
+  },
+  // ---- 神流町 ----
+  {
+    id: 'gunma-kanna-kyoryu-center',
+    title: '神流町恐竜センター',
+    genre: 'museum',
+    category: 'museum',
+    disabled: '半額',
+    assistant: '1名半額',
+    conditions: '障害者手帳・療育手帳の提示。入場料（大人800円・子供500円）が対象',
+    eligibility: 'anyone',
+    evidence: '※ 障害者手帳、療育手帳をご提示の方（本人）及び、その介護者１名は半額となります。',
+    sourceUrl: 'https://dino-nakasato.org/facilities/',
+    checkedAt: '2026-12-07',
+    match: { names: ['神流町恐竜センター', '恐竜センター'], brands: [], osmFilter: null },
+    // 住所が大字までしか引けず地理院の結果が施設から 2km 以上ずれるため、OpenStreetMap（Nominatim）の施設名検索で求めた座標
+    location: { lat: 36.091996, lon: 138.820823 },
+  },
+  // ---- みどり市 ----
+  {
+    id: 'gunma-katakurinoyu',
+    title: 'かたくりの湯',
+    genre: 'sports',
+    category: 'bath',
+    disabled: '310円（みどり市内在住の方は100円）',
+    assistant: '1名同額',
+    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の交付を受けた人。利用料金（市外の大人520円）が対象',
+    eligibility: 'anyone',
+    evidence: '※障がい者とは、身体障害者手帳、療育手帳、精神障害者保健福祉手帳の交付を受けた人です。',
+    sourceUrl: 'https://www.city.midori.gunma.jp/shisetsu/1001685/1003770.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['かたくりの湯', 'みどり市かたくりの湯'], brands: [], osmFilter: null },
+    location: { lat: 36.399025, lon: 139.28421 },
+  },
+  // ---- 榛東村 ----
+  {
+    id: 'gunma-shinto-onsen-fureaikan',
+    title: 'しんとう温泉 ふれあい館',
+    genre: 'sports',
+    category: 'bath',
+    disabled: '300円',
+    assistant: null,
+    conditions: '料金（大人500円）が対象',
+    eligibility: 'anyone',
+    evidence: '小人（小学生以下）、障害者等 | 300円',
+    sourceUrl: 'https://www.vill.shinto.gunma.jp/kankou/sightseeing/000245/000249/p000114.html',
+    checkedAt: '2026-12-07',
+    match: { names: ['しんとう温泉ふれあい館', 'ふれあい館', 'しんとう温泉 ふれあい館'], brands: [], osmFilter: null },
+    location: { lat: 36.438362, lon: 138.968735 },
+  },
+  // ---- 上野村 ----
+  {
+    id: 'gunma-shiojinoyu',
+    title: 'しおじの湯',
+    genre: 'sports',
+    category: 'bath',
+    disabled: '大人500円 / 子供300円',
+    assistant: null,
+    conditions: '入浴料金（4時間まで、大人600円・子供400円）が対象',
+    eligibility: 'anyone',
+    evidence: '障がい者／大人： 500円 子供：300円',
+    sourceUrl: 'https://www.shiojinoyu.com/',
+    checkedAt: '2026-12-07',
+    match: { names: ['しおじの湯', '浜平温泉しおじの湯', '浜平温泉 しおじの湯'], brands: [], osmFilter: null },
+    // 住所が大字までしか引けず地理院の結果が施設から 2km 以上ずれるため、OpenStreetMap（Nominatim）の施設名検索で求めた座標
+    location: { lat: 36.071106, lon: 138.703543 },
   },
 ];
