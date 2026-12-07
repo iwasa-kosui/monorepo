@@ -16,6 +16,12 @@ OpenStreetMap（OSM）に登録された障害者割引・無料の情報を、�
   - 近くに当たる OSM の施設が無ければ、`location` の位置に場所を出す（id は `rule/<ルールの id>`）。OSM に無い施設や、名前・種類が違う施設も地図に出せる
 - **投稿**: 利用者の投稿。Durable Object（SQLite）に保存する。URL は書けない。同じ人は 1 日 10 件まで、1 分 5 件まで。別々の 3 人に通報されたら非表示。管理者は `wrangler secret put ADMIN_TOKEN` で設定したトークンで `DELETE /api/submissions/:id` できる
 
+## URL
+
+正式な URL は https://disability.kosui.me/ （`wrangler.jsonc` の custom domain）。
+移る前の `disability-discount-map.kosui.workers.dev` へのリクエストは、Worker が正式な URL へ 301（GET・HEAD 以外は 308）で転送する（`src/seo/url.ts`）。
+転送のため静的ファイルも Worker を通す（`run_worker_first: true`）。
+
 ## 検索エンジンと AI 向け（SEO / AIEO）
 
 地図は JavaScript で描くので、JS を動かさないクローラーには中身が見えない。そこで `scripts/seo-plugin.ts` がビルド時に次を書き出す（中身は `src/seo/site.ts`）。
@@ -48,4 +54,4 @@ pnpm deploy       # wrangler deploy
 ```
 
 main に入ると `.github/workflows/deploy-disability-discount-map.yml` がデプロイする。
-リポジトリのシークレット `DISABILITY_DISCOUNT_MAP_CLOUDFLARE_DEPLOY_API_TOKEN`（Workers Scripts の編集権限）と `CLOUDFLARE_ACCOUNT_ID` が要る。
+リポジトリのシークレット `DISABILITY_DISCOUNT_MAP_CLOUDFLARE_DEPLOY_API_TOKEN`（アカウントの Workers Scripts の編集と、`kosui.me` ゾーンの Workers Routes の編集・DNS の編集・ゾーンの読み取りの権限。custom domain を作るのに要る）と `CLOUDFLARE_ACCOUNT_ID` が要る。

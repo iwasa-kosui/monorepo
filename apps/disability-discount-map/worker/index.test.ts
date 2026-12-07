@@ -10,6 +10,17 @@ describe('handleRequest', () => {
     expect(fetchAsset).toHaveBeenCalledOnce();
   });
 
+  it('移る前のホストは ASSETS に渡さず正式な URL へ転送する', async () => {
+    const fetchAsset = vi.fn();
+    const res = await handleRequest(
+      new Request('https://disability-discount-map.kosui.workers.dev/og.png'),
+      { ASSETS: { fetch: fetchAsset } },
+    );
+    expect(res.status).toBe(301);
+    expect(res.headers.get('location')).toBe('https://disability.kosui.me/og.png');
+    expect(fetchAsset).not.toHaveBeenCalled();
+  });
+
   it('/api/places への POST は 405', async () => {
     const fetchAsset = vi.fn();
     const res = await handleRequest(
