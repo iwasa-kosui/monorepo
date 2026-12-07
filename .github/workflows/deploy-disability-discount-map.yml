@@ -51,6 +51,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm --filter disability-discount-map exec wrangler deploy
 
-      # 初回は Overpass からの取得に 1 分ほどかかるので、利用者より先に一度呼んでデータを置いておく
+      # 初回は Overpass からの取得に 1 分ほどかかるので、利用者より先に一度呼んでデータを置いておく。
+      # custom domain を作った直後は DNS がまだ引けないことがあるので、名前解決の失敗も待って取り直す
       - name: Warm up places data
-        run: curl -fsS -o /dev/null --max-time 180 --retry 2 https://disability.kosui.me/api/places
+        run: curl -fsS -o /dev/null --max-time 180 --retry 5 --retry-delay 15 --retry-all-errors https://disability.kosui.me/api/places
