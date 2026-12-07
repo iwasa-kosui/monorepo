@@ -1,74 +1,24 @@
-import { PLACE_AREAS } from '../src/data/place-areas.ts';
-import { PLACE_PHOTOS } from '../src/data/place-photos.ts';
-import { buildOverpassQuery, incompleteReason, OVERPASS_ENDPOINTS } from '../src/domain/overpass.ts';
-import { Place, type PlacesResponse } from '../src/domain/place.ts';
-import { RULES } from '../src/domain/rules.ts';
+type Assets = Readonly<{ fetch: (request: Request) => Promise<Response> }>;
 
-export const fetchFromOverpass = async (): Promise<PlacesResponse> => {
-  const query = buildOverpassQuery();
-  const errors: string[] = [];
-  for (const endpoint of OVERPASS_ENDPOINTS) {
-    try {
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/x-www-form-urlencoded',
-          'user-agent': 'disability-discount-map/1.0',
-        },
-        body: new URLSearchParams({ data: query }),
-        signal: AbortSignal.timeout(90_000),
-      });
-      if (!res.ok) {
-        errors.push(`${endpoint}: HTTP ${res.status}`);
-        continue;
-      }
-      const text = await res.text();
-      let json: unknown;
-      try {
-        json = JSON.parse(text);
-      } catch {
-        errors.push(`${endpoint}: not JSON`);
-        continue;
-      }
-      const incomplete = incompleteReason(json);
-      if (incomplete !== undefined) {
-        errors.push(`${endpoint}: incomplete (${incomplete})`);
-        continue;
-      }
-      const places = Place.withPhotos(
-        Place.withAreas(Place.fromOverpassResponse(json, RULES), PLACE_AREAS, RULES),
-        PLACE_PHOTOS,
-      );
-      if (places.length === 0) {
-        errors.push(`${endpoint}: empty`);
-        continue;
-      }
-      return { fetchedAt: new Date().toISOString(), places };
-    } catch (e) {
-      errors.push(`${endpoint}: ${e instanceof Error ? e.message : String(e)}`);
-    }
-  }
-  throw new Error(errors.join('; '));
-};
+export type PlacesEnv = Readonly<{ ASSETS: Assets }>;
 
-type PlacesNamespace = Readonly<{
-  idFromName: (name: string) => unknown;
-  get: (id: never) => Readonly<{ fetch: (request: Request) => Promise<Response> }>;
-}>;
-
-export type PlacesEnv = Readonly<{ PLACES?: PlacesNamespace }>;
-
-/** 場所のデータは PlacesStore（Durable Object）に置いてあるものを返す */
+/**
+ * 場所のデータを返す。データは GitHub Actions が毎日、日本全体の OSM のデータから作り（scripts/build-places.ts）、
+ * 静的ファイル（/places.json）としてデプロイしている。
+ * 作れていないとき（手元で作っていないときなど）は、リポジトリに置いた予備（/places.snapshot.json）を返す
+ */
 export const handlePlaces = async (request: Request, env: PlacesEnv): Promise<Response> => {
-  const ns = env.PLACES;
-  if (!ns) {
+  const asset = (path: string) => env.ASSETS.fetch(new Request(new URL(path, request.url)));
+  let res = await asset('/places.json');
+  // SPA の設定で、無いファイルには index.html が返ることがあるので、JSON かどうかも見る
+  if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) res = await asset('/places.snapshot.json');
+  if (!res.ok) {
     return new Response(JSON.stringify({ error: '準備中です' }), {
       status: 503,
       headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
     });
   }
-  const res = await ns.get(ns.idFromName('global') as never).fetch(new Request('https://places/places'));
-  const out = new Response(request.method === 'HEAD' ? null : res.body, res);
-  out.headers.set('cache-control', res.ok ? 'public, max-age=600' : 'no-store');
-  return out;
+  return new Response(request.method === 'HEAD' ? null : res.body, {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=600' },
+  });
 };

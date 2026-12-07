@@ -61,7 +61,7 @@ const matchesFilter = (filter: string, tags: Tags): boolean => {
 /**
  * 名前で当てるのは施設そのものだけ。同じ名前の駅・バス停・案内板・信号などを除く。
  */
-const FACILITY_VALUES: Readonly<Record<string, readonly string[] | '*'>> = {
+export const FACILITY_VALUES: Readonly<Record<string, readonly string[] | '*'>> = {
   tourism: ['museum', 'gallery', 'zoo', 'aquarium', 'attraction', 'theme_park'],
   leisure: [
     'park',
@@ -135,6 +135,25 @@ export const Rule = {
       out.push({ target: 'assistant', free: /無料/.test(rule.assistant), label: rule.assistant, ...common });
     }
     return out;
+  },
+  /**
+   * ルールに当たりうる要素かを、名前とブランドの文字だけですばやく見る（施設の種類や位置は見ない）。
+   * 日本全体の要素から、Rule.matchesAt で確かめる候補を絞るのに使う
+   */
+  candidateTest: (rules: readonly Rule[]): (tags: Tags) => boolean => {
+    const names = new Set(rules.flatMap((r) => r.match.names).map(normalize));
+    const brands = [...new Set(rules.flatMap((r) => r.match.brands).map(normalize))];
+    return (tags) =>
+      NAME_KEYS.some((k) => {
+        const v = tags[k];
+        return v !== undefined && names.has(normalize(v));
+      })
+      || BRAND_KEYS.some((k) => {
+        const v = tags[k];
+        if (v === undefined) return false;
+        const nv = normalize(v);
+        return brands.some((b) => nv.includes(b));
+      });
   },
   /** 名前で当てるルールの、すべての名前（重複なし） */
   names: (rules: readonly Rule[]): string[] => [...new Set(rules.flatMap((r) => r.match.names))],

@@ -1,9 +1,10 @@
 // 各場所の「都道府県市区町村 町名」を国土地理院の逆ジオコーダで求め、src/data/place-areas.ts に書く。
 // 住所タグの無い場所も「東京」「立川」などで検索できるようにするため。
-// スナップショットと本番の API の場所に加えて、位置を書いたルール（rule/<ルールの id>）の地域も求める。
+// スナップショット・pnpm build:places で作った public/places.json・本番の API の場所に加えて、
+// 位置を書いたルール（rule/<ルールの id>）の地域も求める。
 // 既に求めた場所は取り直さない。新しいルールを足してスナップショットを作り直したあとに実行する。
 // 使い方: pnpm areas
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 import { PLACE_AREAS } from '../src/data/place-areas.ts';
 import { RULES } from '../src/domain/rules.ts';
@@ -19,6 +20,11 @@ const areasPath = new URL('../src/data/place-areas.ts', import.meta.url);
 
 type SnapshotPlace = { id: string; lat: number; lon: number; area?: string };
 const snapshot = JSON.parse(readFileSync(snapshotPath, 'utf8')) as { fetchedAt: string; places: SnapshotPlace[] };
+// pnpm build:places で作った場所。新しい OSM の要素にも地域を付けるため
+const builtPath = new URL('../public/places.json', import.meta.url);
+const built: SnapshotPlace[] = existsSync(builtPath)
+  ? (JSON.parse(readFileSync(builtPath, 'utf8')) as { places: SnapshotPlace[] }).places
+  : [];
 
 // muni.js の行: GSI.MUNI_ARRAY["13202"] = '13,東京都,13202,立川市';
 const muniText = await (await fetch(MUNI_URL)).text();
@@ -45,7 +51,7 @@ const livePlaces: SnapshotPlace[] = await (async () => {
   }
 })();
 const seen = new Set<string>();
-const targets = [...snapshot.places, ...livePlaces, ...ruleLocations].filter((p) => {
+const targets = [...built, ...snapshot.places, ...livePlaces, ...ruleLocations].filter((p) => {
   if (seen.has(p.id)) return false;
   seen.add(p.id);
   return true;

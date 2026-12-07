@@ -37,3 +37,32 @@ describe('handleRequest', () => {
     expect(res.status).toBe(404);
   });
 });
+
+describe('/api/places', () => {
+  const json = (body: string) => new Response(body, { headers: { 'content-type': 'application/json' } });
+
+  it('毎日作る /places.json を返す', async () => {
+    const fetchAsset = vi.fn(async (req: Request) =>
+      new URL(req.url).pathname === '/places.json' ? json('{"built":true}') : new Response('', { status: 404 })
+    );
+    const res = await handleRequest(new Request('https://example.com/api/places'), { ASSETS: { fetch: fetchAsset } });
+    expect(await res.json()).toEqual({ built: true });
+    expect(res.headers.get('content-type')).toContain('application/json');
+  });
+
+  it('/places.json が無ければ（index.html が返っても）予備のスナップショットを返す', async () => {
+    const fetchAsset = vi.fn(async (req: Request) =>
+      new URL(req.url).pathname === '/places.snapshot.json'
+        ? json('{"snapshot":true}')
+        : new Response('<html>', { headers: { 'content-type': 'text/html' } })
+    );
+    const res = await handleRequest(new Request('https://example.com/api/places'), { ASSETS: { fetch: fetchAsset } });
+    expect(await res.json()).toEqual({ snapshot: true });
+  });
+
+  it('どちらも無ければ 503', async () => {
+    const fetchAsset = vi.fn(async () => new Response('', { status: 404 }));
+    const res = await handleRequest(new Request('https://example.com/api/places'), { ASSETS: { fetch: fetchAsset } });
+    expect(res.status).toBe(503);
+  });
+});

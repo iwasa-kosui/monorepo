@@ -7,6 +7,9 @@ on:
     paths:
       - "apps/disability-discount-map/**"
       - ".github/workflows/deploy-disability-discount-map.yml"
+  # 場所のデータを毎日作り直す。Geofabrik の日本のデータは毎日、日本時間の朝までに更新される
+  schedule:
+    - cron: "17 4 * * *"
   workflow_dispatch:
 
 permissions:
@@ -42,6 +45,28 @@ jobs:
       - name: Test
         run: pnpm --filter disability-discount-map run test:ci
 
+      - name: Install osmium
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q osmium-tool
+
+      # 日本全体の OSM のデータ（約 2GB）。Geofabrik が使えなければ openstreetmap.fr から取る
+      - name: Download OpenStreetMap data
+        run: |
+          curl -fsSL --retry 3 --retry-delay 30 -o "$RUNNER_TEMP/japan.osm.pbf" \
+            https://download.geofabrik.de/asia/japan-latest.osm.pbf \
+          || curl -fsSL --retry 3 --retry-delay 30 -o "$RUNNER_TEMP/japan.osm.pbf" \
+            https://download.openstreetmap.fr/extracts/asia/japan-latest.osm.pbf
+
+      # 今配っている件数の 9 割より少なければ、取り出しの失敗を疑って止める（今のデータは配られたまま残る）
+      - name: Build places data
+        run: |
+          MIN=$(curl -fsS --max-time 60 https://disability.kosui.me/api/places \
+            | node -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>console.log(Math.floor(JSON.parse(s).places.length*0.9)))' \
+            || echo 1000)
+          echo "最低の件数: $MIN"
+          pnpm --filter disability-discount-map run build:places "$RUNNER_TEMP/japan.osm.pbf" --min "$MIN"
+
       - name: Build
         run: pnpm --filter disability-discount-map run build
 
@@ -51,7 +76,6 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm --filter disability-discount-map exec wrangler deploy
 
-      # 初回は Overpass からの取得に 1 分ほどかかるので、利用者より先に一度呼んでデータを置いておく。
-      # custom domain を作った直後は DNS がまだ引けないことがあるので、名前解決の失敗も待って取り直す
-      - name: Warm up places data
-        run: curl -fsS -o /dev/null --max-time 180 --retry 5 --retry-delay 15 --retry-all-errors https://disability.kosui.me/api/places
+      # 配ったデータを確かめる。custom domain を作った直後は DNS がまだ引けないことがあるので、名前解決の失敗も待つ
+      - name: Check places data
+        run: curl -fsS -o /dev/null --max-time 60 --retry 5 --retry-delay 15 --retry-all-errors https://disability.kosui.me/api/places

@@ -2,7 +2,6 @@ import { redirectToCanonical } from '../src/seo/url.ts';
 import { handlePlaces, type PlacesEnv } from './places.ts';
 import { handleSubmissions, type SubmissionsEnv } from './submissions.ts';
 
-export { PlacesStore } from './places-store.ts';
 export { SubmissionStore } from './submission-store.ts';
 
 type Env =
