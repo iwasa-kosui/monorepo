@@ -1,3 +1,4 @@
+import { redirectToCanonical } from '../src/seo/url.ts';
 import { handlePlaces, type PlacesEnv } from './places.ts';
 import { handleSubmissions, type SubmissionsEnv } from './submissions.ts';
 
@@ -12,6 +13,8 @@ type Env =
   }>;
 
 export const handleRequest = async (request: Request, env: Env): Promise<Response> => {
+  const redirect = redirectToCanonical(request);
+  if (redirect) return redirect;
   const { pathname } = new URL(request.url);
   if (pathname === '/api/places') {
     if (request.method !== 'GET' && request.method !== 'HEAD') {

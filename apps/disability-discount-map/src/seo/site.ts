@@ -1,5 +1,6 @@
 import { Genre, type GenreId } from '../domain/genre.ts';
 import type { Rule } from '../domain/rule.ts';
+import { SITE_URL } from './url.ts';
 
 /**
  * 検索エンジンと AI（LLM のクローラー）向けに、ビルド時に書き出す静的なファイル。
@@ -7,7 +8,7 @@ import type { Rule } from '../domain/rule.ts';
  * そこで、割引の制度の一覧を HTML・テキストにして別に置く。
  */
 
-export const SITE_URL = 'https://disability-discount-map.kosui.workers.dev';
+export { SITE_URL };
 export const SITE_NAME = '障害者割引マップ';
 export const SITE_DESCRIPTION =
   '障害者手帳（身体・療育・精神）の提示で割引・無料になる博物館・美術館・動物園・水族館・公園・映画館・テーマパークなどを、地図とジャンル・地名で探せる無料のサイトです。介助者（付き添い）の料金や条件、公式ページへのリンクも載せています。';

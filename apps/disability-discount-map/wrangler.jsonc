@@ -3,11 +3,15 @@
   "name": "disability-discount-map",
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
+  // 正式な URL。workers.dev は残し、Worker（src/seo/url.ts）がここへ 301 で転送する
+  "routes": [{ "pattern": "disability.kosui.me", "custom_domain": true }],
+  "workers_dev": true,
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"],
+    // workers.dev からの転送のため、静的ファイルも Worker を通す
+    "run_worker_first": true,
   },
   "observability": { "enabled": true },
   "version_metadata": { "binding": "CF_VERSION_METADATA" },

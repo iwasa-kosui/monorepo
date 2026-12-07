@@ -66,7 +66,7 @@ describe('discountsHtml', () => {
     expect(html).toContain('記載なし');
     expect(html).toContain('href="https://example.com/fee"');
     expect(html).toContain(
-      '<link rel="canonical" href="https://disability-discount-map.kosui.workers.dev/discounts/" />',
+      '<link rel="canonical" href="https://disability.kosui.me/discounts/" />',
     );
   });
 
@@ -109,14 +109,14 @@ describe('llms', () => {
 
 describe('robots / sitemap', () => {
   it('sitemap を案内し、投稿の API だけ拾わせない', () => {
-    expect(robotsTxt()).toContain('Sitemap: https://disability-discount-map.kosui.workers.dev/sitemap.xml');
+    expect(robotsTxt()).toContain('Sitemap: https://disability.kosui.me/sitemap.xml');
     expect(robotsTxt()).toContain('Disallow: /api/submissions');
   });
 
   it('sitemap にトップと一覧を載せる', () => {
     const xml = sitemapXml([rule({ checkedAt: '2026-02-03' })]);
-    expect(xml).toContain('<loc>https://disability-discount-map.kosui.workers.dev/</loc>');
-    expect(xml).toContain('<loc>https://disability-discount-map.kosui.workers.dev/discounts/</loc>');
+    expect(xml).toContain('<loc>https://disability.kosui.me/</loc>');
+    expect(xml).toContain('<loc>https://disability.kosui.me/discounts/</loc>');
     expect(xml).toContain('<lastmod>2026-02-03</lastmod>');
   });
 });
