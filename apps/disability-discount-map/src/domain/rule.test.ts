@@ -66,6 +66,14 @@ describe('Rule.overpassStatements', () => {
       'nwr["amenity"="cinema"];',
     ]);
   });
+  it('当たる要素を調べてある名前は、文にしない', () => {
+    expect(Rule.overpassStatements([museums, cinemas], new Set(['国立西洋美術館']))).toEqual([
+      'nwr["amenity"="cinema"];',
+    ]);
+  });
+  it('名前の中の引用符は逃がす', () => {
+    expect(Rule.nameStatement('西洋"美術館')).toBe('nwr["name"="西洋\\"美術館"];');
+  });
 });
 
 describe('Place.fromOverpassElement とルール', () => {

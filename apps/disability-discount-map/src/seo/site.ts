@@ -174,8 +174,9 @@ const ruleHtml = (r: Rule): string =>
     `<dl>`,
     `<dt>本人</dt><dd>${escapeHtml(r.disabled)}</dd>`,
     `<dt>介助者</dt><dd>${escapeHtml(r.assistant ?? '記載なし')}</dd>`,
+    r.eligibility === 'residents' ? '<dt>対象</dt><dd>その自治体に住む人（住民限定）</dd>' : '',
     r.conditions ? `<dt>条件</dt><dd>${escapeHtml(r.conditions)}</dd>` : '',
-    `<dt>出典</dt><dd><a href="${escapeHtml(r.sourceUrl)}" rel="noopener">${
+    `<dt>出典</dt><dd><a href="${escapeHtml(r.sourceUrl)}" target="_blank" rel="noopener noreferrer">${
       escapeHtml(r.sourceUrl)
     }</a>（${r.checkedAt} 確認）</dd>`,
     `</dl>`,
@@ -321,6 +322,7 @@ export const llmsFullTxt = (rules: readonly Rule[]): string => {
                 '',
                 `- 本人: ${escapeMarkdown(r.disabled)}`,
                 `- 介助者: ${escapeMarkdown(r.assistant ?? '記載なし')}`,
+                ...(r.eligibility === 'residents' ? ['- 対象: その自治体に住む人（住民限定）'] : []),
                 ...(r.conditions ? [`- 条件: ${escapeMarkdown(r.conditions)}`] : []),
                 `- 出典: ${r.sourceUrl}（${r.checkedAt} 確認）`,
               ].join('\n')

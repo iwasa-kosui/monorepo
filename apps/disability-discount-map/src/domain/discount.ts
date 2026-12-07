@@ -15,6 +15,8 @@ export const DiscountSchema = z.object({
   sourceUrl: z.string().optional(),
   /** 条件や補足 */
   note: z.string().optional(),
+  /** その自治体に住む人だけが対象なら true */
+  residentsOnly: z.boolean().optional(),
 });
 export type Discount = z.infer<typeof DiscountSchema>;
 

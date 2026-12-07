@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { Category } from './category.ts';
 import type { Discount } from './discount.ts';
 import { Genre } from './genre.ts';
 import { distanceKm, type LatLon } from './geo.ts';
@@ -16,6 +17,15 @@ export const RuleSchema = z.object({
   /** 介助者の扱い。無ければ null */
   assistant: z.string().min(1).nullable(),
   conditions: z.string(),
+  /**
+   * 誰が対象か。residents は、その自治体に住む人（在勤・在学を含むことがある）だけが対象。
+   * 細かい範囲は conditions に書く
+   */
+  eligibility: z.enum(['anyone', 'residents']).default('anyone'),
+  /** 公式ページのうち、割引を示している文の引用。確かめ直すときの手がかりにする */
+  evidence: z.string().min(1).optional(),
+  /** 施設の種類。名前やタグから決まらないときに書く */
+  category: Category.schema.optional(),
   sourceUrl: z.url(),
   checkedAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   match: z.object({
@@ -99,10 +109,14 @@ const matchesBrand = (rule: Rule, tags: Tags): boolean => {
 /** location のあるルールを当てる範囲（km）。広い公園でも中心がこの範囲に入るように */
 export const RULE_LOCATION_RADIUS_KM = 2;
 
+const escapeValue = (s: string): string => s.replace(/["\\]/g, '\\$&');
+
 const isFreeLabel = (label: string): boolean => /^(無料|0円)/.test(label.trim());
 
 export const Rule = {
   schema: RuleSchema,
+  /** ブランドで多くの店に当てるルール（チェーン）か */
+  isChain: (rule: Rule): boolean => rule.match.brands.length > 0 && rule.location === undefined,
   matches: (rule: Rule, tags: Tags): boolean => matchesName(rule, tags) || matchesBrand(rule, tags),
   /** 位置も見て当てる。location の無いルールは位置を問わない */
   matchesAt: (rule: Rule, tags: Tags, at: LatLon): boolean =>
@@ -114,6 +128,7 @@ export const Rule = {
       origin: 'rule' as const,
       sourceUrl: rule.sourceUrl,
       note: rule.conditions === '' ? undefined : `${rule.conditions}（${rule.checkedAt} 時点）`,
+      ...(rule.eligibility === 'residents' ? { residentsOnly: true } : {}),
     };
     const out: Discount[] = [{ target: 'disabled', free: isFreeLabel(rule.disabled), label: rule.disabled, ...common }];
     if (rule.assistant !== null) {
@@ -121,14 +136,21 @@ export const Rule = {
     }
     return out;
   },
-  /** ルールに当たりうる要素を集めるための Overpass QL の文（bbox は呼び出し側で付ける） */
-  overpassStatements: (rules: readonly Rule[]): string[] => {
+  /** 名前で当てるルールの、すべての名前（重複なし） */
+  names: (rules: readonly Rule[]): string[] => [...new Set(rules.flatMap((r) => r.match.names))],
+  /** その名前の要素を日本全体から探す Overpass QL の文 */
+  nameStatement: (name: string): string => `nwr["name"="${escapeValue(name)}"];`,
+  /**
+   * ルールに当たりうる要素を集めるための Overpass QL の文（bbox は呼び出し側で付ける）。
+   * @param resolvedNames 当たる要素をもう調べてある名前（src/data/rule-elements.ts）。
+   *   名前で探す文は 1 つごとに時間がかかるので、調べてある名前は文にせず、要素の ID で取る
+   */
+  overpassStatements: (rules: readonly Rule[], resolvedNames: ReadonlySet<string> = new Set()): string[] => {
     const statements = new Set<string>();
-    const names = [...new Set(rules.flatMap((r) => r.match.names))];
     const escape = (s: string) => s.replace(/[\\^$.*+?()[\]{}|"]/g, '\\$&');
-    const escapeValue = (s: string) => s.replace(/["\\]/g, '\\$&');
-    // 正規表現で名前を探すと Overpass が遅くなるので、完全一致の文を並べる
-    for (const name of names) statements.add(`nwr["name"="${escapeValue(name)}"];`);
+    for (const name of Rule.names(rules)) {
+      if (!resolvedNames.has(name)) statements.add(Rule.nameStatement(name));
+    }
     for (const r of rules) {
       if (r.match.brands.length === 0) continue;
       const filter = r.match.osmFilter;

@@ -6,6 +6,7 @@
     "module.sortExportDeclarations": "maintain"
   },
   "excludes": [
-    "public/places.snapshot.json"
+    "public/places.snapshot.json",
+    "src/data/rule-elements.ts"
   ]
 }

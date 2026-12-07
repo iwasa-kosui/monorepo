@@ -1,23 +1,35 @@
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
+import { Category, type CategoryId } from './domain/category.ts';
+import { Condition, type ConditionId } from './domain/condition.ts';
 import type { Discount } from './domain/discount.ts';
-import { countByGenre, matchesFilter, sortPlaces } from './domain/filter.ts';
+import {
+  countByCategory,
+  countByGenre,
+  countByPrefecture,
+  matchesFilter,
+  type PlaceFilter,
+  sortPlaces,
+} from './domain/filter.ts';
 import { Genre, type GenreId } from './domain/genre.ts';
-import { type Origin, ORIGINS } from './domain/origin.ts';
 import { Place } from './domain/place.ts';
+import type { Prefecture } from './domain/prefecture.ts';
+import { placesBounds, suggest, type Suggestion } from './domain/search.ts';
 import { Submission } from './domain/submission.ts';
 import { summarize } from './domain/summary.ts';
 import { reportSubmission } from './ui/api.ts';
 import { button, checkbox, focusRing, link } from './ui/dads.ts';
+import { FilterChips } from './ui/FilterChips.tsx';
 import { GenreChips } from './ui/GenreChips.tsx';
 import { GenreIcon } from './ui/GenreIcon.tsx';
 import { type Bounds, type LatLon, MapView } from './ui/MapView.tsx';
-import { OriginChip } from './ui/OriginChip.tsx';
 import { PlaceSheet } from './ui/PlaceSheet.tsx';
 import type { PopupActions } from './ui/popup.ts';
 import { SearchBar } from './ui/SearchBar.tsx';
+import { searchFromUrl, syncSearchUrl } from './ui/searchUrl.ts';
 import { placeIdFromUrl, syncPlaceUrl } from './ui/share.ts';
 import { cycle } from './ui/sheet.ts';
+import { SubmissionChip } from './ui/SubmissionChip.tsx';
 import { type SubmitDraft, SubmitForm } from './ui/SubmitForm.tsx';
 import { useBottomSheet, useIsNarrow, useOverlayBottom } from './ui/useBottomSheet.ts';
 import { usePlaces, useSubmissions } from './ui/useData.ts';
@@ -38,14 +50,35 @@ const DiscountText = ({ who, discount }: Readonly<{ who: string; discount: Disco
     )
     : null;
 
+/** 一覧と詳細に出す、その場所の種類。カテゴリが分かればそれを、無ければジャンルを出す */
+const placeKind = (place: Place): string => {
+  const category = Category.of(place);
+  return category === undefined ? Genre.info(place.genre).label : Category.info(category).label;
+};
+
+/** 一覧に一度に出す件数 */
+const LIST_PAGE = 50;
+
+const toggled = <T,>(set: ReadonlySet<T>, id: T): Set<T> => {
+  const next = new Set(set);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  return next;
+};
+
 export const App = () => {
   const ids = { keyword: useId(), list: useId(), map: useId() };
   const state = usePlaces();
   const subs = useSubmissions();
-  const [genres, setGenres] = useState<ReadonlySet<GenreId>>(new Set());
-  const [keyword, setKeyword] = useState('');
-  const [freeOnly, setFreeOnly] = useState(false);
-  const [origins, setOrigins] = useState<ReadonlySet<Origin>>(new Set(ORIGINS.map((o) => o.id)));
+  // 条件を付けた URL（?q=…&genre=…）で開いたら、その条件から始める
+  const [initial] = useState(() => searchFromUrl(window.location.href));
+  const [genres, setGenres] = useState<ReadonlySet<GenreId>>(initial.genres);
+  const [categories, setCategories] = useState<ReadonlySet<CategoryId>>(initial.categories);
+  const [keyword, setKeyword] = useState(initial.keyword);
+  const [conditions, setConditions] = useState<ReadonlySet<ConditionId>>(initial.conditions);
+  const [prefecture, setPrefecture] = useState<Prefecture | undefined>(initial.prefecture);
+  const [showChains, setShowChains] = useState(initial.showChains);
+  const [showParking, setShowParking] = useState(initial.showParking);
   const [bounds, setBounds] = useState<Bounds | undefined>(undefined);
   const [selectedId, setSelectedId] = useState<string | undefined>(undefined);
   const [userLocation, setUserLocation] = useState<LatLon | undefined>(undefined);
@@ -110,42 +143,82 @@ export const App = () => {
     syncPlaceUrl(selectedId);
   }, [selectedId]);
 
-  const toggleGenre = (id: GenreId) =>
-    setGenres((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  useEffect(() => syncSearchUrl({ keyword, genres, categories, conditions, prefecture, showChains, showParking }), [
+    keyword,
+    genres,
+    categories,
+    conditions,
+    prefecture,
+    showChains,
+    showParking,
+  ]);
+
+  const toggleGenre = (id: GenreId) => setGenres((prev) => toggled(prev, id));
+  const toggleCategory = (id: CategoryId) => setCategories((prev) => toggled(prev, id));
+  const toggleCondition = (id: ConditionId) => setConditions((prev) => toggled(prev, id));
+
+  // チェーンの店と駐車場は数が多く、ほかの場所が埋もれるので、最初は出さない。
+  // ジャンル・種類・キーワードで名指ししたときは、探しているものなので出す
+  const explicit = genres.size > 0 || categories.size > 0 || keyword.trim() !== '';
+  const filter: PlaceFilter = useMemo(
+    () => ({
+      genres,
+      categories,
+      keyword,
+      conditions,
+      prefecture,
+      hideChains: !showChains && !explicit,
+      hideParking: !showParking && !explicit,
+      bounds: undefined,
+    }),
+    [genres, categories, keyword, conditions, prefecture, showChains, showParking, explicit],
+  );
+  // ジャンルや種類を選ぶと上の 2 つは外れなくなるので、件数もそれらを含めて数える
+  const countFilter: PlaceFilter = useMemo(() => ({ ...filter, hideChains: false, hideParking: false }), [filter]);
 
   // ジャンルの件数は、ジャンル以外の条件を当てた結果で数える
   const genreCounts = useMemo(
+    () => countByGenre(allPlaces.filter((p) => matchesFilter(p, { ...countFilter, genres: new Set() }))),
+    [allPlaces, countFilter],
+  );
+  // カテゴリの件数も同じく、カテゴリ以外の条件を当てた結果で数える
+  const categoryCounts = useMemo(
+    () => countByCategory(allPlaces.filter((p) => matchesFilter(p, { ...countFilter, categories: new Set() }))),
+    [allPlaces, countFilter],
+  );
+
+  // 都道府県の件数は、都道府県と地図の範囲以外の条件を当てた結果で数える（地図の外の県も選べるように）
+  const prefectureCounts = useMemo(
+    () => countByPrefecture(allPlaces.filter((p) => matchesFilter(p, { ...filter, prefecture: undefined }))),
+    [allPlaces, filter],
+  );
+
+  const mapPlaces = useMemo(() => allPlaces.filter((p) => matchesFilter(p, filter)), [allPlaces, filter]);
+
+  // 一覧には地図の外の場所も出す。現在地（無ければ地図の中心）から近い順に並べるので、見ている所の場所が先に来る
+  const listOrigin = useMemo(
     () =>
-      countByGenre(
-        allPlaces.filter((p) => matchesFilter(p, { genres: new Set(), keyword, freeOnly, origins, bounds })),
-      ),
-    [allPlaces, keyword, freeOnly, origins, bounds],
+      userLocation
+        ?? (bounds ? { lat: (bounds.south + bounds.north) / 2, lon: (bounds.west + bounds.east) / 2 } : undefined),
+    [userLocation, bounds],
   );
-
-  const mapPlaces = useMemo(
-    () => allPlaces.filter((p) => matchesFilter(p, { genres, keyword, freeOnly, origins, bounds: undefined })),
-    [allPlaces, genres, keyword, freeOnly, origins],
+  const listPlaces = useMemo(() => sortPlaces(mapPlaces, listOrigin, keyword), [mapPlaces, listOrigin, keyword]);
+  const inViewCount = useMemo(
+    () => (bounds ? mapPlaces.filter((p) => matchesFilter(p, { ...filter, bounds })).length : mapPlaces.length),
+    [mapPlaces, bounds, filter],
   );
+  // 全国分を一度に並べると重いので、少しずつ出す。条件を変えたら最初の数に戻す
+  const [shown, setShown] = useState(LIST_PAGE);
+  useEffect(() => setShown(LIST_PAGE), [filter]);
 
-  // 一覧と検索は、地図に映っている範囲だけにする（全国分を並べると重く、探しにくいため）
-  const listPlaces = useMemo(
-    () =>
-      sortPlaces(
-        bounds ? mapPlaces.filter((p) => matchesFilter(p, { genres, keyword, freeOnly, origins, bounds })) : mapPlaces,
-        userLocation,
-      ),
-    [mapPlaces, bounds, genres, keyword, freeOnly, origins, userLocation],
-  );
+  // 住民限定の場所が 1 つも無いうちは、「住民以外も対象」で絞っても変わらないので出さない
+  const availableConditions = useMemo(() => {
+    const hasResidentsOnly = allPlaces.some(Condition.residentsOnly);
+    return Condition.ids.filter((id) => id !== 'openToAll' || hasResidentsOnly || conditions.has(id));
+  }, [allPlaces, conditions]);
 
-  // 条件に合うのに地図の外にある件数。キーワードで探したときや、範囲内に 1 件も無いときに案内する
-  const outsideCount = mapPlaces.length - listPlaces.length;
-  const showOutside = state.status === 'ready' && outsideCount > 0
-    && (keyword.trim() !== '' || listPlaces.length === 0);
+  const suggestions = useMemo(() => suggest(allPlaces, keyword), [allPlaces, keyword]);
+
   const fitToMatches = () => {
     if (mapPlaces.length === 0) return;
     const lats = mapPlaces.map((p) => p.lat);
@@ -154,6 +227,57 @@ export const App = () => {
       bounds: { south: Math.min(...lats), west: Math.min(...lons), north: Math.max(...lats), east: Math.max(...lons) },
       seq: (prev?.seq ?? 0) + 1,
     }));
+  };
+
+  const clearFilters = () => {
+    setGenres(new Set());
+    setCategories(new Set());
+    setConditions(new Set());
+    setPrefecture(undefined);
+    setKeyword('');
+  };
+
+  // 都道府県を選んだら、その県の場所が収まるように地図も動かす（一覧は地図の範囲だけを出すため）
+  const choosePrefecture = (pref: Prefecture | undefined) => {
+    setPrefecture(pref);
+    if (pref === undefined) return;
+    const inPref = allPlaces.filter((p) => Place.prefecture(p) === pref);
+    if (inPref.length === 0) return;
+    setFit((prev) => ({ bounds: placesBounds(inPref), seq: (prev?.seq ?? 0) + 1 }));
+  };
+
+  const pickSuggestion = (s: Suggestion) => {
+    setKeyword('');
+    if (s.kind === 'category') {
+      // 種類を選んだら、その種類だけにする。ジャンルの選択とぶつかると 0 件になるので外す
+      setCategories(new Set([s.category]));
+      setGenres(new Set());
+      return;
+    }
+    if (s.kind === 'area') {
+      // 都道府県ならその県で絞る。市区町村は地図を動かすだけにし、前に選んだ別の県の絞り込みは外す
+      setPrefecture(s.prefecture);
+      setFit((prev) => ({ bounds: s.bounds, seq: (prev?.seq ?? 0) + 1 }));
+      showMap();
+      return;
+    }
+    // 今の条件で地図に出ていない施設を選んだら、条件を外して見えるようにする
+    if (!matchesFilter(s.place, { ...filter, keyword: '', hideChains: false, hideParking: false })) {
+      setGenres(new Set());
+      setCategories(new Set());
+      setConditions(new Set());
+      setPrefecture(undefined);
+    }
+    // 最初は出していないチェーンの店や駐車場を選んだら、それらも出す
+    if (s.place.chain === true) setShowChains(true);
+    if (s.place.genre === 'parking') setShowParking(true);
+    setSelectedId(s.place.id);
+    showMap();
+  };
+
+  // 確定したとき、地図の範囲に 1 件も無ければ、当たった場所が収まるように地図を広げる
+  const submitSearch = () => {
+    if (keyword.trim() !== '' && inViewCount === 0 && mapPlaces.length > 0) fitToMatches();
   };
 
   const locate = () => {
@@ -182,6 +306,11 @@ export const App = () => {
     setSelectedId(id);
     showMap();
   }, [showMap]);
+  // 選んだ場所がまだ一覧に出ていない所にあれば、そこまで出す
+  useEffect(() => {
+    const index = selectedId ? listPlaces.findIndex((p) => p.id === selectedId) : -1;
+    if (index >= shown) setShown(index + 1);
+  }, [selectedId, listPlaces, shown]);
   useEffect(() => {
     const list = sheet.refs.scrollerRef.current;
     const item = selectedId ? document.getElementById(`${ids.list}-${selectedId}`) : null;
@@ -190,16 +319,7 @@ export const App = () => {
     if (top < list.scrollTop || top + item.offsetHeight > list.scrollTop + list.clientHeight) {
       list.scrollTop = top;
     }
-  }, [selectedId, ids.list, sheet.refs.scrollerRef]);
-
-  const toggleOrigin = (id: Origin) => {
-    setOrigins((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
+  }, [selectedId, shown, ids.list, sheet.refs.scrollerRef]);
 
   const popupActions: PopupActions = useMemo(
     () => ({
@@ -231,7 +351,8 @@ export const App = () => {
     showMap();
   };
 
-  const activeFilterCount = Number(freeOnly) + (ORIGINS.length - origins.size);
+  const anyFilter = genres.size + categories.size + conditions.size > 0 || prefecture !== undefined
+    || keyword.trim() !== '';
 
   const statusText: ReactNode = state.status === 'loading'
     ? 'データを読み込んでいます'
@@ -239,7 +360,8 @@ export const App = () => {
     ? `データを読み込めませんでした（${state.message}）`
     : (
       <>
-        地図の範囲に<strong className='text-std-17B-170'>{listPlaces.length}</strong>件
+        <strong className='text-std-17B-170'>{listPlaces.length}</strong>件
+        <span className='text-dns-14N-130 text-solid-gray-700'>（地図の範囲に{inViewCount}件）</span>
       </>
     );
 
@@ -294,6 +416,9 @@ export const App = () => {
             id={ids.keyword}
             keyword={keyword}
             onKeyword={setKeyword}
+            suggestions={suggestions}
+            onPick={pickSuggestion}
+            onSearch={submitSearch}
             narrow={narrow}
             onFocus={showList}
             onBack={narrow && sheet.snap === 'full'
@@ -354,9 +479,35 @@ export const App = () => {
               narrow={narrow}
             />
           </div>
+          <div className='max-md:touch-pan-x'>
+            <FilterChips
+              conditions={conditions}
+              onToggleCondition={toggleCondition}
+              available={availableConditions}
+              categories={categories}
+              onRemoveCategory={toggleCategory}
+              extras={[
+                {
+                  id: 'chain',
+                  label: 'チェーン店も表示',
+                  pressed: showChains,
+                  onToggle: () => setShowChains((v) => !v),
+                },
+                {
+                  id: 'parking',
+                  label: '駐車場も表示',
+                  pressed: showParking,
+                  onToggle: () => setShowParking((v) => !v),
+                },
+              ].map((e) => ({ ...e, pressed: e.pressed || explicit, disabled: explicit }))}
+              prefecture={prefecture}
+              prefectureCounts={prefectureCounts}
+              onPrefecture={choosePrefecture}
+            />
+          </div>
           <div className='space-y-2 border-b border-solid-gray-420 px-4 pb-3 pt-1 md:px-6'>
             <div className='flex flex-wrap items-center justify-between gap-x-4'>
-              <details className='group min-w-0 flex-1'>
+              <details className='group min-w-0 flex-1 open:basis-full'>
                 <summary className='inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-4 text-std-16B-170 text-key-900 underline underline-offset-[calc(3/16*1rem)] hover:decoration-[calc(3/16*1rem)] focus-visible:bg-yellow-300 focus-visible:outline focus-visible:outline-4 focus-visible:outline-black [&::-webkit-details-marker]:hidden'>
                   <svg
                     aria-hidden='true'
@@ -365,36 +516,36 @@ export const App = () => {
                   >
                     <path fill='currentColor' d='M12 17.1 3 8l1-1 8 8 8-8 1 1z' />
                   </svg>
-                  詳しい条件{activeFilterCount > 0 && (
-                    <span className='text-dns-14N-130'>（{activeFilterCount}件を指定中）</span>
+                  種類で絞る{categories.size > 0 && (
+                    <span className='text-dns-14N-130'>（{categories.size}件を指定中）</span>
                   )}
                 </summary>
                 <div className='mt-2 space-y-1 pl-1'>
-                  <label className='flex items-center gap-3 py-1 text-std-16N-170'>
-                    <input
-                      type='checkbox'
-                      checked={freeOnly}
-                      onChange={(e) => setFreeOnly(e.target.checked)}
-                      className={checkbox}
-                    />
-                    無料の場所だけ
-                  </label>
-                  <fieldset className='pt-2'>
-                    <legend className='text-std-16B-170'>情報源</legend>
-                    {ORIGINS.map((o) => (
-                      <label key={o.id} className='flex items-start gap-3 py-1'>
-                        <input
-                          type='checkbox'
-                          checked={origins.has(o.id)}
-                          onChange={() => toggleOrigin(o.id)}
-                          className={`${checkbox} mt-0.5`}
-                        />
-                        <span>
-                          <span className='block text-std-16N-170'>{o.label}</span>
-                          <span className='block text-dns-14N-130 text-solid-gray-700'>{o.description}</span>
-                        </span>
-                      </label>
-                    ))}
+                  <fieldset>
+                    <legend className='sr-only'>種類</legend>
+                    <div className='grid grid-cols-2 gap-x-3'>
+                      {Category.all().filter((c) => categories.has(c.id) || (categoryCounts.get(c.id) ?? 0) > 0).map((
+                        c,
+                      ) => (
+                        <label key={c.id} className='flex items-start gap-2 py-1 text-std-16N-170'>
+                          <input
+                            type='checkbox'
+                            checked={categories.has(c.id)}
+                            onChange={() => toggleCategory(c.id)}
+                            className={`${checkbox} mt-0.5`}
+                          />
+                          <span>
+                            {c.label}
+                            <span className='ml-1 text-dns-14N-130 text-solid-gray-700'>
+                              {categoryCounts.get(c.id) ?? 0}
+                            </span>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                    {state.status === 'ready' && categoryCounts.size === 0 && categories.size === 0 && (
+                      <p className='py-1 text-dns-14N-130 text-solid-gray-700'>地図の範囲に場所がありません</p>
+                    )}
                   </fieldset>
                 </div>
               </details>
@@ -424,10 +575,10 @@ export const App = () => {
           <p className='px-4 pb-2 pt-4 text-dns-16N-130 max-md:sr-only md:px-6' aria-live='polite'>
             {statusText}
           </p>
-          {showOutside && (
+          {state.status === 'ready' && inViewCount === 0 && listPlaces.length > 0 && (
             <div className='px-4 pb-3 md:px-6'>
               <button type='button' onClick={fitToMatches} className={`${button.outline} ${button.sm}`}>
-                地図の外にも{outsideCount}件あります。地図を広げて表示
+                地図を動かして、すべての場所を映す
               </button>
             </div>
           )}
@@ -444,7 +595,7 @@ export const App = () => {
               narrow && sheet.snap !== 'full' ? 'touch-none overflow-y-hidden' : ''
             }`}
           >
-            {listPlaces.map((p) => {
+            {listPlaces.slice(0, shown).map((p) => {
               const s = summarize(p);
               const selected = p.id === selectedId;
               return (
@@ -463,20 +614,27 @@ export const App = () => {
                     <span className='flex items-baseline justify-between gap-2 text-dns-14N-130 text-solid-gray-700'>
                       <span className='flex items-center gap-1.5'>
                         <GenreIcon genre={p.genre} />
-                        {Genre.info(p.genre).label}
+                        {placeKind(p)}
                       </span>
                       {userLocation && <span>{formatDistance(Place.distanceKm(userLocation, p))}</span>}
                     </span>
                     <span className='mt-1 block text-std-17B-170 text-solid-gray-900'>{p.name}</span>
-                    {p.area && (
-                      <span className='block text-dns-14N-130 text-solid-gray-700'>{Place.areaLabel(p.area)}</span>
+                    {(p.area ?? p.address) && (
+                      <span className='block text-dns-14N-130 text-solid-gray-700'>
+                        {p.area ? Place.areaLabel(p.area) : p.address}
+                      </span>
                     )}
                     <span className='flex flex-wrap gap-x-3 text-std-16N-170'>
                       <DiscountText who='本人' discount={s.disabled} />
                       <DiscountText who='介助者' discount={s.assistant} />
                     </span>
                     <span className='mt-1 flex flex-wrap items-center gap-x-3 gap-y-1'>
-                      <OriginChip origin={s.origin} />
+                      {s.origin === 'submission' && <SubmissionChip />}
+                      {Condition.residentsOnly(p) && (
+                        <span className='inline-flex items-center rounded-4 border border-solid-gray-700 bg-white px-1.5 py-0.5 text-dns-14N-120 text-solid-gray-800'>
+                          住民限定
+                        </span>
+                      )}
                       {p.regularCharge && (
                         <span className='text-dns-14N-130 text-solid-gray-700'>通常料金 {p.regularCharge}</span>
                       )}
@@ -485,9 +643,25 @@ export const App = () => {
                 </li>
               );
             })}
+            {listPlaces.length > shown && (
+              <li className='px-4 py-4 md:px-6'>
+                <button
+                  type='button'
+                  onClick={() => setShown((n) => n + LIST_PAGE)}
+                  className={`${button.outline} ${button.md} w-full`}
+                >
+                  さらに表示（残り{listPlaces.length - shown}件）
+                </button>
+              </li>
+            )}
             {state.status === 'ready' && listPlaces.length === 0 && (
-              <li className='px-4 py-6 text-std-16N-170 md:px-6'>
-                条件に合う場所がありません。条件をゆるめるか、地図を動かしてください。
+              <li className='space-y-3 px-4 py-6 text-std-16N-170 md:px-6'>
+                <p>条件に合う場所がありません。条件をゆるめてください。</p>
+                {anyFilter && (
+                  <button type='button' onClick={clearFilters} className={`${button.outline} ${button.sm}`}>
+                    条件をすべて外す
+                  </button>
+                )}
               </li>
             )}
           </ul>
@@ -497,7 +671,7 @@ export const App = () => {
               <summary className={`cursor-pointer ${link}`}>このサイトについて</summary>
               <div className='mt-2 space-y-2 text-std-16N-170 text-solid-gray-800'>
                 <p>
-                  OpenStreetMap に登録された料金、公式に案内されている割引制度、利用者の投稿をまとめています。
+                  公式に案内されている割引と、利用者の投稿をまとめています。
                   情報は古い・不足している場合があります。お出かけ前に施設へご確認ください。
                 </p>
                 <p>

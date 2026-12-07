@@ -1,11 +1,21 @@
-import { type FormEvent, type Ref, useRef } from 'react';
+import { type FormEvent, type KeyboardEvent, type Ref, useId, useRef, useState } from 'react';
 
+import { Category } from '../domain/category.ts';
+import { Place } from '../domain/place.ts';
+import type { Suggestion } from '../domain/search.ts';
+import { summarize } from '../domain/summary.ts';
 import { button, focusRing, input, label } from './dads.ts';
+import { GenreIcon } from './GenreIcon.tsx';
 
 type Props = Readonly<{
   id: string;
   keyword: string;
   onKeyword: (keyword: string) => void;
+  /** 入力の途中で出す候補（種類・地域・施設） */
+  suggestions: readonly Suggestion[];
+  onPick: (suggestion: Suggestion) => void;
+  /** 候補を選ばずに確定したとき */
+  onSearch: () => void;
   /** スマホ向けの見た目（地図の上に浮かぶ検索バー）にする */
   narrow: boolean;
   onFocus: () => void;
@@ -27,27 +37,159 @@ const ClearIcon = () => (
   </svg>
 );
 
+const suggestionKey = (s: Suggestion): string =>
+  s.kind === 'category' ? `category/${s.category}` : s.kind === 'area' ? `area/${s.label}` : s.place.id;
+
+const PinIcon = () => (
+  <span aria-hidden='true' className='inline-grid size-5 shrink-0 place-items-center text-solid-gray-700'>
+    <svg viewBox='0 0 24 24' className='size-5 fill-current'>
+      <path d='M12 2a7 7 0 0 0-7 7c0 5.25 7 13 7 13s7-7.75 7-13a7 7 0 0 0-7-7m0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5' />
+    </svg>
+  </span>
+);
+
+const SuggestionRow = ({ suggestion: s }: Readonly<{ suggestion: Suggestion }>) => {
+  if (s.kind === 'category') {
+    return (
+      <>
+        <GenreIcon genre={Category.info(s.category).genre} />
+        <span className='min-w-0 flex-1 truncate text-std-16B-170'>{s.label}</span>
+        <span className='shrink-0 text-dns-14N-130 text-solid-gray-700'>種類・{s.count}件</span>
+      </>
+    );
+  }
+  if (s.kind === 'area') {
+    return (
+      <>
+        <PinIcon />
+        <span className='min-w-0 flex-1 truncate text-std-16B-170'>{s.label}</span>
+        <span className='shrink-0 text-dns-14N-130 text-solid-gray-700'>地域・{s.count}件</span>
+      </>
+    );
+  }
+  const d = summarize(s.place).disabled;
+  return (
+    <>
+      <GenreIcon genre={s.place.genre} />
+      <span className='min-w-0 flex-1'>
+        <span className='block truncate text-std-16B-170'>{s.place.name}</span>
+        {s.place.area && (
+          <span className='block truncate text-dns-14N-130 text-solid-gray-700'>{Place.areaLabel(s.place.area)}</span>
+        )}
+      </span>
+      {d && <span className='shrink-0 text-dns-14N-130 text-solid-gray-700'>本人 {d.label.slice(0, 8)}</span>}
+    </>
+  );
+};
+
 /**
- * 施設名・地名の検索。
+ * 施設名・地名・種類の検索。入力の途中で候補を出す（コンボボックス）。
  * - スマホ: Google マップのように地図の上に浮かぶ丸い検索バー。右に投稿ボタンを並べる
  * - PC: 左のパネルの先頭に、見出し付きの入力欄を置く（投稿ボタンはヘッダーにある）
  */
-export const SearchBar = ({ id, keyword, onKeyword, narrow, onFocus, onBack, post, ref }: Props) => {
+export const SearchBar = (
+  { id, keyword, onKeyword, suggestions, onPick, onSearch, narrow, onFocus, onBack, post, ref }: Props,
+) => {
   const inputRef = useRef<HTMLInputElement>(null);
+  const listId = useId();
+  const [focused, setFocused] = useState(false);
+  // 候補を閉じた（Esc・確定・選択）あとは、次に入力するまで出さない
+  const [dismissed, setDismissed] = useState(false);
+  const [active, setActive] = useState(-1);
+  const open = focused && !dismissed && suggestions.length > 0;
+  const activeSuggestion = open ? suggestions[active] : undefined;
+
+  const change = (value: string) => {
+    onKeyword(value);
+    setDismissed(false);
+    setActive(-1);
+  };
   const clear = () => {
-    onKeyword('');
+    change('');
     inputRef.current?.focus();
+  };
+  const pick = (s: Suggestion) => {
+    setDismissed(true);
+    setActive(-1);
+    onPick(s);
+    if (narrow) inputRef.current?.blur();
   };
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();
+    if (activeSuggestion) {
+      pick(activeSuggestion);
+      return;
+    }
+    setDismissed(true);
+    onSearch();
     // スマホでは確定したらキーボードを閉じて、結果の一覧を見せる
     if (narrow) inputRef.current?.blur();
   };
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    // 日本語の変換中のキーは候補の操作に使わない
+    if (e.nativeEvent.isComposing) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (suggestions.length === 0) return;
+      e.preventDefault();
+      setDismissed(false);
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      // 端からもう 1 つ進むと、入力欄（選んでいない状態）に戻る
+      setActive((i) => ((open ? i : -1) + 1 + step + suggestions.length + 1) % (suggestions.length + 1) - 1);
+    } else if (e.key === 'Escape' && open) {
+      e.preventDefault();
+      setDismissed(true);
+      setActive(-1);
+    }
+  };
+
+  const comboProps = {
+    role: 'combobox',
+    'aria-autocomplete': 'list',
+    'aria-expanded': open,
+    'aria-controls': listId,
+    'aria-activedescendant': activeSuggestion ? `${listId}-${active}` : undefined,
+    autoComplete: 'off',
+    onKeyDown,
+    onBlur: () => setFocused(false),
+  } as const;
+  const focus = () => {
+    setFocused(true);
+    onFocus();
+  };
+
+  const listbox = (
+    <ul
+      id={listId}
+      role='listbox'
+      aria-label='検索の候補'
+      hidden={!open}
+      className={`absolute inset-x-0 top-full z-[900] mt-1 max-h-[60dvh] overflow-y-auto border border-solid-gray-420 bg-white py-1 shadow-2 ${
+        narrow ? 'rounded-16' : 'rounded-8'
+      }`}
+    >
+      {open && suggestions.map((s, i) => (
+        <li
+          key={suggestionKey(s)}
+          id={`${listId}-${i}`}
+          role='option'
+          aria-selected={i === active}
+          // 押した瞬間に入力欄のフォーカスが外れて候補が消えないようにする
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => pick(s)}
+          className={`flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2 text-solid-gray-900 ${
+            i === active ? 'bg-key-50 outline outline-2 -outline-offset-2 outline-key-900' : 'hover:bg-solid-gray-50'
+          }`}
+        >
+          <SuggestionRow suggestion={s} />
+        </li>
+      ))}
+    </ul>
+  );
 
   if (!narrow) {
     return (
       <form ref={ref} role='search' onSubmit={onSubmit} className='space-y-2 px-6 pb-4 pt-5'>
-        <label htmlFor={id} className={label}>施設名・地名</label>
+        <label htmlFor={id} className={label}>施設名・地名・種類</label>
         <div className='relative'>
           <SearchIcon className='pointer-events-none absolute left-3 top-1/2 size-6 -translate-y-1/2 text-solid-gray-700' />
           <input
@@ -55,10 +197,11 @@ export const SearchBar = ({ id, keyword, onKeyword, narrow, onFocus, onBack, pos
             id={id}
             type='search'
             value={keyword}
-            onChange={(e) => onKeyword(e.target.value)}
-            onFocus={onFocus}
-            placeholder='例: 立川、美術館、上野'
+            onChange={(e) => change(e.target.value)}
+            onFocus={focus}
+            placeholder='例: 立川、映画館、上野 無料'
             className={`${input} pl-11 pr-12 [&::-webkit-search-cancel-button]:hidden`}
+            {...comboProps}
           />
           {keyword && (
             <button
@@ -70,6 +213,7 @@ export const SearchBar = ({ id, keyword, onKeyword, narrow, onFocus, onBack, pos
               <ClearIcon />
             </button>
           )}
+          {listbox}
         </div>
       </form>
     );
@@ -92,16 +236,17 @@ export const SearchBar = ({ id, keyword, onKeyword, narrow, onFocus, onBack, pos
             </button>
           )
           : <SearchIcon className='ml-4 size-6 shrink-0 text-solid-gray-700' />}
-        <label htmlFor={id} className='sr-only'>施設名・地名</label>
+        <label htmlFor={id} className='sr-only'>施設名・地名・種類</label>
         <input
           ref={inputRef}
           id={id}
           type='search'
           enterKeyHint='search'
           value={keyword}
-          onChange={(e) => onKeyword(e.target.value)}
-          onFocus={onFocus}
-          placeholder='施設名・地名で探す'
+          onChange={(e) => change(e.target.value)}
+          onFocus={focus}
+          {...comboProps}
+          placeholder='施設名・地名・種類で探す'
           className='h-full min-w-0 flex-1 bg-transparent px-2 text-oln-16N-100 text-solid-gray-800 outline-none placeholder:text-solid-gray-536 [&::-webkit-search-cancel-button]:hidden'
         />
         {keyword && (
@@ -127,6 +272,7 @@ export const SearchBar = ({ id, keyword, onKeyword, narrow, onFocus, onBack, pos
           <path d='M3 17.25V21h3.75L17.81 9.94l-3.75-3.75zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75z' />
         </svg>
       </button>
+      {listbox}
     </form>
   );
 };
