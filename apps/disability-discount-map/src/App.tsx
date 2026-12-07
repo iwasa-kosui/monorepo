@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import type { Discount } from './domain/discount.ts';
 import { countByGenre, matchesFilter, sortPlaces } from './domain/filter.ts';
@@ -16,9 +16,10 @@ import { OriginChip } from './ui/OriginChip.tsx';
 import { PlaceSheet } from './ui/PlaceSheet.tsx';
 import type { PopupActions } from './ui/popup.ts';
 import { SearchBar } from './ui/SearchBar.tsx';
+import { placeIdFromUrl, syncPlaceUrl } from './ui/share.ts';
 import { cycle } from './ui/sheet.ts';
 import { type SubmitDraft, SubmitForm } from './ui/SubmitForm.tsx';
-import { useBottomSheet, useIsNarrow, useOverlayBottom, useOverlayTop } from './ui/useBottomSheet.ts';
+import { useBottomSheet, useIsNarrow, useOverlayBottom } from './ui/useBottomSheet.ts';
 import { usePlaces, useSubmissions } from './ui/useData.ts';
 
 const formatDistance = (km: number): string => (km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)}km`);
@@ -92,7 +93,22 @@ export const App = () => {
   const detailOpen = narrow && selectedPlace !== undefined;
   const closeDetail = useCallback(() => setSelectedId(undefined), []);
   // スマホで選んだ場所の詳細は、吹き出しではなく画面の下に出す。地図はその上に場所を寄せる
-  const [detailRef, detailTop] = useOverlayTop<HTMLElement>(detailOpen);
+  const [detailCovered, setDetailCovered] = useState(0);
+
+  // 共有された URL（?place=…）で開いたら、データが揃ったところでその場所を選ぶ
+  const sharedIdRef = useRef(placeIdFromUrl(window.location.href));
+  useEffect(() => {
+    const id = sharedIdRef.current;
+    if (id === undefined || !allPlaces.some((p) => p.id === id)) return;
+    sharedIdRef.current = undefined;
+    setSelectedId(id);
+  }, [allPlaces]);
+  // 選んでいる場所をアドレスバーの URL に映す。共有された場所を選ぶ前に消さないよう、それまでは待つ
+  useEffect(() => {
+    if (sharedIdRef.current !== undefined && selectedId === undefined) return;
+    sharedIdRef.current = undefined;
+    syncPlaceUrl(selectedId);
+  }, [selectedId]);
 
   const toggleGenre = (id: GenreId) =>
     setGenres((prev) => {
@@ -528,9 +544,7 @@ export const App = () => {
             userLocation={userLocation}
             popupActions={popupActions}
             onPick={picking ? onPick : undefined}
-            coveredHeight={detailOpen && detailTop !== undefined
-              ? Math.max(sheet.coveredHeight, sheet.container - detailTop)
-              : sheet.coveredHeight}
+            coveredHeight={detailOpen ? Math.max(sheet.coveredHeight, detailCovered) : sheet.coveredHeight}
             coveredTop={mapFull ? 0 : mapTopInset}
             onUserPan={showMap}
             showPopup={!narrow}
@@ -570,7 +584,14 @@ export const App = () => {
           )}
         </div>
         {detailOpen && selectedPlace && (
-          <PlaceSheet ref={detailRef} place={selectedPlace} actions={popupActions} onClose={closeDetail} />
+          <PlaceSheet
+            place={selectedPlace}
+            actions={popupActions}
+            onClose={closeDetail}
+            container={sheet.container}
+            topInset={searchBottom + 8}
+            onCoveredChange={setDetailCovered}
+          />
         )}
       </div>
 
