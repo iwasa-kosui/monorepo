@@ -3,6 +3,7 @@
 import { writeFileSync } from 'node:fs';
 
 import { PLACE_AREAS } from '../src/data/place-areas.ts';
+import { PLACE_PHOTOS } from '../src/data/place-photos.ts';
 import { buildOverpassQuery, incompleteReason, OVERPASS_ENDPOINTS } from '../src/domain/overpass.ts';
 import { Place } from '../src/domain/place.ts';
 import { RULES } from '../src/domain/rules.ts';
@@ -20,7 +21,10 @@ for (const endpoint of OVERPASS_ENDPOINTS) {
     const json: unknown = await res.json();
     const incomplete = incompleteReason(json);
     if (incomplete !== undefined) throw new Error(`incomplete: ${incomplete}`);
-    const places = Place.withAreas(Place.fromOverpassResponse(json, RULES), PLACE_AREAS, RULES);
+    const places = Place.withPhotos(
+      Place.withAreas(Place.fromOverpassResponse(json, RULES), PLACE_AREAS, RULES),
+      PLACE_PHOTOS,
+    );
     if (places.length === 0) throw new Error('empty');
     const out = new URL('../public/places.snapshot.json', import.meta.url);
     writeFileSync(out, JSON.stringify({ fetchedAt: new Date().toISOString(), places }) + '\n');

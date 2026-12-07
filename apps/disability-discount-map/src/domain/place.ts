@@ -4,6 +4,7 @@ import { Category } from './category.ts';
 import { DiscountSchema, extractDiscounts, formatCharge } from './discount.ts';
 import { Genre } from './genre.ts';
 import { distanceKm } from './geo.ts';
+import { Photo } from './photo.ts';
 import { Prefecture } from './prefecture.ts';
 import { Rule, RULE_LOCATION_RADIUS_KM } from './rule.ts';
 
@@ -34,6 +35,8 @@ export const PlaceSchema = z.object({
   address: z.string().optional(),
   /** 「都道府県市区町村 町名」（例: 東京都立川市 泉町）。住所タグが無くても地名で探せるように、座標から求めておく */
   area: z.string().optional(),
+  /** Wikimedia Commons の写真（src/data/place-photos.ts） */
+  photo: Photo.schema.optional(),
 });
 export type Place = z.infer<typeof PlaceSchema>;
 
@@ -224,6 +227,12 @@ export const Place = {
       return area === undefined ? p : { ...p, area };
     });
   },
+  /** あらかじめ集めた写真（src/data/place-photos.ts）を付ける */
+  withPhotos: (places: readonly Place[], photos: Readonly<Record<string, Photo>>): Place[] =>
+    places.map((p) => {
+      const photo = photos[p.id];
+      return photo === undefined ? p : { ...p, photo };
+    }),
   /** 都道府県。地域も住所も分からなければ undefined */
   prefecture: (place: Place): Prefecture | undefined => Prefecture.of(place.area) ?? Prefecture.of(place.address),
   /** 一覧に出す地域（都道府県と市区町村。町名は長くなるので出さない） */

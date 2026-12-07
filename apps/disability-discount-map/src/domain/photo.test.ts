@@ -21,6 +21,7 @@ describe('Photo', () => {
   it('出典の文を作る', () => {
     expect(Photo.credit({
       url: 'https://upload.wikimedia.org/a.jpg',
+      thumb: 'https://upload.wikimedia.org/a-250.jpg',
       width: 640,
       height: 480,
       page: 'https://commons.wikimedia.org/wiki/File:A.jpg',

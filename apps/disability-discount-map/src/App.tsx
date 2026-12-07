@@ -579,6 +579,21 @@ export const App = () => {
                           <DiscountText who='介助者' discount={s.assistant} />
                         </span>
                       </span>
+                      {p.photo && (
+                        // 名前は隣にあるので飾り扱い。出典は詳細の写真の下に出す
+                        <img
+                          src={p.photo.thumb}
+                          alt=''
+                          loading='lazy'
+                          decoding='async'
+                          referrerPolicy='no-referrer'
+                          // 読めなかった写真は、壊れた絵を出さずに消す
+                          onError={(e) => {
+                            e.currentTarget.hidden = true;
+                          }}
+                          className='size-[4.5rem] shrink-0 rounded-8 bg-solid-gray-100 object-cover'
+                        />
+                      )}
                     </span>
                     <span className='ml-[1.875rem] flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden'>
                       {s.origin === 'submission' && <SubmissionChip />}

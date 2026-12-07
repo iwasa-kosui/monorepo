@@ -7,6 +7,8 @@ import { z } from 'zod';
 const schema = z.object({
   /** 表示に使う画像の URL（Commons が作る、幅を抑えたもの） */
   url: z.url(),
+  /** 一覧に出す小さい画像の URL */
+  thumb: z.url(),
   width: z.number().int().positive(),
   height: z.number().int().positive(),
   /** Commons の、その写真のページ。出典としてリンクする */
