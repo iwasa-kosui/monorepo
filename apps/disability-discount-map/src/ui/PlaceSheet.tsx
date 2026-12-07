@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import type { Place } from '../domain/place.ts';
 import { focusRing } from './dads.ts';
-import { buildPopup, type PopupActions } from './popup.ts';
+import { buildPopup, type PopupActions, shareMessage } from './popup.ts';
+import { sharePlace } from './share.ts';
 import { detailHeights, settle } from './sheet.ts';
 
 type Props = Readonly<{
@@ -16,6 +17,9 @@ type Props = Readonly<{
   /** 地図のうち、このパネルで隠れている高さ。広げきったときは地図を動かしても見えないので 0 */
   onCoveredChange: (height: number) => void;
 }>;
+
+const iconButton =
+  `grid size-11 place-items-center rounded-full bg-solid-gray-50 text-solid-gray-900 hover:bg-solid-gray-100 ${focusRing}`;
 
 /** 縦か横か決めるまでに待つ指の移動量（px） */
 const DECIDE = 6;
@@ -44,6 +48,13 @@ export const PlaceSheet = ({ place, actions, onClose, container, topInset, onCov
   const [expanded, setExpanded] = useState(false);
   const [content, setContent] = useState<number | undefined>(undefined);
   const [dragHeight, setDragHeight] = useState<number | undefined>(undefined);
+  const [shareStatus, setShareStatus] = useState('');
+  const share = () => {
+    sharePlace(place).then(
+      (result) => setShareStatus(shareMessage(result)),
+      () => setShareStatus('共有できませんでした'),
+    );
+  };
   const heights = detailHeights(content ?? 0, container, topInset);
 
   const latest = useRef({ expanded, heights, onClose });
@@ -53,7 +64,7 @@ export const PlaceSheet = ({ place, actions, onClose, container, topInset, onCov
   useLayoutEffect(() => {
     const body = bodyRef.current;
     if (!body) return;
-    const popup = buildPopup(place, actions);
+    const popup = buildPopup(place, actions, false);
     body.replaceChildren(popup);
     const measure = () => {
       const style = getComputedStyle(body);
@@ -66,9 +77,17 @@ export const PlaceSheet = ({ place, actions, onClose, container, topInset, onCov
     return () => observer.disconnect();
   }, [place, actions]);
 
+  // コピーしたことの知らせは、少し経ったら消す
+  useEffect(() => {
+    if (shareStatus === '') return;
+    const timer = setTimeout(() => setShareStatus(''), 3000);
+    return () => clearTimeout(timer);
+  }, [shareStatus]);
+
   // 別の場所を選んだら、半分の高さで先頭から見せる
   useEffect(() => {
     setExpanded(false);
+    setShareStatus('');
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
     // 開いた場所を読み上げで伝え、キーボードでもすぐ中を操作できるようにする
     panelRef.current?.focus({ preventScroll: true });
@@ -188,16 +207,37 @@ export const PlaceSheet = ({ place, actions, onClose, container, topInset, onCov
       >
         <span className='h-1.5 w-10 rounded-full bg-solid-gray-420' />
       </button>
-      <button
-        type='button'
-        onClick={onClose}
-        aria-label='詳細を閉じる'
-        className={`absolute right-3 top-3 z-10 grid size-11 place-items-center rounded-full bg-solid-gray-50 text-solid-gray-900 hover:bg-solid-gray-100 ${focusRing}`}
-      >
-        <svg aria-hidden='true' viewBox='0 0 24 24' className='size-6 fill-current'>
-          <path d='M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4l5.6 5.6L5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6z' />
-        </svg>
-      </button>
+      <div className='absolute right-3 top-3 z-10 flex gap-2'>
+        <button
+          type='button'
+          onClick={share}
+          aria-label={`${place.name}を共有`}
+          className={iconButton}
+        >
+          <svg aria-hidden='true' viewBox='0 0 24 24' className='size-6 fill-current'>
+            <path d='M16 5 14.6 6.4 13 4.8V16h-2V4.8L9.4 6.4 8 5l4-4zm6 5v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2h3v2H4v11h16V10h-3V8h3a2 2 0 0 1 2 2' />
+          </svg>
+        </button>
+        <button
+          type='button'
+          onClick={onClose}
+          aria-label='詳細を閉じる'
+          className={iconButton}
+        >
+          <svg aria-hidden='true' viewBox='0 0 24 24' className='size-6 fill-current'>
+            <path d='M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4l5.6 5.6L5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6z' />
+          </svg>
+        </button>
+      </div>
+      <p role='status' className='sr-only'>{shareStatus}</p>
+      {shareStatus && (
+        <p
+          aria-hidden='true'
+          className='pointer-events-none absolute right-3 top-16 z-10 rounded-6 bg-solid-gray-900 px-3 py-1 text-dns-14N-130 text-white'
+        >
+          {shareStatus}
+        </p>
+      )}
       {/* 半分のときは中身をスクロールさせず、指の動きはパネルの上げ下げに使う */}
       <div
         ref={bodyRef}

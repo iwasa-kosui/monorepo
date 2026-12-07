@@ -244,8 +244,8 @@ body {
   font-size: 0.875rem;
 }
 
-/* スマホの詳細パネルでは、右上の閉じるボタンに名前が重ならないようにする */
+/* スマホの詳細パネルでは、右上の共有・閉じるボタンに名前が重ならないようにする */
 .place-sheet-body .popup-genre,
 .place-sheet-body .popup-name {
-  padding-right: 3rem;
+  padding-right: 6.5rem;
 }
