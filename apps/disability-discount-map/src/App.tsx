@@ -368,6 +368,58 @@ export const App = () => {
     />
   );
 
+  const footer = (
+    <footer className='space-y-2 border-t border-solid-gray-420 px-4 py-3 text-dns-14N-130 text-solid-gray-700 md:px-6'>
+      <details>
+        <summary className={`cursor-pointer ${link}`}>このサイトについて</summary>
+        <div className='mt-2 space-y-2 text-std-16N-170 text-solid-gray-800'>
+          <p>
+            公式に案内されている割引と、利用者の投稿をまとめています。
+            情報は古い・不足している場合があります。お出かけ前に施設へご確認ください。
+          </p>
+          <p>
+            知っている割引があれば、このサイトで投稿するか、OpenStreetMap に <code>charge:disabled</code> や{' '}
+            <code>fee:disabled=no</code> を登録してください。
+          </p>
+          {state.status === 'ready' && (
+            <p className='text-dns-14N-130 text-solid-gray-700'>
+              データ取得日: {formatDate(state.data.fetchedAt)}
+              {state.fromSnapshot && '（保存データ）'}
+            </p>
+          )}
+        </div>
+      </details>
+      <p>
+        <a className={link} href='/discounts/'>割引の制度の一覧</a>
+      </p>
+      <p>
+        地図データ ©{' '}
+        <a
+          className={link}
+          href='https://www.openstreetmap.org/copyright'
+          target='_blank'
+          rel='noopener noreferrer'
+        >
+          OpenStreetMap contributors
+        </a>
+        、店舗データ ©{' '}
+        <a
+          className={link}
+          href='https://docs.overturemaps.org/attribution/'
+          target='_blank'
+          rel='noopener noreferrer'
+        >
+          Overture Maps Foundation
+        </a>
+        （
+        <a className={link} href='https://cdla.dev/permissive-2-0/' target='_blank' rel='noopener noreferrer'>
+          CDLA Permissive 2.0
+        </a>
+        ほか）
+      </p>
+    </footer>
+  );
+
   const statusText: ReactNode = state.status === 'loading'
     ? 'データを読み込んでいます'
     : state.status === 'error'
@@ -629,59 +681,13 @@ export const App = () => {
                     条件をすべて外す
                   </button>
                 )}
+                {narrow && <li>{footer}</li>}
               </li>
             )}
           </ul>
 
-          <footer className='space-y-2 border-t border-solid-gray-420 px-4 py-3 text-dns-14N-130 text-solid-gray-700 md:px-6'>
-            <details>
-              <summary className={`cursor-pointer ${link}`}>このサイトについて</summary>
-              <div className='mt-2 space-y-2 text-std-16N-170 text-solid-gray-800'>
-                <p>
-                  公式に案内されている割引と、利用者の投稿をまとめています。
-                  情報は古い・不足している場合があります。お出かけ前に施設へご確認ください。
-                </p>
-                <p>
-                  知っている割引があれば、このサイトで投稿するか、OpenStreetMap に <code>charge:disabled</code> や{' '}
-                  <code>fee:disabled=no</code> を登録してください。
-                </p>
-                {state.status === 'ready' && (
-                  <p className='text-dns-14N-130 text-solid-gray-700'>
-                    データ取得日: {formatDate(state.data.fetchedAt)}
-                    {state.fromSnapshot && '（保存データ）'}
-                  </p>
-                )}
-              </div>
-            </details>
-            <p>
-              <a className={link} href='/discounts/'>割引の制度の一覧</a>
-            </p>
-            <p>
-              地図データ ©{' '}
-              <a
-                className={link}
-                href='https://www.openstreetmap.org/copyright'
-                target='_blank'
-                rel='noopener noreferrer'
-              >
-                OpenStreetMap contributors
-              </a>
-              、店舗データ ©{' '}
-              <a
-                className={link}
-                href='https://docs.overturemaps.org/attribution/'
-                target='_blank'
-                rel='noopener noreferrer'
-              >
-                Overture Maps Foundation
-              </a>
-              （
-              <a className={link} href='https://cdla.dev/permissive-2-0/' target='_blank' rel='noopener noreferrer'>
-                CDLA Permissive 2.0
-              </a>
-              ほか）
-            </p>
-          </footer>
+          {/* PC では一覧の下に固定する。スマホは一覧の高さを取らないよう、一覧の最後に置いてスクロールさせる */}
+          {!narrow && footer}
         </aside>
         {/* スマホでは検索バーとシートの下に敷く。isolate で Leaflet の部品がそれらより前に出ないようにする */}
         <div
