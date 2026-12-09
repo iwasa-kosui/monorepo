@@ -368,9 +368,10 @@ export const App = () => {
     />
   );
 
+  // 一覧の場所を取らないよう、ふだんは 1〜2 行にする。説明とライセンスの詳細は「このサイトについて」を開いたときに出す
   const footer = (
-    <footer className='space-y-2 border-t border-solid-gray-420 px-4 py-3 text-dns-14N-130 text-solid-gray-700 md:px-6'>
-      <details>
+    <footer className='flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-solid-gray-420 px-4 py-2 text-dns-14N-130 text-solid-gray-700 md:px-6'>
+      <details className='open:basis-full'>
         <summary className={`cursor-pointer ${link}`}>このサイトについて</summary>
         <div className='mt-2 space-y-2 text-std-16N-170 text-solid-gray-800'>
           <p>
@@ -381,41 +382,41 @@ export const App = () => {
             知っている割引があれば、このサイトで投稿するか、OpenStreetMap に <code>charge:disabled</code> や{' '}
             <code>fee:disabled=no</code> を登録してください。
           </p>
-          {state.status === 'ready' && (
-            <p className='text-dns-14N-130 text-solid-gray-700'>
-              データ取得日: {formatDate(state.data.fetchedAt)}
-              {state.fromSnapshot && '（保存データ）'}
-            </p>
-          )}
+          <p className='text-dns-14N-130 text-solid-gray-700'>
+            店舗データは{' '}
+            <a className={link} href='https://cdla.dev/permissive-2-0/' target='_blank' rel='noopener noreferrer'>
+              CDLA Permissive 2.0
+            </a>{' '}
+            ほかのライセンスで提供されています。
+            {state.status === 'ready' && (
+              <>
+                データ取得日: {formatDate(state.data.fetchedAt)}
+                {state.fromSnapshot && '（保存データ）'}
+              </>
+            )}
+          </p>
         </div>
       </details>
-      <p>
-        <a className={link} href='/discounts/'>割引の制度の一覧</a>
-      </p>
-      <p>
-        地図データ ©{' '}
+      <a className={link} href='/discounts/'>割引の制度の一覧</a>
+      <p className='basis-full'>
+        ©{' '}
         <a
           className={link}
           href='https://www.openstreetmap.org/copyright'
           target='_blank'
           rel='noopener noreferrer'
         >
-          OpenStreetMap contributors
-        </a>
-        、店舗データ ©{' '}
+          OpenStreetMap
+        </a>{' '}
+        contributors・{' '}
         <a
           className={link}
           href='https://docs.overturemaps.org/attribution/'
           target='_blank'
           rel='noopener noreferrer'
         >
-          Overture Maps Foundation
+          Overture Maps
         </a>
-        （
-        <a className={link} href='https://cdla.dev/permissive-2-0/' target='_blank' rel='noopener noreferrer'>
-          CDLA Permissive 2.0
-        </a>
-        ほか）
       </p>
     </footer>
   );
