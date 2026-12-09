@@ -5,6 +5,7 @@
 import { DuckDBInstance } from '@duckdb/node-api';
 import { writeFileSync } from 'node:fs';
 
+import { FACILITIES } from '../src/data/facilities.ts';
 import { Overture, type OverturePlace, OverturePlaceSchema } from '../src/domain/overture.ts';
 import { RULES } from '../src/domain/rules.ts';
 
@@ -53,7 +54,10 @@ const result = await db.stream(`
     AND operating_status IS DISTINCT FROM 'permanently_closed'
 `);
 
-const test = Overture.candidateTest(RULES);
+const test = Overture.candidateTest(
+  RULES,
+  FACILITIES.map((f) => ({ names: [f.name], lat: f.lat, lon: f.lon })),
+);
 const kept: OverturePlace[] = [];
 let read = 0;
 for await (const rows of result.yieldRowObjectJson()) {

@@ -378,10 +378,7 @@ export const App = () => {
             公式に案内されている割引と、利用者の投稿をまとめています。
             情報は古い・不足している場合があります。お出かけ前に施設へご確認ください。
           </p>
-          <p>
-            知っている割引があれば、このサイトで投稿するか、OpenStreetMap に <code>charge:disabled</code> や{' '}
-            <code>fee:disabled=no</code> を登録してください。
-          </p>
+          <p>知っている割引があれば、このサイトで投稿してください。</p>
           <p className='text-dns-14N-130 text-solid-gray-700'>
             店舗データは{' '}
             <a className={link} href='https://cdla.dev/permissive-2-0/' target='_blank' rel='noopener noreferrer'>

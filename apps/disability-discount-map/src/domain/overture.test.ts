@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { Facility } from './facility.ts';
 import { findLocated, formatAddress, formatPhone, matchesChain, Overture, type OverturePlace } from './overture.ts';
 import { Place } from './place.ts';
 import { Rule } from './rule.ts';
@@ -87,6 +88,19 @@ describe('Overture.candidateTest', () => {
 });
 
 describe('Overture.supplement', () => {
+  it('名前の合う台帳の施設に、近くの Overture の施設の情報を補う（チェーンの店は除く）', () => {
+    const [plain] = Facility.toPlaces([{
+      id: 'node/5',
+      name: 'テスト民家園',
+      lat: 35.6,
+      lon: 139.5,
+      genre: 'museum',
+      osmDiscounts: [{ target: 'disabled', free: true, label: '無料', source: 'fee:disabled=no', origin: 'osm' }],
+    }], []) as [Place];
+    const near = ov({ name: '川崎市立テスト民家園', lat: 35.601, lon: 139.5, phone: '0441234567' });
+    const far = ov({ name: 'テスト民家園', lat: 35.7, lon: 139.5, phone: '0449999999' });
+    expect(Overture.supplement([plain], [far, near], [])[0]?.phone).toBe('0441234567');
+  });
   it('ルールの位置に出していた場所を、Overture の施設の位置に直し、情報を補う', () => {
     const base = Place.fromRuleLocations([museum], []);
     const o = ov({
@@ -107,17 +121,16 @@ describe('Overture.supplement', () => {
       address: '東京都テスト区1-1',
     });
   });
-  it('OSM の場所の情報は上書きせず、足りないものだけ補う', () => {
-    const osm = Place.fromOverpassElement(
-      {
-        type: 'node',
-        id: 1,
-        lat: 35.7,
-        lon: 139.7,
-        tags: { name: 'テスト市立美術館', tourism: 'museum', website: 'https://osm.example/' },
-      },
-      [museum],
-    ) as Place;
+  it('台帳の施設の情報は上書きせず、足りないものだけ補う', () => {
+    const [osm] = Facility.toPlaces([{
+      id: 'node/1',
+      name: 'テスト市立美術館',
+      lat: 35.7,
+      lon: 139.7,
+      genre: 'museum',
+      rules: [museum.id],
+      website: 'https://osm.example/',
+    }], [museum]) as [Place];
     const o = ov({
       name: 'テスト市立美術館',
       lat: 35.7,
@@ -128,11 +141,11 @@ describe('Overture.supplement', () => {
     const [p] = Overture.supplement([osm], [o], [museum]);
     expect(p).toMatchObject({ id: 'node/1', lat: 35.7, website: 'https://osm.example/', phone: '0312345678' });
   });
-  it('OSM に無いチェーンの店を足し、近くの同じ店や確からしさの低い店は足さない', () => {
-    const osm = Place.fromOverpassElement(
-      { type: 'node', id: 2, lat: 35.69, lon: 139.7, tags: { name: 'ビッグエコー', amenity: 'karaoke_box' } },
+  it('台帳に無いチェーンの店を足し、近くの同じ店や確からしさの低い店は足さない', () => {
+    const [osm] = Facility.toPlaces(
+      [{ id: 'node/2', name: 'ビッグエコー', lat: 35.69, lon: 139.7, genre: 'karaoke', rules: [karaoke.id] }],
       [karaoke],
-    ) as Place;
+    ) as [Place];
     const nearOsm = ov({ name: 'ビッグエコー 新宿店', lat: 35.6905, lon: 139.7, category: 'music_venue' });
     const fresh = ov({ name: 'ビッグエコー 渋谷店', lat: 35.66, lon: 139.7, category: 'music_venue' });
     const dupOfFresh = ov({

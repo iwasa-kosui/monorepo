@@ -404,6 +404,7 @@ export const NATIONWIDE_01_RULES: unknown[] = [
     sourceUrl: 'https://earthcinemas.co.jp/service/',
     checkedAt: '2026-12-06',
     match: { names: ['アースシネマズ姫路'], brands: [], osmFilter: null },
+    location: { lat: 34.82705, lon: 134.69373 },
   },
   {
     id: 'echizen-crab-museum',

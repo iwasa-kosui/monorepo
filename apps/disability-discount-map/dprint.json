@@ -7,7 +7,6 @@
   },
   "excludes": [
     "public/places.snapshot.json",
-    "src/data/rule-elements.ts",
     "src/data/place-photos.ts"
   ]
 }

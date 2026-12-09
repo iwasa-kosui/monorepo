@@ -83,7 +83,7 @@ export const shareMessage = (result: Awaited<ReturnType<typeof sharePlace>>): st
   result === 'copied' ? 'リンクをコピーしました' : '';
 
 /**
- * OSM や投稿の値はそのまま innerHTML に入れず、textContent で組み立てる
+ * 台帳や Overture、投稿の値はそのまま innerHTML に入れず、textContent で組み立てる
  * @param withShare 共有ボタンを入れるか（スマホの詳細パネルは自前で上端に出すので入れない）
  */
 export const buildPopup = (place: Place, actions: PopupActions, withShare = true): HTMLElement => {
@@ -140,8 +140,6 @@ export const buildPopup = (place: Place, actions: PopupActions, withShare = true
 
   const links = el('div', { className: 'popup-links' });
   if (place.website) links.append(link(place.website, '公式サイト'));
-  const osm = Place.osmUrl(place);
-  if (osm) links.append(link(osm, '地図データを直す'));
   if (links.childNodes.length > 0) root.append(links);
 
   const buttons = el('div', { className: 'popup-actions' });

@@ -233,6 +233,8 @@ const RAW_RULES: unknown[] = [
     sourceUrl: 'https://kyotocity-kyocera.museum/info',
     checkedAt: '2026-12-06',
     match: { names: ['京都市京セラ美術館'], brands: [], osmFilter: null },
+    // 京都市左京区岡崎円勝寺町124
+    location: { lat: 35.0128, lon: 135.7826 },
   },
   {
     id: 'tennoji-zoo',
