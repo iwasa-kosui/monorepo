@@ -25,6 +25,17 @@ const CHUNK = 50;
 const SEARCH_INTERVAL_MS = 500;
 const HEADERS = { 'User-Agent': `disability-discount-map/1.0 (${SITE_URL}; photo fetcher)` };
 
+/**
+ * Wikidata の項目の画像が、その施設を写していない場所（確かめて外したもの）。取り直しても付けない
+ */
+const SKIP = new Set([
+  'node/1745162765', // マクセル アクアパーク品川: 映画の記者会見の写真
+  'node/6552147004', // 日産ウォーターパーク: 隣の日産スタジアムの写真
+  'way/463211300', // 秋田市民俗芸能伝承館: 隣の赤れんが郷土館の写真
+  'node/4149368916', // とちぎ花センター: 花の接写
+  'way/235965757', // とちぎ花センター: 花の接写
+]);
+
 const outPath = new URL('../src/data/place-photos.ts', import.meta.url);
 const builtPath = new URL('../public/places.json', import.meta.url);
 const all = process.argv.includes('--all');
@@ -66,7 +77,7 @@ const places: Target[] = existsSync(builtPath)
 
 const photos: Record<string, Photo> = all ? {} : { ...PLACE_PHOTOS };
 const wanted = places.filter((p) =>
-  photos[p.id] === undefined && p.chain !== true && p.hasName !== false
+  photos[p.id] === undefined && !SKIP.has(p.id) && p.chain !== true && p.hasName !== false
   && !p.id.startsWith('overture/') && !p.id.startsWith('submission/')
 );
 
