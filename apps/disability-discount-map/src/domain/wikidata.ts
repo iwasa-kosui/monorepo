@@ -1,5 +1,16 @@
 import { distanceKm, type LatLon } from './geo.ts';
 
+const normalize = (s: string): string => s.normalize('NFKC').toLowerCase().replace(/[\s・･]/g, '');
+
+/**
+ * 名前で探した結果（wbsearchentities）が、その名前の項目か。ラベルか、当たった別名が名前と同じものだけ。
+ * 「〇〇駅」「〇〇前」のような、名前を含むだけの近くの別の項目を除く
+ */
+export const sameName = (name: string, result: Readonly<{ label?: string; match?: { text?: string } }>): boolean => {
+  const n = normalize(name);
+  return [result.label, result.match?.text].some((t) => t !== undefined && normalize(t) === n);
+};
+
 /** 名前で探した Wikidata の項目を、その場所のものとみなす距離（km）。広い公園や城の中心のずれも入るように */
 export const WIKIDATA_NEAR_KM = 1.5;
 

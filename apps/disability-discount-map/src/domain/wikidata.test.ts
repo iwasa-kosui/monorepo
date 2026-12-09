@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseEntity, pickNearby } from './wikidata.ts';
+import { parseEntity, pickNearby, sameName } from './wikidata.ts';
 
 describe('parseEntity', () => {
   it('座標と画像を取り出す', () => {
@@ -25,5 +25,13 @@ describe('pickNearby', () => {
       { id: 'Q2', image: 'b.jpg' },
       { id: 'Q3', coordinate: { lat: 35.7, lon: 139.7 } },
     ])).toBeUndefined();
+  });
+});
+
+describe('sameName', () => {
+  it('ラベルか別名が名前と同じ結果だけを残す', () => {
+    expect(sameName('あしかがフラワーパーク', { label: 'あしかがフラワーパーク' })).toBe(true);
+    expect(sameName('ホキ美術館', { label: 'Hoki Museum', match: { text: 'ホキ 美術館' } })).toBe(true);
+    expect(sameName('あしかがフラワーパーク', { label: 'あしかがフラワーパーク駅' })).toBe(false);
   });
 });

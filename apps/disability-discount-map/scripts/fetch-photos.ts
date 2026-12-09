@@ -1,6 +1,6 @@
 // 各場所の写真を Wikimedia Commons から探し、src/data/place-photos.ts に書く。
 // 1. 台帳の施設に Wikidata の項目があれば、その画像（P18）を使う
-// 2. 無ければ、施設の名前で Wikidata を探し、その場所の近く（1.5km 以内）に座標のある項目の画像を使う
+// 2. 無ければ、施設の名前で Wikidata を探し、名前が同じで、その場所の近く（1.5km 以内）に座標のある項目の画像を使う
 // 出典を書けば使えるライセンスの写真だけを残し、作者とライセンスも一緒に書く。
 // チェーンの店は探さない。既に求めた場所は取り直さない（--all で全部取り直す）。
 // 場所は pnpm build:places で作った public/places.json から読む（無ければ本番の API から）。
@@ -10,7 +10,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { FACILITIES } from '../src/data/facilities.ts';
 import { PLACE_PHOTOS } from '../src/data/place-photos.ts';
 import { Photo } from '../src/domain/photo.ts';
-import { parseEntity, pickNearby, type WikidataEntity } from '../src/domain/wikidata.ts';
+import { parseEntity, pickNearby, sameName, type WikidataEntity } from '../src/domain/wikidata.ts';
 import { SITE_URL } from '../src/seo/url.ts';
 
 const WIKIDATA_API = 'https://www.wikidata.org/w/api.php';
@@ -96,7 +96,7 @@ console.log(`台帳の Wikidata の項目から ${files.size} 件（${known.leng
 
 // 2. 名前で探す
 const unknown = wanted.filter((p) => !wikidataOf.has(p.id));
-type Search = { search?: { id: string }[] };
+type Search = { search?: { id: string; label?: string; match?: { text?: string } }[] };
 const candidates = new Map<string, string[]>();
 for (const p of unknown) {
   const json = (await getJson(WIKIDATA_API, {
@@ -107,7 +107,7 @@ for (const p of unknown) {
     type: 'item',
     limit: '5',
   })) as Search;
-  candidates.set(p.id, (json.search ?? []).map((r) => r.id));
+  candidates.set(p.id, (json.search ?? []).filter((r) => sameName(p.name, r)).map((r) => r.id));
   await sleep(SEARCH_INTERVAL_MS);
 }
 const found = await getEntities([...candidates.values()].flat());
