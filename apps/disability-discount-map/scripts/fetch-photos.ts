@@ -1,13 +1,17 @@
 // 各場所の写真を Wikimedia Commons から探し、src/data/place-photos.ts に書く。
-// 台帳の施設（src/data/facilities.ts）の Wikidata の項目の画像（P18）を使う。
+// 1. 台帳の施設に Wikidata の項目があれば、その画像（P18）を使う
+// 2. 無ければ、施設の名前で Wikidata を探し、その場所の近く（1.5km 以内）に座標のある項目の画像を使う
 // 出典を書けば使えるライセンスの写真だけを残し、作者とライセンスも一緒に書く。
-// 既に求めた場所は取り直さない（--all で全部取り直す）。
+// チェーンの店は探さない。既に求めた場所は取り直さない（--all で全部取り直す）。
+// 場所は pnpm build:places で作った public/places.json から読む（無ければ本番の API から）。
 // 使い方: pnpm photos [--all]
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 import { FACILITIES } from '../src/data/facilities.ts';
 import { PLACE_PHOTOS } from '../src/data/place-photos.ts';
 import { Photo } from '../src/domain/photo.ts';
+import { parseEntity, pickNearby, type WikidataEntity } from '../src/domain/wikidata.ts';
+import { SITE_URL } from '../src/seo/url.ts';
 
 const WIKIDATA_API = 'https://www.wikidata.org/w/api.php';
 const COMMONS_API = 'https://commons.wikimedia.org/w/api.php';
@@ -17,60 +21,104 @@ const WIDTH = 640;
 const THUMB_WIDTH = 250;
 /** API は 1 回に 50 件まで */
 const CHUNK = 50;
-const HEADERS = { 'User-Agent': 'disability-discount-map/1.0 (photo fetcher)' };
+/** 名前で探すとき、1 回ごとに空ける間（Wikidata に負担をかけないため） */
+const SEARCH_INTERVAL_MS = 500;
+const HEADERS = { 'User-Agent': `disability-discount-map/1.0 (${SITE_URL}; photo fetcher)` };
 
 const outPath = new URL('../src/data/place-photos.ts', import.meta.url);
+const builtPath = new URL('../public/places.json', import.meta.url);
 const all = process.argv.includes('--all');
 
 const chunks = <T>(items: readonly T[], size: number): T[][] =>
   Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
 
-const photos: Record<string, Photo> = all ? {} : { ...PLACE_PHOTOS };
-
-/** 場所の id → Commons のファイル名（File: は付けない） */
-const files = new Map<string, string>();
-/** 場所の id → Wikidata の項目 */
-const items = new Map<string, string>();
-for (const f of FACILITIES) {
-  if (f.wikidata !== undefined && photos[f.id] === undefined) items.set(f.id, f.wikidata);
-}
-console.log(`写真の無い場所のうち、Wikidata の項目の分かる場所 ${items.size} 件`);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 const getJson = async (api: string, params: Record<string, string>): Promise<unknown> => {
   const url = `${api}?${new URLSearchParams({ ...params, format: 'json', origin: '*' })}`;
   for (let attempt = 0;; attempt++) {
     try {
       const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(30_000) });
+      // 回数の制限に当たったら、言われた時間（無ければ長めに）待ってやり直す
+      if (res.status === 429 && attempt < 8) {
+        const wait = Number(res.headers.get('retry-after')) || 30 * (attempt + 1);
+        console.error(`回数の制限に当たったので ${wait} 秒待つ`);
+        await sleep(wait * 1000);
+        continue;
+      }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return await res.json();
     } catch (e) {
       if (attempt >= 3) throw e;
-      await new Promise((r) => setTimeout(r, 2000 * (attempt + 1)));
+      await sleep(2000 * (attempt + 1));
     }
   }
 };
 
-// 2. Wikidata の項目の画像（P18）
-type Entities = {
-  entities?: Record<string, { claims?: { P18?: { mainsnak?: { datavalue?: { value?: unknown } } }[] } }>;
-};
-const imageOf = new Map<string, string>();
-for (const part of chunks([...new Set(items.values())], CHUNK)) {
-  const json = (await getJson(WIKIDATA_API, {
-    action: 'wbgetentities',
-    ids: part.join('|'),
-    props: 'claims',
-  })) as Entities;
-  for (const [q, entity] of Object.entries(json.entities ?? {})) {
-    const value = entity.claims?.P18?.[0]?.mainsnak?.datavalue?.value;
-    if (typeof value === 'string') imageOf.set(q, value);
+type Target = { id: string; name: string; lat: number; lon: number; hasName?: boolean; chain?: boolean };
+const places: Target[] = existsSync(builtPath)
+  ? (JSON.parse(readFileSync(builtPath, 'utf8')) as { places: Target[] }).places
+  : await (async () => {
+    const res = await fetch(`${SITE_URL}/api/places`, { signal: AbortSignal.timeout(60_000) });
+    if (!res.ok) throw new Error(`本番のデータを読めない: HTTP ${res.status}`);
+    return ((await res.json()) as { places: Target[] }).places;
+  })();
+
+const photos: Record<string, Photo> = all ? {} : { ...PLACE_PHOTOS };
+const wanted = places.filter((p) =>
+  photos[p.id] === undefined && p.chain !== true && p.hasName !== false
+  && !p.id.startsWith('overture/') && !p.id.startsWith('submission/')
+);
+
+/** 場所の id → Commons のファイル名（File: は付けない） */
+const files = new Map<string, string>();
+
+type Entities = { entities?: Record<string, { claims?: Parameters<typeof parseEntity>[1] }> };
+const getEntities = async (ids: readonly string[]): Promise<Map<string, WikidataEntity>> => {
+  const out = new Map<string, WikidataEntity>();
+  for (const part of chunks([...new Set(ids)], CHUNK)) {
+    const json =
+      (await getJson(WIKIDATA_API, { action: 'wbgetentities', ids: part.join('|'), props: 'claims' })) as Entities;
+    for (const [q, entity] of Object.entries(json.entities ?? {})) out.set(q, parseEntity(q, entity.claims));
   }
+  return out;
+};
+
+// 1. 台帳の施設の Wikidata の項目
+const wikidataOf = new Map(FACILITIES.flatMap((f) => (f.wikidata === undefined ? [] : [[f.id, f.wikidata] as const])));
+const known = wanted.filter((p) => wikidataOf.has(p.id));
+const knownEntities = await getEntities(known.map((p) => wikidataOf.get(p.id) as string));
+for (const p of known) {
+  const image = knownEntities.get(wikidataOf.get(p.id) as string)?.image;
+  if (image !== undefined) files.set(p.id, image);
 }
-for (const [id, q] of items) {
-  const file = imageOf.get(q);
-  if (file !== undefined) files.set(id, file);
+console.log(`台帳の Wikidata の項目から ${files.size} 件（${known.length} 件中）`);
+
+// 2. 名前で探す
+const unknown = wanted.filter((p) => !wikidataOf.has(p.id));
+type Search = { search?: { id: string }[] };
+const candidates = new Map<string, string[]>();
+for (const p of unknown) {
+  const json = (await getJson(WIKIDATA_API, {
+    action: 'wbsearchentities',
+    search: p.name,
+    language: 'ja',
+    uselang: 'ja',
+    type: 'item',
+    limit: '5',
+  })) as Search;
+  candidates.set(p.id, (json.search ?? []).map((r) => r.id));
+  await sleep(SEARCH_INTERVAL_MS);
 }
-console.log(`画像の分かった場所 ${files.size} 件`);
+const found = await getEntities([...candidates.values()].flat());
+let byName = 0;
+for (const p of unknown) {
+  const picked = pickNearby(p, (candidates.get(p.id) ?? []).flatMap((q) => found.get(q) ?? []));
+  if (picked?.image === undefined) continue;
+  files.set(p.id, picked.image);
+  byName++;
+}
+console.log(`名前で探して ${byName} 件（${unknown.length} 件中）`);
 
 // 3. Commons の画像の情報（幅を抑えた URL・作者・ライセンス）
 type ImageInfo = {
