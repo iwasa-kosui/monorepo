@@ -47,45 +47,167 @@ body {
   outline-offset: -4px;
 }
 
+/* ホールの台の横に付いている、呼び出しボタンの箱のようなもの。ねじで留めた黒い樹脂 */
+.housing {
+  border: 1px solid #000;
+  border-radius: 5px;
+  background:
+    radial-gradient(
+      circle at 5px 5px,
+      #5a554e 1.5px,
+      #1c1a17 2.5px,
+      transparent 3px
+    ),
+    radial-gradient(
+    circle at calc(100% - 5px) 5px,
+    #5a554e 1.5px,
+    #1c1a17 2.5px,
+    transparent 3px
+  ),
+    radial-gradient(
+    circle at 5px calc(100% - 5px),
+    #5a554e 1.5px,
+    #1c1a17 2.5px,
+    transparent 3px
+  ),
+    radial-gradient(
+    circle at calc(100% - 5px) calc(100% - 5px),
+    #5a554e 1.5px,
+    #1c1a17 2.5px,
+    transparent 3px
+  ),
+    linear-gradient(180deg, #1d1b19, #0c0b0a);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    0 4px 12px rgb(0 0 0 / 0.6);
+  color: #e6d8b4;
+}
+
 .toolbar {
   position: fixed;
   top: max(8px, env(safe-area-inset-top));
   right: 8px;
   display: flex;
-  gap: 8px;
+  gap: 6px;
+  padding: 6px;
 }
 
-.mute,
-.share {
+/* 押し込める樹脂のキー。表面は手あかで少しくすんでいる */
+.key {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   min-width: 44px;
   min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid #55555c;
-  border-radius: 2px;
-  background: #030304;
-  color: inherit;
-  font: inherit;
+  padding: 0 12px 2px;
+  border: 1px solid #000;
+  border-radius: 4px;
+  background:
+    radial-gradient(
+      ellipse 60% 40% at 55% 60%,
+      rgb(255 240 210 / 0.05),
+      transparent
+    ),
+    linear-gradient(180deg, #3a3631, #221f1c 55%, #1a1815);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    inset 0 -3px 0 rgb(0 0 0 / 0.45),
+    0 2px 0 #000;
+  color: #e6d8b4;
+  font-family: "DotGothic16", sans-serif;
+  font-size: 15px;
+  letter-spacing: 0.04em;
   cursor: pointer;
+  transition: transform 60ms, box-shadow 60ms;
 }
 
-.share-highlighted {
-  border-color: #ffe100;
-  background: #ffe100;
-  color: #1a0004;
-  font-weight: 700;
+.key:hover {
+  background:
+    radial-gradient(
+      ellipse 60% 40% at 55% 60%,
+      rgb(255 240 210 / 0.07),
+      transparent
+    ),
+    linear-gradient(180deg, #45403a, #282521 55%, #1d1b18);
+}
+
+.key:active {
+  transform: translateY(2px);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    inset 0 -1px 0 rgb(0 0 0 / 0.45),
+    0 0 0 #000;
+}
+
+.key:focus-visible {
+  outline: 2px solid #ffb020;
+  outline-offset: 2px;
+}
+
+.key-icon {
+  width: 18px;
+  height: 18px;
+  fill: currentColor;
+}
+
+.key-icon-stroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* キーに埋め込んだ小さな表示ランプ */
+.key-lamp {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #5a4420, #2a1e0c);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.6);
+}
+
+.key-lamp-on {
+  background: radial-gradient(circle at 35% 35%, #fff1c0, #ffb020 45%, #c46a00);
+  box-shadow: 0 0 6px 1px rgb(255 170 30 / 0.7);
+}
+
+.key-lamp-blink {
+  background: radial-gradient(circle at 35% 35%, #fffbe0, #ffe100 45%, #c8a000);
+  box-shadow: 0 0 8px 2px rgb(255 225 0 / 0.8);
+  animation: key-lamp-blink 0.5s steps(2, jump-none) infinite;
+}
+
+@keyframes key-lamp-blink {
+  to {
+    opacity: 0.15;
+  }
+}
+
+.key-highlighted {
+  color: #ffe100;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .key-lamp-blink {
+    animation: none;
+  }
 }
 
 .share-menu {
   inset: auto;
-  top: calc(max(8px, env(safe-area-inset-top)) + 52px);
+  top: calc(max(8px, env(safe-area-inset-top)) + 64px);
   right: 8px;
   width: min(300px, calc(100vw - 16px));
   margin: 0;
   padding: 12px;
-  border: 1px solid #55555c;
-  border-radius: 2px;
-  background: #0d0d10;
-  color: inherit;
+  border: 1px solid #000;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #1d1b19, #0c0b0a);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.7);
+  color: #e6d8b4;
+  font-family: "DotGothic16", sans-serif;
 }
 
 .share-menu:popover-open {
@@ -96,7 +218,8 @@ body {
 .share-preview {
   margin: 0 0 4px;
   text-wrap: pretty;
-  color: #c8c8ce;
+  word-break: auto-phrase;
+  color: #b8ab8c;
 }
 
 .share-menu a,
@@ -104,91 +227,95 @@ body {
   display: flex;
   align-items: center;
   min-height: 44px;
-  padding: 0 12px;
-  border: 1px solid #3a3a40;
-  border-radius: 2px;
-  background: #18181c;
+  padding: 0 12px 2px;
+  border: 1px solid #000;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #3a3631, #221f1c 55%, #1a1815);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.16),
+    inset 0 -3px 0 rgb(0 0 0 / 0.45),
+    0 2px 0 #000;
   color: inherit;
   font: inherit;
   text-decoration: none;
   cursor: pointer;
 }
 
-.share-menu a:hover,
-.share-menu button:hover {
-  border-color: #ffe100;
+.share-menu a:active,
+.share-menu button:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
 }
 
-.share:focus-visible,
+.share-menu a:hover,
+.share-menu button:hover {
+  background: linear-gradient(180deg, #45403a, #282521 55%, #1d1b18);
+}
+
 .share-menu a:focus-visible,
 .share-menu button:focus-visible {
   outline: 2px solid #ffe100;
   outline-offset: 2px;
 }
 
-.mute[aria-pressed="true"] {
-  border-color: #ffe100;
-  color: #ffe100;
-}
-
-.mute:focus-visible {
-  outline: 2px solid #ffe100;
-  outline-offset: 2px;
-}
-
-.discovery {
+.hit-sheet {
   position: fixed;
   left: 50%;
   bottom: max(12px, env(safe-area-inset-bottom));
   translate: -50% 0;
   width: min(420px, calc(100vw - 24px));
-  padding: 12px 16px 10px;
-  color: #1a1408;
-  background: #f4e6b8;
-  border: 3px solid #1a1408;
-  box-shadow: 4px 4px 0 #1a1408;
+  padding: 14px 16px 14px;
   font-family: "DotGothic16", sans-serif;
-  animation: discovery-in 240ms ease-out;
+  animation: hit-sheet-in 240ms ease-out;
 }
 
-.discovery-name {
-  margin: 2px 0 6px;
+/* 看板と同じ書体と色 */
+.hit-sheet-name {
+  padding-right: 80px;
+  margin: 4px 0 8px;
   font-family: "Dela Gothic One", sans-serif;
   font-size: 22px;
   font-weight: 400;
+  color: #ffe100;
+  text-shadow: 3px 3px 0 #6b0010;
 }
 
-.discovery-business {
+.hit-sheet-business {
   margin: 0;
   font-size: 15px;
-  line-height: 1.5;
+  line-height: 1.6;
+  color: #cfc2a0;
   text-wrap: pretty;
+  word-break: auto-phrase;
 }
 
-.discovery-links {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 8px 0 0;
+.hit-sheet-site {
+  display: inline-block;
+  margin-top: 6px;
   font-size: 13px;
+  color: #a8977a;
 }
 
-.discovery-links a {
-  color: #1a1408;
+.hit-sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
 }
 
-.discovery-close {
-  min-width: 44px;
-  min-height: 36px;
-  font: inherit;
-  color: #f4e6b8;
-  background: #1a1408;
-  border: 0;
-  cursor: pointer;
+.hit-sheet-share {
+  flex: 1 1 auto;
+  justify-content: center;
+  text-decoration: none;
 }
 
-@keyframes discovery-in {
+.hit-sheet-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+@keyframes hit-sheet-in {
   from {
     translate: -50% 16px;
     opacity: 0;
@@ -196,7 +323,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .discovery {
+  .hit-sheet {
     animation: none;
   }
 }

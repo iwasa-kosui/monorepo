@@ -15,7 +15,7 @@ import {
   type SlotState,
 } from './domain/slot.ts';
 import type { Mood, PickTarget, ReelId } from './scene/slotScene.ts';
-import { Discovery } from './ui/Discovery.tsx';
+import { HitSheet } from './ui/HitSheet.tsx';
 import { ShareMenu } from './ui/ShareMenu.tsx';
 import { createSound } from './ui/sound.ts';
 import { useSlotScene } from './ui/useSlotScene.ts';
@@ -90,7 +90,7 @@ const arrivedCompany = () => {
 export const App = () => {
   const [arrived] = useState(arrivedCompany);
   const [state, dispatch] = useReducer(slotReducer, arrived, initialStateFor);
-  /** 解説を閉じたときの回転数。次に当てるまで出さない */
+  /** 当たりのパネルを閉じたときの回転数。次に当てるまで出さない */
   const [closedAt, setClosedAt] = useState<number | undefined>(undefined);
   const [sound] = useState(createSound);
   const [muted, setMuted] = useState(false);
@@ -210,15 +210,26 @@ export const App = () => {
       <p className='visually-hidden'>
         クレジット{state.credit}枚、下皿{state.tray}枚、収支{balanceOf(state)}枚
       </p>
-      {state.discovered !== undefined && closedAt !== state.spinCount && (
-        <Discovery
-          company={state.discovered}
+      {hit !== undefined && closedAt !== state.spinCount && (
+        <HitSheet
+          key={state.spinCount}
+          company={hit}
+          firstTime={state.discovered === hit}
+          text={share}
+          url={shareUrl({ hit })}
           onClose={() => setClosedAt(state.spinCount)}
         />
       )}
-      <div className='toolbar'>
+      <div className='housing toolbar'>
         <ShareMenu text={share} url={shareUrl({ hit })} highlighted={hit !== undefined} />
-        <button type='button' className='mute' aria-pressed={muted} onClick={toggleMuted}>
+        <button type='button' className='key' aria-pressed={muted} onClick={toggleMuted}>
+          <span className={muted ? 'key-lamp' : 'key-lamp key-lamp-on'} aria-hidden='true' />
+          <svg className='key-icon' viewBox='0 0 20 20' aria-hidden='true'>
+            <path d='M3 7.5h3l4-3.5v12l-4-3.5H3z' />
+            {muted
+              ? <path className='key-icon-stroke' d='M13 7.5l5 5m0-5l-5 5' />
+              : <path className='key-icon-stroke' d='M13 7a4 4 0 0 1 0 6m2.5-8.5a7.5 7.5 0 0 1 0 11' />}
+          </svg>
           消音
         </button>
       </div>
