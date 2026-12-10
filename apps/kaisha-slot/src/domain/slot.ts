@@ -68,11 +68,9 @@ export const initialSlotState: SlotState = {
   slams: 0,
 };
 
-/** 共有されたページから来たときは、その会社がそろった台から始める */
-export const initialStateFor = (company: Company | undefined): SlotState =>
-  company === undefined
-    ? initialSlotState
-    : { ...initialSlotState, front: stopped(company.front), back: stopped(company.back) };
+/** 共有されたページから来たときは、その会社がそろった台から始める。セーブがあれば、その続きから */
+export const initialStateFor = (company: Company | undefined, base: SlotState = initialSlotState): SlotState =>
+  company === undefined ? base : { ...base, front: stopped(company.front), back: stopped(company.back) };
 
 /** 払い出しを、クレジットの上限まで入れて、あふれた分を下皿に出す */
 const pay = (state: SlotState, medals: number): SlotState => {

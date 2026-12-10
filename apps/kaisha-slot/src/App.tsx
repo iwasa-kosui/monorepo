@@ -18,6 +18,7 @@ import {
 import type { Mood, PickTarget, ReelId } from './scene/slotScene.ts';
 import { darkSecondsOf } from './scene/timing.ts';
 import { HitSheet } from './ui/HitSheet.tsx';
+import { loadGame, saveGame } from './ui/savedGame.ts';
 import { ShareMenu } from './ui/ShareMenu.tsx';
 import { createSound } from './ui/sound.ts';
 import { useSlotScene } from './ui/useSlotScene.ts';
@@ -25,8 +26,9 @@ import { useSlotScene } from './ui/useSlotScene.ts';
 const SYMBOLS = { front: FRONTS, back: BACKS } as const;
 const PAYTABLE = COMPANIES.map(companyName);
 
-const moodOf = (state: SlotState): Mood => {
-  const outcome = outcomeOf(state);
+const READY: Outcome = { kind: 'ready' };
+
+const moodOf = (state: SlotState, outcome: Outcome): Mood => {
   if (outcome.kind !== 'spinning') {
     return outcome.kind;
   }
@@ -91,13 +93,16 @@ const arrivedCompany = () => {
 
 export const App = () => {
   const [arrived] = useState(arrivedCompany);
-  const [state, dispatch] = useReducer(slotReducer, arrived, initialStateFor);
+  const [start] = useState(() => initialStateFor(arrived, loadGame()));
+  const [state, dispatch] = useReducer(slotReducer, start);
+  /** 開いてからまだレバーを引いていない。セーブの続きでも、最後の当たりを光らせ直さない */
+  const resumed = state.spinCount === start.spinCount;
   /** 当たりのパネルを閉じたときの回転数。次に当てるまで出さない */
   const [closedAt, setClosedAt] = useState<number | undefined>(undefined);
   const [sound] = useState(createSound);
   const [muted, setMuted] = useState(false);
-  const outcome = outcomeOf(state);
-  const mood = moodOf(state);
+  const outcome = resumed ? READY : outcomeOf(state);
+  const mood = moodOf(state, outcome);
 
   const scene = useSlotScene({
     symbols: SYMBOLS,
@@ -121,24 +126,27 @@ export const App = () => {
   // 状態から決まる表示を、React の外にある WebGL のシーンに伝える
   const { show } = scene;
   useEffect(() => {
-    const current = outcomeOf(state);
+    const current = resumed ? READY : outcomeOf(state);
     // シェアされた当たりのページから来たら、最初のレバーまで当たりの光り方で迎える
-    const welcome = arrived !== undefined && state.spinCount === 0;
+    const welcome = arrived !== undefined && resumed;
     const lit = welcome ? arrived : current.kind === 'hit' ? current.company : undefined;
-    const completeNow = justCompleted(state);
+    const completeNow = !resumed && justCompleted(state);
+    const currentMood = moodOf(state, current);
     show({
       palette: completeNow ? COMPANIES.map((company) => company.colors[0]) : lit?.colors ?? [],
       complete: completeNow,
-      mood: welcome ? 'hit' : moodOf(state),
+      mood: welcome ? 'hit' : currentMood,
       games: state.spinCount,
       hitsAt: state.hitsAt,
-      message: welcome ? companyName(arrived) : completeNow ? 'コンプリート' : messageOf(state, current, moodOf(state)),
+      message: welcome ? companyName(arrived) : completeNow ? 'コンプリート' : messageOf(state, current, currentMood),
       found: new Set(COMPANIES.flatMap((company, index) => (state.collected.has(company) ? [index] : []))),
       credit: state.credit,
       tray: state.tray,
     });
-  }, [state, show, arrived]);
-  const complete = justCompleted(state);
+  }, [state, show, arrived, resumed]);
+  // 止まるたびに localStorage へ残し、次に開いたときに続きから遊べるようにする
+  useEffect(() => saveGame(state), [state]);
+  const complete = !resumed && justCompleted(state);
   useEffect(() => {
     if (mood === 'hit') {
       // 明かりが落ちて、戻った瞬間にファンファーレ

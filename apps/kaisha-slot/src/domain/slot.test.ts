@@ -178,6 +178,16 @@ describe('initialStateFor', () => {
   it('会社がなければ、ふつうの最初の状態', () => {
     expect(initialStateFor(undefined)).toBe(initialSlotState);
   });
+
+  it('セーブがあれば、その続きで会社をそろえる', () => {
+    const company = COMPANIES[2];
+    if (company === undefined) {
+      throw new Error('会社が足りない');
+    }
+    const saved = { ...initialSlotState, spinCount: 30, credit: 12, slams: 2 };
+    expect(initialStateFor(company, saved)).toMatchObject({ spinCount: 30, credit: 12, slams: 2 });
+    expect(initialStateFor(undefined, saved)).toBe(saved);
+  });
 });
 
 describe('台パン', () => {
