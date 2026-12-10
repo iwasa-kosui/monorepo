@@ -18,6 +18,10 @@ export type SoundName =
   | 'hit'
   | 'complete';
 
+/** 矩形波の幅。pulse25 は 25%、pulse12 は 12.5% だけ山になる */
+type Pulse = 'pulse25' | 'pulse12';
+type Wave = OscillatorType | Pulse;
+
 /** 発振器ひとつ分の音。voices を増やすと、少しずつずらして重ねた厚い音になる */
 type Tone = {
   readonly frequency: number;
@@ -25,7 +29,7 @@ type Tone = {
   readonly to?: number;
   readonly at?: number;
   readonly length: number;
-  readonly wave?: OscillatorType;
+  readonly wave?: Wave;
   readonly gain?: number;
   /** 鳴り始めてから一番大きくなるまでの秒数 */
   readonly attack?: number;
@@ -89,84 +93,128 @@ const coin = (s: Synth, at: number, gain: number, shade = 0): void => {
   s.noise({ at, length: 0.012, gain: gain * 1.4, filter: 'highpass', frequency: 6000 });
 };
 
-const kick = (s: Synth, at: number, gain = 0.8): void => {
-  s.tone({ frequency: 150, to: 42, at, length: 0.16, wave: 'sine', gain });
-  s.noise({ at, length: 0.015, gain: gain * 0.4, filter: 'lowpass', frequency: 2500 });
-};
-
-const snare = (s: Synth, at: number, gain = 0.3): void => {
-  s.noise({ at, length: 0.12, gain, filter: 'bandpass', frequency: 1900, q: 0.8, wet: 0.2 });
-  s.tone({ frequency: 220, to: 160, at, length: 0.06, wave: 'sine', gain: gain * 0.8 });
-};
-
 const crash = (s: Synth, at: number, gain = 0.22, length = 1.4): void =>
   s.noise({ at, length, gain, filter: 'highpass', frequency: 4500, wet: 0.5 });
 
 /** 主旋律。ド ミ ソ ド ソ ド ミ ソ と駆け上がる */
 const MELODY = [0, 4, 7, 12, 7, 12, 16, 19];
 
-/** 金管の一音。のこぎり波を何本か重ね、吹き始めにローパスを開く */
-const brass = (s: Synth, frequency: number, at: number, length: number, gain: number, more: Partial<Tone> = {}) =>
-  s.tone({
-    frequency,
-    at,
-    length,
-    wave: 'sawtooth',
-    gain,
-    attack: 0.018,
-    voices: 4,
-    spread: 9,
-    cutoff: frequency * 1.6,
-    bright: Math.min(5200, frequency * 7),
-    wet: 0.3,
-    ...more,
-  });
+/** ファミコンのような矩形波の一音。duty が細いほど、鼻にかかった明るい音になる */
+const chip = (
+  s: Synth,
+  frequency: number,
+  at: number,
+  length: number,
+  gain: number,
+  wave: Wave = 'pulse25',
+  more: Partial<Tone> = {},
+) => s.tone({ frequency, at, length, wave, gain, attack: 0.004, wet: 0.08, ...more });
+
+/** 三角波のベース。音量の段差がない、丸い低音 */
+const chipBass = (s: Synth, frequency: number, at: number, length: number, gain = 0.32) =>
+  s.tone({ frequency, at, length, wave: 'triangle', gain, attack: 0.003 });
+
+/** 雑音で叩くドラム。キックは三角波を急に下げ、スネアとハイハットは雑音を短く切る */
+const chipKick = (s: Synth, at: number, gain = 0.5) =>
+  s.tone({ frequency: 180, to: 45, at, length: 0.1, wave: 'triangle', gain });
+const chipSnare = (s: Synth, at: number, gain = 0.16) =>
+  s.noise({ at, length: 0.09, gain, filter: 'highpass', frequency: 1500 });
+const chipHat = (s: Synth, at: number, gain = 0.06) =>
+  s.noise({ at, length: 0.03, gain, filter: 'highpass', frequency: 8000 });
 
 /**
- * ファンファーレ一回分。金管の主旋律と4度下のハモり、ベース、ドラム。
+ * ボーナス確定のファンファーレ一回分。矩形波の主旋律と4度下のハモり、三角波のベース。
  * key は半音で、全社コンプリートの2回目は転調して上げる
  */
 const fanfare = (s: Synth, offset: number, key: number): void => {
   MELODY.forEach((step, i) => {
     const at = offset + i * FANFARE_STEP;
-    // 音を少し重ねて、切れ目なく吹く
-    brass(s, pitch(key + step), at, FANFARE_STEP * 1.9, 0.2);
-    brass(s, pitch(key + step - 5), at, FANFARE_STEP * 1.9, 0.08, { voices: 2 });
+    chip(s, pitch(key + 12 + step), at, FANFARE_STEP * 0.9, 0.1);
+    chip(s, pitch(key + 12 + step - 5), at, FANFARE_STEP * 0.9, 0.05, 'pulse12');
     if (i % 2 === 0) {
-      const root = pitch(-24 + key + (i >= 4 ? 7 : 0));
-      s.tone({ frequency: root, at, length: 0.2, wave: 'sawtooth', gain: 0.12, cutoff: 260, bright: 900 });
-      s.tone({ frequency: root, at, length: 0.2, wave: 'sine', gain: 0.18 });
-      kick(s, at, 0.6);
+      chipBass(s, pitch(-12 + key + (i >= 4 ? 7 : 0)), at, FANFARE_STEP * 1.8);
+      chipKick(s, at, 0.4);
     } else {
-      s.noise({ at, length: 0.04, gain: 0.06, filter: 'highpass', frequency: 7000 });
-    }
-    if (i >= 4) {
-      snare(s, at + FANFARE_STEP / 2, 0.14 + i * 0.02);
+      chipHat(s, at);
     }
   });
 };
 
-/** 長く伸ばす和音。金管でドミソを重ね、シンバルとティンパニで鳴らす */
-const chord = (s: Synth, at: number, key: number, length: number, gain: number): void => {
-  for (const step of [-12, -5, 0, 4, 7, 12]) {
-    brass(s, pitch(key + step), at, length, gain, { attack: 0.03, vibrato: 9, wet: 0.5 });
+/** 伸ばす和音。矩形波でドミソを重ねて揺らす */
+const chord = (s: Synth, at: number, key: number, length: number): void => {
+  for (const [step, wave] of [[12, 'pulse25'], [16, 'pulse12'], [19, 'pulse12'], [24, 'pulse25']] as const) {
+    chip(s, pitch(key + step), at, length, 0.055, wave, { vibrato: 18, wet: 0.2 });
   }
-  s.tone({
-    frequency: pitch(-24 + key),
-    at,
-    length: length * 0.8,
-    wave: 'sawtooth',
-    gain: 0.12,
-    cutoff: 280,
-    bright: 800,
-    wet: 0.2,
-  });
-  // ティンパニ
-  s.tone({ frequency: pitch(-36 + key), to: pitch(-37 + key), at, length: 1.1, wave: 'sine', gain: 0.6, wet: 0.3 });
-  s.noise({ at, length: 0.25, gain: 0.25, filter: 'lowpass', frequency: 400, wet: 0.3 });
-  kick(s, at, 0.9);
-  crash(s, at);
+  chipBass(s, pitch(-12 + key), at, length * 0.7, 0.4);
+  chipKick(s, at, 0.6);
+  s.noise({ at, length: 0.6, gain: 0.12, filter: 'highpass', frequency: 5000, wet: 0.3 });
 };
+
+/** BGM のコード。根音と、裏拍で刻む3音 */
+type Bar = {
+  readonly root: number;
+  readonly stab: readonly number[];
+  /** 主旋律。[音の高さ, 8分音符いくつ分]。高さが undefined なら休み */
+  readonly lead: readonly (readonly [number | undefined, number])[];
+};
+
+const C: Pick<Bar, 'root' | 'stab'> = { root: 0, stab: [4, 7, 12] };
+const AM: Pick<Bar, 'root' | 'stab'> = { root: -3, stab: [4, 9, 12] };
+const F: Pick<Bar, 'root' | 'stab'> = { root: 5, stab: [5, 9, 12] };
+const G: Pick<Bar, 'root' | 'stab'> = { root: 7, stab: [2, 7, 11] };
+
+/** ボーナス中の BGM。ハ長調で8小節、C Am F G を2回まわす、明るく跳ねる曲 */
+const BONUS_TUNE: readonly Bar[] = [
+  { ...C, lead: [[7, 1], [12, 1], [16, 2], [14, 1], [12, 1], [14, 2]] },
+  { ...AM, lead: [[16, 1], [21, 1], [19, 2], [16, 2], [12, 2]] },
+  { ...F, lead: [[17, 1], [16, 1], [17, 2], [21, 2], [24, 2]] },
+  { ...G, lead: [[23, 2], [21, 1], [19, 1], [14, 2], [undefined, 2]] },
+  { ...C, lead: [[7, 1], [12, 1], [16, 2], [14, 1], [12, 1], [14, 2]] },
+  { ...AM, lead: [[16, 1], [21, 1], [24, 2], [23, 1], [21, 1], [19, 2]] },
+  { ...F, lead: [[17, 1], [21, 1], [24, 2], [23, 1], [26, 1], [23, 2]] },
+  { ...C, lead: [[24, 4], [19, 1], [16, 1], [12, 2]] },
+];
+
+/** BGM を rounds 回まわし、ドの和音で締める。eighth は8分音符の秒数 */
+const bonusTune = (s: Synth, offset: number, key: number, eighth: number, rounds: number): void => {
+  const bars = Array.from({ length: rounds }, () => BONUS_TUNE).flat();
+  bars.forEach((bar, index) => {
+    const barAt = offset + index * eighth * 8;
+    let position = 0;
+    for (const [step, length] of bar.lead) {
+      if (step !== undefined) {
+        const at = barAt + position * eighth;
+        chip(s, pitch(key + step), at, length * eighth * 0.92, 0.085, 'pulse25', { vibrato: length > 1 ? 10 : 0 });
+        // 少し遅らせて小さく重ね、こだまのように響かせる
+        chip(s, pitch(key + step), at + eighth * 0.75, length * eighth * 0.8, 0.025, 'pulse12');
+      }
+      position += length;
+    }
+    for (let i = 0; i < 8; i++) {
+      const at = barAt + i * eighth;
+      // ベースは根音とオクターブを行き来する
+      const bass = [0, 12, 7, 12][i % 4] ?? 0;
+      chipBass(s, pitch(-24 + key + bar.root + bass), at, eighth * 0.85);
+      if (i % 2 === 1) {
+        for (const step of bar.stab) {
+          chip(s, pitch(key + step), at, eighth * 0.45, 0.022, 'pulse12');
+        }
+        chipHat(s, at);
+      }
+      if (i % 4 === 0) {
+        chipKick(s, at);
+      }
+      if (i % 4 === 2) {
+        chipSnare(s, at);
+      }
+    }
+  });
+  const end = offset + bars.length * eighth * 8;
+  chord(s, end, key, 1.4);
+};
+
+/** BGM を何回まわすか。次にレバーを引くと途中で止まる */
+const BONUS_ROUNDS = 2;
 
 /** 鉄琴。正弦波に、2.76倍の倍音を少しだけ足す */
 const glockenspiel = (s: Synth, frequency: number, at: number, gain: number): void => {
@@ -227,20 +275,22 @@ const SCORES: Record<SoundName, (s: Synth) => void> = {
       s.tone({ frequency: 73, to: 70, at, length: 0.2, wave: 'sine', gain: 0.15 + (at / length) * 0.45 });
     }
   },
+  // 当たり。ファンファーレのあと、ボーナス中の BGM を流す
   hit: (s) => {
-    crash(s, 0, 0.12, 0.6);
     fanfare(s, 0, 0);
-    chord(s, FANFARE_CHORD_AT, 0, 1.5, 0.07);
+    chord(s, FANFARE_CHORD_AT, 0, 0.9);
+    bonusTune(s, FANFARE_CHORD_AT + 0.9, 0, 0.2, BONUS_ROUNDS);
   },
-  // 全社コンプリート。ファンファーレを2回、2回目は4度上に転調して、長い和音で締める
+  // 全社コンプリート。ファンファーレを2回、2回目は4度上に転調し、BGM も転調して少し速く流す
   complete: (s) => {
     crash(s, 0, 0.25, 1);
     fanfare(s, 0, 0);
     fanfare(s, COMPLETE_SECOND_ROUND_AT, 5);
-    chord(s, COMPLETE_CHORD_AT, 5, 2.6, 0.08);
+    chord(s, COMPLETE_CHORD_AT, 5, 1.2);
     [0, 4, 7, 12, 16, 19, 24].forEach((step, i) =>
-      glockenspiel(s, pitch(17 + step), COMPLETE_CHORD_AT + 0.15 + i * 0.08, 0.08)
+      chip(s, pitch(17 + step), COMPLETE_CHORD_AT + 0.15 + i * 0.05, 0.12, 0.05, 'pulse12')
     );
+    bonusTune(s, COMPLETE_CHORD_AT + 1.2, 5, 0.18, BONUS_ROUNDS);
   },
 };
 
@@ -268,35 +318,51 @@ const createNoiseBuffer = (audio: AudioContext): AudioBuffer => {
   return buffer;
 };
 
-/** 機械の音（レバー、停止ボタン、メダル）を、ファンファーレに負けない大きさにする */
+/** 機械の音（レバー、停止ボタン、メダル）を、ファンファーレや BGM に負けない大きさにする */
 const MECHANICAL = 2.6;
 /** 全体の音量。全社コンプリートの和音でも割れない大きさ */
 const VOLUME = 0.95;
 
-type Mixer = {
-  readonly audio: AudioContext;
-  readonly master: GainNode;
+/** 音の送り先。素の音と、残響に送る音 */
+type Bus = {
   readonly dry: AudioNode;
   readonly reverb: AudioNode;
+};
+
+type Mixer = Bus & {
+  readonly audio: AudioContext;
+  readonly master: GainNode;
   readonly noise: AudioBuffer;
+  readonly pulses: Readonly<Record<Pulse, PeriodicWave>>;
+};
+
+/** 幅 duty の矩形波。フーリエ級数の余弦の項だけで作る */
+const createPulse = (audio: AudioContext, duty: number): PeriodicWave => {
+  const harmonics = 64;
+  const real = new Float32Array(harmonics);
+  const imag = new Float32Array(harmonics);
+  for (let n = 1; n < harmonics; n++) {
+    real[n] = (2 / (n * Math.PI)) * Math.sin(n * Math.PI * duty);
+  }
+  return audio.createPeriodicWave(real, imag);
 };
 
 /** 鳴らし始めてから attack で gain まで上げ、length の終わりに向けて減衰させる */
-const envelope = (mixer: Mixer, start: number, length: number, gain: number, attack: number, wet: number) => {
+const envelope = (mixer: Mixer, bus: Bus, start: number, length: number, gain: number, attack: number, wet: number) => {
   const node = mixer.audio.createGain();
   node.gain.setValueAtTime(0.0001, start);
   node.gain.linearRampToValueAtTime(gain, start + attack);
   node.gain.exponentialRampToValueAtTime(0.0001, start + length);
-  node.connect(mixer.dry);
+  node.connect(bus.dry);
   if (wet > 0) {
     const send = mixer.audio.createGain();
     send.gain.value = wet;
-    node.connect(send).connect(mixer.reverb);
+    node.connect(send).connect(bus.reverb);
   }
   return node;
 };
 
-const synthAt = (mixer: Mixer, start: number): Synth => ({
+const synthAt = (mixer: Mixer, start: number, bus: Bus = mixer): Synth => ({
   tone: (
     {
       frequency,
@@ -315,7 +381,7 @@ const synthAt = (mixer: Mixer, start: number): Synth => ({
     },
   ) => {
     const begin = start + at;
-    const out = envelope(mixer, begin, length, gain / Math.sqrt(voices), attack, wet);
+    const out = envelope(mixer, bus, begin, length, gain / Math.sqrt(voices), attack, wet);
     let input: AudioNode = out;
     if (cutoff !== undefined) {
       const filter = mixer.audio.createBiquadFilter();
@@ -330,7 +396,11 @@ const synthAt = (mixer: Mixer, start: number): Synth => ({
     }
     for (let voice = 0; voice < voices; voice++) {
       const oscillator = mixer.audio.createOscillator();
-      oscillator.type = wave;
+      if (wave === 'pulse25' || wave === 'pulse12') {
+        oscillator.setPeriodicWave(mixer.pulses[wave]);
+      } else {
+        oscillator.type = wave;
+      }
       oscillator.frequency.setValueAtTime(frequency, begin);
       if (to !== undefined) {
         oscillator.frequency.exponentialRampToValueAtTime(to, begin + length);
@@ -354,7 +424,7 @@ const synthAt = (mixer: Mixer, start: number): Synth => ({
   },
   noise: ({ at = 0, length, gain = 0.2, attack = 0.001, filter: type, frequency, to, q = 1, wet = 0 }) => {
     const begin = start + at;
-    const out = envelope(mixer, begin, length, gain, attack, wet);
+    const out = envelope(mixer, bus, begin, length, gain, attack, wet);
     const filter = mixer.audio.createBiquadFilter();
     filter.type = type;
     filter.Q.value = q;
@@ -386,7 +456,25 @@ const createMixer = (): Mixer => {
   const reverbLevel = audio.createGain();
   reverbLevel.gain.value = 0.5;
   reverb.connect(reverbLevel).connect(compressor);
-  return { audio, master, dry: compressor, reverb, noise: createNoiseBuffer(audio) };
+  return {
+    audio,
+    master,
+    dry: compressor,
+    reverb,
+    noise: createNoiseBuffer(audio),
+    pulses: { pulse25: createPulse(audio, 0.25), pulse12: createPulse(audio, 0.125) },
+  };
+};
+
+/** 音楽を流す系統。止めるときは、素の音と残響の両方を絞る */
+type MusicBus = Bus & { readonly levels: readonly GainNode[] };
+
+const createMusicBus = (mixer: Mixer): MusicBus => {
+  const dry = mixer.audio.createGain();
+  dry.connect(mixer.dry);
+  const reverb = mixer.audio.createGain();
+  reverb.connect(mixer.reverb);
+  return { dry, reverb, levels: [dry, reverb] };
 };
 
 /** 回っているリールのモーター音。のこぎり波と雑音を、絵柄が流れる速さで揺らす */
@@ -426,6 +514,8 @@ export type Sound = {
   readonly play: (name: SoundName, delay?: number) => void;
   /** 払い出しのメダルを count 枚、1枚ずつ鳴らす。台の数字と同じ速さで数える */
   readonly payout: (count: number, delay: number) => void;
+  /** 当たりのファンファーレと BGM を止める。次のゲームを始めるとき */
+  readonly stopMusic: () => void;
   /** 回っているリールの数。モーター音の大きさになる */
   readonly setSpinning: (reels: number) => void;
   readonly setMuted: (muted: boolean) => void;
@@ -436,16 +526,33 @@ export type Sound = {
 export const createSound = (): Sound => {
   let mixer: Mixer | undefined;
   let motor: GainNode | undefined;
+  let music: MusicBus | undefined;
   let muted = false;
   const mixerNow = (): Mixer => {
     mixer ??= createMixer();
     return mixer;
   };
   const startOf = (current: Mixer, delay: number) => current.audio.currentTime + 0.01 + delay;
+  /** 予約した音はもう取り消せないので、系統ごと音量を絞って外す */
+  const stopMusic = () => {
+    if (mixer === undefined || music === undefined) {
+      return;
+    }
+    const { audio } = mixer;
+    const { levels } = music;
+    for (const level of levels) {
+      level.gain.setTargetAtTime(0, audio.currentTime, 0.04);
+    }
+    setTimeout(() => levels.forEach((level) => level.disconnect()), 400);
+    music = undefined;
+  };
 
   return {
     setMuted: (next) => {
       muted = next;
+      if (next) {
+        stopMusic();
+      }
       // 鳴っている途中の払い出しやモーターも、すぐに止める
       mixer?.master.gain.setTargetAtTime(next ? 0 : VOLUME, mixer.audio.currentTime, 0.02);
     },
@@ -454,8 +561,15 @@ export const createSound = (): Sound => {
         return;
       }
       const current = mixerNow();
+      if (name === 'hit' || name === 'complete') {
+        stopMusic();
+        music = createMusicBus(current);
+        SCORES[name](synthAt(current, startOf(current, delay), music));
+        return;
+      }
       SCORES[name](synthAt(current, startOf(current, delay)));
     },
+    stopMusic,
     payout: (count, delay) => {
       if (muted) {
         return;
@@ -475,6 +589,7 @@ export const createSound = (): Sound => {
       motor.gain.setTargetAtTime(reels * 0.016, current.audio.currentTime, reels > 0 ? 0.08 : 0.03);
     },
     close: () => {
+      music = undefined;
       void mixer?.audio.close();
       mixer = undefined;
       motor = undefined;
