@@ -11,9 +11,12 @@ import {
   DISPLAY_FONT,
   DOT_FONT,
   drawBlurredStrip,
+  drawCounter,
+  drawGrille,
   drawLed,
   drawPaytable,
   drawReelStrip,
+  drawStatus,
   drawTopPanel,
   LED_PIXELS,
 } from './textures.ts';
@@ -25,7 +28,9 @@ export type PickTarget = 'lever' | ReelId;
 export type SceneView = {
   readonly mood: Mood;
   readonly games: number;
-  /** ドットLEDの中央に出す文言。全角5文字まで。 */
+  /** 当たったときの回転数。古い順。 */
+  readonly hitsAt: readonly number[];
+  /** ドットLEDに出す文言。全角8文字まで。 */
   readonly message: string;
   /** 当てた社名の、配当表での番号 */
   readonly found: ReadonlySet<number>;
@@ -89,6 +94,8 @@ const SPIN_VELOCITY = 4.6;
 const WINDOW_HALF_HEIGHT = 1.35;
 const WINDOW_HALF_WIDTH = REEL_X.back + REEL_WIDTH / 2 + 0.08;
 const CABINET = { halfWidth: 4.4, top: 7.9, bottom: -5.8, face: 0.3 } as const;
+/** データカウンターの上から、台を載せる島の下まで */
+const SCENE = { top: 9.7, bottom: -7 } as const;
 const PANEL_WIDTH = 7.5;
 const TRAY_FLOOR = -5.45;
 const COIN_COUNT = 160;
@@ -119,6 +126,17 @@ const GLASS_FRAGMENT = /* glsl */ `
   varying vec2 vUv;
   void main() {
     gl_FragColor = vec4(0.0, 0.0, 0.0, pow(abs(vUv.y - 0.5) * 2.0, 2.2) * 0.85);
+  }
+`;
+
+/** ガラスに映る、斜めの淡い光の帯 */
+const SHINE_FRAGMENT = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    float across = vUv.x * 0.8 + vUv.y * 0.35;
+    float wide = smoothstep(0.16, 0.0, abs(across - 0.38));
+    float thin = smoothstep(0.025, 0.0, abs(across - 0.62));
+    gl_FragColor = vec4(1.0, 1.0, 1.0, wide * 0.07 + thin * 0.05);
   }
 `;
 
@@ -180,7 +198,7 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
   scene.environmentIntensity = 0.45;
 
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 120);
-  const lookAt = new THREE.Vector3(0, (CABINET.top + CABINET.bottom) / 2, 0);
+  const lookAt = new THREE.Vector3(0, (SCENE.top + SCENE.bottom) / 2, 0);
 
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
@@ -246,6 +264,21 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
   addBox(chrome, [-WINDOW_HALF_WIDTH - bezel, -WINDOW_HALF_WIDTH], windowY, bezelDepth);
   addBox(chrome, [WINDOW_HALF_WIDTH, WINDOW_HALF_WIDTH + bezel], windowY, bezelDepth);
 
+  // 筐体の両端の金属の柱と、サイドランプの受け
+  const dark = new THREE.MeshStandardMaterial({ color: '#1d1d22', metalness: 0.8, roughness: 0.35 });
+  for (const side of [-1, 1]) {
+    const edge = [side * CABINET.halfWidth - 0.05, side * CABINET.halfWidth + 0.05] as const;
+    addBox(chrome, edge, [CABINET.bottom, CABINET.top], [CABINET.face - 0.1, CABINET.face + 0.05]);
+    addBox(dark, [side * 4.12 - 0.2, side * 4.12 + 0.2], [-4.3, 7.7], [CABINET.face, CABINET.face + 0.02]);
+    // 当たりの線の位置を示す三角
+    const marker = add(
+      new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.2, 3), new THREE.MeshBasicMaterial({ color: '#ff2030' })),
+    );
+    marker.position.set(side * (WINDOW_HALF_WIDTH + 0.05), REEL_Y, CABINET.face + 0.1);
+    marker.rotation.z = side * (Math.PI / 2);
+  }
+  addBox(dark, [-2.75, 2.75], [7.3, 7.76], [CABINET.face, CABINET.face + 0.03]);
+
   // リール
   const reelGeometry = createReelGeometry();
   const buttonGeometry = new THREE.CylinderGeometry(0.46, 0.5, 0.26, 32);
@@ -258,6 +291,22 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
   deck.rotation.x = 0.62;
   const shelf = add(new THREE.Mesh(new THREE.BoxGeometry(CABINET.halfWidth * 2, 0.3, 1.5), red), deck);
   shelf.position.set(0, 0, 0.75);
+  const trim = add(new THREE.Mesh(new THREE.BoxGeometry(CABINET.halfWidth * 2 + 0.1, 0.36, 0.07), chrome), deck);
+  trim.position.set(0, 0, 1.52);
+  // MAX BET ボタン。回せるあいだ光る。
+  const betMaterial = new THREE.MeshStandardMaterial({ color: '#ffb000', emissive: '#ff9a00', roughness: 0.35 });
+  const betButton = add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.16, 0.46), betMaterial), deck);
+  betButton.position.set(-2.92, 0.2, 0.78);
+  const betBase = add(new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.06, 0.6), chrome), deck);
+  betBase.position.set(-2.92, 0.17, 0.78);
+  // メダルの投入口
+  const slotPlate = add(new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.06, 0.8), chrome), deck);
+  slotPlate.position.set(3.6, 0.17, 0.75);
+  const slot = add(
+    new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.07, 0.5), new THREE.MeshBasicMaterial({ color: '#000000' })),
+    deck,
+  );
+  slot.position.set(3.6, 0.18, 0.75);
 
   const reelCanvases = (id: ReelId) => {
     const sharp = createCanvas(512, 2048);
@@ -328,13 +377,35 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
     ),
   );
   glass.position.set(0, REEL_Y, CABINET.face);
+  const shine = add(
+    new THREE.Mesh(
+      new THREE.PlaneGeometry(WINDOW_HALF_WIDTH * 2, WINDOW_HALF_HEIGHT * 2),
+      new THREE.ShaderMaterial({
+        vertexShader: BACKDROP_VERTEX,
+        fragmentShader: SHINE_FRAGMENT,
+        transparent: true,
+        depthWrite: false,
+      }),
+    ),
+  );
+  shine.position.set(0, REEL_Y, CABINET.face + 0.01);
+  // 当たりのときに中段だけを照らす光
+  const rowFlashMaterial = new THREE.MeshBasicMaterial({
+    color: '#ffe9a0',
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const rowFlash = add(new THREE.Mesh(new THREE.PlaneGeometry(WINDOW_HALF_WIDTH * 2, 1.05), rowFlashMaterial));
+  rowFlash.position.set(0, REEL_Y, CABINET.face - 0.02);
   const paylineMaterial = new THREE.MeshBasicMaterial({ color: '#ff2030', transparent: true, opacity: 0.5 });
   const payline = add(new THREE.Mesh(new THREE.PlaneGeometry(WINDOW_HALF_WIDTH * 2, 0.03), paylineMaterial));
   payline.position.set(0, REEL_Y, CABINET.face - 0.05);
 
   // レバー。根元を軸に手前へ倒れる。
   const lever = add(new THREE.Group(), deck);
-  lever.position.set(-3.65, 0.15, 0.75);
+  lever.position.set(-3.85, 0.15, 0.75);
   const stick = add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.9, 16), chrome), lever);
   stick.position.y = 0.45;
   const knob = add(
@@ -357,12 +428,59 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
 
   const ledCanvas = createCanvas(LED_PIXELS.width, LED_PIXELS.height);
   const ledTexture = textureOf(ledCanvas);
+  const ledWidth = 6.2;
   addPanel(
     new THREE.MeshBasicMaterial({ map: ledTexture }),
-    PANEL_WIDTH,
-    PANEL_WIDTH * (LED_PIXELS.height / LED_PIXELS.width),
-    1.2,
+    ledWidth,
+    ledWidth * (LED_PIXELS.height / LED_PIXELS.width),
+    0.8,
   );
+  addBox(dark, [-ledWidth / 2 - 0.08, ledWidth / 2 + 0.08], [0.36, 1.24], [CABINET.face, CABINET.face + 0.008]);
+
+  const statusCanvas = createCanvas(1024, 68);
+  const statusTexture = textureOf(statusCanvas);
+  addPanel(new THREE.MeshBasicMaterial({ map: statusTexture }), PANEL_WIDTH, PANEL_WIDTH * (68 / 1024), 1.47);
+
+  // データカウンター。筐体の上に載っている。
+  const counterCanvas = createCanvas(720, 180);
+  const counterTexture = textureOf(counterCanvas);
+  addBox(dark, [-0.7, 0.7], [CABINET.top, 8.2], [-1, -0.2]);
+  addBox(body, [-2.65, 2.65], [8.15, 9.55], [-1.3, 0.1]);
+  const counterFace = add(
+    new THREE.Mesh(new THREE.PlaneGeometry(5, 1.25), new THREE.MeshBasicMaterial({ map: counterTexture })),
+  );
+  counterFace.position.set(0, 8.85, 0.112);
+
+  // 台を載せる島と、両隣の台
+  const island = new THREE.MeshStandardMaterial({ color: '#2a1c14', metalness: 0.1, roughness: 0.6 });
+  addBox(island, [-40, 40], [SCENE.bottom - 3, CABINET.bottom], [-3.4, 2.7]);
+  addBox(chrome, [-40, 40], [CABINET.bottom - 0.12, CABINET.bottom], [2.7, 2.76]);
+  const dimPanel = new THREE.MeshBasicMaterial({ color: '#2a0508' });
+  const dimWindow = new THREE.MeshBasicMaterial({ color: '#3a3a3c' });
+  for (const side of [-1, 1]) {
+    const x = side * (CABINET.halfWidth * 2 + 0.5);
+    addBox(body, [x - CABINET.halfWidth, x + CABINET.halfWidth], [CABINET.bottom, CABINET.top], depth);
+    addBox(dimPanel, [x - 3.75, x + 3.75], [4.95, 7.15], [CABINET.face, CABINET.face + 0.01]);
+    addBox(dimWindow, [x - WINDOW_HALF_WIDTH, x + WINDOW_HALF_WIDTH], windowY, [CABINET.face, CABINET.face + 0.01]);
+    addBox(red, [x - CABINET.halfWidth, x + CABINET.halfWidth], [-0.6, 0.3], [CABINET.face, 1.5]);
+    addBox(body, [x - 2.65, x + 2.65], [8.15, 9.55], [-1.3, 0.1]);
+  }
+
+  // スピーカーの網と、扉の鍵穴
+  const grilleCanvas = createCanvas(256, 56);
+  drawGrille(grilleCanvas);
+  const grilleMaterial = new THREE.MeshBasicMaterial({ map: textureOf(grilleCanvas) });
+  for (const side of [-1, 1]) {
+    const grille = addPanel(grilleMaterial, 1.7, 1.7 * (56 / 256), -4.72);
+    grille.position.x = side * 2.4;
+  }
+  const lock = add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.1, 24), chrome));
+  lock.rotation.x = Math.PI / 2;
+  lock.position.set(3.62, -4.72, CABINET.face + 0.05);
+  addBox(new THREE.MeshBasicMaterial({ color: '#000000' }), [3.6, 3.64], [-4.8, -4.64], [
+    CABINET.face + 0.1,
+    CABINET.face + 0.105,
+  ]);
 
   const paytableCanvas = createCanvas(1024, 440);
   const paytableTexture = textureOf(paytableCanvas);
@@ -384,6 +502,14 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
   // 下皿。払い出し口から出たメダルがたまる。
   const chute = addPanel(new THREE.MeshBasicMaterial({ color: '#000000' }), 2.6, 0.34, -4.72);
   chute.position.z = CABINET.face + 0.012;
+  addBox(chrome, [-1.4, 1.4], [-4.52, -4.46], [CABINET.face, CABINET.face + 0.12]);
+  addBox(chrome, [-1.4, -1.3], [-4.92, -4.46], [CABINET.face, CABINET.face + 0.12]);
+  addBox(chrome, [1.3, 1.4], [-4.92, -4.46], [CABINET.face, CABINET.face + 0.12]);
+  // 皿の底の溝
+  for (let rib = 0; rib < 15; rib++) {
+    const x = -3.5 + rib * 0.5;
+    addBox(dark, [x - 0.04, x + 0.04], [TRAY_FLOOR, TRAY_FLOOR + 0.025], [CABINET.face + 0.1, 1.95]);
+  }
   addBox(body, [-3.7, 3.7], [TRAY_FLOOR - 0.15, TRAY_FLOOR], [CABINET.face, 2.1]);
   addBox(chrome, [-3.7, 3.7], [TRAY_FLOOR - 0.15, TRAY_FLOOR + 0.14], [2.0, 2.1]);
   addBox(body, [-3.8, -3.7], [TRAY_FLOOR - 0.15, TRAY_FLOOR + 0.6], [CABINET.face, 2.1]);
@@ -417,15 +543,31 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
 
   // 動きを減らす設定のときは、点滅をゆっくりにする
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let view: SceneView = { mood: 'ready', games: 0, message: '', found: new Set() };
+  let view: SceneView = { mood: 'ready', games: 0, hitsAt: [], message: '', found: new Set() };
+  /** いまの当たりで払い出した枚数 */
+  let paidOut = 0;
   let disposed = false;
 
   const drawLedPanel = (): void => {
-    drawLed(ledCanvas, { ...view, found: view.found.size, total: options.paytable.length });
+    drawLed(ledCanvas, view);
     ledTexture.needsUpdate = true;
   };
+  const drawStatusPanel = (): void => {
+    drawStatus(statusCanvas, { credit: 50, payout: paidOut, bet: view.mood === 'spinning' || view.mood === 'reach' });
+    statusTexture.needsUpdate = true;
+  };
+  const drawCounterPanel = (): void => {
+    const { games, hitsAt } = view;
+    drawCounter(counterCanvas, {
+      total: games,
+      hits: hitsAt.length,
+      current: games - (hitsAt.at(-1) ?? 0),
+      history: hitsAt.map((at, index) => at - (hitsAt[index - 1] ?? 0)).reverse(),
+    });
+    counterTexture.needsUpdate = true;
+  };
   const drawPaytablePanel = (): void => {
-    drawPaytable(paytableCanvas, options.paytable, view.found);
+    drawPaytable(paytableCanvas, options.paytable, view.found, PAYOUT);
     paytableTexture.needsUpdate = true;
   };
   const drawAllText = (): void => {
@@ -439,6 +581,8 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
       topMaterial.map.needsUpdate = true;
     }
     drawLedPanel();
+    drawStatusPanel();
+    drawCounterPanel();
     drawPaytablePanel();
   };
   drawAllText();
@@ -451,7 +595,7 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
   ].join('');
   void Promise.all([
     document.fonts.load(`64px ${DISPLAY_FONT}`, allText),
-    document.fonts.load(`16px ${DOT_FONT}`, 'レバーオンネラエリーチハズレ0123456789G/'),
+    document.fonts.load(`16px ${DOT_FONT}`, 'レバーオンネラエリーチハズレ'),
   ]).then(() => {
     if (!disposed) {
       drawAllText();
@@ -469,7 +613,7 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
     composer.setSize(width, height);
     camera.aspect = width / height;
     const halfFov = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const fitHeight = (CABINET.top - CABINET.bottom) / 2 + 0.5;
+    const fitHeight = (SCENE.top - SCENE.bottom) / 2 + 0.2;
     const fitWidth = CABINET.halfWidth + 0.3;
     cameraDistance = Math.max(fitHeight / halfFov, fitWidth / (halfFov * camera.aspect));
     camera.updateProjectionMatrix();
@@ -550,6 +694,8 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
     coin.velocity.set((Math.random() - 0.5) * 6, 0.6, 1.6 + Math.random() * 2.2);
     coin.spin.set(Math.random() * 14, Math.random() * 6, Math.random() * 14);
     coin.restHeight = 0.03 + Math.random() * 0.5;
+    paidOut += 1;
+    drawStatusPanel();
     coin.state = 'flying';
   };
   const coinRotation = new THREE.Euler();
@@ -601,6 +747,8 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
     leverPulled += delta;
     lever.rotation.x = bump(leverPulled / 0.35) * 0.75;
     paylineMaterial.opacity = view.mood === 'spinning' || view.mood === 'reach' ? 0.75 : 0.35;
+    rowFlashMaterial.opacity = view.mood === 'hit' ? 0.16 * Math.abs(Math.sin(time * (calm ? 2 : 10))) : 0;
+    betMaterial.emissiveIntensity = view.mood === 'spinning' || view.mood === 'reach' ? 0.05 : 0.9;
 
     camera.position.set(Math.sin(time * 0.3) * 0.6, lookAt.y + 2.4, cameraDistance);
     camera.lookAt(lookAt);
@@ -615,6 +763,7 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
   return {
     spin: () => {
       leverPulled = 0;
+      paidOut = 0;
       for (const id of REEL_IDS) {
         const reel = reels[id];
         if (reel.motion.kind === 'idle') {
@@ -640,6 +789,8 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
         pendingCoins += PAYOUT;
       }
       drawLedPanel();
+      drawStatusPanel();
+      drawCounterPanel();
       if (next.found.size !== previous.found.size) {
         drawPaytablePanel();
       }

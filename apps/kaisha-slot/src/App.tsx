@@ -90,6 +90,7 @@ export const App = () => {
     show({
       mood: moodOf(state),
       games: state.spinCount,
+      hitsAt: state.hitsAt,
       message: messageOf(current, moodOf(state)),
       found: new Set(COMPANIES.flatMap((company, index) => (state.collected.has(company) ? [index] : []))),
     });

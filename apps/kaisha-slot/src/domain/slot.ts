@@ -9,6 +9,8 @@ export type SlotState = {
   readonly back: Reel<Back>;
   readonly spinCount: number;
   readonly collected: ReadonlySet<Company>;
+  /** 当たったときの回転数を、古い順に並べたもの */
+  readonly hitsAt: readonly number[];
 };
 
 export type SlotAction =
@@ -27,20 +29,25 @@ export const initialSlotState: SlotState = {
   back: { status: 'stopped', symbol: 'ハシ' },
   spinCount: 0,
   collected: new Set(),
+  hitsAt: [],
 };
 
 const stopped = <T>(symbol: T): Reel<T> => ({ status: 'stopped', symbol });
 
-/** 両方のリールが止まったときに当たりなら、その会社を図鑑に加える */
+/** 両方のリールが止まったときに当たりなら、当たりの履歴と当てた会社に加える */
 const settle = (state: SlotState): SlotState => {
   if (state.front.status !== 'stopped' || state.back.status !== 'stopped') {
     return state;
   }
   const company = findCompany(state.front.symbol, state.back.symbol);
-  if (company === undefined || state.collected.has(company)) {
+  if (company === undefined) {
     return state;
   }
-  return { ...state, collected: new Set([...state.collected, company]) };
+  return {
+    ...state,
+    collected: new Set([...state.collected, company]),
+    hitsAt: [...state.hitsAt, state.spinCount],
+  };
 };
 
 export const slotReducer = (state: SlotState, action: SlotAction): SlotState => {

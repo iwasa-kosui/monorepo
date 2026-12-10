@@ -43,6 +43,7 @@ describe('slotReducer', () => {
     ]);
     expect(outcomeOf(state)).toEqual({ kind: 'miss', name: 'カミハシ' });
     expect(state.collected.size).toBe(0);
+    expect(state.hitsAt).toEqual([]);
   });
 
   it('同じ会社を二度当てても図鑑は増えない', () => {
@@ -54,6 +55,7 @@ describe('slotReducer', () => {
     const state = run([...hit, ...hit]);
     expect(state.spinCount).toBe(2);
     expect(state.collected.size).toBe(1);
+    expect(state.hitsAt).toEqual([1, 2]);
   });
 });
 
