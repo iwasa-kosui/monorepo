@@ -17,6 +17,7 @@ jobs:
     outputs:
       result: ${{ steps.filter.outputs.result }}
       nen-diagnosis: ${{ steps.filter.outputs.nen-diagnosis }}
+      kaisha-slot: ${{ steps.filter.outputs.kaisha-slot }}
       disability-discount-map: ${{ steps.filter.outputs.disability-discount-map }}
       kosui-me: ${{ steps.filter.outputs.kosui-me }}
       es: ${{ steps.filter.outputs.es }}
@@ -47,14 +48,15 @@ jobs:
             files=""
             all=true
           fi
-          result=$all nen=$all kosui=$all es=$all ddmap=$all
+          result=$all nen=$all kosui=$all es=$all ddmap=$all slot=$all
           while IFS= read -r file; do
             case "$file" in
               package.json|pnpm-lock.yaml|pnpm-workspace.yaml|.npmrc|dprint.json|.github/workflows/ci.yml)
-                result=true nen=true kosui=true es=true ddmap=true ;;
+                result=true nen=true kosui=true es=true ddmap=true slot=true ;;
             esac
             case "$file" in packages/result/*) result=true ;; esac
             case "$file" in apps/nen-diagnosis/*) nen=true ;; esac
+            case "$file" in apps/kaisha-slot/*) slot=true ;; esac
             case "$file" in apps/disability-discount-map/*) ddmap=true ;; esac
             case "$file" in apps/kosui-me/*|talks/*) kosui=true ;; esac
             case "$file" in apps/es/*) es=true ;; esac
@@ -62,6 +64,7 @@ jobs:
           {
             echo "result=$result"
             echo "nen-diagnosis=$nen"
+            echo "kaisha-slot=$slot"
             echo "disability-discount-map=$ddmap"
             echo "kosui-me=$kosui"
             echo "es=$es"
@@ -137,6 +140,42 @@ jobs:
 
       - name: Test
         run: pnpm --filter nen-diagnosis run test:ci
+
+  kaisha-slot:
+    name: "apps/kaisha-slot"
+    needs: changes
+    if: needs.changes.outputs.kaisha-slot == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.12.0"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm --filter kaisha-slot run lint
+
+      - name: Format check
+        run: pnpm --filter kaisha-slot run format:check
+
+      - name: Type check
+        run: pnpm --filter kaisha-slot run typecheck
+
+      - name: Build
+        run: pnpm --filter kaisha-slot run build
+
+      - name: Test
+        run: pnpm --filter kaisha-slot run test:ci
 
   disability-discount-map:
     name: "apps/disability-discount-map"

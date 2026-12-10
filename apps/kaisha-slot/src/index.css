@@ -1,0 +1,73 @@
+:root {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root,
+main {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: #030304;
+  color: #d8d8dc;
+  font: 14px/1.4 "Hiragino Sans", "Noto Sans JP", system-ui, sans-serif;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.cabinet {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.cabinet canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cabinet:focus-visible {
+  outline: 2px solid #ffe100;
+  outline-offset: -4px;
+}
+
+.mute {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  right: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #55555c;
+  border-radius: 2px;
+  background: #030304;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.mute[aria-pressed="true"] {
+  border-color: #ffe100;
+  color: #ffe100;
+}
+
+.mute:focus-visible {
+  outline: 2px solid #ffe100;
+  outline-offset: 2px;
+}

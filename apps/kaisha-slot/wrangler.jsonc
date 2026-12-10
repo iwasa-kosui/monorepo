@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "kaisha-slot",
+  "compatibility_date": "2026-11-01",
+  // 静的ファイルだけを配る。Worker のコードは持たない
+  "assets": {
+    "directory": "dist",
+    "not_found_handling": "single-page-application",
+  },
+  "routes": [{ "pattern": "slot.kosui.me", "custom_domain": true }],
+  "workers_dev": true,
+}
