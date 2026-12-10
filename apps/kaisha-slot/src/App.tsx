@@ -6,11 +6,13 @@ import {
   balanceOf,
   BET,
   canSpin,
+  COMPLETE_BONUS,
   initialStateFor,
   isSpinning,
   justCompleted,
   type Outcome,
   outcomeOf,
+  PAYOUT,
   type Reel,
   slotReducer,
   type SlotState,
@@ -149,13 +151,21 @@ export const App = () => {
   const complete = !resumed && justCompleted(state);
   useEffect(() => {
     if (mood === 'hit') {
-      // 明かりが落ちて、戻った瞬間にファンファーレ
+      // 明かりが落ちて、戻った瞬間にファンファーレ。メダルも1枚ずつ払い出す
+      const dark = darkSecondsOf(complete);
       sound.play('blackout');
-      sound.play(complete ? 'complete' : 'hit', darkSecondsOf(complete));
-    } else if (mood === 'reach' || mood === 'miss') {
+      if (complete) {
+        sound.play('freeze');
+      }
+      sound.play(complete ? 'complete' : 'hit', dark);
+      sound.payout(complete ? PAYOUT + COMPLETE_BONUS : PAYOUT, dark);
+    } else if (mood === 'reach') {
       sound.play(mood);
     }
   }, [mood, complete, sound]);
+  // 回っているリールの数だけ、モーターが鳴る
+  const spinningReels = [state.front, state.back].filter((reel) => reel.status === 'spinning').length;
+  useEffect(() => sound.setSpinning(spinningReels), [spinningReels, sound]);
   useEffect(() => () => sound.close(), [sound]);
 
   const pullLever = () => {

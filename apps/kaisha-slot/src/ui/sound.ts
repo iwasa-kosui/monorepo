@@ -1,4 +1,11 @@
-import { COMPLETE_CHORD_AT, COMPLETE_SECOND_ROUND_AT, FANFARE_CHORD_AT, FANFARE_STEP } from '../scene/timing.ts';
+import {
+  COMPLETE_CHORD_AT,
+  COMPLETE_FREEZE_SECONDS,
+  COMPLETE_SECOND_ROUND_AT,
+  FANFARE_CHORD_AT,
+  FANFARE_STEP,
+  PAYOUT_STEP,
+} from '../scene/timing.ts';
 
 export type SoundName =
   | 'lever'
@@ -7,112 +14,442 @@ export type SoundName =
   | 'slam'
   | 'reach'
   | 'blackout'
+  | 'freeze'
   | 'hit'
-  | 'complete'
-  | 'miss';
+  | 'complete';
 
-type Note = {
+/** 発振器ひとつ分の音。voices を増やすと、少しずつずらして重ねた厚い音になる */
+type Tone = {
   readonly frequency: number;
-  readonly at: number;
+  /** length のあいだに、この高さまで滑らせる */
+  readonly to?: number;
+  readonly at?: number;
   readonly length: number;
-  readonly wave: OscillatorType;
-  readonly gain: number;
+  readonly wave?: OscillatorType;
+  readonly gain?: number;
+  /** 鳴り始めてから一番大きくなるまでの秒数 */
+  readonly attack?: number;
+  readonly voices?: number;
+  /** 重ねた音どうしのずれ（セント） */
+  readonly spread?: number;
+  /** ローパスで角を落とす周波数 */
+  readonly cutoff?: number;
+  /** 残響に送る量 */
+  readonly wet?: number;
 };
 
-const note = (frequency: number, at: number, length: number, wave: OscillatorType = 'square', gain = 0.12): Note => ({
-  frequency,
-  at,
-  length,
-  wave,
-  gain,
+/** 白色雑音をフィルタに通した音。打楽器や機械の音に使う */
+type Noise = {
+  readonly at?: number;
+  readonly length: number;
+  readonly gain?: number;
+  readonly attack?: number;
+  readonly filter: BiquadFilterType;
+  readonly frequency: number;
+  readonly to?: number;
+  readonly q?: number;
+  readonly wet?: number;
+};
+
+type Synth = {
+  readonly tone: (tone: Tone) => void;
+  readonly noise: (noise: Noise) => void;
+};
+
+/** 音名から周波数。C4 = 261.63Hz を 0 とした半音の数 */
+const pitch = (semitones: number): number => 261.63 * 2 ** (semitones / 12);
+
+/** メダルが当たって鳴る音。金属の、整数倍にならない倍音を短く重ねる */
+const coin = (s: Synth, at: number, gain: number, shade = 0): void => {
+  const base = 3900 + shade * 160;
+  s.tone({ frequency: base, at, length: 0.16, wave: 'sine', gain: gain * 0.6, wet: 0.12 });
+  s.tone({ frequency: base * 1.48, at, length: 0.11, wave: 'sine', gain: gain * 0.4, wet: 0.12 });
+  s.tone({ frequency: base * 2.13, at, length: 0.06, wave: 'sine', gain: gain * 0.25 });
+  s.noise({ at, length: 0.012, gain: gain * 1.4, filter: 'highpass', frequency: 6000 });
+};
+
+const kick = (s: Synth, at: number, gain = 0.8): void => {
+  s.tone({ frequency: 150, to: 42, at, length: 0.16, wave: 'sine', gain });
+  s.noise({ at, length: 0.015, gain: gain * 0.4, filter: 'lowpass', frequency: 2500 });
+};
+
+const snare = (s: Synth, at: number, gain = 0.3): void => {
+  s.noise({ at, length: 0.12, gain, filter: 'bandpass', frequency: 1900, q: 0.8, wet: 0.2 });
+  s.tone({ frequency: 220, to: 160, at, length: 0.06, wave: 'triangle', gain: gain * 0.8 });
+};
+
+const crash = (s: Synth, at: number, gain = 0.22, length = 1.4): void =>
+  s.noise({ at, length, gain, filter: 'highpass', frequency: 4500, wet: 0.5 });
+
+/** 主旋律。ド ミ ソ ド ソ ド ミ ソ と駆け上がる */
+const MELODY = [0, 4, 7, 12, 7, 12, 16, 19];
+
+/**
+ * ファンファーレ一回分。厚いのこぎり波の主旋律、5度下の副旋律、ベース、ドラム。
+ * key は半音で、全社コンプリートの2回目は転調して上げる
+ */
+const fanfare = (s: Synth, offset: number, key: number): void => {
+  MELODY.forEach((step, i) => {
+    const at = offset + i * FANFARE_STEP;
+    s.tone({
+      frequency: pitch(12 + key + step),
+      at,
+      length: 0.15,
+      wave: 'sawtooth',
+      gain: 0.16,
+      voices: 3,
+      spread: 14,
+      cutoff: 5000,
+      wet: 0.25,
+    });
+    s.tone({ frequency: pitch(5 + key + step), at, length: 0.13, wave: 'square', gain: 0.05, cutoff: 3000 });
+    if (i % 2 === 0) {
+      s.tone({
+        frequency: pitch(-24 + key + (i >= 4 ? 7 : 0)),
+        at,
+        length: 0.17,
+        wave: 'square',
+        gain: 0.1,
+        cutoff: 900,
+      });
+      kick(s, at, 0.6);
+    } else {
+      s.noise({ at, length: 0.03, gain: 0.08, filter: 'highpass', frequency: 8000 });
+    }
+    if (i >= 4) {
+      snare(s, at + FANFARE_STEP / 2, 0.14 + i * 0.02);
+    }
+  });
+};
+
+/** 長く伸ばす和音。ドミソを2オクターブにわたって重ね、シンバルとティンパニで鳴らす */
+const chord = (s: Synth, at: number, key: number, length: number, gain: number): void => {
+  for (const step of [0, 7, 12, 16, 19, 24]) {
+    s.tone({
+      frequency: pitch(key + step),
+      at,
+      length,
+      wave: 'sawtooth',
+      gain,
+      attack: 0.008,
+      voices: 3,
+      spread: 18,
+      cutoff: 4200,
+      wet: 0.5,
+    });
+  }
+  s.tone({ frequency: pitch(-24 + key), at, length: length * 0.8, wave: 'square', gain: 0.14, cutoff: 700, wet: 0.2 });
+  s.tone({ frequency: pitch(-36 + key), to: pitch(-37 + key), at, length: 0.9, wave: 'sine', gain: 0.6 });
+  kick(s, at, 0.9);
+  crash(s, at);
+};
+
+const SCORES: Record<SoundName, (s: Synth) => void> = {
+  // レバーを叩いた、ばねの効いたガチャン
+  lever: (s) => {
+    s.noise({ length: 0.035, gain: 0.55 * MECHANICAL, filter: 'bandpass', frequency: 1500, q: 2 });
+    s.tone({ frequency: 130, to: 48, length: 0.11, wave: 'sine', gain: 0.6 * MECHANICAL });
+    s.noise({ at: 0.045, length: 0.03, gain: 0.3 * MECHANICAL, filter: 'highpass', frequency: 3200 });
+    s.tone({ frequency: 900, at: 0.045, length: 0.02, wave: 'square', gain: 0.05 * MECHANICAL });
+  },
+  // 停止ボタン。歯切れよく、カコッと止まる
+  stop: (s) => {
+    s.tone({ frequency: 1250, length: 0.012, wave: 'square', gain: 0.12 * MECHANICAL });
+    s.noise({ length: 0.04, gain: 0.5 * MECHANICAL, filter: 'bandpass', frequency: 2600, q: 3 });
+    s.tone({ frequency: 190, to: 60, length: 0.09, wave: 'sine', gain: 0.65 * MECHANICAL });
+  },
+  // メダルが投入口を転がり落ちる
+  insert: (s) => {
+    [0, 0.07, 0.115, 0.15].forEach((at, i) => coin(s, at, (0.16 - i * 0.03) * MECHANICAL, i));
+  },
+  // 台パン。鈍い響き、筐体のがたつき、下皿のメダルが跳ねる音
+  slam: (s) => {
+    s.tone({ frequency: 72, to: 36, length: 0.5, wave: 'sine', gain: 1 });
+    s.noise({ length: 0.2, gain: 0.7, filter: 'lowpass', frequency: 900, wet: 0.1 });
+    s.noise({ at: 0.03, length: 0.09, gain: 0.25, filter: 'bandpass', frequency: 1200, q: 4 });
+    [0.05, 0.08, 0.12, 0.15, 0.2].forEach((at, i) => coin(s, at, 0.07, i));
+  },
+  // リーチ。高く駆け上がって、きらめく
+  reach: (s) => {
+    s.tone({
+      frequency: 440,
+      to: 1760,
+      length: 0.32,
+      wave: 'sawtooth',
+      gain: 0.12 * MECHANICAL,
+      attack: 0.02,
+      voices: 3,
+      spread: 20,
+      cutoff: 3500,
+      wet: 0.3,
+    });
+    [0, 4, 7, 12].forEach((step, i) =>
+      s.tone({
+        frequency: pitch(24 + step),
+        at: 0.3 + i * 0.05,
+        length: 0.3,
+        wave: 'triangle',
+        gain: 0.1 * MECHANICAL,
+        wet: 0.5,
+      })
+    );
+  },
+  // 当たりが決まって、台の電源が落ちる。ブツッという音と、沈む低音
+  blackout: (s) => {
+    s.noise({ length: 0.05, gain: 0.7 * MECHANICAL, filter: 'lowpass', frequency: 300 });
+    s.tone({ frequency: 110, to: 28, length: 0.32, wave: 'sine', gain: 0.6 * MECHANICAL });
+    s.tone({ frequency: 60, length: 0.04, wave: 'square', gain: 0.15 * MECHANICAL });
+  },
+  // 全社コンプリートの溜め。地鳴りとティンパニのロールが、暗闇の中でせり上がる
+  freeze: (s) => {
+    const length = COMPLETE_FREEZE_SECONDS;
+    s.noise({ length, attack: length - 0.08, gain: 0.5, filter: 'lowpass', frequency: 90, to: 700, wet: 0.3 });
+    s.tone({ frequency: 38, to: 98, length, attack: length - 0.08, wave: 'sawtooth', gain: 0.25, cutoff: 400 });
+    for (let at = 0.2; at < length - 0.05; at += 0.12 - at * 0.04) {
+      s.tone({ frequency: 73, to: 70, at, length: 0.2, wave: 'sine', gain: 0.15 + (at / length) * 0.45 });
+    }
+  },
+  hit: (s) => {
+    crash(s, 0, 0.12, 0.6);
+    fanfare(s, 0, 0);
+    chord(s, FANFARE_CHORD_AT, 12, 1.5, 0.06);
+  },
+  // 全社コンプリート。ファンファーレを2回、2回目は4度上に転調して、長い和音で締める
+  complete: (s) => {
+    crash(s, 0, 0.25, 1);
+    fanfare(s, 0, 0);
+    fanfare(s, COMPLETE_SECOND_ROUND_AT, 5);
+    chord(s, COMPLETE_CHORD_AT, 17, 2.6, 0.07);
+    [0, 4, 7, 12, 16, 19, 24, 28].forEach((step, i) =>
+      s.tone({
+        frequency: pitch(29 + step),
+        at: COMPLETE_CHORD_AT + 0.1 + i * 0.07,
+        length: 0.5,
+        wave: 'triangle',
+        gain: 0.07,
+        wet: 0.6,
+      })
+    );
+  },
+};
+
+/** 残響。減衰する雑音を、そのままインパルス応答に使う */
+const createReverb = (audio: AudioContext): ConvolverNode => {
+  const seconds = 1.8;
+  const impulse = audio.createBuffer(2, Math.floor(audio.sampleRate * seconds), audio.sampleRate);
+  for (let channel = 0; channel < impulse.numberOfChannels; channel++) {
+    const data = impulse.getChannelData(channel);
+    for (let i = 0; i < data.length; i++) {
+      data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 3;
+    }
+  }
+  const reverb = audio.createConvolver();
+  reverb.buffer = impulse;
+  return reverb;
+};
+
+const createNoiseBuffer = (audio: AudioContext): AudioBuffer => {
+  const buffer = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) {
+    data[i] = Math.random() * 2 - 1;
+  }
+  return buffer;
+};
+
+/** 機械の音（レバー、停止ボタン、メダル）を、ファンファーレに負けない大きさにする */
+const MECHANICAL = 2.6;
+/** 全体の音量。全社コンプリートの和音でも割れない大きさ */
+const VOLUME = 0.95;
+
+type Mixer = {
+  readonly audio: AudioContext;
+  readonly master: GainNode;
+  readonly dry: AudioNode;
+  readonly reverb: AudioNode;
+  readonly noise: AudioBuffer;
+};
+
+/** 鳴らし始めてから attack で gain まで上げ、length の終わりに向けて減衰させる */
+const envelope = (mixer: Mixer, start: number, length: number, gain: number, attack: number, wet: number) => {
+  const node = mixer.audio.createGain();
+  node.gain.setValueAtTime(0.0001, start);
+  node.gain.linearRampToValueAtTime(gain, start + attack);
+  node.gain.exponentialRampToValueAtTime(0.0001, start + length);
+  node.connect(mixer.dry);
+  if (wet > 0) {
+    const send = mixer.audio.createGain();
+    send.gain.value = wet;
+    node.connect(send).connect(mixer.reverb);
+  }
+  return node;
+};
+
+const synthAt = (mixer: Mixer, start: number): Synth => ({
+  tone: (
+    {
+      frequency,
+      to,
+      at = 0,
+      length,
+      wave = 'square',
+      gain = 0.1,
+      attack = 0.002,
+      voices = 1,
+      spread = 0,
+      cutoff,
+      wet = 0,
+    },
+  ) => {
+    const begin = start + at;
+    const out = envelope(mixer, begin, length, gain / Math.sqrt(voices), attack, wet);
+    let input: AudioNode = out;
+    if (cutoff !== undefined) {
+      const filter = mixer.audio.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = cutoff;
+      filter.connect(out);
+      input = filter;
+    }
+    for (let voice = 0; voice < voices; voice++) {
+      const oscillator = mixer.audio.createOscillator();
+      oscillator.type = wave;
+      oscillator.frequency.setValueAtTime(frequency, begin);
+      if (to !== undefined) {
+        oscillator.frequency.exponentialRampToValueAtTime(to, begin + length);
+      }
+      oscillator.detune.value = (voice - (voices - 1) / 2) * spread;
+      oscillator.connect(input);
+      oscillator.start(begin);
+      oscillator.stop(begin + length + 0.02);
+    }
+  },
+  noise: ({ at = 0, length, gain = 0.2, attack = 0.001, filter: type, frequency, to, q = 1, wet = 0 }) => {
+    const begin = start + at;
+    const out = envelope(mixer, begin, length, gain, attack, wet);
+    const filter = mixer.audio.createBiquadFilter();
+    filter.type = type;
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(frequency, begin);
+    if (to !== undefined) {
+      filter.frequency.exponentialRampToValueAtTime(to, begin + length);
+    }
+    const source = mixer.audio.createBufferSource();
+    source.buffer = mixer.noise;
+    source.loop = true;
+    source.connect(filter).connect(out);
+    source.start(begin, Math.random() * 0.5);
+    source.stop(begin + length + 0.02);
+  },
 });
 
-const FANFARE = [523, 659, 784, 1047, 784, 1047, 1319, 1568];
+const createMixer = (): Mixer => {
+  const audio = new AudioContext();
+  // 大きな音が重なっても割れないように、最後にコンプレッサーを通す
+  const compressor = audio.createDynamicsCompressor();
+  compressor.threshold.value = -16;
+  compressor.knee.value = 0;
+  compressor.ratio.value = 12;
+  compressor.attack.value = 0.002;
+  const master = audio.createGain();
+  master.gain.value = VOLUME;
+  compressor.connect(master).connect(audio.destination);
+  const reverb = createReverb(audio);
+  const reverbLevel = audio.createGain();
+  reverbLevel.gain.value = 0.5;
+  reverb.connect(reverbLevel).connect(compressor);
+  return { audio, master, dry: compressor, reverb, noise: createNoiseBuffer(audio) };
+};
 
-const SCORES = {
-  lever: [note(180, 0, 0.08, 'sawtooth'), note(360, 0.06, 0.1, 'sawtooth'), note(720, 0.12, 0.14, 'square', 0.08)],
-  stop: [note(140, 0, 0.07, 'square', 0.2), note(90, 0.03, 0.09, 'triangle', 0.25)],
-  // メダルが投入口を転がる音
-  insert: [0, 1, 2].map((i) => note(2400 - i * 300, i * 0.05, 0.05, 'triangle', 0.1)),
-  // 台パン。鈍い響きと、筐体のがたつきと、下皿のメダルが跳ねる音
-  slam: [
-    note(62, 0, 0.32, 'sine', 0.7),
-    note(41, 0, 0.4, 'triangle', 0.6),
-    note(118, 0.004, 0.07, 'square', 0.18),
-    note(96, 0.05, 0.05, 'square', 0.1),
-    ...[0, 1, 2, 3, 4].map((i) => note(2900 + ((i * 523) % 1300), 0.04 + i * 0.03, 0.035, 'triangle', 0.05)),
-  ],
-  reach: [0, 1, 2, 3].flatMap((i) => [note(880, i * 0.16, 0.07), note(1175, i * 0.16 + 0.08, 0.07)]),
-  hit: [
-    ...FANFARE.map((frequency, i) => note(frequency, i * FANFARE_STEP, 0.16)),
-    ...FANFARE.map((frequency, i) => note(frequency / 2, i * FANFARE_STEP, 0.16, 'sawtooth', 0.08)),
-    note(2093, FANFARE_CHORD_AT, 0.7, 'triangle', 0.16),
-    note(1568, FANFARE_CHORD_AT, 0.7, 'triangle', 0.12),
-  ],
-  // 全社コンプリート。ファンファーレを2回、2回目は1オクターブ上で鳴らし、長い和音で締める
-  complete: [
-    ...[0, 1].flatMap((round) =>
-      FANFARE.flatMap((frequency, i) => [
-        note(frequency * (round + 1), round * COMPLETE_SECOND_ROUND_AT + i * FANFARE_STEP, 0.16),
-        note(
-          (frequency * (round + 1)) / 2,
-          round * COMPLETE_SECOND_ROUND_AT + i * FANFARE_STEP,
-          0.16,
-          'sawtooth',
-          0.08,
-        ),
-      ])
-    ),
-    ...[1047, 1319, 1568, 2093].map((frequency, i) =>
-      note(frequency, COMPLETE_CHORD_AT + i * 0.06, 1.6, 'triangle', 0.12)
-    ),
-    ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) =>
-      note(2637 + (i % 2) * 500, COMPLETE_CHORD_AT + 0.05 + i * 0.12, 0.08, 'square', 0.04)
-    ),
-  ],
-  // 台の明かりが落ちる音。電源が切れたような、短く低い音
-  blackout: [note(70, 0, 0.12, 'square', 0.18), note(45, 0.01, 0.25, 'sine', 0.3)],
-  miss: [note(220, 0, 0.14, 'triangle', 0.16), note(165, 0.12, 0.24, 'triangle', 0.16)],
-} as const satisfies Record<SoundName, readonly Note[]>;
+/** 回っているリールのモーター音。のこぎり波と雑音を、絵柄が流れる速さで揺らす */
+const createMotor = (mixer: Mixer): GainNode => {
+  const { audio } = mixer;
+  const level = audio.createGain();
+  level.gain.value = 0;
+  const filter = audio.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.value = 520;
+  const flutter = audio.createGain();
+  flutter.gain.value = 0.7;
+  const lfo = audio.createOscillator();
+  lfo.frequency.value = 15;
+  const depth = audio.createGain();
+  depth.gain.value = 0.3;
+  lfo.connect(depth).connect(flutter.gain);
+  const hum = audio.createOscillator();
+  hum.type = 'sawtooth';
+  hum.frequency.value = 52;
+  const whir = audio.createBufferSource();
+  whir.buffer = mixer.noise;
+  whir.loop = true;
+  const whirLevel = audio.createGain();
+  whirLevel.gain.value = 0.5;
+  hum.connect(filter);
+  whir.connect(whirLevel).connect(filter);
+  filter.connect(flutter).connect(level).connect(mixer.dry);
+  hum.start();
+  whir.start();
+  lfo.start();
+  return level;
+};
 
 export type Sound = {
   /** delay 秒あとに鳴らす */
   readonly play: (name: SoundName, delay?: number) => void;
+  /** 払い出しのメダルを count 枚、1枚ずつ鳴らす。台の数字と同じ速さで数える */
+  readonly payout: (count: number, delay: number) => void;
+  /** 回っているリールの数。モーター音の大きさになる */
+  readonly setSpinning: (reels: number) => void;
   readonly setMuted: (muted: boolean) => void;
   readonly close: () => void;
 };
 
 /** 効果音。AudioContext はクリックなどの操作の中で初めて作る。 */
 export const createSound = (): Sound => {
-  let context: AudioContext | undefined;
+  let mixer: Mixer | undefined;
+  let motor: GainNode | undefined;
   let muted = false;
+  const mixerNow = (): Mixer => {
+    mixer ??= createMixer();
+    return mixer;
+  };
+  const startOf = (current: Mixer, delay: number) => current.audio.currentTime + 0.01 + delay;
 
   return {
     setMuted: (next) => {
       muted = next;
+      // 鳴っている途中の払い出しやモーターも、すぐに止める
+      mixer?.master.gain.setTargetAtTime(next ? 0 : VOLUME, mixer.audio.currentTime, 0.02);
     },
     play: (name, delay = 0) => {
       if (muted) {
         return;
       }
-      context ??= new AudioContext();
-      const audio = context;
-      const start = audio.currentTime + 0.01 + delay;
-      for (const { frequency, at, length, wave, gain } of SCORES[name]) {
-        const oscillator = audio.createOscillator();
-        const envelope = audio.createGain();
-        oscillator.type = wave;
-        oscillator.frequency.value = frequency;
-        envelope.gain.setValueAtTime(gain, start + at);
-        envelope.gain.exponentialRampToValueAtTime(0.0001, start + at + length);
-        oscillator.connect(envelope).connect(audio.destination);
-        oscillator.start(start + at);
-        oscillator.stop(start + at + length);
+      const current = mixerNow();
+      SCORES[name](synthAt(current, startOf(current, delay)));
+    },
+    payout: (count, delay) => {
+      if (muted) {
+        return;
+      }
+      const current = mixerNow();
+      const s = synthAt(current, startOf(current, delay));
+      for (let i = 0; i < count; i++) {
+        coin(s, i * PAYOUT_STEP, 0.1, i % 3);
       }
     },
+    setSpinning: (reels) => {
+      if (mixer === undefined && reels === 0) {
+        return;
+      }
+      const current = mixerNow();
+      motor ??= createMotor(current);
+      motor.gain.setTargetAtTime(reels * 0.016, current.audio.currentTime, reels > 0 ? 0.08 : 0.03);
+    },
     close: () => {
-      void context?.close();
-      context = undefined;
+      void mixer?.audio.close();
+      mixer = undefined;
+      motor = undefined;
     },
   };
 };

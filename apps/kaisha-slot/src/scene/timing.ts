@@ -8,6 +8,9 @@ export const HIT_BLACKOUT_SECONDS = 0.35;
 /** 全社コンプリートは、真っ暗なまま止まって見せる（フリーズ） */
 export const COMPLETE_FREEZE_SECONDS = 1.6;
 
+/** 払い出しを1枚数える間隔。7セグの数字とメダルの音がこの速さで進む */
+export const PAYOUT_STEP = 0.045;
+
 /** ファンファーレの音の間隔 */
 export const FANFARE_STEP = 0.09;
 /** ファンファーレの音の数 */
