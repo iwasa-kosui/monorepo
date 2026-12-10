@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 
 import { App } from './App.tsx';
 
+import '@fontsource/dela-gothic-one/japanese-400.css';
 import './index.css';
 
 const rootElement = document.getElementById('root');
