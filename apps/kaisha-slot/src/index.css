@@ -242,7 +242,7 @@ body {
   outline-offset: 2px;
 }
 
-.discovery {
+.hit-sheet {
   position: fixed;
   left: 50%;
   bottom: max(12px, env(safe-area-inset-bottom));
@@ -254,39 +254,75 @@ body {
   border: 3px solid #1a1408;
   box-shadow: 4px 4px 0 #1a1408;
   font-family: "DotGothic16", sans-serif;
-  animation: discovery-in 240ms ease-out;
+  animation: hit-sheet-in 240ms ease-out;
 }
 
-.discovery-name {
+.hit-sheet-name {
+  padding-right: 72px;
   margin: 2px 0 6px;
   font-family: "Dela Gothic One", sans-serif;
   font-size: 22px;
   font-weight: 400;
 }
 
-.discovery-business {
+.hit-sheet-business {
   margin: 0;
   font-size: 15px;
   line-height: 1.5;
   text-wrap: pretty;
 }
 
-.discovery-links {
+.hit-sheet-actions {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
-  margin: 8px 0 0;
-  font-size: 13px;
+  margin-top: 10px;
 }
 
-.discovery-links a {
+.hit-sheet-share,
+.hit-sheet-copy {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px 2px;
+  border: 2px solid #1a1408;
+  font: inherit;
+  font-size: 16px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.hit-sheet-share {
+  color: #1a1408;
+  background: #ffe100;
+  box-shadow: 3px 3px 0 #1a1408;
+}
+
+.hit-sheet-copy {
+  color: #1a1408;
+  background: transparent;
+}
+
+.hit-sheet-share:active {
+  translate: 2px 2px;
+  box-shadow: 1px 1px 0 #1a1408;
+}
+
+.hit-sheet-site {
+  display: inline-block;
+  margin-top: 6px;
+  font-size: 13px;
   color: #1a1408;
 }
 
-.discovery-close {
-  min-width: 44px;
-  min-height: 36px;
+.hit-sheet-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-width: 64px;
+  min-height: 44px;
   font: inherit;
   color: #f4e6b8;
   background: #1a1408;
@@ -294,7 +330,7 @@ body {
   cursor: pointer;
 }
 
-@keyframes discovery-in {
+@keyframes hit-sheet-in {
   from {
     translate: -50% 16px;
     opacity: 0;
@@ -302,7 +338,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .discovery {
+  .hit-sheet {
     animation: none;
   }
 }

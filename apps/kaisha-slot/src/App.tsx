@@ -15,7 +15,7 @@ import {
   type SlotState,
 } from './domain/slot.ts';
 import type { Mood, PickTarget, ReelId } from './scene/slotScene.ts';
-import { Discovery } from './ui/Discovery.tsx';
+import { HitSheet } from './ui/HitSheet.tsx';
 import { ShareMenu } from './ui/ShareMenu.tsx';
 import { createSound } from './ui/sound.ts';
 import { useSlotScene } from './ui/useSlotScene.ts';
@@ -90,7 +90,7 @@ const arrivedCompany = () => {
 export const App = () => {
   const [arrived] = useState(arrivedCompany);
   const [state, dispatch] = useReducer(slotReducer, arrived, initialStateFor);
-  /** 解説を閉じたときの回転数。次に当てるまで出さない */
+  /** 当たりのパネルを閉じたときの回転数。次に当てるまで出さない */
   const [closedAt, setClosedAt] = useState<number | undefined>(undefined);
   const [sound] = useState(createSound);
   const [muted, setMuted] = useState(false);
@@ -210,9 +210,13 @@ export const App = () => {
       <p className='visually-hidden'>
         クレジット{state.credit}枚、下皿{state.tray}枚、収支{balanceOf(state)}枚
       </p>
-      {state.discovered !== undefined && closedAt !== state.spinCount && (
-        <Discovery
-          company={state.discovered}
+      {hit !== undefined && closedAt !== state.spinCount && (
+        <HitSheet
+          key={state.spinCount}
+          company={hit}
+          firstTime={state.discovered === hit}
+          text={share}
+          url={shareUrl({ hit })}
           onClose={() => setClosedAt(state.spinCount)}
         />
       )}
