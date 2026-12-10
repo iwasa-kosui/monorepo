@@ -1,5 +1,5 @@
 const SITE_URL = 'https://kosui.me';
-const PERSON_ID = `${SITE_URL}/about#person`;
+const PERSON_ID = `${SITE_URL}/aboutme#person`;
 const WEBSITE_ID = `${SITE_URL}/#website`;
 
 export type JsonLd = Readonly<Record<string, unknown>>;
@@ -9,7 +9,7 @@ const author: JsonLd = {
   '@id': PERSON_ID,
   name: '岩佐 幸翠',
   alternateName: 'kosui',
-  url: `${SITE_URL}/about`,
+  url: `${SITE_URL}/aboutme`,
   image: 'https://icon.kosui.me',
   jobTitle: 'プリンシパルエンジニア',
   worksFor: { '@type': 'Organization', name: '株式会社カケハシ' },
