@@ -1,10 +1,13 @@
 import { Rule } from './rule.ts';
 import { CHAIN_RULES } from './rules/chains.ts';
 import { CHAIN_02_RULES } from './rules/chains-02.ts';
+import { KANSAI_EXTRA_RULES } from './rules/kansai-extra.ts';
+import { KANSAI_EXTRA_2_RULES } from './rules/kansai-extra-2.ts';
 import { KANSAI_HYOGO_RULES } from './rules/kansai-hyogo.ts';
 import { KANSAI_KYOTO_RULES } from './rules/kansai-kyoto.ts';
 import { KANSAI_NARA_SHIGA_WAKAYAMA_RULES } from './rules/kansai-nara-shiga-wakayama.ts';
 import { KANSAI_OSAKA_CITY_RULES } from './rules/kansai-osaka-city.ts';
+import { KANSAI_OSAKA_EXTRA_RULES } from './rules/kansai-osaka-extra.ts';
 import { KANSAI_OSAKA_OTHER_RULES } from './rules/kansai-osaka-other.ts';
 import { KANTO_CHIBA_RULES } from './rules/kanto-chiba.ts';
 import { KANTO_GUNMA_RULES } from './rules/kanto-gunma.ts';
@@ -16,6 +19,7 @@ import { KANTO_SAITAMA_RULES } from './rules/kanto-saitama.ts';
 import { KANTO_TOCHIGI_RULES } from './rules/kanto-tochigi.ts';
 import { KANTO_TOKYO_23KU_RULES } from './rules/kanto-tokyo-23ku.ts';
 import { KANTO_TOKYO_TAMA_RULES } from './rules/kanto-tokyo-tama.ts';
+import { KYUSHU_EXTRA_RULES } from './rules/kyushu-extra.ts';
 import { KYUSHU_FUKUOKA_RULES } from './rules/kyushu-fukuoka.ts';
 import { KYUSHU_SOUTH_RULES } from './rules/kyushu-south.ts';
 import { KYUSHU_WEST_RULES } from './rules/kyushu-west.ts';
@@ -29,6 +33,7 @@ import { NATIONWIDE_07_RULES } from './rules/nationwide-07.ts';
 import { REGIONAL_SIGHT_RULES } from './rules/regional-sights.ts';
 import { THEME_PARK_RULES } from './rules/theme-parks.ts';
 import { TOKAI_AICHI_OTHER_RULES } from './rules/tokai-aichi-other.ts';
+import { TOKAI_EXTRA_RULES } from './rules/tokai-extra.ts';
 import { TOKAI_NAGOYA_RULES } from './rules/tokai-nagoya.ts';
 import { TOKYO_MUNICIPAL_RULES } from './rules/tokyo-municipal.ts';
 import { ZOO_AQUARIUM_RULES } from './rules/zoo-aquarium.ts';
@@ -401,4 +406,9 @@ export const RULES: readonly Rule[] = [
   ...KYUSHU_WEST_RULES,
   ...TOKAI_AICHI_OTHER_RULES,
   ...TOKAI_NAGOYA_RULES,
+  ...KANSAI_EXTRA_RULES,
+  ...KANSAI_OSAKA_EXTRA_RULES,
+  ...KYUSHU_EXTRA_RULES,
+  ...TOKAI_EXTRA_RULES,
+  ...KANSAI_EXTRA_2_RULES,
 ].map((r) => Rule.schema.parse(r));
