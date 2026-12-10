@@ -1,8 +1,10 @@
 import { type MouseEvent, useEffect, useReducer, useState } from 'react';
 
 import { BACKS, COMPANIES, companyName, FRONTS } from './domain/company.ts';
+import { shareText } from './domain/share.ts';
 import { initialSlotState, isSpinning, type Outcome, outcomeOf, slotReducer, type SlotState } from './domain/slot.ts';
 import type { Mood, PickTarget, ReelId } from './scene/slotScene.ts';
+import { ShareMenu } from './ui/ShareMenu.tsx';
 import { createSound } from './ui/sound.ts';
 import { useSlotScene } from './ui/useSlotScene.ts';
 
@@ -126,6 +128,12 @@ export const App = () => {
       stop(target);
     }
   };
+  const share = shareText({
+    hit: outcome.kind === 'hit' ? companyName(outcome.company) : undefined,
+    games: state.spinCount,
+    found: state.collected.size,
+    total: COMPANIES.length,
+  });
   const toggleMuted = () => {
     sound.setMuted(!muted);
     setMuted(!muted);
@@ -138,9 +146,12 @@ export const App = () => {
         <canvas ref={scene.attach} />
       </button>
       <p className='visually-hidden' role='status'>{statusOf(outcome)}</p>
-      <button type='button' className='mute' aria-pressed={muted} onClick={toggleMuted}>
-        消音
-      </button>
+      <div className='toolbar'>
+        <ShareMenu text={share} highlighted={outcome.kind === 'hit'} />
+        <button type='button' className='mute' aria-pressed={muted} onClick={toggleMuted}>
+          消音
+        </button>
+      </div>
     </main>
   );
 };

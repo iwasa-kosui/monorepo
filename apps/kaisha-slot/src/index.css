@@ -47,10 +47,16 @@ body {
   outline-offset: -4px;
 }
 
-.mute {
+.toolbar {
   position: fixed;
   top: max(8px, env(safe-area-inset-top));
   right: 8px;
+  display: flex;
+  gap: 8px;
+}
+
+.mute,
+.share {
   min-width: 44px;
   min-height: 44px;
   padding: 0 12px;
@@ -60,6 +66,64 @@ body {
   color: inherit;
   font: inherit;
   cursor: pointer;
+}
+
+.share-highlighted {
+  border-color: #ffe100;
+  background: #ffe100;
+  color: #1a0004;
+  font-weight: 700;
+}
+
+.share-menu {
+  inset: auto;
+  top: calc(max(8px, env(safe-area-inset-top)) + 52px);
+  right: 8px;
+  width: min(300px, calc(100vw - 16px));
+  margin: 0;
+  padding: 12px;
+  border: 1px solid #55555c;
+  border-radius: 2px;
+  background: #0d0d10;
+  color: inherit;
+}
+
+.share-menu:popover-open {
+  display: grid;
+  gap: 8px;
+}
+
+.share-preview {
+  margin: 0 0 4px;
+  text-wrap: pretty;
+  color: #c8c8ce;
+}
+
+.share-menu a,
+.share-menu button {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #3a3a40;
+  border-radius: 2px;
+  background: #18181c;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.share-menu a:hover,
+.share-menu button:hover {
+  border-color: #ffe100;
+}
+
+.share:focus-visible,
+.share-menu a:focus-visible,
+.share-menu button:focus-visible {
+  outline: 2px solid #ffe100;
+  outline-offset: 2px;
 }
 
 .mute[aria-pressed="true"] {
