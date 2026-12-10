@@ -1,14 +1,13 @@
-import { useEffect, useReducer, useState } from 'react';
+import { type MouseEvent, useEffect, useReducer, useState } from 'react';
 
-import { BACKS, FRONTS } from './domain/company.ts';
-import { initialSlotState, isSpinning, outcomeOf, slotReducer, type SlotState } from './domain/slot.ts';
-import type { Mood, ReelId } from './scene/slotScene.ts';
-import { CollectionView } from './ui/CollectionView.tsx';
-import { OutcomeView } from './ui/OutcomeView.tsx';
+import { BACKS, COMPANIES, companyName, FRONTS } from './domain/company.ts';
+import { initialSlotState, isSpinning, type Outcome, outcomeOf, slotReducer, type SlotState } from './domain/slot.ts';
+import type { Mood, PickTarget, ReelId } from './scene/slotScene.ts';
 import { createSound } from './ui/sound.ts';
 import { useSlotScene } from './ui/useSlotScene.ts';
 
 const SYMBOLS = { front: FRONTS, back: BACKS } as const;
+const PAYTABLE = COMPANIES.map(companyName);
 
 const moodOf = (state: SlotState): Mood => {
   const outcome = outcomeOf(state);
@@ -17,6 +16,47 @@ const moodOf = (state: SlotState): Mood => {
   }
   return state.front.status === 'stopped' || state.back.status === 'stopped' ? 'reach' : 'spinning';
 };
+
+/** ドットLEDに出す文言 */
+const messageOf = (outcome: Outcome, mood: Mood): string => {
+  switch (outcome.kind) {
+    case 'ready':
+      return 'レバーオン';
+    case 'spinning':
+      return mood === 'reach' ? 'リーチ' : 'ネラエ';
+    case 'hit':
+      return companyName(outcome.company);
+    case 'miss':
+      return 'ハズレ';
+  }
+};
+
+/** 読み上げ用の、いまの状況 */
+const statusOf = (outcome: Outcome): string => {
+  switch (outcome.kind) {
+    case 'ready':
+      return '';
+    case 'spinning':
+      return '回転中';
+    case 'hit':
+      return `当たり。${companyName(outcome.company)}`;
+    case 'miss':
+      return `はずれ。${outcome.name}`;
+  }
+};
+
+const nextTarget = (state: SlotState): PickTarget => {
+  if (!isSpinning(state)) {
+    return 'lever';
+  }
+  return state.front.status === 'spinning' ? 'front' : 'back';
+};
+
+const TARGET_LABELS = {
+  lever: 'レバーを引く',
+  front: '左のリールを止める',
+  back: '右のリールを止める',
+} as const satisfies Record<PickTarget, string>;
 
 export const App = () => {
   const [state, dispatch] = useReducer(slotReducer, initialSlotState);
@@ -27,6 +67,7 @@ export const App = () => {
 
   const scene = useSlotScene({
     symbols: SYMBOLS,
+    paytable: PAYTABLE,
     onStopped: (reel, index) => {
       if (reel === 'front') {
         const symbol = FRONTS[index];
@@ -42,14 +83,22 @@ export const App = () => {
     },
   });
 
-  // 状態から決まる演出を、React の外にある WebGL のシーンと効果音に伝える
-  const { setMood } = scene;
+  // 状態から決まる表示を、React の外にある WebGL のシーンに伝える
+  const { show } = scene;
   useEffect(() => {
-    setMood(mood);
+    const current = outcomeOf(state);
+    show({
+      mood: moodOf(state),
+      games: state.spinCount,
+      message: messageOf(current, moodOf(state)),
+      found: new Set(COMPANIES.flatMap((company, index) => (state.collected.has(company) ? [index] : []))),
+    });
+  }, [state, show]);
+  useEffect(() => {
     if (mood === 'reach' || mood === 'hit' || mood === 'miss') {
       sound.play(mood);
     }
-  }, [mood, setMood, sound]);
+  }, [mood, sound]);
   useEffect(() => () => sound.close(), [sound]);
 
   const pullLever = () => {
@@ -67,58 +116,30 @@ export const App = () => {
     scene.stop(reel);
     sound.play('stop');
   };
+  /** 筐体のレバーやボタンを押したらそれを、ほかの場所やキーボードなら次にやることをやる */
+  const operate = (event: MouseEvent) => {
+    const target = scene.pick(event.clientX, event.clientY) ?? nextTarget(state);
+    if (target === 'lever') {
+      pullLever();
+    } else {
+      stop(target);
+    }
+  };
   const toggleMuted = () => {
     sound.setMuted(!muted);
     setMuted(!muted);
   };
-  /** 画面を押したときは、次にやることをやる */
-  const advance = () => {
-    if (!isSpinning(state)) {
-      pullLever();
-    } else if (state.front.status === 'spinning') {
-      stop('front');
-    } else {
-      stop('back');
-    }
-  };
 
   return (
-    <main className='app'>
+    <main>
       <h1 className='visually-hidden'>社名スロット</h1>
-      <canvas
-        ref={scene.attach}
-        className='stage'
-        role='img'
-        aria-label='社名スロットの筐体。2つのリールが並んでいる'
-        onClick={advance}
-      />
-      <div className='controls'>
-        <button
-          type='button'
-          className='stop'
-          onClick={() => stop('front')}
-          disabled={state.front.status !== 'spinning'}
-        >
-          左ストップ
-        </button>
-        <button type='button' className='lever' onClick={pullLever} disabled={isSpinning(state)}>
-          レバー
-        </button>
-        <button type='button' className='stop' onClick={() => stop('back')} disabled={state.back.status !== 'spinning'}>
-          右ストップ
-        </button>
-      </div>
-      <OutcomeView outcome={outcome} />
-      <p className='meta'>
-        <span>{state.spinCount} 回転</span>
-        <button type='button' className='mute' aria-pressed={muted} onClick={toggleMuted}>
-          {muted ? '音を出す' : '音を消す'}
-        </button>
-      </p>
-      <CollectionView collected={state.collected} />
-      <p className='note'>
-        収録している社名は実在する会社です。事業の説明は概要なので、正確な情報は各社の公式サイトで確認してください。
-      </p>
+      <button type='button' className='cabinet' aria-label={TARGET_LABELS[nextTarget(state)]} onClick={operate}>
+        <canvas ref={scene.attach} />
+      </button>
+      <p className='visually-hidden' role='status'>{statusOf(outcome)}</p>
+      <button type='button' className='mute' aria-pressed={muted} onClick={toggleMuted}>
+        消音
+      </button>
     </main>
   );
 };

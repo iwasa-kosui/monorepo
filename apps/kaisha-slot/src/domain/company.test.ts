@@ -20,7 +20,7 @@ describe('COMPANIES', () => {
 
 describe('findCompany', () => {
   it('前半と後半が揃えば会社を返す', () => {
-    expect(findCompany('カオ', 'ナビ')?.business).toBe('タレントマネジメント');
+    expect(findCompany('カオ', 'ナビ')).toEqual({ front: 'カオ', back: 'ナビ' });
   });
 
   it('揃わなければ undefined を返す', () => {

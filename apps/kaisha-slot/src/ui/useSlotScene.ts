@@ -1,13 +1,10 @@
 import { useCallback, useRef } from 'react';
 
-import { createSlotScene, type Mood, type ReelId, type SlotScene, type SlotSceneOptions } from '../scene/slotScene.ts';
+import { createSlotScene, type SlotScene, type SlotSceneOptions } from '../scene/slotScene.ts';
 
-type SlotSceneHandle = {
+type SlotSceneHandle = Omit<SlotScene, 'dispose'> & {
   /** canvas 要素の ref に渡す。付いたときにシーンを作り、外れたときに片付ける。 */
   readonly attach: (canvas: HTMLCanvasElement) => () => void;
-  readonly spin: () => void;
-  readonly stop: (reel: ReelId) => void;
-  readonly setMood: (mood: Mood) => void;
 };
 
 /** options は初回に渡したものだけを使う。変わらない値を渡すこと。 */
@@ -23,9 +20,10 @@ export const useSlotScene = (options: SlotSceneOptions): SlotSceneHandle => {
       sceneRef.current = null;
     };
   }, []);
-  const spin = useCallback(() => sceneRef.current?.spin(), []);
-  const stop = useCallback((reel: ReelId) => sceneRef.current?.stop(reel), []);
-  const setMood = useCallback((mood: Mood) => sceneRef.current?.setMood(mood), []);
+  const spin = useCallback<SlotScene['spin']>(() => sceneRef.current?.spin(), []);
+  const stop = useCallback<SlotScene['stop']>((reel) => sceneRef.current?.stop(reel), []);
+  const show = useCallback<SlotScene['show']>((view) => sceneRef.current?.show(view), []);
+  const pick = useCallback<SlotScene['pick']>((x, y) => sceneRef.current?.pick(x, y), []);
 
-  return { attach, spin, stop, setMood };
+  return { attach, spin, stop, show, pick };
 };
