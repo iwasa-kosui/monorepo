@@ -22,7 +22,7 @@ export const ShareMenu = ({ text, highlighted }: Props) => {
   const [copyState, setCopyState] = useState<CopyState>('idle');
 
   const shareWithDevice = (event: MouseEvent<HTMLButtonElement>) => {
-    const data: ShareData = { title: '社名スロット', text: plainShareText(text), url: SITE_URL };
+    const data: ShareData = { title: 'カガツク', text: plainShareText(text), url: SITE_URL };
     if (typeof navigator.share !== 'function' || !navigator.canShare(data)) {
       // popovertarget で一覧が開く
       return;

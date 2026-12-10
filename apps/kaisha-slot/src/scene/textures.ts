@@ -108,12 +108,12 @@ export const drawTopPanel = (canvas: HTMLCanvasElement, companyCount: number): v
 
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  context.font = `${height * 0.5}px ${DISPLAY_FONT}`;
+  context.font = `${height * 0.64}px ${DISPLAY_FONT}`;
   // 版ずれのような、ぼかさない影
   context.fillStyle = '#1a0004';
-  fitText(context, '社名スロット', width / 2 + 9, height * 0.41 + 9, width * 0.88);
+  fitText(context, 'カガツク', width / 2 + 9, height * 0.42 + 9, width * 0.88);
   context.fillStyle = '#ffe100';
-  fitText(context, '社名スロット', width / 2, height * 0.41, width * 0.88);
+  fitText(context, 'カガツク', width / 2, height * 0.42, width * 0.88);
 
   context.fillStyle = '#1a0004';
   context.font = `${band * 0.56}px ${DISPLAY_FONT}`;

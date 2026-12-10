@@ -11,7 +11,7 @@ describe('shareText', () => {
 
   it('当たっていなくても、そろえた社名があれば数を書く', () => {
     expect(shareText({ hit: undefined, games: 12, found: 3, total: 13 })).toBe(
-      '社名スロットで3/13社そろえた（12回転）',
+      'カガツクで3/13社そろえた（12回転）',
     );
   });
 
@@ -28,16 +28,16 @@ describe('投稿画面の URL', () => {
     expect(url.origin + url.pathname).toBe('https://x.com/intent/tweet');
     expect(url.searchParams.get('text')).toBe('本文');
     expect(url.searchParams.get('url')).toBe(SITE_URL);
-    expect(url.searchParams.get('hashtags')).toBe('社名スロット');
+    expect(url.searchParams.get('hashtags')).toBe('カガツク');
   });
 
   it('Bluesky には本文にハッシュタグと URL を足して渡す', () => {
     const url = new URL(blueskyIntentUrl('本文'));
     expect(url.origin + url.pathname).toBe('https://bsky.app/intent/compose');
-    expect(url.searchParams.get('text')).toBe(`本文\n#社名スロット\n${SITE_URL}`);
+    expect(url.searchParams.get('text')).toBe(`本文\n#カガツク\n${SITE_URL}`);
   });
 
   it('コピー用の文は1行にまとめる', () => {
-    expect(plainShareText('本文')).toBe(`本文 #社名スロット ${SITE_URL}`);
+    expect(plainShareText('本文')).toBe(`本文 #カガツク ${SITE_URL}`);
   });
 });

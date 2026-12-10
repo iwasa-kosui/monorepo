@@ -141,7 +141,7 @@ export const App = () => {
 
   return (
     <main>
-      <h1 className='visually-hidden'>社名スロット</h1>
+      <h1 className='visually-hidden'>カガツク</h1>
       <button type='button' className='cabinet' aria-label={TARGET_LABELS[nextTarget(state)]} onClick={operate}>
         <canvas ref={scene.attach} />
       </button>

@@ -1,5 +1,5 @@
 export const SITE_URL = 'https://slot.kosui.me/';
-export const HASHTAG = '社名スロット';
+export const HASHTAG = 'カガツク';
 
 export type ShareSnapshot = {
   /** 直前の回転で当たった社名。当たっていなければ undefined */
@@ -15,7 +15,7 @@ export const shareText = ({ hit, games, found, total }: ShareSnapshot): string =
     return `株式会社${hit}が${games}回転目でそろった（${found}/${total}社）`;
   }
   if (found > 0) {
-    return `社名スロットで${found}/${total}社そろえた（${games}回転）`;
+    return `カガツクで${found}/${total}社そろえた（${games}回転）`;
   }
   return '「カ」ではじまる実在の社名をそろえるスロット';
 };

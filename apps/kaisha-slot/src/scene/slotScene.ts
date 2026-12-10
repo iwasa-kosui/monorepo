@@ -591,7 +591,7 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
     ...options.symbols.front,
     ...options.symbols.back,
     ...options.paytable,
-    '社名スロットではじまる会社全種',
+    'カガツクではじまる会社全種',
   ].join('');
   void Promise.all([
     document.fonts.load(`64px ${DISPLAY_FONT}`, allText),
