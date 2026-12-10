@@ -215,6 +215,13 @@ export const App = () => {
     slams: state.slams,
     complete,
   });
+  /** 集めた会社もメダルも消えるので、確かめてから最初に戻す */
+  const reset = () => {
+    if (isSpinning(state) || !window.confirm('最初からやり直しますか？集めた会社とメダルは消えます。')) {
+      return;
+    }
+    dispatch({ type: 'reset' });
+  };
   const toggleMuted = () => {
     sound.setMuted(!muted);
     setMuted(!muted);
@@ -252,6 +259,13 @@ export const App = () => {
               : <path className='key-icon-stroke' d='M13 7a4 4 0 0 1 0 6m2.5-8.5a7.5 7.5 0 0 1 0 11' />}
           </svg>
           消音
+        </button>
+        <button type='button' className='key' disabled={isSpinning(state)} onClick={reset}>
+          <svg className='key-icon' viewBox='0 0 20 20' aria-hidden='true'>
+            <path className='key-icon-stroke' d='M4.5 10a5.5 5.5 0 1 0 1.8-4.1' />
+            <path d='M3 3.5v5h5z' />
+          </svg>
+          リセット
         </button>
       </div>
     </main>

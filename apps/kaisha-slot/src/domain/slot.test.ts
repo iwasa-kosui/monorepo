@@ -190,6 +190,34 @@ describe('initialStateFor', () => {
   });
 });
 
+describe('リセット', () => {
+  it('集めた会社もメダルも回数も、最初に戻す', () => {
+    const company = COMPANIES[0];
+    if (company === undefined) {
+      throw new Error('会社が足りない');
+    }
+    const played: SlotState = {
+      ...initialSlotState,
+      front: { status: 'stopped', symbol: 'カヤ' },
+      back: { status: 'stopped', symbol: 'ナビ' },
+      spinCount: 20,
+      collected: new Set([company]),
+      hitsAt: [5],
+      credit: 3,
+      tray: 30,
+      lent: 150,
+      completedAt: 20,
+      slams: 9,
+    };
+    expect(run([{ type: 'reset' }], played)).toEqual({ ...initialSlotState, front: played.front, back: played.back });
+  });
+
+  it('回っている最中はやり直せない', () => {
+    const spinning = run([{ type: 'pullLever' }]);
+    expect(run([{ type: 'reset' }], spinning)).toBe(spinning);
+  });
+});
+
 describe('台パン', () => {
   it('叩いた回数だけが増え、メダルもリールも変わらない', () => {
     const state = run([{ type: 'pullLever' }]);
