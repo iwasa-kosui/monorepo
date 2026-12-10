@@ -603,7 +603,7 @@ export const KYUSHU_EXTRA_RULES: unknown[] = [
     sourceUrl: 'https://daibanoyu.jp/guidance/index.html',
     checkedAt: '2026-12-10',
     match: { names: ['呼子台場の湯', '台場の湯'], brands: [], osmFilter: null },
-    location: { lat: 33.547181, lon: 129.89175 },
+    location: { lat: 33.540642, lon: 129.897919 },
   },
   {
     id: 'saga-karatsu-kyuragi-sayohime-no-yu',
@@ -1006,7 +1006,7 @@ export const KYUSHU_EXTRA_RULES: unknown[] = [
       brands: [],
       osmFilter: null,
     },
-    location: { lat: 33.290082, lon: 129.445025 },
+    location: { lat: 33.307186, lon: 129.461853 },
   },
   {
     id: 'nagasaki-hirado-sealife',
