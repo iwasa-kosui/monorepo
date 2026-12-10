@@ -26,7 +26,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '身体障害者・知的障害者・精神障害者がトレーニング室を使用するとき',
     eligibility: 'anyone',
-    evidence: '※障害者（身体障害者・知的障害者・精神障害者）がトレーニング室を使用 するときは、介護者（同伴者）１名を含め、使用料を全額免除する。',
+    evidence:
+      '※障害者（身体障害者・知的障害者・精神障害者）がトレーニング室を使用 するときは、介護者（同伴者）１名を含め、使用料を全額免除する。',
     sourceUrl: 'https://www.pref.nagasaki.jp/nsfinder/northtraining/index.html',
     checkedAt: '2026-12-10',
     match: { names: ['県北トレーニング室', '長崎県立総合体育館県北トレーニング室'], brands: [], osmFilter: null },
@@ -57,7 +58,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: null,
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳を受付で提示。本館・分館共通',
     eligibility: 'anyone',
-    evidence: '※身体障害者手帳、療育手帳及び精神障害者保健福祉手帳をお持ちの方は、受付でご提示いただければ（ ）内の料金となります。',
+    evidence:
+      '※身体障害者手帳、療育手帳及び精神障害者保健福祉手帳をお持ちの方は、受付でご提示いただければ（ ）内の料金となります。',
     sourceUrl: 'https://www.city.minamishimabara.lg.jp/kiji0031594/index.html',
     checkedAt: '2026-12-10',
     match: { names: ['口之津歴史民俗資料館'], brands: [], osmFilter: null },
@@ -72,7 +74,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: null,
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳を受付で提示',
     eligibility: 'anyone',
-    evidence: '※身体障害者手帳、療育手帳及び精神障害者保健福祉手帳をお持ち方は、受付で ご提示いただければ（ ）内の料金となります。',
+    evidence:
+      '※身体障害者手帳、療育手帳及び精神障害者保健福祉手帳をお持ち方は、受付で ご提示いただければ（ ）内の料金となります。',
     sourceUrl: 'https://www.city.minamishimabara.lg.jp/kiji0031602/index.html',
     checkedAt: '2026-12-10',
     match: { names: ['西望記念館', '西望生誕之家'], brands: [], osmFilter: null },
@@ -149,7 +152,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名まで本人と同額',
     conditions: '障害者手帳の提示。本人と同伴者1名に限る',
     eligibility: 'anyone',
-    evidence: '【障害者割引】 ・大人320円（18歳以上の方※高校生を除く） ・小人160円（高校生以下の児童生徒） ※障害者手帳をお持ちの方本人及び同伴者1名に限る ※手帳のご提示をお願いいたします',
+    evidence:
+      '【障害者割引】 ・大人320円（18歳以上の方※高校生を除く） ・小人160円（高校生以下の児童生徒） ※障害者手帳をお持ちの方本人及び同伴者1名に限る ※手帳のご提示をお願いいたします',
     sourceUrl: 'https://www.city.shimabara.lg.jp/kanko/page943.html',
     checkedAt: '2026-12-10',
     match: { names: ['四明荘', '湧水庭園四明荘', '湧水庭園「四明荘」'], brands: [], osmFilter: null },
@@ -165,7 +169,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: null,
     conditions: '障がい者割引は証明書が必要',
     eligibility: 'anyone',
-    evidence: '入館料： 個人 団体 障がい者 大人 660円 550円 110円 小・中・高生 330円 330円 110円 …※ 障がい者割引は、証明書が必要です。',
+    evidence:
+      '入館料： 個人 団体 障がい者 大人 660円 550円 110円 小・中・高生 330円 330円 110円 …※ 障がい者割引は、証明書が必要です。',
     sourceUrl: 'https://www.matsura.or.jp/goriyou/annai/',
     checkedAt: '2026-12-10',
     match: { names: ['松浦史料博物館'], brands: [], osmFilter: null },
@@ -179,9 +184,11 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     category: 'museum',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・障害者福祉サービス受給者証などの提示。常設展示室が対象',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・障害者福祉サービス受給者証などの提示。常設展示室が対象',
     eligibility: 'anyone',
-    evidence: '身体障害者手帳、療育手帳、精神障害者保健福祉手帳、障害者福祉サービス受給者証、…小児慢性特定疾病医療受給者証の提示者及び付添人1人は無料です。',
+    evidence:
+      '身体障害者手帳、療育手帳、精神障害者保健福祉手帳、障害者福祉サービス受給者証、…小児慢性特定疾病医療受給者証の提示者及び付添人1人は無料です。',
     sourceUrl: 'https://www.city.isahaya.nagasaki.jp/site/bireki/2100.html',
     checkedAt: '2026-12-10',
     match: { names: ['諫早市美術・歴史館'], brands: [], osmFilter: null },
@@ -197,7 +204,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名まで本人と同じ',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示。市外在住は一般650円・こども320円',
     eligibility: 'anyone',
-    evidence: '下記のいずれかの手帳をご提示いただくと、ご提示いただいた方と介助の方（1名）の入園料金が減免料金になります。減免料金は、長崎市内にお住いの方は無料に、長崎市外にお住いの方は下記の通りとなります。',
+    evidence:
+      '下記のいずれかの手帳をご提示いただくと、ご提示いただいた方と介助の方（1名）の入園料金が減免料金になります。減免料金は、長崎市内にお住いの方は無料に、長崎市外にお住いの方は下記の通りとなります。',
     sourceUrl: 'https://glover-garden.jp/guide',
     checkedAt: '2026-12-10',
     match: { names: ['グラバー園'], brands: [], osmFilter: null },
@@ -212,7 +220,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名まで本人と同じ',
     conditions: '身体障がい者手帳・精神障がい者保健福祉手帳・療育手帳の提示。長崎市外在住は50％、市内在住は無料',
     eligibility: 'anyone',
-    evidence: '減免制度について 福祉関連 次のものご持参下さい 長崎市外に在住の方 長崎市内に在住の方 身体障がい者手帳 50％ 無料 精神障がい者保健福祉手帳 50％ 無料 療育手帳 50％ 無料 上記の介護者（1人） 50％ 無料 ■ 手帳の提示が必要です',
+    evidence:
+      '減免制度について 福祉関連 次のものご持参下さい 長崎市外に在住の方 長崎市内に在住の方 身体障がい者手帳 50％ 無料 精神障がい者保健福祉手帳 50％ 無料 療育手帳 50％ 無料 上記の介護者（1人） 50％ 無料 ■ 手帳の提示が必要です',
     sourceUrl: 'https://nagasakidejima.jp/about',
     checkedAt: '2026-12-10',
     match: { names: ['出島', '国指定史跡出島和蘭商館跡', '出島和蘭商館跡'], brands: [], osmFilter: null },
@@ -227,7 +236,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: null,
     conditions: '身体障害者手帳・精神障害者保健福祉手帳・療育手帳の提示。市外在住は半額',
     eligibility: 'anyone',
-    evidence: '身体障害者手帳 市内在住の方：無料 市外在住の方：半額 精神障害者保健福祉手帳 市内在住の方：無料 市外在住の方：半額 療育手帳 市内在住の方：無料 市外在住の方：半額',
+    evidence:
+      '身体障害者手帳 市内在住の方：無料 市外在住の方：半額 精神障害者保健福祉手帳 市内在住の方：無料 市外在住の方：半額 療育手帳 市内在住の方：無料 市外在住の方：半額',
     sourceUrl: 'https://www.city.nagasaki.lg.jp/kanko/820000/828000/p028948.html',
     checkedAt: '2026-12-10',
     match: { names: ['亀山社中記念館', '長崎市亀山社中記念館'], brands: [], osmFilter: null },
@@ -242,7 +252,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名まで本人と同じ',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示。市外在住は半額。旧長崎英国領事館2階',
     eligibility: 'anyone',
-    evidence: '身体障害者手帳 無料 半額 療育手帳 無料 半額 精神障害者保健福祉手帳 無料 半額 身体障害者手帳・療育手帳・精神障害者保健福祉手帳については、ご提示の方につき介護者お一人は減免（無料又は半額）となります。',
+    evidence:
+      '身体障害者手帳 無料 半額 療育手帳 無料 半額 精神障害者保健福祉手帳 無料 半額 身体障害者手帳・療育手帳・精神障害者保健福祉手帳については、ご提示の方につき介護者お一人は減免（無料又は半額）となります。',
     sourceUrl: 'https://www.city.nagasaki.lg.jp/page/3848.html',
     checkedAt: '2026-12-10',
     match: { names: ['野口彌太郎記念美術館', '野口弥太郎記念美術館'], brands: [], osmFilter: null },
@@ -257,7 +268,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名まで本人と同じ',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示。市外在住は半額',
     eligibility: 'anyone',
-    evidence: '身体障害者手帳 無料 半額 療育手帳 無料 半額 精神障害者保健福祉手帳 無料 半額 …身体障害者手帳・療育手帳・精神障害者保健福祉手帳については、ご提示の方につき介護者お一人は減免（無料又は半額）となります。',
+    evidence:
+      '身体障害者手帳 無料 半額 療育手帳 無料 半額 精神障害者保健福祉手帳 無料 半額 …身体障害者手帳・療育手帳・精神障害者保健福祉手帳については、ご提示の方につき介護者お一人は減免（無料又は半額）となります。',
     sourceUrl: 'https://www.city.nagasaki.lg.jp/page/3846.html',
     checkedAt: '2026-12-10',
     match: { names: ['外海歴史民俗資料館', '長崎市外海歴史民俗資料館'], brands: [], osmFilter: null },
@@ -272,7 +284,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名まで本人と同じ',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示。市外在住は半額',
     eligibility: 'anyone',
-    evidence: '身体障害者手帳 無料 半額 療育手帳 無料 半額 精神障害者保健福祉手帳 無料 半額 …身体障害者手帳・療育手帳・精神障害者保健福祉手帳については、ご提示の方につき介護者お一人は減免（無料又は半額）となります。',
+    evidence:
+      '身体障害者手帳 無料 半額 療育手帳 無料 半額 精神障害者保健福祉手帳 無料 半額 …身体障害者手帳・療育手帳・精神障害者保健福祉手帳については、ご提示の方につき介護者お一人は減免（無料又は半額）となります。',
     sourceUrl: 'https://www.city.nagasaki.lg.jp/page/3846.html',
     checkedAt: '2026-12-10',
     match: { names: ['ド・ロ神父記念館', '長崎市ド・ロ神父記念館'], brands: [], osmFilter: null },
@@ -287,7 +300,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名まで本人と同じ',
     conditions: '身体障害者手帳・精神障害者保健福祉手帳・療育手帳の提示。市外在住は半額',
     eligibility: 'anyone',
-    evidence: '身体障害者手帳、精神障害者保健福祉手帳、療育手帳をお 持ちの方。 ※介護をする方(1名に限る)を含みます。 (長崎市内の方)全額 (長崎市外の方)半額',
+    evidence:
+      '身体障害者手帳、精神障害者保健福祉手帳、療育手帳をお 持ちの方。 ※介護をする方(1名に限る)を含みます。 (長崎市内の方)全額 (長崎市外の方)半額',
     sourceUrl: 'https://www.city.nagasaki.lg.jp/site/endou/6669.html',
     checkedAt: '2026-12-10',
     match: { names: ['遠藤周作文学館', '長崎市遠藤周作文学館'], brands: [], osmFilter: null },
@@ -300,9 +314,11 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     category: 'science',
     disabled: '半額（長崎市内在住は無料）',
     assistant: '1名まで本人と同じ',
-    conditions: '身体障害者手帳・精神障害者保健福祉手帳・療育手帳の所持者。常設展示とスペースシアターが対象。市外在住は50％減免',
+    conditions:
+      '身体障害者手帳・精神障害者保健福祉手帳・療育手帳の所持者。常設展示とスペースシアターが対象。市外在住は50％減免',
     eligibility: 'anyone',
-    evidence: '本市に住所を有する身体障害者手帳、精神障害者保健福祉手帳又は療育手帳を所持する者並びにその介護者1名（「障害者等」という）が観覧するとき 減免率100％ …本市以外に住所を有する障害者等が観覧するとき 減免率50％',
+    evidence:
+      '本市に住所を有する身体障害者手帳、精神障害者保健福祉手帳又は療育手帳を所持する者並びにその介護者1名（「障害者等」という）が観覧するとき 減免率100％ …本市以外に住所を有する障害者等が観覧するとき 減免率50％',
     sourceUrl: 'https://www.city.nagasaki.lg.jp/uploaded/attachment/49650.pdf',
     checkedAt: '2026-12-10',
     match: { names: ['長崎市科学館', 'スターシップ'], brands: [], osmFilter: null },
@@ -317,7 +333,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名まで本人と同じ',
     conditions: '身体障害者手帳・精神障害者保健福祉手帳・療育手帳の所持者。市外在住は50％減免',
     eligibility: 'anyone',
-    evidence: '本市に住所を有する身体障害者手帳、精神障害者保健福祉手帳又は療育手帳を所持する者並びにその介護者1名（「障害者等」という）が観覧するとき 減免率100％ …本市以外に住所を有する障害者等が観覧するとき 減免率50％',
+    evidence:
+      '本市に住所を有する身体障害者手帳、精神障害者保健福祉手帳又は療育手帳を所持する者並びにその介護者1名（「障害者等」という）が観覧するとき 減免率100％ …本市以外に住所を有する障害者等が観覧するとき 減免率50％',
     sourceUrl: 'https://www.city.nagasaki.lg.jp/uploaded/attachment/49650.pdf',
     checkedAt: '2026-12-10',
     match: { names: ['長崎市恐竜博物館'], brands: [], osmFilter: null },
@@ -330,9 +347,11 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     category: 'art_museum',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・障害福祉サービス受給者証などの提示。企画展は優待料金',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・障害福祉サービス受給者証などの提示。企画展は優待料金',
     eligibility: 'anyone',
-    evidence: '身体障害者手帳、療育手帳、精神障害者保健福祉手帳、障害福祉サービス受給者証、…小児慢性特定疾病医療受給者証提示者及び介護者１名は無料。',
+    evidence:
+      '身体障害者手帳、療育手帳、精神障害者保健福祉手帳、障害福祉サービス受給者証、…小児慢性特定疾病医療受給者証提示者及び介護者１名は無料。',
     sourceUrl: 'https://www.nagasaki-museum.jp/info/',
     checkedAt: '2026-12-10',
     match: { names: ['長崎県美術館'], brands: [], osmFilter: null },
@@ -362,7 +381,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名まで本人と同じ',
     conditions: '障がい者手帳を当日提示。予約時に本人と同伴者のボタンを選択',
     eligibility: 'anyone',
-    evidence: '障害者割引 （障がい者手帳をお持ちのお客様 及び介助者１名様 対象） 乗船料 20%引き 入場料 長崎市内に居住する方 全額無料 ／ 長崎市外に居住する方 半額',
+    evidence:
+      '障害者割引 （障がい者手帳をお持ちのお客様 及び介助者１名様 対象） 乗船料 20%引き 入場料 長崎市内に居住する方 全額無料 ／ 長崎市外に居住する方 半額',
     sourceUrl: 'https://www.gunkanjima-concierge.com/',
     checkedAt: '2026-12-10',
     match: { names: ['軍艦島コンシェルジュ', '軍艦島上陸ツアー'], brands: [], osmFilter: null },
@@ -377,7 +397,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '第1種・1級は1名50％引き',
     conditions: '窓口で各種手帳またはミライロIDを提示。第2種・2級・3級は片道101km以上に限るため本航路は対象外',
     eligibility: 'anyone',
-    evidence: '障がい者の方は乗船料金が割引されます。 窓口にて各種手帳をご提示ください。 障がい者手帳アプリ 「ミライロID」 の提示も割引の適用可能です。 ●本人と介護者1名の旅客運賃の50％割引 第1種 身体障がい者 第1種 知的障がい者（A判定） 第1級 精神障がい者',
+    evidence:
+      '障がい者の方は乗船料金が割引されます。 窓口にて各種手帳をご提示ください。 障がい者手帳アプリ 「ミライロID」 の提示も割引の適用可能です。 ●本人と介護者1名の旅客運賃の50％割引 第1種 身体障がい者 第1種 知的障がい者（A判定） 第1級 精神障がい者',
     sourceUrl: 'https://www.gunkan-jima.net/',
     checkedAt: '2026-12-10',
     match: { names: ['やまさ海運', '軍艦島上陸周遊クルーズ'], brands: [], osmFilter: null },
@@ -392,7 +413,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名まで本人と同額',
     conditions: '障がい者料金。大浦天主堂キリシタン博物館の入場料を含む',
     eligibility: 'anyone',
-    evidence: '障がい者 一般料金 大 人 300 円 中・高 生 200 円 小 学 生 150 円 … ※ 障がい者料金の場合、介助者 1 名まで同じ料金となります。',
+    evidence:
+      '障がい者 一般料金 大 人 300 円 中・高 生 200 円 小 学 生 150 円 … ※ 障がい者料金の場合、介助者 1 名まで同じ料金となります。',
     sourceUrl: 'https://oura-church.jp/guide',
     checkedAt: '2026-12-10',
     match: { names: ['大浦天主堂', '国宝大浦天主堂', '大浦天主堂キリシタン博物館'], brands: [], osmFilter: null },
@@ -407,7 +429,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名まで本人と同じ',
     conditions: '障害者手帳を入館時に受付で提示。市外在住は5割減免',
     eligibility: 'anyone',
-    evidence: '市内在住の障害者手帳所持者と介護者1名に対して、使用料が全額免除されます。市外在住の方は5割減免となります。減免を受ける方については、入館の際に受付で手帳を提示してください。',
+    evidence:
+      '市内在住の障害者手帳所持者と介護者1名に対して、使用料が全額免除されます。市外在住の方は5割減免となります。減免を受ける方については、入館の際に受付で手帳を提示してください。',
     sourceUrl: 'https://www.city.nagasaki.lg.jp/page/2488.html',
     checkedAt: '2026-12-10',
     match: { names: ['長崎市民総合プール', '市民総合プール'], brands: [], osmFilter: null },
@@ -422,7 +445,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名まで本人と同じ',
     conditions: '障害者手帳を入館時に受付で提示。市外在住は5割減免',
     eligibility: 'anyone',
-    evidence: '市内在住の障害者手帳所持者と介護者1名に対して、使用料が全額免除されます。市外在住の方は5割減免となります。減免を受ける方については、入館の際に受付で手帳を提示してください。',
+    evidence:
+      '市内在住の障害者手帳所持者と介護者1名に対して、使用料が全額免除されます。市外在住の方は5割減免となります。減免を受ける方については、入館の際に受付で手帳を提示してください。',
     sourceUrl: 'https://www.city.nagasaki.lg.jp/page/2488.html',
     checkedAt: '2026-12-10',
     match: { names: ['長崎市民神の島プール', '神の島プール'], brands: [], osmFilter: null },
@@ -437,7 +461,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名まで本人と同じ',
     conditions: '障害者手帳を入館時に受付で提示。市外在住は5割減免。屋外プールで7月〜8月の営業',
     eligibility: 'anyone',
-    evidence: '市内在住の障害者手帳所持者と介護者1名に対して、使用料が全額免除されます。市外在住の方は5割減免となります。減免を受ける方については、入館の際に受付で手帳を提示してください。',
+    evidence:
+      '市内在住の障害者手帳所持者と介護者1名に対して、使用料が全額免除されます。市外在住の方は5割減免となります。減免を受ける方については、入館の際に受付で手帳を提示してください。',
     sourceUrl: 'https://www.city.nagasaki.lg.jp/page/2488.html',
     checkedAt: '2026-12-10',
     match: { names: ['長崎市民小ヶ倉プール', '小ヶ倉プール'], brands: [], osmFilter: null },
@@ -452,7 +477,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名まで本人と同じ',
     conditions: '障害者手帳を入館時に受付で提示。市外在住は5割減免。屋外プールで7月〜8月の営業',
     eligibility: 'anyone',
-    evidence: '市内在住の障害者手帳所持者と介護者1名に対して、使用料が全額免除されます。市外在住の方は5割減免となります。減免を受ける方については、入館の際に受付で手帳を提示してください。',
+    evidence:
+      '市内在住の障害者手帳所持者と介護者1名に対して、使用料が全額免除されます。市外在住の方は5割減免となります。減免を受ける方については、入館の際に受付で手帳を提示してください。',
     sourceUrl: 'https://www.city.nagasaki.lg.jp/page/2488.html',
     checkedAt: '2026-12-10',
     match: { names: ['長崎市民網場プール', '網場プール'], brands: [], osmFilter: null },
@@ -465,12 +491,18 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     category: 'historic',
     disabled: '半額（長崎市内在住は無料）',
     assistant: '1名まで本人と同じ',
-    conditions: '身体障害者手帳・精神障害者保健福祉手帳・療育手帳の提示。長崎市外在住は半額（令和8年4月1日からの長崎市観光施設の減免規定）',
+    conditions:
+      '身体障害者手帳・精神障害者保健福祉手帳・療育手帳の提示。長崎市外在住は半額（令和8年4月1日からの長崎市観光施設の減免規定）',
     eligibility: 'anyone',
-    evidence: '障害者手帳を所持（身体障害者手帳、精神障害者保健福祉手帳、療育手帳） 市内 全額 市外 半額 手帳の提示 … 障害者を介護する人（１人に限る。） 市内 全額 市外 半額',
+    evidence:
+      '障害者手帳を所持（身体障害者手帳、精神障害者保健福祉手帳、療育手帳） 市内 全額 市外 半額 手帳の提示 … 障害者を介護する人（１人に限る。） 市内 全額 市外 半額',
     sourceUrl: 'https://www.at-nagasaki.jp/downloads/media/20928',
     checkedAt: '2026-12-10',
-    match: { names: ['旧香港上海銀行長崎支店記念館', '長崎近代交流史と孫文・梅屋庄吉ミュージアム'], brands: [], osmFilter: null },
+    match: {
+      names: ['旧香港上海銀行長崎支店記念館', '長崎近代交流史と孫文・梅屋庄吉ミュージアム'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 32.736481, lon: 129.869141 },
   },
   {
@@ -480,9 +512,11 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     category: 'museum',
     disabled: '半額（長崎市内在住は無料）',
     assistant: '1名まで本人と同じ',
-    conditions: '身体障害者手帳・精神障害者保健福祉手帳・療育手帳の提示。長崎市外在住は半額（令和8年4月1日からの長崎市観光施設の減免規定）',
+    conditions:
+      '身体障害者手帳・精神障害者保健福祉手帳・療育手帳の提示。長崎市外在住は半額（令和8年4月1日からの長崎市観光施設の減免規定）',
     eligibility: 'anyone',
-    evidence: '障害者手帳を所持（身体障害者手帳、精神障害者保健福祉手帳、療育手帳） 市内 全額 市外 半額 手帳の提示 … 障害者を介護する人（１人に限る。） 市内 全額 市外 半額',
+    evidence:
+      '障害者手帳を所持（身体障害者手帳、精神障害者保健福祉手帳、療育手帳） 市内 全額 市外 半額 手帳の提示 … 障害者を介護する人（１人に限る。） 市内 全額 市外 半額',
     sourceUrl: 'https://www.at-nagasaki.jp/downloads/media/20928',
     checkedAt: '2026-12-10',
     match: { names: ['シーボルト記念館', '長崎市シーボルト記念館'], brands: [], osmFilter: null },
@@ -495,9 +529,11 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     category: 'ropeway',
     disabled: '半額（長崎市内在住は無料）',
     assistant: '1名まで本人と同じ',
-    conditions: '身体障害者手帳・精神障害者保健福祉手帳・療育手帳の提示。長崎市外在住は半額（令和8年4月1日からの長崎市観光施設の減免規定）',
+    conditions:
+      '身体障害者手帳・精神障害者保健福祉手帳・療育手帳の提示。長崎市外在住は半額（令和8年4月1日からの長崎市観光施設の減免規定）',
     eligibility: 'anyone',
-    evidence: '障害者手帳を所持（身体障害者手帳、精神障害者保健福祉手帳、療育手帳） 市内 全額 市外 半額 手帳の提示 … 障害者を介護する人（１人に限る。） 市内 全額 市外 半額',
+    evidence:
+      '障害者手帳を所持（身体障害者手帳、精神障害者保健福祉手帳、療育手帳） 市内 全額 市外 半額 手帳の提示 … 障害者を介護する人（１人に限る。） 市内 全額 市外 半額',
     sourceUrl: 'https://www.at-nagasaki.jp/downloads/media/20928',
     checkedAt: '2026-12-10',
     match: { names: ['長崎ロープウェイ', '稲佐山ロープウェイ'], brands: [], osmFilter: null },
@@ -510,9 +546,11 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     category: 'historic',
     disabled: '半額（長崎市内在住は無料）',
     assistant: '1名まで本人と同じ',
-    conditions: '身体障害者手帳・精神障害者保健福祉手帳・療育手帳の提示。長崎市外在住は半額（令和8年4月1日からの長崎市観光施設の減免規定）',
+    conditions:
+      '身体障害者手帳・精神障害者保健福祉手帳・療育手帳の提示。長崎市外在住は半額（令和8年4月1日からの長崎市観光施設の減免規定）',
     eligibility: 'anyone',
-    evidence: '障害者手帳を所持（身体障害者手帳、精神障害者保健福祉手帳、療育手帳） 市内 全額 市外 半額 手帳の提示 … 障害者を介護する人（１人に限る。） 市内 全額 市外 半額',
+    evidence:
+      '障害者手帳を所持（身体障害者手帳、精神障害者保健福祉手帳、療育手帳） 市内 全額 市外 半額 手帳の提示 … 障害者を介護する人（１人に限る。） 市内 全額 市外 半額',
     sourceUrl: 'https://www.at-nagasaki.jp/downloads/media/20928',
     checkedAt: '2026-12-10',
     match: { names: ['中の茶屋', '清水崑展示館', '清水菎展示館'], brands: [], osmFilter: null },
@@ -527,7 +565,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '身体障害者・知的障害者・精神障害者。都度手帳の提示が必要',
     eligibility: 'anyone',
-    evidence: '障害者（身体障害者・知的障害者・精神障害者）がトレーニング室を使用 するときは、介護者（同伴者）１名を含め、使用料を全額免除する。 ただし都度、手帳を提示いただく必要があります。',
+    evidence:
+      '障害者（身体障害者・知的障害者・精神障害者）がトレーニング室を使用 するときは、介護者（同伴者）１名を含め、使用料を全額免除する。 ただし都度、手帳を提示いただく必要があります。',
     sourceUrl: 'https://www.pref.nagasaki.jp/nsfinder/sougou/so_t_room.html',
     checkedAt: '2026-12-10',
     match: { names: ['長崎県立総合体育館', '長崎県立総合体育館トレーニング室'], brands: [], osmFilter: null },
@@ -559,7 +598,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '無料',
     conditions: '障がい者手帳・療育手帳等を1階総合カウンターで提示',
     eligibility: 'anyone',
-    evidence: '障がい者手帳、療育手帳等をご持参の方及び、その介護人は観覧料が無料です。 1階総合カウンターにて、手帳をご提示ください。',
+    evidence:
+      '障がい者手帳、療育手帳等をご持参の方及び、その介護人は観覧料が無料です。 1階総合カウンターにて、手帳をご提示ください。',
     sourceUrl: 'https://www.sagabai.com/balloon-museum/main/9.html',
     checkedAt: '2026-12-10',
     match: { names: ['佐賀バルーンミュージアム', 'バルーンミュージアム'], brands: [], osmFilter: null },
@@ -574,7 +614,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '無料',
     conditions: '手帳を持参',
     eligibility: 'anyone',
-    evidence: '障がい者及び要介護認定者並びにその介護者が入館される場合は減免制度（全額）があります。 （注意）手帳をご持参ください。',
+    evidence:
+      '障がい者及び要介護認定者並びにその介護者が入館される場合は減免制度（全額）があります。 （注意）手帳をご持参ください。',
     sourceUrl: 'https://www.city.saga.lg.jp/kanko/kanko-spot/5/3995.html',
     checkedAt: '2026-12-10',
     match: { names: ['大隈重信記念館', '大隈重信旧宅'], brands: [], osmFilter: null },
@@ -604,7 +645,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: null,
     conditions: '身体障がい者手帳・療育手帳・保健福祉手帳の提示。天守閣の入場料は対象外',
     eligibility: 'anyone',
-    evidence: 'エレベーターの利用について(有料) … 次の人は無料です 未就学児および70歳以上の人 身体障がい者手帳を持っている人(要提示) 療育手帳を持っている人(要提示) 保健福祉手帳を持っている人(要提示)',
+    evidence:
+      'エレベーターの利用について(有料) … 次の人は無料です 未就学児および70歳以上の人 身体障がい者手帳を持っている人(要提示) 療育手帳を持っている人(要提示) 保健福祉手帳を持っている人(要提示)',
     sourceUrl: 'https://www.city.karatsu.lg.jp/page/4578.html',
     checkedAt: '2026-12-10',
     match: { names: ['唐津城', '舞鶴公園エレベーター'], brands: [], osmFilter: null },
@@ -619,7 +661,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: null,
     conditions: '障害者手帳または障害者手帳アプリの提示。本人のみ（付添は通常料金）',
     eligibility: 'anyone',
-    evidence: '障害者手帳もしくはアプリを提示された場合、本人のみ半額の料金で乗船頂けます。 （付添の方は通常料金になります）',
+    evidence:
+      '障害者手帳もしくはアプリを提示された場合、本人のみ半額の料金で乗船頂けます。 （付添の方は通常料金になります）',
     sourceUrl: 'https://www.marinepal-yobuko.co.jp/faq.html',
     checkedAt: '2026-12-10',
     match: { names: ['マリンパル呼子', 'ジーラ', 'イカ丸', '呼子海中展望船'], brands: [], osmFilter: null },
@@ -651,7 +694,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: null,
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の所持者',
     eligibility: 'anyone',
-    evidence: 'ここでいう障がい者とは、身体障害者手帳、療育手帳又は精神障害者保健福祉手帳の所持者をいう。 大人（中学生以上70歳未満） 一般 450円 障がい者 340円 こども（小学生） 一般 220円 障がい者 110円',
+    evidence:
+      'ここでいう障がい者とは、身体障害者手帳、療育手帳又は精神障害者保健福祉手帳の所持者をいう。 大人（中学生以上70歳未満） 一般 450円 障がい者 340円 こども（小学生） 一般 220円 障がい者 110円',
     sourceUrl: 'https://www.city.ureshino.lg.jp/kanko/siebold.html',
     checkedAt: '2026-12-10',
     match: { names: ['シーボルトの湯', '嬉野温泉公衆浴場'], brands: [], osmFilter: null },
@@ -666,7 +710,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: null,
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の交付を受けている方が個人で利用する場合',
     eligibility: 'anyone',
-    evidence: '身体障害者手帳、療育手帳、精神障害者保健福祉手帳の交付を受けている方で、個人で利用される場合は、上記利用料が全額免除となります。',
+    evidence:
+      '身体障害者手帳、療育手帳、精神障害者保健福祉手帳の交付を受けている方で、個人で利用される場合は、上記利用料が全額免除となります。',
     sourceUrl: 'https://www.city.ureshino.lg.jp/shisetsu/nampukan/_19412.html',
     checkedAt: '2026-12-10',
     match: { names: ['楠風館', '嬉野市コミュニティーセンター楠風館'], brands: [], osmFilter: null },
@@ -682,7 +727,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '障害者手帳等を持参。常設展示が対象',
     eligibility: 'anyone',
-    evidence: '観覧料 区分 金額（1人につき） 常設展示 個人 200円 団体（10人以上） 180円 企画展示 市長が別に定める額 ◎大学生以下無料 ◎障害者手帳等をご持参の方とその介護者1名は無料',
+    evidence:
+      '観覧料 区分 金額（1人につき） 常設展示 個人 200円 団体（10人以上） 180円 企画展示 市長が別に定める額 ◎大学生以下無料 ◎障害者手帳等をご持参の方とその介護者1名は無料',
     sourceUrl: 'http://www.city.ogi.lg.jp/gochiku/main/3.html',
     checkedAt: '2026-12-10',
     match: { names: ['中林梧竹記念館', '小城市立中林梧竹記念館'], brands: [], osmFilter: null },
@@ -698,7 +744,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '無料',
     conditions: '障害者手帳等を持参。常設展は誰でも入館無料で、有料の特別企画展が対象',
     eligibility: 'anyone',
-    evidence: '入館料 無料 ※特別企画展は、有料の場合があります。 ※ただし、高校生以下・障害者手帳等持参の方および介護者の方は無料です。',
+    evidence:
+      '入館料 無料 ※特別企画展は、有料の場合があります。 ※ただし、高校生以下・障害者手帳等持参の方および介護者の方は無料です。',
     sourceUrl: 'https://saga-museum.jp/ceramic/information/',
     checkedAt: '2026-12-10',
     match: { names: ['九州陶磁文化館', '佐賀県立九州陶磁文化館'], brands: [], osmFilter: null },
@@ -712,9 +759,11 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     category: 'science',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '手帳（障害・療育・精神）・特定医療費受給者証（指定難病）の提示。常設展示・企画展・プラネタリウムの観覧料が対象',
+    conditions:
+      '手帳（障害・療育・精神）・特定医療費受給者証（指定難病）の提示。常設展示・企画展・プラネタリウムの観覧料が対象',
     eligibility: 'anyone',
-    evidence: '入館観覧料免除対象の方 0～3歳児 手帳（障害・療育・精神）、特定医療費受給者証（指定難病）をお持ちのご本人様、および付き添いの方1名まで 手帳、または受給者証をご提示ください',
+    evidence:
+      '入館観覧料免除対象の方 0～3歳児 手帳（障害・療育・精神）、特定医療費受給者証（指定難病）をお持ちのご本人様、および付き添いの方1名まで 手帳、または受給者証をご提示ください',
     sourceUrl: 'https://www.yumeginga.jp/users_guide.html',
     checkedAt: '2026-12-10',
     match: { names: ['佐賀県立宇宙科学館', 'ゆめぎんが', '宇宙科学館'], brands: [], osmFilter: null },
@@ -730,7 +779,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '障がい者手帳・療育手帳の提示。割引の併用不可',
     eligibility: 'anyone',
-    evidence: '【入館料免除対象の方】 障がい者手帳をお持ちの方の付き添い（1名まで） 大人 高・大学生 小・中学生 入館料 200円 100円 50円 ＊本人様のみ適用',
+    evidence:
+      '【入館料免除対象の方】 障がい者手帳をお持ちの方の付き添い（1名まで） 大人 高・大学生 小・中学生 入館料 200円 100円 50円 ＊本人様のみ適用',
     sourceUrl: 'https://nakatomi-museum.or.jp/available/',
     checkedAt: '2026-12-10',
     match: { names: ['中冨記念くすり博物館', 'くすり博物館'], brands: [], osmFilter: null },
@@ -761,7 +811,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳を受付で提示',
     eligibility: 'anyone',
-    evidence: '障がい者の方と介護者の方1名は、入館料が無料になります。 身体障害者手帳・療育手帳・精神障害者保健福祉手帳を受付でご提示ください。',
+    evidence:
+      '障がい者の方と介護者の方1名は、入館料が無料になります。 身体障害者手帳・療育手帳・精神障害者保健福祉手帳を受付でご提示ください。',
     sourceUrl: 'https://www.city-nakatsu.jp/doc/2015051200154/',
     checkedAt: '2026-12-10',
     match: { names: ['中津市木村記念美術館', '木村記念美術館'], brands: [], osmFilter: null },
@@ -821,7 +872,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名半額',
     conditions: '障害者手帳の提示。プールは6月〜9月',
     eligibility: 'anyone',
-    evidence: '※障がい者と介護者(主たる介護者1名)が利用する場合、障害者手帳を提示していただくと利用料金が半額免除となります。',
+    evidence:
+      '※障がい者と介護者(主たる介護者1名)が利用する場合、障害者手帳を提示していただくと利用料金が半額免除となります。',
     sourceUrl: 'https://www.city-nakatsu.jp/doc/2023053000016/',
     checkedAt: '2026-12-10',
     match: { names: ['耶馬溪B&G海洋センター', 'やばすぽ'], brands: [], osmFilter: null },
@@ -837,7 +889,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名半額',
     conditions: '発券窓口で手帳を提示。団体割引との重複不可。2027年1月1日からは本人と同伴者1名が1人300円',
     eligibility: 'anyone',
-    evidence: '中学生以上 500円 ※障がい者 半額／（付添人1名含む） 小学生 200円 ※障がい者 半額／（付添人1名含む） … ※障がい者割引の適用には発券窓口にて手帳の提示が必要となります。',
+    evidence:
+      '中学生以上 500円 ※障がい者 半額／（付添人1名含む） 小学生 200円 ※障がい者 半額／（付添人1名含む） … ※障がい者割引の適用には発券窓口にて手帳の提示が必要となります。',
     sourceUrl: 'https://www.yumeooturihashi.com/info.html',
     checkedAt: '2026-12-10',
     match: { names: ['九重夢大吊橋', '九重“夢”大吊橋', '九重"夢"大吊橋'], brands: [], osmFilter: null },
@@ -869,10 +922,24 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: null,
     conditions: '障がい者手帳を共通観覧券購入時に提示',
     eligibility: 'anyone',
-    evidence: '個人 2,400円 1,200円 団体20人以上 2,000円 1,000円 障がい者（個人） 1,200円 600円 …障がい者手帳をお持ちの方は共通観覧券ご購入の際、必ずご提示ください。',
+    evidence:
+      '個人 2,400円 1,200円 団体20人以上 2,000円 1,000円 障がい者（個人） 1,200円 600円 …障がい者手帳をお持ちの方は共通観覧券ご購入の際、必ずご提示ください。',
     sourceUrl: 'https://www.beppu-jigoku.com/fee/index.html',
     checkedAt: '2026-12-10',
-    match: { names: ['べっぷ地獄めぐり', '海地獄', '血の池地獄', '鬼石坊主地獄', 'かまど地獄', '鬼山地獄', '白池地獄', '龍巻地獄'], brands: [], osmFilter: null },
+    match: {
+      names: [
+        'べっぷ地獄めぐり',
+        '海地獄',
+        '血の池地獄',
+        '鬼石坊主地獄',
+        'かまど地獄',
+        '鬼山地獄',
+        '白池地獄',
+        '龍巻地獄',
+      ],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 33.31681, lon: 131.466227 },
   },
   {
@@ -884,7 +951,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名まで本人と同額',
     conditions: '障がい者割引（要証明）。乙原ゲートは大人600円・小人300円',
     eligibility: 'anyone',
-    evidence: '◆障がい者割引（要証明） メインゲート （ケーブルカー往復乗車券付） 大人（中学生以上） 800円 小人（3歳～小学生） 400円 2歳以下 無料 付き添い（1名まで） 800円',
+    evidence:
+      '◆障がい者割引（要証明） メインゲート （ケーブルカー往復乗車券付） 大人（中学生以上） 800円 小人（3歳～小学生） 400円 2歳以下 無料 付き添い（1名まで） 800円',
     sourceUrl: 'https://www.rakutenchi.jp/guidance/price/',
     checkedAt: '2026-12-10',
     match: { names: ['別府ラクテンチ', 'ラクテンチ'], brands: [], osmFilter: null },
@@ -899,7 +967,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '障がい者手帳等の提示',
     eligibility: 'anyone',
-    evidence: '観覧料 小学生、中学生 無料 高校生、大学生、一般 210円（高校生以上団体観覧料 146円） 障がい者手帳等お持ちの方とその介護者1名は免除',
+    evidence:
+      '観覧料 小学生、中学生 無料 高校生、大学生、一般 210円（高校生以上団体観覧料 146円） 障がい者手帳等お持ちの方とその介護者1名は免除',
     sourceUrl: 'https://www.city.beppu.oita.jp/sisetu/kouminkan/museum.html',
     checkedAt: '2026-12-10',
     match: { names: ['別府市美術館'], brands: [], osmFilter: null },
@@ -914,7 +983,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '別府市内の障がい者が療育手帳・身体障害者手帳・精神障害者保健福祉手帳を提示',
     eligibility: 'residents',
-    evidence: '利用料免除 市内の障がい者で、次に掲げる要件に該当するときは、利用料を免除する。 ア 療育手帳、身体障害者手帳、精神障害者保健福祉手帳を提示したとき。 イ アの障がい者が入場する際の介護人又はこれに相当する者のうちの1人。',
+    evidence:
+      '利用料免除 市内の障がい者で、次に掲げる要件に該当するときは、利用料を免除する。 ア 療育手帳、身体障害者手帳、精神障害者保健福祉手帳を提示したとき。 イ アの障がい者が入場する際の介護人又はこれに相当する者のうちの1人。',
     sourceUrl: 'https://www.city.beppu.oita.jp/sisetu/supootu/02sports_02-06onsui-pool.html',
     checkedAt: '2026-12-10',
     match: { names: ['別府市営温水プール'], brands: [], osmFilter: null },
@@ -945,7 +1015,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示。入園料とさるっこレールが対象',
     eligibility: 'anyone',
-    evidence: '※身体障害者手帳・療育手帳・精神障害者保健福祉手帳を、お持ちの方とその介護者（１名）については入園料・さるっこレールが無料となります。',
+    evidence:
+      '※身体障害者手帳・療育手帳・精神障害者保健福祉手帳を、お持ちの方とその介護者（１名）については入園料・さるっこレールが無料となります。',
     sourceUrl: 'https://www.takasakiyama.jp/guidance/',
     checkedAt: '2026-12-10',
     match: { names: ['高崎山自然動物園', '高崎山'], brands: [], osmFilter: null },
@@ -990,7 +1061,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '本人と同じ',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示',
     eligibility: 'anyone',
-    evidence: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳提示者とその介護者は、観覧料が1,000円未満の場合無料、1,000円以上の場合は半額となります。',
+    evidence:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳提示者とその介護者は、観覧料が1,000円未満の場合無料、1,000円以上の場合は半額となります。',
     sourceUrl: 'https://www.city.oita.oita.jp/o210/bunkasports/bunka/1299552049101.html',
     checkedAt: '2026-12-10',
     match: { names: ['大分市美術館'], brands: [], osmFilter: null },
@@ -1021,10 +1093,15 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: null,
     conditions: '手帳・カード・ミライロIDのいずれかを受付で提示。本人のみ',
     eligibility: 'anyone',
-    evidence: '障がい者割引き （受付時に手帳・ カード・ミライロID いずれかの提示で ご本人様のみ割引き） 1,000円引き 500円引き',
+    evidence:
+      '障がい者割引き （受付時に手帳・ カード・ミライロID いずれかの提示で ご本人様のみ割引き） 1,000円引き 500円引き',
     sourceUrl: 'https://africansafari.co.jp/information/',
     checkedAt: '2026-12-10',
-    match: { names: ['アフリカンサファリ', '九州自然動物公園アフリカンサファリ', '九州自然動物公園'], brands: [], osmFilter: null },
+    match: {
+      names: ['アフリカンサファリ', '九州自然動物公園アフリカンサファリ', '九州自然動物公園'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 33.354184, lon: 131.411701 },
   },
   {
@@ -1052,7 +1129,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '第1種は1名無料',
     conditions: '療育手帳・身体障害者手帳・精神障害者保健福祉手帳の交付を受けている方',
     eligibility: 'anyone',
-    evidence: '（注意）療育手帳、身体障害者手帳又は精神障害者保健福祉手帳の交付を受けている方は無料です。また、第1種障害1人に対し、介護者1人も無料です。',
+    evidence:
+      '（注意）療育手帳、身体障害者手帳又は精神障害者保健福祉手帳の交付を受けている方は無料です。また、第1種障害1人に対し、介護者1人も無料です。',
     sourceUrl: 'https://www.city.hita.oita.jp/soshiki/29/2202.html',
     checkedAt: '2026-12-10',
     match: { names: ['日田祇園山鉾会館'], brands: [], osmFilter: null },
@@ -1067,7 +1145,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '第1種は1名無料',
     conditions: '療育手帳・身体障害者手帳・精神障害者保健福祉手帳の交付を受けている方',
     eligibility: 'anyone',
-    evidence: '（注意）療育手帳、身体障害者手帳又は精神障害者保健福祉手帳の交付を受けている方は無料です。また、第1種障害1人に対し、介護者1人も無料です。',
+    evidence:
+      '（注意）療育手帳、身体障害者手帳又は精神障害者保健福祉手帳の交付を受けている方は無料です。また、第1種障害1人に対し、介護者1人も無料です。',
     sourceUrl: 'https://www.city.hita.oita.jp/soshiki/29/2202.html',
     checkedAt: '2026-12-10',
     match: { names: ['天領日田資料館'], brands: [], osmFilter: null },
@@ -1083,7 +1162,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示（町内在住者はもともと無料）',
     eligibility: 'anyone',
-    evidence: '入場料 町内の方 無料 町外の方 100円(高校生以下又は18歳未満は無料) … ※身体障害者手帳、療育手帳、精神障害者保健福祉手帳の提示者とその介護者（1名）は無料です。',
+    evidence:
+      '入場料 町内の方 無料 町外の方 100円(高校生以下又は18歳未満は無料) … ※身体障害者手帳、療育手帳、精神障害者保健福祉手帳の提示者とその介護者（1名）は無料です。',
     sourceUrl: 'https://www.town.kusu.oita.jp/choseijoho/machinoshisetsuichiran/6/1729.html',
     checkedAt: '2026-12-10',
     match: { names: ['豊後森藩資料館'], brands: [], osmFilter: null },
@@ -1130,7 +1210,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: null,
     conditions: '療育手帳・身体障害者手帳・精神障害者保健福祉手帳を窓口で提示',
     eligibility: 'anyone',
-    evidence: '障がいのある方 ※1 260円 130円 ※1 療育手帳、身体障害者手帳、精神障害者保健福祉手帳の交付を受けている方は窓口への手帳の提示で入場料が半額となります。',
+    evidence:
+      '障がいのある方 ※1 260円 130円 ※1 療育手帳、身体障害者手帳、精神障害者保健福祉手帳の交付を受けている方は窓口への手帳の提示で入場料が半額となります。',
     sourceUrl: 'https://sekibutsu.com/access',
     checkedAt: '2026-12-10',
     match: { names: ['臼杵石仏', '国宝臼杵石仏', '臼杵磨崖仏'], brands: [], osmFilter: null },
@@ -1145,7 +1226,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '重度（1種・2種1級）は1名無料',
     conditions: '療育手帳・身体障害者手帳・精神障害者保健福祉手帳またはミライロIDの提示。臼杵市民は誰でも無料',
     eligibility: 'anyone',
-    evidence: '障害のある方（大人） 1人につき110円 障害のある方（小人） 1人につき50円 … ※お一人では観覧の難しい重度のハンディキャップ（1種、2種1級）をお持ちの方は、介助される付添のお一人までは観覧料を無料とします。',
+    evidence:
+      '障害のある方（大人） 1人につき110円 障害のある方（小人） 1人につき50円 … ※お一人では観覧の難しい重度のハンディキャップ（1種、2種1級）をお持ちの方は、介助される付添のお一人までは観覧料を無料とします。',
     sourceUrl: 'https://www.city.usuki.oita.jp/docs/2014013000085/',
     checkedAt: '2026-12-10',
     match: { names: ['吉丸一昌記念館', '早春賦の館'], brands: [], osmFilter: null },
@@ -1160,7 +1242,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '重度（1種・2種1級）は1名無料',
     conditions: '療育手帳・身体障害者手帳・精神障害者保健福祉手帳の提示',
     eligibility: 'anyone',
-    evidence: '障害のある方（大人）1人につき160円 障害のある方（小人）1人につき 70円 … ※お一人では観覧の難しい重度のハンディキャップ（1種、2種1級）をお持ちの方は、介助される付添のお一人までは 観覧料を無料とします。',
+    evidence:
+      '障害のある方（大人）1人につき160円 障害のある方（小人）1人につき 70円 … ※お一人では観覧の難しい重度のハンディキャップ（1種、2種1級）をお持ちの方は、介助される付添のお一人までは 観覧料を無料とします。',
     sourceUrl: 'https://www.city.usuki.oita.jp/docs/2014013000092/',
     checkedAt: '2026-12-10',
     match: { names: ['野上弥生子文学記念館'], brands: [], osmFilter: null },
@@ -1175,7 +1258,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: '重度（1種・2種1級）は1名無料',
     conditions: '療育手帳・身体障害者手帳・精神障害者保健福祉手帳またはミライロIDの提示。臼杵市民は誰でも無料',
     eligibility: 'anyone',
-    evidence: '障害のある方（大人） 1人につき160円 障害のある方（小人） 1人につき80円 … ※お一人では観覧の難しい重度のハンディキャップ（1種、2種1級）をお持ちの方は、介助される付添のお一人までは観覧料を無料とします。',
+    evidence:
+      '障害のある方（大人） 1人につき160円 障害のある方（小人） 1人につき80円 … ※お一人では観覧の難しい重度のハンディキャップ（1種、2種1級）をお持ちの方は、介助される付添のお一人までは観覧料を無料とします。',
     sourceUrl: 'https://www.city.usuki.oita.jp/docs/2014013000108/',
     checkedAt: '2026-12-10',
     match: { names: ['稲葉家下屋敷', '旧臼杵藩主稲葉家下屋敷'], brands: [], osmFilter: null },
@@ -1190,7 +1274,8 @@ export const KYUSHU_WEST_RULES: unknown[] = [
     assistant: null,
     conditions: '療育手帳・身体障害者手帳・精神障害者保健福祉手帳の提示',
     eligibility: 'anyone',
-    evidence: '障がいをお持ちの方（大人）1人につき700円 障がいをお持ちの方（小人）1人につき500円 ※療育手帳、身体障害者手帳、精神障害者保健福祉手帳の 交付を受けている方で、手帳の提示が必要です。',
+    evidence:
+      '障がいをお持ちの方（大人）1人につき700円 障がいをお持ちの方（小人）1人につき500円 ※療育手帳、身体障害者手帳、精神障害者保健福祉手帳の 交付を受けている方で、手帳の提示が必要です。',
     sourceUrl: 'https://www.city.usuki.oita.jp/docs/2014013000122/',
     checkedAt: '2026-12-10',
     match: { names: ['風連鍾乳洞'], brands: [], osmFilter: null },
