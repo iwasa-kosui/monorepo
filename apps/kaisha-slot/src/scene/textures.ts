@@ -36,6 +36,9 @@ const fitText = (
 
 const INKS = ['#d4001a', '#0b3db8', '#141414'] as const;
 
+/** リールの index 番目の絵柄を刷る色。赤・青・黒の順にくり返す */
+export const inkOf = (index: number): string => INKS[index % INKS.length] ?? INKS[0];
+
 /** リールの帯。白地に、赤・青・黒の3色で絵柄を上から順に刷る。 */
 export const drawReelStrip = (canvas: HTMLCanvasElement, symbols: readonly string[]): void => {
   const context = context2d(canvas);
@@ -46,7 +49,7 @@ export const drawReelStrip = (canvas: HTMLCanvasElement, symbols: readonly strin
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   symbols.forEach((symbol, index) => {
-    context.fillStyle = INKS[index % INKS.length] ?? INKS[0];
+    context.fillStyle = inkOf(index);
     fitText(context, symbol, canvas.width / 2, (index + 0.5) * cell, canvas.width * 0.86);
   });
   // 帯の両端の、縁の影
@@ -80,7 +83,7 @@ export const drawBlurredStrip = (canvas: HTMLCanvasElement, sharp: HTMLCanvasEle
 
 const SANS = '"Hiragino Sans", "Noto Sans JP", sans-serif';
 
-export const drawTopPanel = (canvas: HTMLCanvasElement, companyCount: number): void => {
+export const drawTopPanel = (canvas: HTMLCanvasElement): void => {
   const context = context2d(canvas);
   const { width, height } = canvas;
   context.fillStyle = '#c40018';
@@ -100,27 +103,14 @@ export const drawTopPanel = (canvas: HTMLCanvasElement, companyCount: number): v
     }
   }
 
-  const band = height * 0.2;
-  context.fillStyle = '#ffe100';
-  context.fillRect(0, height - band, width, band);
-  context.fillStyle = '#1a0004';
-  context.fillRect(0, height - band - 6, width, 6);
-
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   context.font = `${height * 0.64}px ${DISPLAY_FONT}`;
   // 版ずれのような、ぼかさない影
   context.fillStyle = '#1a0004';
-  fitText(context, 'カガツク', width / 2 + 9, height * 0.42 + 9, width * 0.88);
+  fitText(context, 'カガツク', width / 2 + 9, height * 0.52 + 9, width * 0.88);
   context.fillStyle = '#ffe100';
-  fitText(context, 'カガツク', width / 2, height * 0.42, width * 0.88);
-
-  context.fillStyle = '#1a0004';
-  context.font = `${band * 0.56}px ${DISPLAY_FONT}`;
-  context.textAlign = 'left';
-  context.fillText('2リール 目押し式', 36, height - band / 2);
-  context.textAlign = 'right';
-  context.fillText(`カではじまる会社 全${companyCount}種`, width - 36, height - band / 2);
+  fitText(context, 'カガツク', width / 2, height * 0.52, width * 0.88);
 
   // 二重の罫
   context.strokeStyle = '#1a0004';
@@ -128,7 +118,7 @@ export const drawTopPanel = (canvas: HTMLCanvasElement, companyCount: number): v
   context.strokeRect(5, 5, width - 10, height - 10);
   context.strokeStyle = '#ffe100';
   context.lineWidth = 3;
-  context.strokeRect(16, 16, width - 32, height - band - 38);
+  context.strokeRect(16, 16, width - 32, height - 32);
 };
 
 /** 筐体に刷ってある配当表。当てた社名はランプが点く。 */
@@ -154,9 +144,6 @@ export const drawPaytable = (
   context.textAlign = 'left';
   context.font = `40px ${DISPLAY_FONT}`;
   context.fillText('配当表', 40, 14 + header / 2 + 2);
-  context.textAlign = 'right';
-  context.font = `600 22px ${SANS}`;
-  context.fillText('左右のリールで実在の社名がそろうと当たり', width - 40, 14 + header / 2 + 2);
 
   const columns = 3;
   const rows = Math.ceil(names.length / columns);
@@ -228,6 +215,21 @@ const LED_COLORS = {
 } as const satisfies Record<Mood, string>;
 
 /** ドットLEDの表示。文言を中央に出す。 */
+/** 寿命で光らなくなったドット。毎回同じ場所が欠ける */
+const DEAD_DOTS: ReadonlySet<number> = (() => {
+  let state = 20251;
+  const dead = new Set<number>();
+  for (let count = 0; count < 9; count++) {
+    state = (state * 16807) % 2147483647;
+    dead.add(state % (LED_DOTS.x * LED_DOTS.y));
+  }
+  // 1列まるごと点かない
+  for (let y = 0; y < LED_DOTS.y; y++) {
+    dead.add(y * LED_DOTS.x + 87);
+  }
+  return dead;
+})();
+
 export const drawLed = (canvas: HTMLCanvasElement, view: LedView): void => {
   const dots = createCanvas(LED_DOTS.x, LED_DOTS.y);
   const dotContext = context2d(dots);
@@ -250,7 +252,11 @@ export const drawLed = (canvas: HTMLCanvasElement, view: LedView): void => {
       0,
       Math.PI * 2,
     );
-    context.fillStyle = (data[dot * 4 + 3] ?? 0) > 110 ? LED_COLORS[view.mood] : '#24100a';
+    context.fillStyle = DEAD_DOTS.has(dot)
+      ? '#140805'
+      : (data[dot * 4 + 3] ?? 0) > 110
+      ? LED_COLORS[view.mood]
+      : '#24100a';
     context.fill();
   }
 };

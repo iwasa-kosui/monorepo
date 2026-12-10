@@ -1,9 +1,11 @@
 import { type MouseEvent, useId, useState } from 'react';
 
-import { blueskyIntentUrl, plainShareText, SITE_URL, xIntentUrl } from '../domain/share.ts';
+import { blueskyIntentUrl, plainShareText, xIntentUrl } from '../domain/share.ts';
 
 type Props = {
   readonly text: string;
+  /** シェアするページ */
+  readonly url: string;
   /** 当たった直後なら目立たせる */
   readonly highlighted: boolean;
 };
@@ -17,12 +19,12 @@ const COPY_LABELS = {
 } as const satisfies Record<CopyState, string>;
 
 /** スマホでは端末の共有メニューを、使えなければ投稿先の一覧を出す。 */
-export const ShareMenu = ({ text, highlighted }: Props) => {
+export const ShareMenu = ({ text, url, highlighted }: Props) => {
   const menuId = useId();
   const [copyState, setCopyState] = useState<CopyState>('idle');
 
   const shareWithDevice = (event: MouseEvent<HTMLButtonElement>) => {
-    const data: ShareData = { title: 'カガツク', text: plainShareText(text), url: SITE_URL };
+    const data: ShareData = { title: 'カガツク', text: plainShareText(text, url), url };
     if (typeof navigator.share !== 'function' || !navigator.canShare(data)) {
       // popovertarget で一覧が開く
       return;
@@ -33,7 +35,7 @@ export const ShareMenu = ({ text, highlighted }: Props) => {
   };
 
   const copy = () => {
-    navigator.clipboard.writeText(plainShareText(text)).then(
+    navigator.clipboard.writeText(plainShareText(text, url)).then(
       () => setCopyState('copied'),
       () => setCopyState('failed'),
     );
@@ -51,10 +53,10 @@ export const ShareMenu = ({ text, highlighted }: Props) => {
       </button>
       <div id={menuId} className='share-menu' popover='auto' onToggle={() => setCopyState('idle')}>
         <p className='share-preview'>{text}</p>
-        <a href={xIntentUrl(text)} target='_blank' rel='noopener noreferrer'>
+        <a href={xIntentUrl(text, url)} target='_blank' rel='noopener noreferrer'>
           X で投稿
         </a>
-        <a href={blueskyIntentUrl(text)} target='_blank' rel='noopener noreferrer'>
+        <a href={blueskyIntentUrl(text, url)} target='_blank' rel='noopener noreferrer'>
           Bluesky で投稿
         </a>
         <button type='button' onClick={copy}>

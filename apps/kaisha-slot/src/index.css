@@ -135,3 +135,68 @@ body {
   outline: 2px solid #ffe100;
   outline-offset: 2px;
 }
+
+.discovery {
+  position: fixed;
+  left: 50%;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  translate: -50% 0;
+  width: min(420px, calc(100vw - 24px));
+  padding: 12px 16px 10px;
+  color: #1a1408;
+  background: #f4e6b8;
+  border: 3px solid #1a1408;
+  box-shadow: 4px 4px 0 #1a1408;
+  font-family: "DotGothic16", sans-serif;
+  animation: discovery-in 240ms ease-out;
+}
+
+.discovery-name {
+  margin: 2px 0 6px;
+  font-family: "Dela Gothic One", sans-serif;
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.discovery-business {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.discovery-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+.discovery-links a {
+  color: #1a1408;
+}
+
+.discovery-close {
+  min-width: 44px;
+  min-height: 36px;
+  font: inherit;
+  color: #f4e6b8;
+  background: #1a1408;
+  border: 0;
+  cursor: pointer;
+}
+
+@keyframes discovery-in {
+  from {
+    translate: -50% 16px;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .discovery {
+    animation: none;
+  }
+}
