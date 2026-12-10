@@ -45,10 +45,14 @@ export const ShareMenu = ({ text, url, highlighted }: Props) => {
     <>
       <button
         type='button'
-        className={highlighted ? 'share share-highlighted' : 'share'}
+        className={highlighted ? 'key key-highlighted' : 'key'}
         popoverTarget={menuId}
         onClick={shareWithDevice}
       >
+        <span className={highlighted ? 'key-lamp key-lamp-blink' : 'key-lamp'} aria-hidden='true' />
+        <svg className='key-icon' viewBox='0 0 20 20' aria-hidden='true'>
+          <path className='key-icon-stroke' d='M10 13V3m-4 4l4-4 4 4M4 11v6h12v-6' />
+        </svg>
         {highlighted ? '当たりをシェア' : 'シェア'}
       </button>
       <div id={menuId} className='share-menu' popover='auto' onToggle={() => setCopyState('idle')}>

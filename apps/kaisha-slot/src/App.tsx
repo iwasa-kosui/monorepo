@@ -218,7 +218,14 @@ export const App = () => {
       )}
       <div className='toolbar'>
         <ShareMenu text={share} url={shareUrl({ hit })} highlighted={hit !== undefined} />
-        <button type='button' className='mute' aria-pressed={muted} onClick={toggleMuted}>
+        <button type='button' className='key' aria-pressed={muted} onClick={toggleMuted}>
+          <span className={muted ? 'key-lamp' : 'key-lamp key-lamp-on'} aria-hidden='true' />
+          <svg className='key-icon' viewBox='0 0 20 20' aria-hidden='true'>
+            <path d='M3 7.5h3l4-3.5v12l-4-3.5H3z' />
+            {muted
+              ? <path className='key-icon-stroke' d='M13 7.5l5 5m0-5l-5 5' />
+              : <path className='key-icon-stroke' d='M13 7a4 4 0 0 1 0 6m2.5-8.5a7.5 7.5 0 0 1 0 11' />}
+          </svg>
           消音
         </button>
       </div>
