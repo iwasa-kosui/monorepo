@@ -65,22 +65,7 @@ type MarkerKind = Readonly<
 
 // ジャンルはアイコンの形と色で見分ける（色だけに頼らない）。
 // 投稿は白抜き＋破線、選んだ場所は大きくして黒で縁取る（見た目は index.css の .place-marker）
-// 近くに大きく出した場所があるものは、小さな点にして地図を読めるようにする（tier が dot）。押せる広さは点より広く取る
-const markerIcon = (
-  { genre, category, isSubmission, badge }: MarkerKind,
-  selected: boolean,
-  tier: Tier = 'full',
-): L.DivIcon => {
-  if (tier === 'dot' && !selected) {
-    return L.divIcon({
-      className: `place-marker is-dot${isSubmission ? ' is-submission' : ''}`,
-      html: `<span class="place-marker-dot" style="--genre-color:${GENRE_COLORS[genre]}"></span>`,
-      iconSize: [22, 22],
-      iconAnchor: [11, 11],
-      tooltipAnchor: [0, -8],
-      popupAnchor: [0, -8],
-    });
-  }
+const markerIcon = ({ genre, category, isSubmission, badge }: MarkerKind, selected: boolean): L.DivIcon => {
   const size = selected ? 40 : 30;
   const classes = ['place-marker', isSubmission && 'is-submission', selected && 'is-selected'].filter(Boolean);
   return L.divIcon({
@@ -100,6 +85,46 @@ const markerIcon = (
     popupAnchor: [0, -size / 2],
   });
 };
+
+// 近くに大きく出した場所があるときの小さな点（直径 12px）。投稿は白抜き＋破線
+const dotStyle = ({ genre, isSubmission }: MarkerKind): L.CircleMarkerOptions => ({
+  radius: 5.25,
+  weight: 1.5,
+  opacity: 1,
+  fillOpacity: 1,
+  color: isSubmission ? GENRE_COLORS[genre] : '#ffffff',
+  fillColor: isSubmission ? '#ffffff' : GENRE_COLORS[genre],
+  dashArray: isSubmission ? '2 2' : undefined,
+});
+
+const toKind = (place: Place): MarkerKind => {
+  const badge = priceBadge(place);
+  return {
+    genre: place.genre,
+    category: Category.of(place),
+    isSubmission: place.discounts.every((d) => d.origin === 'submission'),
+    badge,
+    label: `${place.name}（${Genre.info(place.genre).label}${badgeLabel(badge)}）`,
+  };
+};
+
+/**
+ * 1 つの場所の描き方。
+ * 何千もの場所をすべて DOM のマーカーにすると、地図を動かすたびにすべての位置を計算し直して重くなる。
+ * そこで、どの場所も小さな点を 1 枚の canvas に描き（dot）、アイコンと値札を出す場所（tier が full）のうち
+ * 画面の近くにあるものだけを DOM のマーカー（marker）にする。
+ */
+type Entry = {
+  place: Place;
+  kind: MarkerKind;
+  dot: L.CircleMarker;
+  marker: L.Marker | undefined;
+  /** marker に今出しているのが選んだときのアイコンか */
+  markerSelected: boolean;
+};
+
+/** 画面の外のどこまでを DOM のマーカーにしておくか（画面の幅・高さに対する割合）。少し動かしただけで欠けないように */
+const MARKER_PAD = 0.5;
 
 export const MapView = (
   {
@@ -121,12 +146,12 @@ export const MapView = (
 ) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const layerRef = useRef<L.LayerGroup | null>(null);
-  const markersRef = useRef(new Map<string, L.Marker>());
-  const kindRef = useRef(new Map<string, MarkerKind>());
-  const placesRef = useRef(new Map<string, Place>());
+  const dotLayerRef = useRef<L.LayerGroup | null>(null);
+  const markerLayerRef = useRef<L.LayerGroup | null>(null);
+  const rendererRef = useRef<L.Canvas | null>(null);
+  const entriesRef = useRef(new Map<string, Entry>());
   const prevSelectedRef = useRef<string | undefined>(undefined);
-  const tierRef = useRef(new Map<string, Tier>());
+  const tierRef = useRef<ReadonlyMap<string, Tier>>(new Map());
   /** 大きく出す場所を決めるときの優先の順 */
   const priorityRef = useRef<readonly string[]>([]);
   const userMarkerRef = useRef<L.CircleMarker | null>(null);
@@ -154,9 +179,10 @@ export const MapView = (
     const map = mapRef.current;
     if (!map) return;
     const bounds = map.getBounds();
-    for (const marker of markersRef.current.values()) {
+    markerLayerRef.current?.eachLayer((layer) => {
+      const marker = layer as L.Marker;
       marker.getElement()?.setAttribute('tabindex', bounds.contains(marker.getLatLng()) ? '0' : '-1');
-    }
+    });
   };
   const syncTabIndexRef = useRef(syncTabIndex);
   syncTabIndexRef.current = syncTabIndex;
@@ -180,9 +206,8 @@ export const MapView = (
   // 選んだ場所の吹き出しを開く。スマホでは画面の下に詳細を出すので開かない
   const openPopup = (id: string) => {
     const map = mapRef.current;
-    const marker = markersRef.current.get(id);
-    const place = placesRef.current.get(id);
-    if (!map || !marker || !place || !showPopupRef.current) return;
+    const place = entriesRef.current.get(id)?.place;
+    if (!map || !place || !showPopupRef.current) return;
     L.popup({
       maxWidth: 320,
       // 選んだマーカー（40px）の上端に吹き出しの先を合わせる
@@ -190,21 +215,55 @@ export const MapView = (
       // 上に浮かぶ検索バーやジャンルの下に吹き出しが潜らないようにする
       autoPanPaddingTopLeft: L.point(8, coveredTopRef.current + 8),
     })
-      .setLatLng(marker.getLatLng())
+      .setLatLng([place.lat, place.lon])
       .setContent(buildPopup(place, popupActionsRef.current))
       .openOn(map);
   };
 
-  const setSelected = (id: string, selected: boolean) => {
-    const marker = markersRef.current.get(id);
-    const kind = kindRef.current.get(id);
-    if (!marker || !kind) return;
-    const tier = tierRef.current.get(id) ?? 'full';
-    marker.setIcon(markerIcon(kind, selected, tier));
-    marker.getElement()?.setAttribute('aria-label', kind.label);
-    marker.setZIndexOffset(selected ? 1000 : tier === 'full' ? 100 : 0);
+  const onMarkerClick = (id: string) => {
+    // 選んだままの場所を押したときは、閉じた吹き出しを開き直す
+    if (prevSelectedRef.current === id) openPopup(id);
+    else onSelectRef.current(id);
+  };
+
+  // アイコンを出す場所のうち、画面の近くにあるものだけを DOM のマーカーにする。地図を動かし終えるたびに呼ぶ
+  const syncMarkers = () => {
+    const map = mapRef.current;
+    const layer = markerLayerRef.current;
+    if (!map || !layer) return;
+    const area = map.getBounds().pad(MARKER_PAD);
+    const selected = prevSelectedRef.current;
+    for (const [id, entry] of entriesRef.current) {
+      const isSelected = id === selected;
+      const wanted = isSelected
+        || (tierRef.current.get(id) === 'full' && area.contains([entry.place.lat, entry.place.lon]));
+      if (!wanted) {
+        if (entry.marker && layer.hasLayer(entry.marker)) layer.removeLayer(entry.marker);
+        continue;
+      }
+      if (!entry.marker) {
+        const marker = L.marker([entry.place.lat, entry.place.lon], {
+          icon: markerIcon(entry.kind, isSelected),
+          riseOnHover: true,
+        });
+        marker.bindTooltip(entry.place.name, { direction: 'top' });
+        marker.on('click', () => onMarkerClick(id));
+        // キーボードで移動したときに、読み上げで場所の名前がわかるようにする
+        marker.on('add', () => marker.getElement()?.setAttribute('aria-label', entry.kind.label));
+        entry.marker = marker;
+        entry.markerSelected = isSelected;
+      } else if (entry.markerSelected !== isSelected) {
+        entry.marker.setIcon(markerIcon(entry.kind, isSelected));
+        entry.marker.getElement()?.setAttribute('aria-label', entry.kind.label);
+        entry.markerSelected = isSelected;
+      }
+      entry.marker.setZIndexOffset(isSelected ? 1000 : 100);
+      if (!layer.hasLayer(entry.marker)) layer.addLayer(entry.marker);
+    }
     syncTabIndex();
   };
+  const syncMarkersRef = useRef(syncMarkers);
+  syncMarkersRef.current = syncMarkers;
 
   // 今の縮尺で、どの場所を大きく出すかを決め直す。位置は縮尺だけで決まるので、地図を動かしただけでは変わらない
   const retier = () => {
@@ -212,27 +271,16 @@ export const MapView = (
     if (!map) return;
     const zoom = map.getZoom();
     const selected = prevSelectedRef.current;
-    const ids = selected !== undefined && markersRef.current.has(selected)
+    const ids = selected !== undefined && entriesRef.current.has(selected)
       ? [selected, ...priorityRef.current.filter((id) => id !== selected)]
       : priorityRef.current;
     const points = ids.flatMap((id) => {
-      const marker = markersRef.current.get(id);
-      if (!marker) return [];
-      const p = map.project(marker.getLatLng(), zoom);
+      const entry = entriesRef.current.get(id);
+      if (!entry) return [];
+      const p = map.project([entry.place.lat, entry.place.lon], zoom);
       return [{ id, x: p.x, y: p.y }];
     });
-    const tiers = declutter(points, zoom >= SHOW_ALL_ZOOM ? 0 : MARKER_SPACING);
-    for (const [id, tier] of tiers) {
-      if (tierRef.current.get(id) === tier) continue;
-      tierRef.current.set(id, tier);
-      const marker = markersRef.current.get(id);
-      const kind = kindRef.current.get(id);
-      if (!marker || !kind) continue;
-      marker.setIcon(markerIcon(kind, id === selected, tier));
-      marker.getElement()?.setAttribute('aria-label', kind.label);
-      marker.setZIndexOffset(id === selected ? 1000 : tier === 'full' ? 100 : 0);
-    }
-    syncTabIndex();
+    tierRef.current = declutter(points, zoom >= SHOW_ALL_ZOOM ? 0 : MARKER_SPACING);
   };
   const retierRef = useRef(retier);
   retierRef.current = retier;
@@ -250,10 +298,11 @@ export const MapView = (
     };
     map.on('moveend', report);
     map.on('dragstart', () => onUserPanRef.current());
-    map.on('moveend', () => syncTabIndexRef.current());
+    map.on('moveend', () => syncMarkersRef.current());
     // 広域では札が重なって読めないので、ある程度寄ったときだけ出す
     const toggleBadges = () => containerRef.current?.classList.toggle('hide-badges', map.getZoom() < 10);
     map.on('zoomend', toggleBadges);
+    // zoomend のあとに moveend も来るので、マーカーはそこで出し直す
     map.on('zoomend', () => retierRef.current());
     toggleBadges();
     map.on('click', (e: L.LeafletMouseEvent) => {
@@ -266,46 +315,46 @@ export const MapView = (
     const resize = new ResizeObserver(() => map.invalidateSize());
     resize.observe(containerRef.current);
     mapRef.current = map;
-    layerRef.current = L.layerGroup().addTo(map);
+    // 押せる広さを点より広く取る（tolerance）
+    rendererRef.current = L.canvas({ padding: MARKER_PAD, tolerance: 6 });
+    dotLayerRef.current = L.layerGroup().addTo(map);
+    markerLayerRef.current = L.layerGroup().addTo(map);
     return () => {
       resize.disconnect();
       map.remove();
       mapRef.current = null;
-      layerRef.current = null;
+      dotLayerRef.current = null;
+      markerLayerRef.current = null;
+      rendererRef.current = null;
+      entriesRef.current.clear();
     };
   }, []);
 
+  // 絞り込みを変えたときは、前と同じ場所の点とマーカーを使い回し、増えた・減った分だけを足し引きする
   useEffect(() => {
-    const layer = layerRef.current;
-    if (!layer) return;
-    layer.clearLayers();
-    tierRef.current.clear();
-    markersRef.current.clear();
-    kindRef.current.clear();
-    placesRef.current.clear();
-    // Tab で移る順番を、地図上の見た目の順（北から南、同じ高さなら西から東）にそろえる
-    const ordered = [...places].sort((a, b) => b.lat - a.lat || a.lon - b.lon);
-    for (const place of ordered) {
-      const kind: MarkerKind = {
-        genre: place.genre,
-        category: Category.of(place),
-        isSubmission: place.discounts.every((d) => d.origin === 'submission'),
-        badge: priceBadge(place),
-        label: `${place.name}（${Genre.info(place.genre).label}${badgeLabel(priceBadge(place))}）`,
-      };
-      const marker = L.marker([place.lat, place.lon], { icon: markerIcon(kind, false), riseOnHover: true });
-      marker.bindTooltip(place.name, { direction: 'top' });
-      marker.on('click', () => {
-        // 選んだままの場所を押したときは、閉じた吹き出しを開き直す
-        if (prevSelectedRef.current === place.id) openPopup(place.id);
-        else onSelectRef.current(place.id);
+    const dotLayer = dotLayerRef.current;
+    const markerLayer = markerLayerRef.current;
+    const renderer = rendererRef.current;
+    if (!dotLayer || !markerLayer || !renderer) return;
+    const next = new Map<string, Place>(places.map((p) => [p.id, p]));
+    for (const [id, entry] of entriesRef.current) {
+      if (next.get(id) === entry.place) continue;
+      dotLayer.removeLayer(entry.dot);
+      if (entry.marker) markerLayer.removeLayer(entry.marker);
+      entriesRef.current.delete(id);
+    }
+    // 北から南、同じ高さなら西から東の順に足す（マーカーに Tab で移る順番を、地図上の見た目の順にそろえる）
+    const added = places.filter((p) => !entriesRef.current.has(p.id)).sort((a, b) => b.lat - a.lat || a.lon - b.lon);
+    for (const place of added) {
+      const kind = toKind(place);
+      const dot = L.circleMarker([place.lat, place.lon], { ...dotStyle(kind), renderer });
+      dot.bindTooltip(place.name, { direction: 'top', offset: [0, -4] });
+      dot.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        onMarkerClick(place.id);
       });
-      // キーボードで移動したときに、読み上げで場所の名前がわかるようにする
-      marker.on('add', () => marker.getElement()?.setAttribute('aria-label', kind.label));
-      marker.addTo(layer);
-      markersRef.current.set(place.id, marker);
-      kindRef.current.set(place.id, kind);
-      placesRef.current.set(place.id, place);
+      dot.addTo(dotLayer);
+      entriesRef.current.set(place.id, { place, kind, dot, marker: undefined, markerSelected: false });
     }
     // 無料の場所を先に、あとは ID から決まる順に。北や西の場所ばかりが大きく出ないようにする
     priorityRef.current = [...places]
@@ -315,28 +364,24 @@ export const MapView = (
         || stableHash(a.id) - stableHash(b.id)
       )
       .map((p) => p.id);
-    const selected = prevSelectedRef.current;
-    if (selected) setSelected(selected, true);
     retier();
+    syncMarkers();
   }, [places]);
 
   useEffect(() => {
-    const prev = prevSelectedRef.current;
-    if (prev && prev !== selectedId) {
-      setSelected(prev, false);
-    }
     prevSelectedRef.current = selectedId;
+    retier();
+    syncMarkers();
     if (!selectedId) {
       mapRef.current?.closePopup();
       return;
     }
-    setSelected(selectedId, true);
-    retier();
-    const marker = markersRef.current.get(selectedId);
+    const place = entriesRef.current.get(selectedId)?.place;
     const map = mapRef.current;
-    if (!marker || !map) return;
-    if (!isUncovered(map, marker.getLatLng()) || map.getZoom() < 12) {
-      centerOn(map, marker.getLatLng(), Math.max(map.getZoom(), 14));
+    if (!place || !map) return;
+    const at = L.latLng(place.lat, place.lon);
+    if (!isUncovered(map, at) || map.getZoom() < 12) {
+      centerOn(map, at, Math.max(map.getZoom(), 14));
     }
     map.closePopup();
     openPopup(selectedId);
@@ -348,9 +393,9 @@ export const MapView = (
     const grew = coveredHeight > prevCoveredRef.current;
     prevCoveredRef.current = coveredHeight;
     const map = mapRef.current;
-    const marker = selectedId ? markersRef.current.get(selectedId) : undefined;
-    if (grew && map && marker && !isUncovered(map, marker.getLatLng())) {
-      centerOn(map, marker.getLatLng(), map.getZoom());
+    const place = selectedId ? entriesRef.current.get(selectedId)?.place : undefined;
+    if (grew && map && place && !isUncovered(map, L.latLng(place.lat, place.lon))) {
+      centerOn(map, [place.lat, place.lon], map.getZoom());
     }
   }, [coveredHeight]);
 
