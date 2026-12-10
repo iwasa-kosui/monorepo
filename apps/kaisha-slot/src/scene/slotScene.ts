@@ -21,7 +21,7 @@ import {
   drawTopPanel,
   LED_PIXELS,
 } from './textures.ts';
-import { beatAt, COMPLETE_BEATS, darkSecondsOf, HIT_BEATS } from './timing.ts';
+import { beatAt, COMPLETE_BEATS, darkSecondsOf, HIT_BEATS, PAYOUT_STEP } from './timing.ts';
 import {
   age,
   drawButtonWear,
@@ -1062,7 +1062,7 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
     if (countTimer > 0 || blackedOut()) {
       return;
     }
-    countTimer = 0.045;
+    countTimer = PAYOUT_STEP;
     let changed = false;
     if (paidOut < payoutTarget) {
       paidOut += 1;
