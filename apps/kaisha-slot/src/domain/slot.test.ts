@@ -106,12 +106,17 @@ describe('メダル', () => {
     expect(balanceOf(state)).toBe(-BET);
   });
 
-  it('当たると40枚をクレジットに入れ、上限を超えた分は下皿に出す', () => {
+  it('当たると40枚をクレジットに入れる', () => {
     const state = run(hit);
-    // 50 - 3 + 40 = 87 のうち、50 がクレジット、37 が下皿
-    expect(state.credit).toBe(CREDIT_MAX);
-    expect(state.tray).toBe(LEND_UNIT - BET + PAYOUT - CREDIT_MAX);
+    expect(state.credit).toBe(LEND_UNIT - BET + PAYOUT);
+    expect(state.tray).toBe(0);
     expect(balanceOf(state)).toBe(PAYOUT - BET);
+  });
+
+  it('クレジットは300枚まで。超えた分は下皿に出す', () => {
+    const state = run(hit, { ...initialSlotState, credit: CREDIT_MAX - 10 });
+    expect(state.credit).toBe(CREDIT_MAX);
+    expect(state.tray).toBe(PAYOUT - BET - 10);
   });
 
   it('賭けられる枚数がなければ回らない', () => {
@@ -122,18 +127,18 @@ describe('メダル', () => {
   });
 
   it('投入口を押すと、下皿のメダルをクレジットの上限まで入れる', () => {
-    const paid = run([...hit, ...miss]);
+    const paid: SlotState = { ...initialSlotState, credit: CREDIT_MAX - 20, tray: 50 };
     const state = run([{ type: 'insert' }], paid);
     expect(state.credit).toBe(CREDIT_MAX);
-    expect(state.tray).toBe(paid.tray - BET);
+    expect(state.tray).toBe(30);
     expect(balanceOf(state)).toBe(balanceOf(paid));
   });
 
   it('下皿が空でクレジットも足りなければ、50枚借りる', () => {
     const broke = run(repeat(miss, 16));
     const state = run([{ type: 'insert' }], broke);
-    expect(state.credit).toBe(CREDIT_MAX);
-    expect(state.tray).toBe(broke.credit + LEND_UNIT - CREDIT_MAX);
+    expect(state.credit).toBe(broke.credit + LEND_UNIT);
+    expect(state.tray).toBe(0);
     expect(state.lent).toBe(LEND_UNIT * 2);
     expect(balanceOf(state)).toBe(balanceOf(broke));
   });
