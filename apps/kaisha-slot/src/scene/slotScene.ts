@@ -21,6 +21,7 @@ import {
   drawTopPanel,
   LED_PIXELS,
 } from './textures.ts';
+import { beatAt, COMPLETE_BEATS, darkSecondsOf, HIT_BEATS } from './timing.ts';
 import {
   age,
   drawButtonWear,
@@ -776,9 +777,24 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
   let payoutTarget = 0;
   let countTimer = 0;
   let disposed = false;
+  /** 当たりになってからの秒数 */
+  let hitClock = 99;
+  /** 明かりが戻ってからの秒数。暗転（全社コンプリートはフリーズ）のあいだは負 */
+  const litSeconds = (): number => hitClock - darkSecondsOf(view.complete);
+  /** 当たりが決まって、台の明かりを落としているところ */
+  const blackedOut = (): boolean => view.mood === 'hit' && !calm && litSeconds() < 0;
+  /** ファンファーレの拍の強さ */
+  const beatNow = (): number => beatAt(view.complete ? COMPLETE_BEATS : HIT_BEATS, litSeconds());
 
   const drawLedPanel = (): void => {
-    drawLed(ledCanvas, slammed < SLAM_MESSAGE_SECONDS ? { message: slamMessage, mood: 'reach' } : view);
+    drawLed(
+      ledCanvas,
+      blackedOut()
+        ? { message: '', mood: view.mood }
+        : slammed < SLAM_MESSAGE_SECONDS
+        ? { message: slamMessage, mood: 'reach' }
+        : view,
+    );
     ledTexture.needsUpdate = true;
   };
   const drawStatusPanel = (): void => {
@@ -894,8 +910,16 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
     reel.material.map = strip;
     reel.material.emissiveMap = strip;
     // 当たりのときはバックライトを明滅させる
-    const flash = view.mood === 'hit' ? 0.3 * Math.abs(Math.sin(time * (calm ? 2 : 10))) : 0;
-    reel.material.emissiveIntensity = REEL_BACKLIGHT + flash;
+    if (view.mood === 'hit') {
+      // 当たりのあいだは、リールの裏の光を会社の色にして、拍に合わせて強める。暗転のあいだは消す
+      reel.material.emissive.copy(paletteColor(0));
+      reel.material.emissiveIntensity = blackedOut()
+        ? 0
+        : 0.35 + 0.5 * beatNow() + 0.1 * Math.abs(Math.sin(time * (calm ? 2 : 10)));
+    } else {
+      reel.material.emissive.setRGB(1, 1, 1);
+      reel.material.emissiveIntensity = REEL_BACKLIGHT;
+    }
     // 叩かれると、止まっているリールもがたつく
     reel.mesh.rotation.x = reel.angle + Math.sin(slammed * 70) * Math.exp(-slammed * 9) * 0.035 * slamPower;
 
@@ -919,8 +943,6 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
     const color = paletteColors[((index % paletteColors.length) + paletteColors.length) % paletteColors.length];
     return color ? lampColor.copy(color) : lampColor.setHSL((index * 0.13) % 1, 1, 0.55);
   };
-  /** 当たりになってからの秒数 */
-  let hitClock = 99;
   /** 段と時刻から決まる、ばらついた 0〜1 の値（きらめき用） */
   const sparkle = (row: number, side: number, tick: number): number => {
     const x = Math.sin(row * 12.9898 + side * 78.233 + tick * 37.719) * 43758.5453;
@@ -931,8 +953,11 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
    * そのあと明るい帯を上下に流して、ところどころ白くきらめかせる
    */
   const hitLampAt = (row: number, side: number): THREE.Color => {
-    const t = hitClock;
+    const t = litSeconds();
     const fast = view.complete ? 1.6 : 1;
+    if (blackedOut()) {
+      return lampColor.setRGB(0.008, 0.008, 0.008);
+    }
     if (!calm && t < 0.15) {
       return lampColor.setRGB(1, 1, 1).multiplyScalar(5);
     }
@@ -940,12 +965,12 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
       return paletteColor(Math.floor(row / 3 + t)).multiplyScalar(2);
     }
     // 全社コンプリートは、ときどき全部を白く飛ばす
-    if (view.complete && t % 0.9 < 0.07) {
+    if (view.complete && t > HIT_STEADY_SECONDS && t % 0.9 < 0.07) {
       return lampColor.setRGB(1, 1, 1).multiplyScalar(5);
     }
     if (t < HIT_STEADY_SECONDS * (view.complete ? 1.4 : 1)) {
-      // 色が何色かある会社は、段ごとに色を分けて点ける
-      return paletteColor(Math.floor(row / 4) + side).multiplyScalar(2.3);
+      // 色が何色かある会社は、段ごとに色を分けて点ける。ファンファーレの拍で強く光る
+      return paletteColor(Math.floor(row / 4) + side).multiplyScalar(1.6 + 2.4 * beatNow());
     }
     if (sparkle(row, side, Math.floor(t * 14 * fast)) < (view.complete ? 0.14 : 0.07)) {
       return lampColor.setRGB(1, 1, 1).multiplyScalar(2.3);
@@ -993,10 +1018,13 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
       lamps.instanceColor.needsUpdate = true;
     }
     topLampMaterial.color.copy(lampAt(0, time));
-    if (view.mood === 'hit') {
+    if (blackedOut()) {
+      backdropUniforms.uPower.value = 0;
+    } else if (view.mood === 'hit') {
       // 当たりのあいだは、ホールの奥まで会社の色に染める
-      backdropUniforms.uColor.value.copy(paletteColor(Math.floor(hitClock * 2)));
-      backdropUniforms.uPower.value = (view.complete ? 0.3 : 0.18) + (calm ? 0 : 1.2 * Math.exp(-hitClock * 6));
+      const lit = litSeconds();
+      backdropUniforms.uColor.value.copy(paletteColor(Math.floor(lit * 2)));
+      backdropUniforms.uPower.value = (view.complete ? 0.3 : 0.18) + (calm ? 0 : 1.2 * Math.exp(-lit * 6));
     } else {
       backdropUniforms.uColor.value.copy(topLampMaterial.color);
       backdropUniforms.uPower.value = 0.035;
@@ -1030,7 +1058,8 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
   /** 7セグの数字と下皿のコインを、1枚ずつ状態に近づける */
   const updateCounts = (delta: number): void => {
     countTimer -= delta;
-    if (countTimer > 0) {
+    // 暗転のあいだは、数字もメダルも止めておく
+    if (countTimer > 0 || blackedOut()) {
       return;
     }
     countTimer = 0.045;
@@ -1106,32 +1135,40 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
       needsMedals ? 0.6 * (0.5 + 0.5 * Math.sin(time * (calm ? 2 : 6))) : 0,
     );
     paylineMaterial.opacity = view.mood === 'spinning' || view.mood === 'reach' ? 0.75 : 0.35;
+    const wasDark = blackedOut();
     hitClock += delta;
-    const hit = view.mood === 'hit';
-    // 当たった瞬間に一度だけ、全部を強く光らせてすぐ引く
-    const impact = hit && !calm ? Math.exp(-hitClock * (view.complete ? 4 : 6)) : 0;
+    const dark = blackedOut();
+    if (wasDark !== dark) {
+      drawLedPanel();
+    }
+    // 暗転のあいだは、当たりの光をすべて止める
+    const hit = view.mood === 'hit' && !dark;
+    const lit = litSeconds();
+    const beat = hit ? beatNow() : 0;
+    // 明かりが戻った瞬間に一度だけ、全部を強く光らせてすぐ引く
+    const impact = hit && !calm ? Math.exp(-lit * (view.complete ? 4 : 6)) : 0;
     const pulse = Math.abs(Math.sin(time * (calm ? 2 : 10)));
-    rowFlashMaterial.color.copy(hit ? paletteColor(Math.floor(hitClock * 3)) : lampColor.setRGB(1, 0.91, 0.63));
+    rowFlashMaterial.color.copy(hit ? paletteColor(Math.floor(lit * 3)) : lampColor.setRGB(1, 0.91, 0.63));
     rowFlashMaterial.opacity = hit ? 0.06 + 0.1 * pulse : 0;
     // 当たりのあいだは光のにじみを強くする。全社コンプリートはさらに強く
-    bloom.strength = hit ? (view.complete ? 0.8 : 0.55) + 0.15 * pulse * (calm ? 0 : 1) + 3 * impact : 0.3;
+    bloom.strength = dark ? 0.15 : hit ? (view.complete ? 0.8 : 0.55) + 0.4 * beat + 3 * impact : 0.3;
     // 光る面と看板の裏の光。点けっぱなしのあいだは明滅させない
-    const steady = hitClock < HIT_STEADY_SECONDS * (view.complete ? 1.4 : 1);
-    const breathe = steady ? 1 : 0.55 + 0.45 * pulse;
-    glowMaterial.color.copy(paletteColor(steady ? 0 : Math.floor(hitClock * 6))).multiplyScalar(
+    const steady = lit < HIT_STEADY_SECONDS * (view.complete ? 1.4 : 1);
+    const breathe = steady ? 0.8 + 0.6 * beat : 0.55 + 0.45 * pulse;
+    glowMaterial.color.copy(paletteColor(steady ? 0 : Math.floor(lit * 6))).multiplyScalar(
       hit ? (view.complete ? 2.2 : 1.7) * breathe + 6 * impact : 0,
     );
-    topMaterial.color.setScalar(hit ? 1 + 0.6 * breathe + 2 * impact : 1);
+    // 暗転のあいだは看板の明かりも落とす
+    topMaterial.color.setScalar(dark ? 0.12 : hit ? 1 + 0.6 * breathe + 2 * impact : 1);
     hitLights.forEach((light, side) => {
-      light.color.copy(paletteColor(Math.floor(hitClock * 4) + side));
-      light.intensity = hit ? (view.complete ? 3 : 2) * (0.4 + 0.6 * pulse) + 25 * impact : 0;
+      light.color.copy(paletteColor(Math.floor(lit * 4) + side));
+      light.intensity = hit ? (view.complete ? 3 : 2) * (0.4 + 0.6 * (steady ? beat : pulse)) + 25 * impact : 0;
     });
     betMaterial.emissiveIntensity = view.mood === 'spinning' || view.mood === 'reach' ? 0.05 : 0.9;
 
-    // 叩いた衝撃で、見ている側も揺れる
     // 叩いた衝撃と、当たった瞬間の突き上げで、見ている側も揺れる
     const shake = Math.exp(-slammed * 10) * 0.22 * slamPower * (calm ? 0.2 : 1)
-      + (view.mood === 'hit' && !calm ? Math.exp(-hitClock * 7) * (view.complete ? 0.4 : 0.25) : 0);
+      + (hit && !calm ? Math.exp(-lit * 7) * (view.complete ? 0.4 : 0.25) : 0);
     camera.position.set(
       Math.sin(time * 0.3) * 0.6 + Math.sin(time * 83) * shake,
       lookAt.y + 2.4 + Math.cos(time * 67) * shake * 0.7,

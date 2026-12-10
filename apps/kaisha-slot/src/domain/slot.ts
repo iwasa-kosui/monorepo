@@ -44,6 +44,8 @@ export type SlotAction =
   | { readonly type: 'insert' }
   /** 台パン。何も起きないが、回数は残る */
   | { readonly type: 'slam' }
+  /** 最初からやり直す。リールは止まっている場所のまま */
+  | { readonly type: 'reset' }
   | { readonly type: 'stopFront'; readonly symbol: Front }
   | { readonly type: 'stopBack'; readonly symbol: Back };
 
@@ -68,11 +70,9 @@ export const initialSlotState: SlotState = {
   slams: 0,
 };
 
-/** 共有されたページから来たときは、その会社がそろった台から始める */
-export const initialStateFor = (company: Company | undefined): SlotState =>
-  company === undefined
-    ? initialSlotState
-    : { ...initialSlotState, front: stopped(company.front), back: stopped(company.back) };
+/** 共有されたページから来たときは、その会社がそろった台から始める。セーブがあれば、その続きから */
+export const initialStateFor = (company: Company | undefined, base: SlotState = initialSlotState): SlotState =>
+  company === undefined ? base : { ...base, front: stopped(company.front), back: stopped(company.back) };
 
 /** 払い出しを、クレジットの上限まで入れて、あふれた分を下皿に出す */
 const pay = (state: SlotState, medals: number): SlotState => {
@@ -136,6 +136,11 @@ export const slotReducer = (state: SlotState, action: SlotAction): SlotState => 
     }
     case 'slam':
       return { ...state, slams: state.slams + 1 };
+    case 'reset':
+      if (state.front.status !== 'stopped' || state.back.status !== 'stopped') {
+        return state;
+      }
+      return { ...initialSlotState, front: state.front, back: state.back };
     case 'stopFront': {
       if (state.front.status !== 'spinning') {
         return state;

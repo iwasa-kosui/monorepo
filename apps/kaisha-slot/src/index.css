@@ -147,6 +147,12 @@ body {
     0 0 0 #000;
 }
 
+.key:disabled {
+  color: #7a705c;
+  cursor: default;
+  transform: none;
+}
+
 .key:focus-visible {
   outline: 2px solid #ffb020;
   outline-offset: 2px;
