@@ -331,7 +331,7 @@ export const drawStatus = (canvas: HTMLCanvasElement, view: StatusView): void =>
 
   const digitHeight = height * 0.62;
   const digitY = (height - digitHeight) / 2;
-  const windowWidth = sevenSegmentWidth(2, digitHeight) + 24;
+  const windowWidth = sevenSegmentWidth(3, digitHeight) + 24;
   const drawCounter = (label: string, value: number, left: number): void => {
     context.fillStyle = '#c8c8ce';
     context.font = `700 ${height * 0.28}px ${SANS}`;
@@ -343,7 +343,7 @@ export const drawStatus = (canvas: HTMLCanvasElement, view: StatusView): void =>
     context.fillRect(windowLeft, digitY - 8, windowWidth, digitHeight + 16);
     drawSevenSegment(
       context,
-      String(Math.min(value, 99)).padStart(2, ' '),
+      String(Math.min(value, 999)).padStart(3, ' '),
       windowLeft + 10,
       digitY,
       digitHeight,

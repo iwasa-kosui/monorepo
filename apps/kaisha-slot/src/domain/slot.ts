@@ -7,7 +7,7 @@ export const PAYOUT = 40;
 /** 全社そろえたときのボーナス */
 export const COMPLETE_BONUS = 200;
 /** クレジットに貯められる上限。超えた分は下皿に出る */
-export const CREDIT_MAX = 50;
+export const CREDIT_MAX = 300;
 /** 1回に借りる枚数 */
 export const LEND_UNIT = 50;
 
