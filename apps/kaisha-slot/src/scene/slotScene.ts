@@ -124,6 +124,8 @@ const SCENE = { top: 9.7, bottom: -7 } as const;
 const PANEL_WIDTH = 7.5;
 const TRAY_FLOOR = -5.45;
 const COIN_COUNT = 160;
+/** 当たりのあと、ランプを点けっぱなしにしておく秒数 */
+const HIT_STEADY_SECONDS = 3;
 /** 台パンの後、LED に文句を出しておく秒数 */
 const SLAM_MESSAGE_SECONDS = 1.6;
 
@@ -924,11 +926,14 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
     const x = Math.sin(row * 12.9898 + side * 78.233 + tick * 37.719) * 43758.5453;
     return x - Math.floor(x);
   };
-  /** 当たりのランプ。最初は全部を色を替えながら点滅させ、そのあと明るい帯を上下に流して、ところどころ白くきらめかせる */
+  /**
+   * 当たりのランプ。瞬間に白く強く光り、しばらくは会社の色で点けっぱなしにする。
+   * そのあと明るい帯を上下に流して、ところどころ白くきらめかせる
+   */
   const hitLampAt = (row: number, side: number): THREE.Color => {
     const t = hitClock;
     const fast = view.complete ? 1.6 : 1;
-    if (!calm && t < 0.12) {
+    if (!calm && t < 0.15) {
       return lampColor.setRGB(1, 1, 1).multiplyScalar(5);
     }
     if (calm) {
@@ -938,10 +943,9 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
     if (view.complete && t % 0.9 < 0.07) {
       return lampColor.setRGB(1, 1, 1).multiplyScalar(5);
     }
-    const strobe = view.complete ? 2.2 : 1.1;
-    if (t < strobe) {
-      const flash = Math.floor(t * 12 * fast);
-      return flash % 2 === 0 ? paletteColor(flash / 2 + side).multiplyScalar(2.3) : lampColor.setRGB(0.02, 0.02, 0.02);
+    if (t < HIT_STEADY_SECONDS * (view.complete ? 1.4 : 1)) {
+      // 色が何色かある会社は、段ごとに色を分けて点ける
+      return paletteColor(Math.floor(row / 4) + side).multiplyScalar(2.3);
     }
     if (sparkle(row, side, Math.floor(t * 14 * fast)) < (view.complete ? 0.14 : 0.07)) {
       return lampColor.setRGB(1, 1, 1).multiplyScalar(2.3);
@@ -992,7 +996,7 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
     if (view.mood === 'hit') {
       // 当たりのあいだは、ホールの奥まで会社の色に染める
       backdropUniforms.uColor.value.copy(paletteColor(Math.floor(hitClock * 2)));
-      backdropUniforms.uPower.value = (view.complete ? 0.3 : 0.18) + (calm ? 0 : 0.8 * Math.exp(-hitClock * 9));
+      backdropUniforms.uPower.value = (view.complete ? 0.3 : 0.18) + (calm ? 0 : 1.2 * Math.exp(-hitClock * 6));
     } else {
       backdropUniforms.uColor.value.copy(topLampMaterial.color);
       backdropUniforms.uPower.value = 0.035;
@@ -1105,19 +1109,19 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
     hitClock += delta;
     const hit = view.mood === 'hit';
     // 当たった瞬間に一度だけ、全部を強く光らせてすぐ引く
-    const impact = hit && !calm ? Math.exp(-hitClock * (view.complete ? 5 : 9)) : 0;
+    const impact = hit && !calm ? Math.exp(-hitClock * (view.complete ? 4 : 6)) : 0;
     const pulse = Math.abs(Math.sin(time * (calm ? 2 : 10)));
     rowFlashMaterial.color.copy(hit ? paletteColor(Math.floor(hitClock * 3)) : lampColor.setRGB(1, 0.91, 0.63));
     rowFlashMaterial.opacity = hit ? 0.06 + 0.1 * pulse : 0;
     // 当たりのあいだは光のにじみを強くする。全社コンプリートはさらに強く
-    bloom.strength = hit ? (view.complete ? 0.8 : 0.55) + 0.15 * pulse * (calm ? 0 : 1) + 2.4 * impact : 0.3;
-    // 光る面と看板の裏の光。当たりの最初の点滅に合わせて明滅する
-    const strobing = !calm && hitClock < (view.complete ? 2.2 : 1.1);
-    const glowOn = strobing ? Math.floor(hitClock * 12 * (view.complete ? 1.6 : 1)) % 2 === 0 : true;
-    glowMaterial.color.copy(paletteColor(Math.floor(hitClock * 6))).multiplyScalar(
-      hit && (glowOn || impact > 0.1) ? (view.complete ? 2.2 : 1.7) * (0.55 + 0.45 * pulse) + 5 * impact : 0,
+    bloom.strength = hit ? (view.complete ? 0.8 : 0.55) + 0.15 * pulse * (calm ? 0 : 1) + 3 * impact : 0.3;
+    // 光る面と看板の裏の光。点けっぱなしのあいだは明滅させない
+    const steady = hitClock < HIT_STEADY_SECONDS * (view.complete ? 1.4 : 1);
+    const breathe = steady ? 1 : 0.55 + 0.45 * pulse;
+    glowMaterial.color.copy(paletteColor(steady ? 0 : Math.floor(hitClock * 6))).multiplyScalar(
+      hit ? (view.complete ? 2.2 : 1.7) * breathe + 6 * impact : 0,
     );
-    topMaterial.color.setScalar(hit && glowOn ? 1 + 0.6 * pulse + 1.5 * impact : 1);
+    topMaterial.color.setScalar(hit ? 1 + 0.6 * breathe + 2 * impact : 1);
     hitLights.forEach((light, side) => {
       light.color.copy(paletteColor(Math.floor(hitClock * 4) + side));
       light.intensity = hit ? (view.complete ? 3 : 2) * (0.4 + 0.6 * pulse) + 25 * impact : 0;
@@ -1125,10 +1129,12 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
     betMaterial.emissiveIntensity = view.mood === 'spinning' || view.mood === 'reach' ? 0.05 : 0.9;
 
     // 叩いた衝撃で、見ている側も揺れる
-    const shake = Math.exp(-slammed * 10) * 0.22 * slamPower * (calm ? 0.2 : 1);
+    // 叩いた衝撃と、当たった瞬間の突き上げで、見ている側も揺れる
+    const shake = Math.exp(-slammed * 10) * 0.22 * slamPower * (calm ? 0.2 : 1)
+      + (view.mood === 'hit' && !calm ? Math.exp(-hitClock * 7) * (view.complete ? 0.4 : 0.25) : 0);
     camera.position.set(
-      Math.sin(time * 0.3) * 0.6 + Math.sin(slammed * 83) * shake,
-      lookAt.y + 2.4 + Math.cos(slammed * 67) * shake * 0.7,
+      Math.sin(time * 0.3) * 0.6 + Math.sin(time * 83) * shake,
+      lookAt.y + 2.4 + Math.cos(time * 67) * shake * 0.7,
       cameraDistance,
     );
     camera.lookAt(lookAt);
