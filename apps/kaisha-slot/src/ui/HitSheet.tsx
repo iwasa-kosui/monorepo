@@ -18,8 +18,8 @@ type Props = {
 export const HitSheet = ({ company, firstTime, text, url, onClose }: Props) => {
   const share = useShare(text, url);
   return (
-    <aside className='hit-sheet' aria-labelledby='hit-sheet-title'>
-      <button type='button' className='hit-sheet-close' onClick={onClose}>
+    <aside className='housing hit-sheet' aria-labelledby='hit-sheet-title'>
+      <button type='button' className='key hit-sheet-close' onClick={onClose}>
         とじる
       </button>
       <h2 id='hit-sheet-title' className='hit-sheet-name'>
@@ -36,24 +36,31 @@ export const HitSheet = ({ company, firstTime, text, url, onClose }: Props) => {
       <div className='hit-sheet-actions'>
         {canShareWithDevice(share.data)
           ? (
-            <button type='button' className='hit-sheet-share' onClick={share.shareWithDevice}>
+            <button type='button' className='key key-highlighted hit-sheet-share' onClick={share.shareWithDevice}>
+              <span className='key-lamp key-lamp-blink' aria-hidden='true' />
               当たりをシェア
             </button>
           )
           : (
             <>
-              <a className='hit-sheet-share' href={xIntentUrl(text, url)} target='_blank' rel='noopener noreferrer'>
+              <a
+                className='key key-highlighted hit-sheet-share'
+                href={xIntentUrl(text, url)}
+                target='_blank'
+                rel='noopener noreferrer'
+              >
+                <span className='key-lamp key-lamp-blink' aria-hidden='true' />
                 X でシェア
               </a>
               <a
-                className='hit-sheet-share'
+                className='key hit-sheet-share'
                 href={blueskyIntentUrl(text, url)}
                 target='_blank'
                 rel='noopener noreferrer'
               >
                 Bluesky
               </a>
-              <button type='button' className='hit-sheet-copy' onClick={share.copy}>
+              <button type='button' className='key hit-sheet-share' onClick={share.copy}>
                 {COPY_LABELS[share.copyState]}
               </button>
             </>

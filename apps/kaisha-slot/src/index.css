@@ -47,14 +47,8 @@ body {
   outline-offset: -4px;
 }
 
-/* ホールの台の横に付いている、呼び出しボタンの箱のようなもの */
-.toolbar {
-  position: fixed;
-  top: max(8px, env(safe-area-inset-top));
-  right: 8px;
-  display: flex;
-  gap: 6px;
-  padding: 6px;
+/* ホールの台の横に付いている、呼び出しボタンの箱のようなもの。ねじで留めた黒い樹脂 */
+.housing {
   border: 1px solid #000;
   border-radius: 5px;
   background:
@@ -65,6 +59,18 @@ body {
       transparent 3px
     ),
     radial-gradient(
+    circle at calc(100% - 5px) 5px,
+    #5a554e 1.5px,
+    #1c1a17 2.5px,
+    transparent 3px
+  ),
+    radial-gradient(
+    circle at 5px calc(100% - 5px),
+    #5a554e 1.5px,
+    #1c1a17 2.5px,
+    transparent 3px
+  ),
+    radial-gradient(
     circle at calc(100% - 5px) calc(100% - 5px),
     #5a554e 1.5px,
     #1c1a17 2.5px,
@@ -74,6 +80,16 @@ body {
   box-shadow:
     inset 0 1px 0 rgb(255 255 255 / 0.08),
     0 4px 12px rgb(0 0 0 / 0.6);
+  color: #e6d8b4;
+}
+
+.toolbar {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  right: 8px;
+  display: flex;
+  gap: 6px;
+  padding: 6px;
 }
 
 /* 押し込める樹脂のキー。表面は手あかで少しくすんでいる */
@@ -248,86 +264,55 @@ body {
   bottom: max(12px, env(safe-area-inset-bottom));
   translate: -50% 0;
   width: min(420px, calc(100vw - 24px));
-  padding: 12px 16px 10px;
-  color: #1a1408;
-  background: #f4e6b8;
-  border: 3px solid #1a1408;
-  box-shadow: 4px 4px 0 #1a1408;
+  padding: 14px 16px 14px;
   font-family: "DotGothic16", sans-serif;
   animation: hit-sheet-in 240ms ease-out;
 }
 
+/* 看板と同じ書体と色 */
 .hit-sheet-name {
-  padding-right: 72px;
-  margin: 2px 0 6px;
+  padding-right: 80px;
+  margin: 4px 0 8px;
   font-family: "Dela Gothic One", sans-serif;
   font-size: 22px;
   font-weight: 400;
+  color: #ffe100;
+  text-shadow: 3px 3px 0 #6b0010;
 }
 
 .hit-sheet-business {
   margin: 0;
   font-size: 15px;
-  line-height: 1.5;
+  line-height: 1.6;
+  color: #cfc2a0;
   text-wrap: pretty;
-}
-
-.hit-sheet-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.hit-sheet-share,
-.hit-sheet-copy {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  padding: 0 14px 2px;
-  border: 2px solid #1a1408;
-  font: inherit;
-  font-size: 16px;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.hit-sheet-share {
-  color: #1a1408;
-  background: #ffe100;
-  box-shadow: 3px 3px 0 #1a1408;
-}
-
-.hit-sheet-copy {
-  color: #1a1408;
-  background: transparent;
-}
-
-.hit-sheet-share:active {
-  translate: 2px 2px;
-  box-shadow: 1px 1px 0 #1a1408;
+  word-break: auto-phrase;
 }
 
 .hit-sheet-site {
   display: inline-block;
   margin-top: 6px;
   font-size: 13px;
-  color: #1a1408;
+  color: #a8977a;
+}
+
+.hit-sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.hit-sheet-share {
+  flex: 1 1 auto;
+  justify-content: center;
+  text-decoration: none;
 }
 
 .hit-sheet-close {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  min-width: 64px;
-  min-height: 44px;
-  font: inherit;
-  color: #f4e6b8;
-  background: #1a1408;
-  border: 0;
-  cursor: pointer;
+  top: 10px;
+  right: 10px;
 }
 
 @keyframes hit-sheet-in {

@@ -220,7 +220,7 @@ export const App = () => {
           onClose={() => setClosedAt(state.spinCount)}
         />
       )}
-      <div className='toolbar'>
+      <div className='housing toolbar'>
         <ShareMenu text={share} url={shareUrl({ hit })} highlighted={hit !== undefined} />
         <button type='button' className='key' aria-pressed={muted} onClick={toggleMuted}>
           <span className={muted ? 'key-lamp' : 'key-lamp key-lamp-on'} aria-hidden='true' />
