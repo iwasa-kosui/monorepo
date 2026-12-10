@@ -11,13 +11,20 @@ export type ShareSnapshot = {
   readonly balance: number;
   /** 台パンの回数 */
   readonly slams: number;
+  /** この当たりで全社そろった */
+  readonly complete: boolean;
 };
 
 const signed = (value: number): string => (value > 0 ? `+${value}` : value < 0 ? `${value}` : '±0');
 
 /** 投稿する本文。URL とハッシュタグは含めない（投稿先ごとに付け方が違うため）。 */
-export const shareText = ({ hit, games, found, total, balance, slams }: ShareSnapshot): string => {
+export const shareText = ({ hit, games, found, total, balance, slams, complete }: ShareSnapshot): string => {
   const slammed = slams > 0 ? `、台パン${slams}回` : '';
+  if (hit !== undefined && complete) {
+    return `カガツクで全${total}社コンプリート！最後は${hit.legalName}（${games}回転、収支${
+      signed(balance)
+    }枚${slammed}）`;
+  }
   if (hit !== undefined) {
     return `${hit.legalName}が${games}回転目でそろった（${found}/${total}社、収支${signed(balance)}枚${slammed}）`;
   }

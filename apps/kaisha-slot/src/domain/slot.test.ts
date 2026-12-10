@@ -5,9 +5,11 @@ import {
   balanceOf,
   BET,
   canSpin,
+  COMPLETE_BONUS,
   CREDIT_MAX,
   initialSlotState,
   initialStateFor,
+  justCompleted,
   LEND_UNIT,
   outcomeOf,
   PAYOUT,
@@ -183,5 +185,36 @@ describe('台パン', () => {
     const state = run([{ type: 'pullLever' }]);
     const slammed = run([{ type: 'slam' }, { type: 'slam' }], state);
     expect(slammed).toEqual({ ...state, slams: 2 });
+  });
+});
+
+describe('全社コンプリート', () => {
+  const hitOf = (company: (typeof COMPANIES)[number]): SlotAction[] => [
+    { type: 'pullLever' },
+    { type: 'stopFront', symbol: company.front },
+    { type: 'stopBack', symbol: company.back },
+  ];
+  const [last, ...rest] = [...COMPANIES].reverse();
+
+  it('最後の1社をそろえた回転で、ボーナスも払い出す', () => {
+    if (last === undefined) {
+      throw new Error('会社がない');
+    }
+    const before = run(rest.flatMap(hitOf));
+    expect(before.completedAt).toBeUndefined();
+    expect(justCompleted(before)).toBe(false);
+
+    const after = run(hitOf(last), before);
+    expect(after.completedAt).toBe(COMPANIES.length);
+    expect(justCompleted(after)).toBe(true);
+    expect(balanceOf(after) - balanceOf(before)).toBe(PAYOUT + COMPLETE_BONUS - BET);
+  });
+
+  it('そろったあとの当たりでは、ボーナスも演出も出ない', () => {
+    const completed = run(COMPANIES.flatMap(hitOf));
+    const again = run(hitOf(COMPANIES[0]), completed);
+    expect(again.completedAt).toBe(completed.completedAt);
+    expect(justCompleted(again)).toBe(false);
+    expect(balanceOf(again) - balanceOf(completed)).toBe(PAYOUT - BET);
   });
 });

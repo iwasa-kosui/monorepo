@@ -6,7 +6,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 
 import { angleOfSymbol, nextStopAngle, symbolIndexAt } from '../domain/reel.ts';
-import { BET, PAYOUT } from '../domain/slot.ts';
+import { BET, COMPLETE_BONUS, PAYOUT } from '../domain/slot.ts';
 import {
   createCanvas,
   DISPLAY_FONT,
@@ -51,6 +51,10 @@ export type SceneView = {
   readonly credit: number;
   /** 下皿にあるメダルの枚数 */
   readonly tray: number;
+  /** 当たりのときにランプを光らせる色。当てた会社のコーポレートカラー */
+  readonly palette: readonly string[];
+  /** この当たりで全社そろった。ランプをいちばん派手に光らせる */
+  readonly complete: boolean;
 };
 
 export type SlotSceneOptions = {
@@ -720,6 +724,8 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let view: SceneView = {
     mood: 'ready',
+    palette: [],
+    complete: false,
     games: 0,
     hitsAt: [],
     message: '',
@@ -864,6 +870,12 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
   };
 
   const lampColor = new THREE.Color();
+  const paletteColors: THREE.Color[] = [];
+  /** 当たりの色を順に返す。色がなければ虹色 */
+  const paletteColor = (index: number): THREE.Color => {
+    const color = paletteColors[((index % paletteColors.length) + paletteColors.length) % paletteColors.length];
+    return color ? lampColor.copy(color) : lampColor.setHSL((index * 0.13) % 1, 1, 0.55);
+  };
   /** ランプ1個の色。row は上からの段。 */
   const lampAt = (row: number, time: number): THREE.Color => {
     switch (view.mood) {
@@ -873,8 +885,19 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
         return lampColor.setRGB(0.75, 0.9, 1).multiplyScalar((row - Math.floor(time * 16)) % 6 === 0 ? 2.2 : 0.12);
       case 'reach':
         return lampColor.setRGB(1, 0.04, 0.03).multiplyScalar(0.3 + 2 * Math.abs(Math.sin(time * (calm ? 2 : 8))));
-      case 'hit':
-        return lampColor.setHSL((row / lampRows + time * (calm ? 0.2 : 1.2)) % 1, 1, 0.55).multiplyScalar(2);
+      case 'hit': {
+        if (view.complete) {
+          // 全社の色を高速で流し、ときどき全部を白く飛ばす
+          if (!calm && time % 0.7 < 0.06) {
+            return lampColor.setRGB(1, 1, 1).multiplyScalar(3);
+          }
+          const step = Math.floor(row + time * (calm ? 2 : 22));
+          return paletteColor(step).multiplyScalar(2.4);
+        }
+        // 当てた会社の色で、上から下へ流れるように明滅する
+        const wave = 0.5 + 0.5 * Math.sin(row * 0.9 - time * (calm ? 2 : 9));
+        return paletteColor(Math.floor(row / 3 + time * (calm ? 0.5 : 3))).multiplyScalar(0.5 + 1.8 * wave);
+      }
       case 'miss':
         return lampColor.setRGB(0.06, 0.06, 0.08);
     }
@@ -1053,6 +1076,9 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
     show: (next) => {
       const previous = view;
       view = next;
+      if (next.palette !== previous.palette) {
+        paletteColors.splice(0, paletteColors.length, ...next.palette.map((color) => new THREE.Color(color)));
+      }
       // 開いたときのクレジットは数え上げずに、そのまま出す
       if (!shown) {
         shown = true;
@@ -1060,7 +1086,7 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
       }
       // 回していない当たり（シェアされたページで見せるもの）は払い出さない
       if (next.mood === 'hit' && previous.mood !== 'hit' && next.games > 0) {
-        payoutTarget = PAYOUT;
+        payoutTarget = next.complete ? PAYOUT + COMPLETE_BONUS : PAYOUT;
       }
       if (next.tray < previous.tray || next.credit > previous.credit + (next.mood === 'hit' ? PAYOUT : 0)) {
         inserted = 0;

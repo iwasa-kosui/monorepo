@@ -1,11 +1,14 @@
-import { type Company, companyName } from '../domain/company.ts';
+import { COMPANIES, type Company, companyName } from '../domain/company.ts';
 import { blueskyIntentUrl, xIntentUrl } from '../domain/share.ts';
+import { COMPLETE_BONUS } from '../domain/slot.ts';
 import { canShareWithDevice, COPY_LABELS, useShare } from './useShare.ts';
 
 type Props = {
   readonly company: Company;
   /** 初めてそろえた会社なら、何をしている会社かも出す */
   readonly firstTime: boolean;
+  /** この当たりで全社そろった */
+  readonly complete: boolean;
   readonly text: string;
   readonly url: string;
   readonly onClose: () => void;
@@ -15,16 +18,29 @@ type Props = {
  * 当たったときに画面の下に出す。社名と、その場でシェアするボタン。
  * 右上のシェアボタンは目に入りにくいので、当たりの直後はここから共有できるようにする。
  */
-export const HitSheet = ({ company, firstTime, text, url, onClose }: Props) => {
+export const HitSheet = ({ company, firstTime, complete, text, url, onClose }: Props) => {
   const share = useShare(text, url);
   return (
-    <aside className='housing hit-sheet' aria-labelledby='hit-sheet-title'>
+    <aside
+      className={complete ? 'housing hit-sheet hit-sheet-complete' : 'housing hit-sheet'}
+      aria-labelledby='hit-sheet-title'
+    >
       <button type='button' className='key hit-sheet-close' onClick={onClose}>
         とじる
       </button>
-      <h2 id='hit-sheet-title' className='hit-sheet-name'>
-        {company.legalName}
-      </h2>
+      {complete
+        ? (
+          <>
+            <h2 id='hit-sheet-title' className='hit-sheet-complete-title'>全{COMPANIES.length}社コンプリート</h2>
+            <p className='hit-sheet-bonus'>ボーナス {COMPLETE_BONUS}枚</p>
+            <p className='hit-sheet-name'>{company.legalName}</p>
+          </>
+        )
+        : (
+          <h2 id='hit-sheet-title' className='hit-sheet-name'>
+            {company.legalName}
+          </h2>
+        )}
       {firstTime && (
         <>
           <p className='hit-sheet-business'>{company.business}</p>

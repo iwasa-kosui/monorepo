@@ -1,4 +1,4 @@
-export type SoundName = 'lever' | 'stop' | 'insert' | 'slam' | 'reach' | 'hit' | 'miss';
+export type SoundName = 'lever' | 'stop' | 'insert' | 'slam' | 'reach' | 'hit' | 'complete' | 'miss';
 
 type Note = {
   readonly frequency: number;
@@ -37,6 +37,17 @@ const SCORES = {
     ...FANFARE.map((frequency, i) => note(frequency / 2, i * 0.09, 0.16, 'sawtooth', 0.08)),
     note(2093, 0.74, 0.7, 'triangle', 0.16),
     note(1568, 0.74, 0.7, 'triangle', 0.12),
+  ],
+  // 全社コンプリート。ファンファーレを2回、2回目は1オクターブ上で鳴らし、長い和音で締める
+  complete: [
+    ...[0, 1].flatMap((round) =>
+      FANFARE.flatMap((frequency, i) => [
+        note(frequency * (round + 1), round * 0.8 + i * 0.09, 0.16),
+        note((frequency * (round + 1)) / 2, round * 0.8 + i * 0.09, 0.16, 'sawtooth', 0.08),
+      ])
+    ),
+    ...[1047, 1319, 1568, 2093].map((frequency, i) => note(frequency, 1.65 + i * 0.06, 1.6, 'triangle', 0.12)),
+    ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => note(2637 + (i % 2) * 500, 1.7 + i * 0.12, 0.08, 'square', 0.04)),
   ],
   miss: [note(220, 0, 0.14, 'triangle', 0.16), note(165, 0.12, 0.24, 'triangle', 0.16)],
 } as const satisfies Record<SoundName, readonly Note[]>;

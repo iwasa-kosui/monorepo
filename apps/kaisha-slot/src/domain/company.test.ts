@@ -31,6 +31,14 @@ describe('COMPANIES', () => {
     }
   });
 
+  it('ランプの色は #RRGGBB で、1色以上ある', () => {
+    for (const company of COMPANIES) {
+      for (const color of company.colors) {
+        expect(color).toMatch(/^#[0-9A-F]{6}$/);
+      }
+    }
+  });
+
   it('リールの絵柄はどれも、いずれかの会社で使われている', () => {
     for (const front of FRONTS) {
       expect(COMPANIES.some((company) => company.front === front)).toBe(true);
