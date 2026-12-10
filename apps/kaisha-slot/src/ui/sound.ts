@@ -34,6 +34,10 @@ type Tone = {
   readonly spread?: number;
   /** ローパスで角を落とす周波数 */
   readonly cutoff?: number;
+  /** 吹き始めにローパスをここまで開き、cutoff へ戻す。金管の「パッ」という立ち上がり */
+  readonly bright?: number;
+  /** 揺らす幅（セント） */
+  readonly vibrato?: number;
   /** 残響に送る量 */
   readonly wet?: number;
 };
@@ -59,6 +63,23 @@ type Synth = {
 /** 音名から周波数。C4 = 261.63Hz を 0 とした半音の数 */
 const pitch = (semitones: number): number => 261.63 * 2 ** (semitones / 12);
 
+/**
+ * 叩いた物の響き。雑音を一瞬だけ、鋭いバンドパスの束に通す。
+ * 電子音ではなく、樹脂や金属の部品がぶつかった音になる
+ */
+const knock = (s: Synth, at: number, modes: readonly number[], gain: number, length = 0.06, q = 14): void => {
+  modes.forEach((frequency, i) =>
+    s.noise({
+      at,
+      length: length / (1 + i * 0.4),
+      gain: gain * (1.6 - i * 0.3) * Math.sqrt(q) * 1.6,
+      filter: 'bandpass',
+      frequency,
+      q,
+    })
+  );
+};
+
 /** メダルが当たって鳴る音。金属の、整数倍にならない倍音を短く重ねる */
 const coin = (s: Synth, at: number, gain: number, shade = 0): void => {
   const base = 3900 + shade * 160;
@@ -75,7 +96,7 @@ const kick = (s: Synth, at: number, gain = 0.8): void => {
 
 const snare = (s: Synth, at: number, gain = 0.3): void => {
   s.noise({ at, length: 0.12, gain, filter: 'bandpass', frequency: 1900, q: 0.8, wet: 0.2 });
-  s.tone({ frequency: 220, to: 160, at, length: 0.06, wave: 'triangle', gain: gain * 0.8 });
+  s.tone({ frequency: 220, to: 160, at, length: 0.06, wave: 'sine', gain: gain * 0.8 });
 };
 
 const crash = (s: Synth, at: number, gain = 0.22, length = 1.4): void =>
@@ -84,37 +105,40 @@ const crash = (s: Synth, at: number, gain = 0.22, length = 1.4): void =>
 /** 主旋律。ド ミ ソ ド ソ ド ミ ソ と駆け上がる */
 const MELODY = [0, 4, 7, 12, 7, 12, 16, 19];
 
+/** 金管の一音。のこぎり波を何本か重ね、吹き始めにローパスを開く */
+const brass = (s: Synth, frequency: number, at: number, length: number, gain: number, more: Partial<Tone> = {}) =>
+  s.tone({
+    frequency,
+    at,
+    length,
+    wave: 'sawtooth',
+    gain,
+    attack: 0.018,
+    voices: 4,
+    spread: 9,
+    cutoff: frequency * 1.6,
+    bright: Math.min(5200, frequency * 7),
+    wet: 0.3,
+    ...more,
+  });
+
 /**
- * ファンファーレ一回分。厚いのこぎり波の主旋律、5度下の副旋律、ベース、ドラム。
+ * ファンファーレ一回分。金管の主旋律と4度下のハモり、ベース、ドラム。
  * key は半音で、全社コンプリートの2回目は転調して上げる
  */
 const fanfare = (s: Synth, offset: number, key: number): void => {
   MELODY.forEach((step, i) => {
     const at = offset + i * FANFARE_STEP;
-    s.tone({
-      frequency: pitch(12 + key + step),
-      at,
-      length: 0.15,
-      wave: 'sawtooth',
-      gain: 0.16,
-      voices: 3,
-      spread: 14,
-      cutoff: 5000,
-      wet: 0.25,
-    });
-    s.tone({ frequency: pitch(5 + key + step), at, length: 0.13, wave: 'square', gain: 0.05, cutoff: 3000 });
+    // 音を少し重ねて、切れ目なく吹く
+    brass(s, pitch(key + step), at, FANFARE_STEP * 1.9, 0.2);
+    brass(s, pitch(key + step - 5), at, FANFARE_STEP * 1.9, 0.08, { voices: 2 });
     if (i % 2 === 0) {
-      s.tone({
-        frequency: pitch(-24 + key + (i >= 4 ? 7 : 0)),
-        at,
-        length: 0.17,
-        wave: 'square',
-        gain: 0.1,
-        cutoff: 900,
-      });
+      const root = pitch(-24 + key + (i >= 4 ? 7 : 0));
+      s.tone({ frequency: root, at, length: 0.2, wave: 'sawtooth', gain: 0.12, cutoff: 260, bright: 900 });
+      s.tone({ frequency: root, at, length: 0.2, wave: 'sine', gain: 0.18 });
       kick(s, at, 0.6);
     } else {
-      s.noise({ at, length: 0.03, gain: 0.08, filter: 'highpass', frequency: 8000 });
+      s.noise({ at, length: 0.04, gain: 0.06, filter: 'highpass', frequency: 7000 });
     }
     if (i >= 4) {
       snare(s, at + FANFARE_STEP / 2, 0.14 + i * 0.02);
@@ -122,41 +146,46 @@ const fanfare = (s: Synth, offset: number, key: number): void => {
   });
 };
 
-/** 長く伸ばす和音。ドミソを2オクターブにわたって重ね、シンバルとティンパニで鳴らす */
+/** 長く伸ばす和音。金管でドミソを重ね、シンバルとティンパニで鳴らす */
 const chord = (s: Synth, at: number, key: number, length: number, gain: number): void => {
-  for (const step of [0, 7, 12, 16, 19, 24]) {
-    s.tone({
-      frequency: pitch(key + step),
-      at,
-      length,
-      wave: 'sawtooth',
-      gain,
-      attack: 0.008,
-      voices: 3,
-      spread: 18,
-      cutoff: 4200,
-      wet: 0.5,
-    });
+  for (const step of [-12, -5, 0, 4, 7, 12]) {
+    brass(s, pitch(key + step), at, length, gain, { attack: 0.03, vibrato: 9, wet: 0.5 });
   }
-  s.tone({ frequency: pitch(-24 + key), at, length: length * 0.8, wave: 'square', gain: 0.14, cutoff: 700, wet: 0.2 });
-  s.tone({ frequency: pitch(-36 + key), to: pitch(-37 + key), at, length: 0.9, wave: 'sine', gain: 0.6 });
+  s.tone({
+    frequency: pitch(-24 + key),
+    at,
+    length: length * 0.8,
+    wave: 'sawtooth',
+    gain: 0.12,
+    cutoff: 280,
+    bright: 800,
+    wet: 0.2,
+  });
+  // ティンパニ
+  s.tone({ frequency: pitch(-36 + key), to: pitch(-37 + key), at, length: 1.1, wave: 'sine', gain: 0.6, wet: 0.3 });
+  s.noise({ at, length: 0.25, gain: 0.25, filter: 'lowpass', frequency: 400, wet: 0.3 });
   kick(s, at, 0.9);
   crash(s, at);
+};
+
+/** 鉄琴。正弦波に、2.76倍の倍音を少しだけ足す */
+const glockenspiel = (s: Synth, frequency: number, at: number, gain: number): void => {
+  s.tone({ frequency, at, length: 0.9, wave: 'sine', gain, wet: 0.5 });
+  s.tone({ frequency: frequency * 2.76, at, length: 0.25, wave: 'sine', gain: gain * 0.3, wet: 0.5 });
 };
 
 const SCORES: Record<SoundName, (s: Synth) => void> = {
   // レバーを叩いた、ばねの効いたガチャン
   lever: (s) => {
-    s.noise({ length: 0.035, gain: 0.55 * MECHANICAL, filter: 'bandpass', frequency: 1500, q: 2 });
-    s.tone({ frequency: 130, to: 48, length: 0.11, wave: 'sine', gain: 0.6 * MECHANICAL });
-    s.noise({ at: 0.045, length: 0.03, gain: 0.3 * MECHANICAL, filter: 'highpass', frequency: 3200 });
-    s.tone({ frequency: 900, at: 0.045, length: 0.02, wave: 'square', gain: 0.05 * MECHANICAL });
+    s.noise({ length: 0.05, gain: 1.6 * MECHANICAL, filter: 'lowpass', frequency: 260 });
+    knock(s, 0, [380, 1040, 2470], 0.22 * MECHANICAL, 0.07);
+    // 戻ったレバーが当たる、二度目の軽い音
+    knock(s, 0.05, [620, 1730, 3900], 0.12 * MECHANICAL, 0.05);
   },
   // 停止ボタン。歯切れよく、カコッと止まる
   stop: (s) => {
-    s.tone({ frequency: 1250, length: 0.012, wave: 'square', gain: 0.12 * MECHANICAL });
-    s.noise({ length: 0.04, gain: 0.5 * MECHANICAL, filter: 'bandpass', frequency: 2600, q: 3 });
-    s.tone({ frequency: 190, to: 60, length: 0.09, wave: 'sine', gain: 0.65 * MECHANICAL });
+    knock(s, 0, [900, 2280, 3600], 0.25 * MECHANICAL, 0.045, 10);
+    s.noise({ length: 0.06, gain: 1.5 * MECHANICAL, filter: 'lowpass', frequency: 220 });
   },
   // メダルが投入口を転がり落ちる
   insert: (s) => {
@@ -169,36 +198,25 @@ const SCORES: Record<SoundName, (s: Synth) => void> = {
     s.noise({ at: 0.03, length: 0.09, gain: 0.25, filter: 'bandpass', frequency: 1200, q: 4 });
     [0.05, 0.08, 0.12, 0.15, 0.2].forEach((at, i) => coin(s, at, 0.07, i));
   },
-  // リーチ。高く駆け上がって、きらめく
+  // リーチ。風を切ってせり上がり、鉄琴で知らせる
   reach: (s) => {
-    s.tone({
-      frequency: 440,
-      to: 1760,
-      length: 0.32,
-      wave: 'sawtooth',
-      gain: 0.12 * MECHANICAL,
-      attack: 0.02,
-      voices: 3,
-      spread: 20,
-      cutoff: 3500,
+    s.noise({
+      length: 0.45,
+      attack: 0.35,
+      gain: 0.3 * MECHANICAL,
+      filter: 'bandpass',
+      frequency: 500,
+      to: 5000,
+      q: 2,
       wet: 0.3,
     });
-    [0, 4, 7, 12].forEach((step, i) =>
-      s.tone({
-        frequency: pitch(24 + step),
-        at: 0.3 + i * 0.05,
-        length: 0.3,
-        wave: 'triangle',
-        gain: 0.1 * MECHANICAL,
-        wet: 0.5,
-      })
-    );
+    [0, 4, 7, 12].forEach((step, i) => glockenspiel(s, pitch(12 + step), 0.4 + i * 0.06, 0.09 * MECHANICAL));
   },
   // 当たりが決まって、台の電源が落ちる。ブツッという音と、沈む低音
   blackout: (s) => {
     s.noise({ length: 0.05, gain: 0.7 * MECHANICAL, filter: 'lowpass', frequency: 300 });
+    knock(s, 0, [140, 520], 0.2 * MECHANICAL, 0.08, 6);
     s.tone({ frequency: 110, to: 28, length: 0.32, wave: 'sine', gain: 0.6 * MECHANICAL });
-    s.tone({ frequency: 60, length: 0.04, wave: 'square', gain: 0.15 * MECHANICAL });
   },
   // 全社コンプリートの溜め。地鳴りとティンパニのロールが、暗闇の中でせり上がる
   freeze: (s) => {
@@ -212,23 +230,16 @@ const SCORES: Record<SoundName, (s: Synth) => void> = {
   hit: (s) => {
     crash(s, 0, 0.12, 0.6);
     fanfare(s, 0, 0);
-    chord(s, FANFARE_CHORD_AT, 12, 1.5, 0.06);
+    chord(s, FANFARE_CHORD_AT, 0, 1.5, 0.07);
   },
   // 全社コンプリート。ファンファーレを2回、2回目は4度上に転調して、長い和音で締める
   complete: (s) => {
     crash(s, 0, 0.25, 1);
     fanfare(s, 0, 0);
     fanfare(s, COMPLETE_SECOND_ROUND_AT, 5);
-    chord(s, COMPLETE_CHORD_AT, 17, 2.6, 0.07);
-    [0, 4, 7, 12, 16, 19, 24, 28].forEach((step, i) =>
-      s.tone({
-        frequency: pitch(29 + step),
-        at: COMPLETE_CHORD_AT + 0.1 + i * 0.07,
-        length: 0.5,
-        wave: 'triangle',
-        gain: 0.07,
-        wet: 0.6,
-      })
+    chord(s, COMPLETE_CHORD_AT, 5, 2.6, 0.08);
+    [0, 4, 7, 12, 16, 19, 24].forEach((step, i) =>
+      glockenspiel(s, pitch(17 + step), COMPLETE_CHORD_AT + 0.15 + i * 0.08, 0.08)
     );
   },
 };
@@ -292,12 +303,14 @@ const synthAt = (mixer: Mixer, start: number): Synth => ({
       to,
       at = 0,
       length,
-      wave = 'square',
+      wave = 'sine',
       gain = 0.1,
       attack = 0.002,
       voices = 1,
       spread = 0,
       cutoff,
+      bright,
+      vibrato = 0,
       wet = 0,
     },
   ) => {
@@ -307,7 +320,11 @@ const synthAt = (mixer: Mixer, start: number): Synth => ({
     if (cutoff !== undefined) {
       const filter = mixer.audio.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.value = cutoff;
+      filter.frequency.setValueAtTime(cutoff, begin);
+      if (bright !== undefined) {
+        filter.frequency.linearRampToValueAtTime(bright, begin + attack + 0.02);
+        filter.frequency.exponentialRampToValueAtTime(cutoff, begin + length);
+      }
       filter.connect(out);
       input = filter;
     }
@@ -319,6 +336,17 @@ const synthAt = (mixer: Mixer, start: number): Synth => ({
         oscillator.frequency.exponentialRampToValueAtTime(to, begin + length);
       }
       oscillator.detune.value = (voice - (voices - 1) / 2) * spread;
+      if (vibrato > 0) {
+        // 伸ばした音だけ、少し遅れて揺らし始める
+        const lfo = mixer.audio.createOscillator();
+        lfo.frequency.value = 5.2 + voice * 0.3;
+        const depth = mixer.audio.createGain();
+        depth.gain.setValueAtTime(0, begin);
+        depth.gain.linearRampToValueAtTime(vibrato, begin + 0.4);
+        lfo.connect(depth).connect(oscillator.detune);
+        lfo.start(begin);
+        lfo.stop(begin + length + 0.02);
+      }
       oscillator.connect(input);
       oscillator.start(begin);
       oscillator.stop(begin + length + 0.02);
