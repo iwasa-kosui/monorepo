@@ -6,7 +6,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 
 import { angleOfSymbol, nextStopAngle, symbolIndexAt } from '../domain/reel.ts';
-import { BET, PAYOUT } from '../domain/slot.ts';
+import { BET, COMPLETE_BONUS, PAYOUT } from '../domain/slot.ts';
 import {
   createCanvas,
   DISPLAY_FONT,
@@ -51,6 +51,10 @@ export type SceneView = {
   readonly credit: number;
   /** 下皿にあるメダルの枚数 */
   readonly tray: number;
+  /** 当たりのときにランプを光らせる色。当てた会社のコーポレートカラー */
+  readonly palette: readonly string[];
+  /** この当たりで全社そろった。ランプをいちばん派手に光らせる */
+  readonly complete: boolean;
 };
 
 export type SlotSceneOptions = {
@@ -120,6 +124,8 @@ const SCENE = { top: 9.7, bottom: -7 } as const;
 const PANEL_WIDTH = 7.5;
 const TRAY_FLOOR = -5.45;
 const COIN_COUNT = 160;
+/** 当たりのあと、ランプを点けっぱなしにしておく秒数 */
+const HIT_STEADY_SECONDS = 3;
 /** 台パンの後、LED に文句を出しておく秒数 */
 const SLAM_MESSAGE_SECONDS = 1.6;
 
@@ -625,6 +631,33 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
   const lamps = add(
     new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 0.42, 0.08), new THREE.MeshBasicMaterial(), lampRows * 2),
   );
+  // 当たりのときだけ光る面。ランプの裏の帯、リール窓の枠。会社の色で、足し算で重ねる
+  const glowMaterial = new THREE.MeshBasicMaterial({
+    color: '#000000',
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+  });
+  const lampTop = 7.4 + 0.3;
+  const lampBottom = 7.4 - (lampRows - 1) * 0.57 - 0.3;
+  for (const side of [-1, 1]) {
+    const bar = add(new THREE.Mesh(new THREE.PlaneGeometry(0.62, lampTop - lampBottom), glowMaterial));
+    bar.position.set(side * 4.12, (lampTop + lampBottom) / 2, CABINET.face + 0.005);
+  }
+  const rim = 0.2;
+  for (
+    const [x, y, w, h] of [
+      [0, REEL_Y + WINDOW_HALF_HEIGHT + rim / 2 + 0.02, WINDOW_HALF_WIDTH * 2 + rim * 2, rim],
+      [0, REEL_Y - WINDOW_HALF_HEIGHT - rim / 2 - 0.02, WINDOW_HALF_WIDTH * 2 + rim * 2, rim],
+      [-WINDOW_HALF_WIDTH - rim / 2 - 0.02, REEL_Y, rim, WINDOW_HALF_HEIGHT * 2],
+      [WINDOW_HALF_WIDTH + rim / 2 + 0.02, REEL_Y, rim, WINDOW_HALF_HEIGHT * 2],
+    ] as const
+  ) {
+    const edge = add(new THREE.Mesh(new THREE.PlaneGeometry(w, h), glowMaterial));
+    // めっきの縁より手前に出す
+    edge.position.set(x, y, CABINET.face + 0.14);
+  }
+
   const matrix = new THREE.Matrix4();
   for (let index = 0; index < lampRows * 2; index++) {
     const side = index < lampRows ? -1 : 1;
@@ -713,6 +746,12 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
   /** 下皿にあるコインの番号。落とした順。 */
   const trayCoins: number[] = [];
 
+  // 当たりのときに、会社の色で筐体の正面と床を照らす光
+  const hitLights = [-1, 1].map((side) => {
+    const light = add(new THREE.PointLight('#ffffff', 0, 0, 1));
+    light.position.set(side * 6, -2, 3);
+    return light;
+  });
   const keyLight = add(new THREE.DirectionalLight('#ffffff', 0.7));
   keyLight.position.set(-3, 8, 10);
 
@@ -720,6 +759,8 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let view: SceneView = {
     mood: 'ready',
+    palette: [],
+    complete: false,
     games: 0,
     hitsAt: [],
     message: '',
@@ -864,8 +905,59 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
   };
 
   const lampColor = new THREE.Color();
-  /** ランプ1個の色。row は上からの段。 */
-  const lampAt = (row: number, time: number): THREE.Color => {
+  const hsl = { h: 0, s: 0, l: 0 };
+  /** ランプで光らせる色。暗い色や淡い色も、色味を残したまま光って見える明るさと鮮やかさにする */
+  const lampTone = (hex: string): THREE.Color => {
+    const color = new THREE.Color(hex);
+    color.getHSL(hsl);
+    const gray = hsl.s < 0.12;
+    return color.setHSL(hsl.h, gray ? hsl.s : Math.max(hsl.s, 0.85), THREE.MathUtils.clamp(hsl.l, 0.5, 0.62));
+  };
+  const paletteColors: THREE.Color[] = [];
+  /** 当たりの色を順に返す。色がなければ虹色 */
+  const paletteColor = (index: number): THREE.Color => {
+    const color = paletteColors[((index % paletteColors.length) + paletteColors.length) % paletteColors.length];
+    return color ? lampColor.copy(color) : lampColor.setHSL((index * 0.13) % 1, 1, 0.55);
+  };
+  /** 当たりになってからの秒数 */
+  let hitClock = 99;
+  /** 段と時刻から決まる、ばらついた 0〜1 の値（きらめき用） */
+  const sparkle = (row: number, side: number, tick: number): number => {
+    const x = Math.sin(row * 12.9898 + side * 78.233 + tick * 37.719) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  /**
+   * 当たりのランプ。瞬間に白く強く光り、しばらくは会社の色で点けっぱなしにする。
+   * そのあと明るい帯を上下に流して、ところどころ白くきらめかせる
+   */
+  const hitLampAt = (row: number, side: number): THREE.Color => {
+    const t = hitClock;
+    const fast = view.complete ? 1.6 : 1;
+    if (!calm && t < 0.15) {
+      return lampColor.setRGB(1, 1, 1).multiplyScalar(5);
+    }
+    if (calm) {
+      return paletteColor(Math.floor(row / 3 + t)).multiplyScalar(2);
+    }
+    // 全社コンプリートは、ときどき全部を白く飛ばす
+    if (view.complete && t % 0.9 < 0.07) {
+      return lampColor.setRGB(1, 1, 1).multiplyScalar(5);
+    }
+    if (t < HIT_STEADY_SECONDS * (view.complete ? 1.4 : 1)) {
+      // 色が何色かある会社は、段ごとに色を分けて点ける
+      return paletteColor(Math.floor(row / 4) + side).multiplyScalar(2.3);
+    }
+    if (sparkle(row, side, Math.floor(t * 14 * fast)) < (view.complete ? 0.14 : 0.07)) {
+      return lampColor.setRGB(1, 1, 1).multiplyScalar(2.3);
+    }
+    // 左右で逆向きに流れる帯
+    const flow = side === 0 ? row - t * 16 * fast : -row - t * 16 * fast;
+    const band = ((flow % 7) + 7) % 7;
+    const color = paletteColor(Math.floor(flow / 7));
+    return band < 2 ? color.multiplyScalar(2.3) : color.multiplyScalar(0.9 + 0.5 * Math.sin(t * 20 + row));
+  };
+  /** ランプ1個の色。row は上からの段、side は左が 0、右が 1 */
+  const lampAt = (row: number, time: number, side = 0): THREE.Color => {
     switch (view.mood) {
       case 'ready':
         return lampColor.setRGB(1, 0.6, 0.12).multiplyScalar(0.35 + 0.5 * (0.5 + 0.5 * Math.sin(time * 1.6)));
@@ -874,7 +966,7 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
       case 'reach':
         return lampColor.setRGB(1, 0.04, 0.03).multiplyScalar(0.3 + 2 * Math.abs(Math.sin(time * (calm ? 2 : 8))));
       case 'hit':
-        return lampColor.setHSL((row / lampRows + time * (calm ? 0.2 : 1.2)) % 1, 1, 0.55).multiplyScalar(2);
+        return hitLampAt(row, side);
       case 'miss':
         return lampColor.setRGB(0.06, 0.06, 0.08);
     }
@@ -886,7 +978,7 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
         lamps.setColorAt(index, lampColor.setRGB(0.05, 0.04, 0.035));
         continue;
       }
-      const color = lampAt(index % lampRows, time);
+      const color = lampAt(index % lampRows, time, index < lampRows ? 0 : 1);
       // 叩いた瞬間、配線がゆるんで一瞬消える
       if (slammed < 0.09 + (index % 3) * 0.03) {
         color.multiplyScalar(0.05);
@@ -901,8 +993,14 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
       lamps.instanceColor.needsUpdate = true;
     }
     topLampMaterial.color.copy(lampAt(0, time));
-    backdropUniforms.uColor.value.copy(topLampMaterial.color);
-    backdropUniforms.uPower.value = 0.035;
+    if (view.mood === 'hit') {
+      // 当たりのあいだは、ホールの奥まで会社の色に染める
+      backdropUniforms.uColor.value.copy(paletteColor(Math.floor(hitClock * 2)));
+      backdropUniforms.uPower.value = (view.complete ? 0.3 : 0.18) + (calm ? 0 : 1.2 * Math.exp(-hitClock * 6));
+    } else {
+      backdropUniforms.uColor.value.copy(topLampMaterial.color);
+      backdropUniforms.uPower.value = 0.035;
+    }
   };
 
   /** 払い出し口からコインを1枚落とす */
@@ -1008,14 +1106,35 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
       needsMedals ? 0.6 * (0.5 + 0.5 * Math.sin(time * (calm ? 2 : 6))) : 0,
     );
     paylineMaterial.opacity = view.mood === 'spinning' || view.mood === 'reach' ? 0.75 : 0.35;
-    rowFlashMaterial.opacity = view.mood === 'hit' ? 0.16 * Math.abs(Math.sin(time * (calm ? 2 : 10))) : 0;
+    hitClock += delta;
+    const hit = view.mood === 'hit';
+    // 当たった瞬間に一度だけ、全部を強く光らせてすぐ引く
+    const impact = hit && !calm ? Math.exp(-hitClock * (view.complete ? 4 : 6)) : 0;
+    const pulse = Math.abs(Math.sin(time * (calm ? 2 : 10)));
+    rowFlashMaterial.color.copy(hit ? paletteColor(Math.floor(hitClock * 3)) : lampColor.setRGB(1, 0.91, 0.63));
+    rowFlashMaterial.opacity = hit ? 0.06 + 0.1 * pulse : 0;
+    // 当たりのあいだは光のにじみを強くする。全社コンプリートはさらに強く
+    bloom.strength = hit ? (view.complete ? 0.8 : 0.55) + 0.15 * pulse * (calm ? 0 : 1) + 3 * impact : 0.3;
+    // 光る面と看板の裏の光。点けっぱなしのあいだは明滅させない
+    const steady = hitClock < HIT_STEADY_SECONDS * (view.complete ? 1.4 : 1);
+    const breathe = steady ? 1 : 0.55 + 0.45 * pulse;
+    glowMaterial.color.copy(paletteColor(steady ? 0 : Math.floor(hitClock * 6))).multiplyScalar(
+      hit ? (view.complete ? 2.2 : 1.7) * breathe + 6 * impact : 0,
+    );
+    topMaterial.color.setScalar(hit ? 1 + 0.6 * breathe + 2 * impact : 1);
+    hitLights.forEach((light, side) => {
+      light.color.copy(paletteColor(Math.floor(hitClock * 4) + side));
+      light.intensity = hit ? (view.complete ? 3 : 2) * (0.4 + 0.6 * pulse) + 25 * impact : 0;
+    });
     betMaterial.emissiveIntensity = view.mood === 'spinning' || view.mood === 'reach' ? 0.05 : 0.9;
 
     // 叩いた衝撃で、見ている側も揺れる
-    const shake = Math.exp(-slammed * 10) * 0.22 * slamPower * (calm ? 0.2 : 1);
+    // 叩いた衝撃と、当たった瞬間の突き上げで、見ている側も揺れる
+    const shake = Math.exp(-slammed * 10) * 0.22 * slamPower * (calm ? 0.2 : 1)
+      + (view.mood === 'hit' && !calm ? Math.exp(-hitClock * 7) * (view.complete ? 0.4 : 0.25) : 0);
     camera.position.set(
-      Math.sin(time * 0.3) * 0.6 + Math.sin(slammed * 83) * shake,
-      lookAt.y + 2.4 + Math.cos(slammed * 67) * shake * 0.7,
+      Math.sin(time * 0.3) * 0.6 + Math.sin(time * 83) * shake,
+      lookAt.y + 2.4 + Math.cos(time * 67) * shake * 0.7,
       cameraDistance,
     );
     camera.lookAt(lookAt);
@@ -1053,14 +1172,20 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
     show: (next) => {
       const previous = view;
       view = next;
+      if (next.palette !== previous.palette) {
+        paletteColors.splice(0, paletteColors.length, ...next.palette.map(lampTone));
+      }
       // 開いたときのクレジットは数え上げずに、そのまま出す
       if (!shown) {
         shown = true;
         shownCredit = next.credit;
       }
       // 回していない当たり（シェアされたページで見せるもの）は払い出さない
+      if (next.mood === 'hit' && previous.mood !== 'hit') {
+        hitClock = 0;
+      }
       if (next.mood === 'hit' && previous.mood !== 'hit' && next.games > 0) {
-        payoutTarget = PAYOUT;
+        payoutTarget = next.complete ? PAYOUT + COMPLETE_BONUS : PAYOUT;
       }
       if (next.tray < previous.tray || next.credit > previous.credit + (next.mood === 'hit' ? PAYOUT : 0)) {
         inserted = 0;

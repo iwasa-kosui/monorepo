@@ -1,9 +1,11 @@
-import { type Back, type Company, companyName, findCompany, type Front } from './company.ts';
+import { type Back, COMPANIES, type Company, companyName, findCompany, type Front } from './company.ts';
 
 /** 1回転に賭ける枚数 */
 export const BET = 3;
 /** 当たりの払い出し枚数 */
 export const PAYOUT = 40;
+/** 全社そろえたときのボーナス */
+export const COMPLETE_BONUS = 200;
 /** クレジットに貯められる上限。超えた分は下皿に出る */
 export const CREDIT_MAX = 50;
 /** 1回に借りる枚数 */
@@ -30,6 +32,8 @@ export type SlotState = {
   readonly lent: number;
   /** 直前の回転で初めて当てた会社。2回目以降の当たりや、はずれのときは undefined */
   readonly discovered: Company | undefined;
+  /** 全社そろえたときの回転数。まだなら undefined */
+  readonly completedAt: number | undefined;
   /** 台を叩いた回数 */
   readonly slams: number;
 };
@@ -60,6 +64,7 @@ export const initialSlotState: SlotState = {
   tray: 0,
   lent: LEND_UNIT,
   discovered: undefined,
+  completedAt: undefined,
   slams: 0,
 };
 
@@ -84,14 +89,18 @@ const settle = (state: SlotState): SlotState => {
   if (company === undefined) {
     return state;
   }
+  const collected = new Set([...state.collected, company]);
+  // この当たりで全社そろったら、ボーナスも払い出す
+  const completes = state.completedAt === undefined && collected.size === COMPANIES.length;
   return pay(
     {
       ...state,
-      collected: new Set([...state.collected, company]),
+      collected,
       hitsAt: [...state.hitsAt, state.spinCount],
       discovered: state.collected.has(company) ? undefined : company,
+      completedAt: completes ? state.spinCount : state.completedAt,
     },
-    PAYOUT,
+    completes ? PAYOUT + COMPLETE_BONUS : PAYOUT,
   );
 };
 
@@ -163,3 +172,7 @@ export const outcomeOf = (state: SlotState): Outcome => {
   }
   return { kind: 'hit', company };
 };
+
+/** 直前の回転で、全社そろった */
+export const justCompleted = (state: SlotState): boolean =>
+  state.completedAt !== undefined && state.completedAt === state.spinCount && !isSpinning(state);

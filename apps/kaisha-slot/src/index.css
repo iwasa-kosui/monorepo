@@ -1,3 +1,11 @@
+/* Dela Gothic One のケはクとほとんど同じ形なので、ケだけ直したものに差し替える（scripts/make-ke-font.py） */
+@font-face {
+  font-family: "Kagatsuku Ke";
+  src: url("/fonts/kagatsuku-ke.woff2") format("woff2");
+  unicode-range: U+30B1;
+  font-display: block;
+}
+
 :root {
   color-scheme: dark;
 }
@@ -273,7 +281,7 @@ body {
 .hit-sheet-name {
   padding-right: 80px;
   margin: 4px 0 8px;
-  font-family: "Dela Gothic One", sans-serif;
+  font-family: "Kagatsuku Ke", "Dela Gothic One", sans-serif;
   font-size: 22px;
   font-weight: 400;
   color: #ffe100;
@@ -315,6 +323,57 @@ body {
   right: 10px;
 }
 
+/* 全社コンプリート。縁を虹色に回して、題を大きく */
+.hit-sheet-complete {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(180deg, #1d1b19, #0c0b0a) padding-box,
+    conic-gradient(
+    from var(--complete-angle),
+    #ff2a2a,
+    #ffe100,
+    #2aff7a,
+    #2ab8ff,
+    #c02aff,
+    #ff2a2a
+  ) border-box;
+  animation: hit-sheet-in 240ms ease-out, complete-spin 1.2s linear infinite;
+}
+
+@property --complete-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@keyframes complete-spin {
+  to {
+    --complete-angle: 360deg;
+  }
+}
+
+.hit-sheet-complete-title {
+  padding-right: 80px;
+  margin: 4px 0 2px;
+  font-family: "Kagatsuku Ke", "Dela Gothic One", sans-serif;
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.2;
+  color: #ffe100;
+  text-shadow: 3px 3px 0 #6b0010, 0 0 18px rgb(255 225 0 / 0.5);
+}
+
+.hit-sheet-bonus {
+  margin: 0 0 8px;
+  font-size: 18px;
+  color: #ffb020;
+}
+
+.hit-sheet-complete .hit-sheet-name {
+  padding-right: 0;
+  font-size: 18px;
+}
+
 @keyframes hit-sheet-in {
   from {
     translate: -50% 16px;
@@ -323,6 +382,10 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .hit-sheet-complete {
+    animation: none;
+  }
+
   .hit-sheet {
     animation: none;
   }

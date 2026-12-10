@@ -8,6 +8,7 @@ import {
   canSpin,
   initialStateFor,
   isSpinning,
+  justCompleted,
   type Outcome,
   outcomeOf,
   type Reel,
@@ -122,21 +123,28 @@ export const App = () => {
     const current = outcomeOf(state);
     // シェアされた当たりのページから来たら、最初のレバーまで当たりの光り方で迎える
     const welcome = arrived !== undefined && state.spinCount === 0;
+    const lit = welcome ? arrived : current.kind === 'hit' ? current.company : undefined;
+    const completeNow = justCompleted(state);
     show({
+      palette: completeNow ? COMPANIES.map((company) => company.colors[0]) : lit?.colors ?? [],
+      complete: completeNow,
       mood: welcome ? 'hit' : moodOf(state),
       games: state.spinCount,
       hitsAt: state.hitsAt,
-      message: welcome ? companyName(arrived) : messageOf(state, current, moodOf(state)),
+      message: welcome ? companyName(arrived) : completeNow ? 'コンプリート' : messageOf(state, current, moodOf(state)),
       found: new Set(COMPANIES.flatMap((company, index) => (state.collected.has(company) ? [index] : []))),
       credit: state.credit,
       tray: state.tray,
     });
   }, [state, show, arrived]);
+  const complete = justCompleted(state);
   useEffect(() => {
-    if (mood === 'reach' || mood === 'hit' || mood === 'miss') {
+    if (mood === 'hit' && complete) {
+      sound.play('complete');
+    } else if (mood === 'reach' || mood === 'hit' || mood === 'miss') {
       sound.play(mood);
     }
-  }, [mood, sound]);
+  }, [mood, complete, sound]);
   useEffect(() => () => sound.close(), [sound]);
 
   const pullLever = () => {
@@ -194,6 +202,7 @@ export const App = () => {
     total: COMPANIES.length,
     balance: balanceOf(state),
     slams: state.slams,
+    complete,
   });
   const toggleMuted = () => {
     sound.setMuted(!muted);
@@ -215,6 +224,7 @@ export const App = () => {
           key={state.spinCount}
           company={hit}
           firstTime={state.discovered === hit}
+          complete={complete}
           text={share}
           url={shareUrl({ hit })}
           onClose={() => setClosedAt(state.spinCount)}

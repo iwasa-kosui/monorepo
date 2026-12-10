@@ -1,6 +1,7 @@
 import type { Mood } from './slotScene.ts';
 
-export const DISPLAY_FONT = '"Dela Gothic One", "Hiragino Sans", "Noto Sans JP", sans-serif';
+/** 看板とリールの書体。ケだけは、クと見分けられるように直したもの（public/fonts/kagatsuku-ke.woff2）を使う */
+export const DISPLAY_FONT = '"Kagatsuku Ke", "Dela Gothic One", "Hiragino Sans", "Noto Sans JP", sans-serif';
 export const DOT_FONT = '"DotGothic16", monospace';
 
 const context2d = (canvas: HTMLCanvasElement): CanvasRenderingContext2D => {

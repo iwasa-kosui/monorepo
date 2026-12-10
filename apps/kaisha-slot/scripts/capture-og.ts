@@ -79,7 +79,7 @@ const CARD_STYLE = `
     padding: 0 64px 0 48px;
   }
   h1 {
-    font-family: 'Dela Gothic One', sans-serif;
+    font-family: 'Kagatsuku Ke', 'Dela Gothic One', sans-serif;
     font-weight: 400;
     color: #ffe100;
     text-shadow: 6px 6px 0 #6b0010;
@@ -120,7 +120,7 @@ const compose = async (browser: Browser, shot: Buffer, card: Card): Promise<Buff
   await page.evaluate(async () => {
     const text = document.body.textContent ?? '';
     await Promise.all([
-      document.fonts.load('40px "Dela Gothic One"', text),
+      document.fonts.load('40px "Kagatsuku Ke", "Dela Gothic One"', text),
       document.fonts.load('26px "DotGothic16"', text),
     ]);
   });
