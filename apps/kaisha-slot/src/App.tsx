@@ -232,6 +232,8 @@ export const App = () => {
     }
     dispatch({ type: 'reset' });
   };
+  /** 当たりのパネル。開いているあいだは、シェアをパネルのキーに任せる */
+  const sheetOpen = hit !== undefined && closedAt !== state.spinCount;
   const toggleMuted = () => {
     sound.setMuted(!muted);
     setMuted(!muted);
@@ -247,7 +249,7 @@ export const App = () => {
       <p className='visually-hidden'>
         クレジット{state.credit}枚、下皿{state.tray}枚、収支{balanceOf(state)}枚
       </p>
-      {hit !== undefined && closedAt !== state.spinCount && (
+      {sheetOpen && (
         <HitSheet
           key={state.spinCount}
           company={hit}
@@ -259,7 +261,7 @@ export const App = () => {
         />
       )}
       <div className='housing toolbar'>
-        <ShareMenu text={share} url={shareUrl({ hit })} highlighted={hit !== undefined} />
+        {!sheetOpen && <ShareMenu text={share} url={shareUrl({ hit })} />}
         <button type='button' className='key' aria-pressed={muted} onClick={toggleMuted}>
           <span className={muted ? 'key-lamp' : 'key-lamp key-lamp-on'} aria-hidden='true' />
           <svg className='key-icon' viewBox='0 0 20 20' aria-hidden='true'>

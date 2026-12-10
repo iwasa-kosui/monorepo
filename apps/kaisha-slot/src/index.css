@@ -125,6 +125,7 @@ body {
   font-family: "DotGothic16", sans-serif;
   font-size: 15px;
   letter-spacing: 0.04em;
+  white-space: nowrap;
   cursor: pointer;
   transition: transform 60ms, box-shadow 60ms;
 }
