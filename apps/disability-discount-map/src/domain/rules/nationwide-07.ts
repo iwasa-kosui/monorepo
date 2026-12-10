@@ -350,6 +350,7 @@ export const NATIONWIDE_07_RULES: unknown[] = [
     sourceUrl: 'https://www.theatrecinq.jp/price/',
     checkedAt: '2026-12-06',
     match: { names: ['テアトルサンク'], brands: [], osmFilter: null },
+    location: { lat: 36.06132, lon: 136.21928 },
   },
   {
     id: 'tokugawa-art-museum',

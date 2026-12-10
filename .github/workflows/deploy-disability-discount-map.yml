@@ -7,7 +7,7 @@ on:
     paths:
       - "apps/disability-discount-map/**"
       - ".github/workflows/deploy-disability-discount-map.yml"
-  # 場所のデータを毎日作り直す。Geofabrik の日本のデータは毎日、日本時間の朝までに更新される
+  # 場所のデータを毎日作り直す。Overture Maps のリリース（月に 1 回ほど）が出たら、次の日には取り込む
   schedule:
     - cron: "17 4 * * *"
   workflow_dispatch:
@@ -23,7 +23,7 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -46,36 +46,8 @@ jobs:
       - name: Test
         run: pnpm --filter disability-discount-map run test:ci
 
-      - name: Install osmium
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -y -q osmium-tool
-
-      # 日本全体の OSM のデータ（約 2GB）。openstreetmap.fr と Geofabrik を交互に試す。
-      # 遅いときや、つながったまま止まるときがあるので、1 回 10 分まで・1 分平均で 500KB/s を下回ったら打ち切る。
-      # 打ち切ったら、取得先ごとのファイルに続きから取る（最初からやり直すと、遅い日は時間が足りない）
-      - name: Download OpenStreetMap data
-        timeout-minutes: 45
-        run: |
-          for round in 1 2 3; do
-            for url in \
-              https://download.openstreetmap.fr/extracts/asia/japan-latest.osm.pbf \
-              https://download.geofabrik.de/asia/japan-latest.osm.pbf; do
-              part="$RUNNER_TEMP/japan-$(echo "$url" | cut -d/ -f3).osm.pbf"
-              echo "取得（${round} 回目）: $url"
-              if curl -fSL -C - --connect-timeout 30 --max-time 600 \
-                --speed-limit 500000 --speed-time 60 -o "$part" "$url"; then
-                mv "$part" "$RUNNER_TEMP/japan.osm.pbf"
-                ls -l "$RUNNER_TEMP/japan.osm.pbf"
-                exit 0
-              fi
-              echo "途中まで: $(stat -c %s "$part" 2>/dev/null || echo 0) バイト"
-            done
-          done
-          exit 1
-
       # Overture Maps の places から、台帳の施設とチェーンの店に当たりうるものを取り出す（S3 を DuckDB で直接読む）。
-      # 台帳の施設の位置・公式サイト・電話・住所を補い、OSM に無いチェーンの店を足すのに使う
+      # 台帳の施設の位置・公式サイト・電話・住所を補い、チェーンの店を足すのに使う
       - name: Download Overture Maps places
         timeout-minutes: 15
         run: pnpm --filter disability-discount-map run overture "$RUNNER_TEMP/overture.json"
@@ -87,8 +59,7 @@ jobs:
             | node -e 'let s="";process.stdin.on("data",(d)=>s+=d).on("end",()=>console.log(Math.floor(JSON.parse(s).places.length*0.9)))' \
             || echo 1000)
           echo "最低の件数: $MIN"
-          pnpm --filter disability-discount-map run build:places "$RUNNER_TEMP/japan.osm.pbf" \
-            --overture "$RUNNER_TEMP/overture.json" --min "$MIN"
+          pnpm --filter disability-discount-map run build:places --overture "$RUNNER_TEMP/overture.json" --min "$MIN"
 
       - name: Build
         run: pnpm --filter disability-discount-map run build

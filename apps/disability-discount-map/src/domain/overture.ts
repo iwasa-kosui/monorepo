@@ -99,17 +99,23 @@ const CONTAINS_RADIUS_KM = 1;
 const CELL = 0.03;
 const cellKey = (lat: number, lon: number): string => `${Math.floor(lat / CELL)},${Math.floor(lon / CELL)}`;
 
+/** 名前と位置で Overture の施設を探す相手（位置のあるルール、台帳の施設） */
+export type NamedPoint = Readonly<{ names: readonly string[]; lat: number; lon: number }>;
+
 /**
- * 位置のあるルールの施設を Overture から探す。ルールの位置の近くで名前の合うもののうち、
- * 名前がそのまま同じもの、近いものの順に選ぶ。名前を含むだけのものは、館内の店や駐車場を除く
+ * 名前と位置で Overture の施設を探す。位置の近く（radiusKm 以内）で名前の合うもののうち、
+ * 名前がそのまま同じもの、近いものの順に選ぶ。名前を含むだけのものは 1km 以内に限り、館内の店や駐車場を除く
  */
-export const findLocated = (rule: Rule, candidates: readonly OverturePlace[]): OverturePlace | undefined => {
-  const loc = rule.location;
-  if (loc === undefined || rule.match.names.length === 0) return undefined;
-  const names = rule.match.names.map(normalize);
+export const findNear = (
+  at: NamedPoint,
+  candidates: readonly OverturePlace[],
+  radiusKm = RULE_LOCATION_RADIUS_KM,
+): OverturePlace | undefined => {
+  if (at.names.length === 0) return undefined;
+  const names = at.names.map(normalize);
   const scored = candidates.flatMap((o) => {
-    const d = distanceKm(loc, o);
-    if (d > RULE_LOCATION_RADIUS_KM) return [];
+    const d = distanceKm(at, o);
+    if (d > radiusKm) return [];
     const m = nameMatches(names, o.name);
     if (m === 'exact') return [{ o, d, exact: 0 }];
     return m === 'contains' && d <= CONTAINS_RADIUS_KM && !NOT_FACILITY.test(o.category ?? '')
@@ -119,6 +125,15 @@ export const findLocated = (rule: Rule, candidates: readonly OverturePlace[]): O
   scored.sort((a, b) => a.exact - b.exact || a.d - b.d);
   return scored[0]?.o;
 };
+
+/** 位置のあるルールの施設を Overture から探す */
+export const findLocated = (rule: Rule, candidates: readonly OverturePlace[]): OverturePlace | undefined =>
+  rule.location === undefined
+    ? undefined
+    : findNear({ names: rule.match.names, ...rule.location }, candidates);
+
+/** 台帳の施設か。ルールの位置・Overture・投稿から作った場所は除く */
+const isRegistered = (p: Place): boolean => /^(node|way|relation|facility)\//.test(p.id);
 
 /** チェーンのルールの店か。ブランドが名前かブランドに含まれ、種類が合うもの */
 export const matchesChain = (rule: Rule, o: OverturePlace): boolean => {
@@ -130,7 +145,7 @@ export const matchesChain = (rule: Rule, o: OverturePlace): boolean => {
   return rule.match.brands.map(normalize).some((b) => texts.some((t) => t.includes(b)));
 };
 
-/** 足りない情報だけを Overture から補う（OSM の情報を上書きしない） */
+/** 足りない情報だけを Overture から補う（台帳の情報を上書きしない） */
 const fill = (p: Place, o: OverturePlace): Place => ({
   ...p,
   website: p.website ?? normalizeWebsite(o.website),
@@ -151,17 +166,21 @@ export const Overture = {
   schema: OverturePlaceSchema,
   /**
    * ルールに当たりうる場所かを、すばやく見る。日本全体（約 300 万件）から候補を絞るのに使う。
-   * チェーンのブランドと名前の完全一致（Rule.candidateTest）に加えて、位置のあるルールの近くでは名前の部分一致も残す
+   * チェーンのブランドと名前の完全一致（Rule.candidateTest）に加えて、位置のあるルールと台帳の施設の近くでは
+   * 名前の部分一致も残す
    */
-  candidateTest: (rules: readonly Rule[]): (o: Pick<OverturePlace, 'name' | 'brand' | 'lat' | 'lon'>) => boolean => {
+  candidateTest: (
+    rules: readonly Rule[],
+    points: readonly NamedPoint[] = [],
+  ): (o: Pick<OverturePlace, 'name' | 'brand' | 'lat' | 'lon'>) => boolean => {
     const byName = Rule.candidateTest(rules);
     const cells = new Map<string, string[]>();
-    for (const r of rules) {
-      if (r.location === undefined) continue;
-      const names = r.match.names.map(normalize);
+    const located = rules.flatMap((r) => (r.location === undefined ? [] : [{ names: r.match.names, ...r.location }]));
+    for (const p of [...located, ...points]) {
+      const names = p.names.map(normalize);
       for (const dLat of [-CELL, 0, CELL]) {
         for (const dLon of [-CELL, 0, CELL]) {
-          const key = cellKey(r.location.lat + dLat, r.location.lon + dLon);
+          const key = cellKey(p.lat + dLat, p.lon + dLon);
           cells.set(key, [...(cells.get(key) ?? []), ...names]);
         }
       }
@@ -171,10 +190,10 @@ export const Overture = {
       || nameMatches(cells.get(cellKey(o.lat, o.lon)) ?? [], o.name) !== undefined;
   },
   /**
-   * 台帳（ルール）から作った場所に、Overture の情報を足す。
-   * - 位置のあるルール: OSM で見つからずルールの位置に出していた場所は、Overture の施設の位置に直す。
-   *   どの場所にも、足りない公式サイト・電話・住所を補う
-   * - チェーンのルール: OSM に無い店を新しい場所（overture/<id>）として足す。OSM にある店は情報を補う
+   * 台帳（施設とルール）から作った場所に、Overture の情報を足す。
+   * - 位置のあるルール: 台帳の施設が無くルールの位置に出していた場所は、Overture の施設の位置に直す
+   * - 台帳の施設・位置のあるルール: 名前と位置の合う Overture の施設から、足りない公式サイト・電話・住所を補う
+   * - チェーンのルール: 台帳に無い店を新しい場所（overture/<id>）として足す。台帳にある店は情報を補う
    */
   supplement: (places: readonly Place[], overture: readonly OverturePlace[], rules: readonly Rule[]): Place[] => {
     const out = [...places];
@@ -194,6 +213,12 @@ export const Overture = {
       for (const [i, p] of out.entries()) {
         if (hasRule(p, rule) && distanceKm(loc, p) <= RULE_LOCATION_RADIUS_KM) out[i] = fill(p, o);
       }
+    }
+
+    for (const [i, p] of out.entries()) {
+      if (!isRegistered(p) || p.chain === true) continue;
+      const o = findNear({ names: [p.name], lat: p.lat, lon: p.lon }, overture, CONTAINS_RADIUS_KM);
+      if (o !== undefined) out[i] = fill(p, o);
     }
 
     const chains = rules.filter(Rule.isChain);

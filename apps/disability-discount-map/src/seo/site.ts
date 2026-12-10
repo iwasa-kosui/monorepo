@@ -58,7 +58,7 @@ export const FAQ: readonly Faq[] = [
   {
     question: '情報はどこから集めていますか？',
     answer:
-      '3つの出どころをまとめています。(1) OpenStreetMap に登録された障害者の料金（charge:disabled、fee:disabled=no など）、(2) 自治体や運営者の公式ページで確かめた割引制度（出典の URL と確認日つき）、(3) このサイトの利用者の投稿です。',
+      '自治体や運営者の公式ページで確かめた割引制度（出典の URL と確認日つき）を中心に、施設の台帳（OpenStreetMap から移した障害者料金を含む）、Overture Maps の店舗の情報、このサイトの利用者の投稿をまとめています。',
   },
   {
     question: 'どの障害者手帳が使えますか？',
@@ -77,7 +77,7 @@ export const FAQ: readonly Faq[] = [
   {
     question: '情報が古い・間違っているときは？',
     answer:
-      '料金や制度は変わることがあります。お出かけ前に施設の公式ページで確かめてください。知っている割引は、このサイトから投稿するか、OpenStreetMap に登録してください。',
+      '料金や制度は変わることがあります。お出かけ前に施設の公式ページで確かめてください。知っている割引は、このサイトから投稿してください。',
   },
 ];
 
@@ -117,7 +117,7 @@ export const homeJsonLd = (rules: readonly Rule[]): unknown => ({
       '@id': `${absolute(DISCOUNTS_PATH)}#dataset`,
       name: '障害者手帳で割引・無料になる施設と制度の一覧',
       description:
-        `自治体や運営者の公式ページで確かめた障害者割引の制度 ${rules.length} 件と、OpenStreetMap に登録された障害者料金のデータ。`,
+        `自治体や運営者の公式ページで確かめた障害者割引の制度 ${rules.length} 件と、施設の台帳（OpenStreetMap から移した障害者料金を含む）・Overture Maps の店舗の情報。`,
       url: absolute(DISCOUNTS_PATH),
       inLanguage: 'ja',
       isAccessibleForFree: true,
@@ -270,7 +270,7 @@ ${
       )
       .join('\n')
   }
-<footer><p>このほか、OpenStreetMap に登録された料金と利用者の投稿は<a href="/">地図</a>で見られます。地図データ © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>、店舗データ © <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></p></footer>
+<footer><p>このほか、施設の台帳の料金と利用者の投稿は<a href="/">地図</a>で見られます。地図データ © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>、店舗データ © <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></p></footer>
 </main>
 </body>
 </html>
@@ -285,7 +285,7 @@ export const llmsTxt = (rules: readonly Rule[]): string => {
 > ${SITE_DESCRIPTION}
 
 日本国内で、障害者手帳の提示により入場料・利用料が割引・無料になる施設を地図で探せる Web サイトです。
-情報の出どころは、OpenStreetMap に登録された障害者料金のタグ、自治体や運営者の公式ページで確かめた割引制度（${rules.length} 件、出典 URL と確認日つき）、利用者の投稿の3つです。
+情報の出どころは、自治体や運営者の公式ページで確かめた割引制度（${rules.length} 件、出典 URL と確認日つき）、施設の台帳（OpenStreetMap から移した障害者料金を含む）、Overture Maps の店舗の情報、利用者の投稿です。
 料金は変わることがあるため、利用者には施設の公式ページで確かめるよう案内してください。
 
 ## 主なページ
@@ -300,7 +300,7 @@ ${groups.map((g) => `- ${g.label}: ${g.rules.length} 件`).join('\n')}
 
 ## データ
 
-- [施設のデータ（JSON）](${absolute('/api/places')}): OpenStreetMap・Overture Maps と制度から作った施設の一覧
+- [施設のデータ（JSON）](${absolute('/api/places')}): 制度と施設の台帳に Overture Maps の情報を補って作った施設の一覧
 
 ## よくある質問
 
