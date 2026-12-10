@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
-import { initialSlotState, outcomeOf, type SlotAction, slotReducer, type SlotState } from './slot.ts';
+import { COMPANIES } from './company.ts';
+import {
+  balanceOf,
+  BET,
+  canSpin,
+  CREDIT_MAX,
+  initialSlotState,
+  initialStateFor,
+  LEND_UNIT,
+  outcomeOf,
+  PAYOUT,
+  type SlotAction,
+  slotReducer,
+  type SlotState,
+} from './slot.ts';
 
 const run = (actions: readonly SlotAction[], from: SlotState = initialSlotState): SlotState =>
   actions.reduce(slotReducer, from);
@@ -62,5 +76,112 @@ describe('slotReducer', () => {
 describe('outcomeOf', () => {
   it('一度も回していなければ準備中', () => {
     expect(outcomeOf(initialSlotState)).toEqual({ kind: 'ready' });
+  });
+});
+
+const miss: readonly SlotAction[] = [
+  { type: 'pullLever' },
+  { type: 'stopFront', symbol: 'カミ' },
+  { type: 'stopBack', symbol: 'ハシ' },
+];
+const hit: readonly SlotAction[] = [
+  { type: 'pullLever' },
+  { type: 'stopFront', symbol: 'カケ' },
+  { type: 'stopBack', symbol: 'ハシ' },
+];
+const repeat = (actions: readonly SlotAction[], times: number): readonly SlotAction[] =>
+  Array.from({ length: times }, () => actions).flat();
+
+describe('メダル', () => {
+  it('最初は借りた50枚がクレジットにあり、収支は0', () => {
+    expect(initialSlotState.credit).toBe(LEND_UNIT);
+    expect(balanceOf(initialSlotState)).toBe(0);
+  });
+
+  it('1回転ごとに3枚賭ける', () => {
+    const state = run(miss);
+    expect(state.credit).toBe(LEND_UNIT - BET);
+    expect(balanceOf(state)).toBe(-BET);
+  });
+
+  it('当たると40枚をクレジットに入れ、上限を超えた分は下皿に出す', () => {
+    const state = run(hit);
+    // 50 - 3 + 40 = 87 のうち、50 がクレジット、37 が下皿
+    expect(state.credit).toBe(CREDIT_MAX);
+    expect(state.tray).toBe(LEND_UNIT - BET + PAYOUT - CREDIT_MAX);
+    expect(balanceOf(state)).toBe(PAYOUT - BET);
+  });
+
+  it('賭けられる枚数がなければ回らない', () => {
+    const broke = run(repeat(miss, 16));
+    expect(broke.credit).toBe(LEND_UNIT - BET * 16);
+    expect(canSpin(broke)).toBe(false);
+    expect(run([{ type: 'pullLever' }], broke)).toBe(broke);
+  });
+
+  it('投入口を押すと、下皿のメダルをクレジットの上限まで入れる', () => {
+    const paid = run([...hit, ...miss]);
+    const state = run([{ type: 'insert' }], paid);
+    expect(state.credit).toBe(CREDIT_MAX);
+    expect(state.tray).toBe(paid.tray - BET);
+    expect(balanceOf(state)).toBe(balanceOf(paid));
+  });
+
+  it('下皿が空でクレジットも足りなければ、50枚借りる', () => {
+    const broke = run(repeat(miss, 16));
+    const state = run([{ type: 'insert' }], broke);
+    expect(state.credit).toBe(CREDIT_MAX);
+    expect(state.tray).toBe(broke.credit + LEND_UNIT - CREDIT_MAX);
+    expect(state.lent).toBe(LEND_UNIT * 2);
+    expect(balanceOf(state)).toBe(balanceOf(broke));
+  });
+
+  it('まだ賭けられるうちは借りない', () => {
+    const state = run(miss);
+    expect(run([{ type: 'insert' }], state)).toBe(state);
+  });
+});
+
+describe('初めて当てた会社', () => {
+  it('初めて当てたときだけ discovered に入る', () => {
+    const first = run(hit);
+    expect(first.discovered).toMatchObject({ front: 'カケ', back: 'ハシ' });
+    const second = run([...hit, ...hit]);
+    expect(second.discovered).toBeUndefined();
+  });
+
+  it('次にレバーを引くと消える', () => {
+    expect(run([...hit, { type: 'pullLever' }]).discovered).toBeUndefined();
+  });
+
+  it('はずれでは入らない', () => {
+    expect(run(miss).discovered).toBeUndefined();
+  });
+});
+
+describe('initialStateFor', () => {
+  it('会社を渡すと、その社名がそろった台から始まる', () => {
+    const company = COMPANIES[4];
+    if (company === undefined) {
+      throw new Error('会社が足りない');
+    }
+    const state = initialStateFor(company);
+    expect(state.front).toEqual({ status: 'stopped', symbol: company.front });
+    expect(state.back).toEqual({ status: 'stopped', symbol: company.back });
+    // まだ回していないので、当たりにも図鑑にも数えない
+    expect(outcomeOf(state)).toEqual({ kind: 'ready' });
+    expect(state.collected.size).toBe(0);
+  });
+
+  it('会社がなければ、ふつうの最初の状態', () => {
+    expect(initialStateFor(undefined)).toBe(initialSlotState);
+  });
+});
+
+describe('台パン', () => {
+  it('叩いた回数だけが増え、メダルもリールも変わらない', () => {
+    const state = run([{ type: 'pullLever' }]);
+    const slammed = run([{ type: 'slam' }, { type: 'slam' }], state);
+    expect(slammed).toEqual({ ...state, slams: 2 });
   });
 });

@@ -1,8 +1,22 @@
 import { type MouseEvent, useEffect, useReducer, useState } from 'react';
 
-import { BACKS, COMPANIES, companyName, FRONTS } from './domain/company.ts';
-import { initialSlotState, isSpinning, type Outcome, outcomeOf, slotReducer, type SlotState } from './domain/slot.ts';
+import { BACKS, COMPANIES, companyName, findCompanyBySlug, FRONTS } from './domain/company.ts';
+import { shareText, shareUrl } from './domain/share.ts';
+import {
+  balanceOf,
+  BET,
+  canSpin,
+  initialStateFor,
+  isSpinning,
+  type Outcome,
+  outcomeOf,
+  type Reel,
+  slotReducer,
+  type SlotState,
+} from './domain/slot.ts';
 import type { Mood, PickTarget, ReelId } from './scene/slotScene.ts';
+import { Discovery } from './ui/Discovery.tsx';
+import { ShareMenu } from './ui/ShareMenu.tsx';
 import { createSound } from './ui/sound.ts';
 import { useSlotScene } from './ui/useSlotScene.ts';
 
@@ -18,7 +32,10 @@ const moodOf = (state: SlotState): Mood => {
 };
 
 /** ドットLEDに出す文言 */
-const messageOf = (outcome: Outcome, mood: Mood): string => {
+const messageOf = (state: SlotState, outcome: Outcome, mood: Mood): string => {
+  if (!isSpinning(state) && state.credit < BET) {
+    return state.tray > 0 ? 'メダルヲイレテ' : 'メダルヲカリル';
+  }
   switch (outcome.kind) {
     case 'ready':
       return 'レバーオン';
@@ -39,7 +56,7 @@ const statusOf = (outcome: Outcome): string => {
     case 'spinning':
       return '回転中';
     case 'hit':
-      return `当たり。${companyName(outcome.company)}`;
+      return `当たり。${outcome.company.legalName}`;
     case 'miss':
       return `はずれ。${outcome.name}`;
   }
@@ -47,19 +64,34 @@ const statusOf = (outcome: Outcome): string => {
 
 const nextTarget = (state: SlotState): PickTarget => {
   if (!isSpinning(state)) {
-    return 'lever';
+    return canSpin(state) ? 'lever' : 'insert';
   }
   return state.front.status === 'spinning' ? 'front' : 'back';
 };
 
 const TARGET_LABELS = {
   lever: 'レバーを引く',
+  insert: 'メダルを入れる',
   front: '左のリールを止める',
   back: '右のリールを止める',
+  slam: '台を叩く',
 } as const satisfies Record<PickTarget, string>;
 
+/** 止まっているリールの絵柄の番号。回っていれば先頭 */
+const indexOnReel = <T,>(symbols: readonly T[], reel: Reel<T>): number =>
+  reel.status === 'stopped' ? Math.max(0, symbols.indexOf(reel.symbol)) : 0;
+
+/** シェアされた当たりのページ（/hit/<slug>/）から来たら、その会社をそろえた盤面で始める */
+const arrivedCompany = () => {
+  const match = /^\/hit\/([a-z]+)\/?$/.exec(window.location.pathname);
+  return match?.[1] === undefined ? undefined : findCompanyBySlug(match[1]);
+};
+
 export const App = () => {
-  const [state, dispatch] = useReducer(slotReducer, initialSlotState);
+  const [arrived] = useState(arrivedCompany);
+  const [state, dispatch] = useReducer(slotReducer, arrived, initialStateFor);
+  /** 解説を閉じたときの回転数。次に当てるまで出さない */
+  const [closedAt, setClosedAt] = useState<number | undefined>(undefined);
   const [sound] = useState(createSound);
   const [muted, setMuted] = useState(false);
   const outcome = outcomeOf(state);
@@ -68,6 +100,7 @@ export const App = () => {
   const scene = useSlotScene({
     symbols: SYMBOLS,
     paytable: PAYTABLE,
+    initial: { front: indexOnReel(FRONTS, state.front), back: indexOnReel(BACKS, state.back) },
     onStopped: (reel, index) => {
       if (reel === 'front') {
         const symbol = FRONTS[index];
@@ -87,14 +120,18 @@ export const App = () => {
   const { show } = scene;
   useEffect(() => {
     const current = outcomeOf(state);
+    // シェアされた当たりのページから来たら、最初のレバーまで当たりの光り方で迎える
+    const welcome = arrived !== undefined && state.spinCount === 0;
     show({
-      mood: moodOf(state),
+      mood: welcome ? 'hit' : moodOf(state),
       games: state.spinCount,
       hitsAt: state.hitsAt,
-      message: messageOf(current, moodOf(state)),
+      message: welcome ? companyName(arrived) : messageOf(state, current, moodOf(state)),
       found: new Set(COMPANIES.flatMap((company, index) => (state.collected.has(company) ? [index] : []))),
+      credit: state.credit,
+      tray: state.tray,
     });
-  }, [state, show]);
+  }, [state, show, arrived]);
   useEffect(() => {
     if (mood === 'reach' || mood === 'hit' || mood === 'miss') {
       sound.play(mood);
@@ -103,7 +140,7 @@ export const App = () => {
   useEffect(() => () => sound.close(), [sound]);
 
   const pullLever = () => {
-    if (isSpinning(state)) {
+    if (!canSpin(state)) {
       return;
     }
     scene.spin();
@@ -117,15 +154,47 @@ export const App = () => {
     scene.stop(reel);
     sound.play('stop');
   };
+  const insert = () => {
+    const next = slotReducer(state, { type: 'insert' });
+    if (next === state) {
+      return;
+    }
+    dispatch({ type: 'insert' });
+    sound.play('insert');
+  };
+  const slam = () => {
+    dispatch({ type: 'slam' });
+    scene.slam(state.slams + 1);
+    sound.play('slam');
+  };
   /** 筐体のレバーやボタンを押したらそれを、ほかの場所やキーボードなら次にやることをやる */
   const operate = (event: MouseEvent) => {
     const target = scene.pick(event.clientX, event.clientY) ?? nextTarget(state);
-    if (target === 'lever') {
-      pullLever();
-    } else {
-      stop(target);
+    switch (target) {
+      case 'lever':
+        pullLever();
+        break;
+      case 'insert':
+        insert();
+        break;
+      case 'slam':
+        slam();
+        break;
+      case 'front':
+      case 'back':
+        stop(target);
+        break;
     }
   };
+  const hit = outcome.kind === 'hit' ? outcome.company : undefined;
+  const share = shareText({
+    hit,
+    games: state.spinCount,
+    found: state.collected.size,
+    total: COMPANIES.length,
+    balance: balanceOf(state),
+    slams: state.slams,
+  });
   const toggleMuted = () => {
     sound.setMuted(!muted);
     setMuted(!muted);
@@ -133,14 +202,26 @@ export const App = () => {
 
   return (
     <main>
-      <h1 className='visually-hidden'>社名スロット</h1>
+      <h1 className='visually-hidden'>カガツク</h1>
       <button type='button' className='cabinet' aria-label={TARGET_LABELS[nextTarget(state)]} onClick={operate}>
         <canvas ref={scene.attach} />
       </button>
       <p className='visually-hidden' role='status'>{statusOf(outcome)}</p>
-      <button type='button' className='mute' aria-pressed={muted} onClick={toggleMuted}>
-        消音
-      </button>
+      <p className='visually-hidden'>
+        クレジット{state.credit}枚、下皿{state.tray}枚、収支{balanceOf(state)}枚
+      </p>
+      {state.discovered !== undefined && closedAt !== state.spinCount && (
+        <Discovery
+          company={state.discovered}
+          onClose={() => setClosedAt(state.spinCount)}
+        />
+      )}
+      <div className='toolbar'>
+        <ShareMenu text={share} url={shareUrl({ hit })} highlighted={hit !== undefined} />
+        <button type='button' className='mute' aria-pressed={muted} onClick={toggleMuted}>
+          消音
+        </button>
+      </div>
     </main>
   );
 };

@@ -1,4 +1,4 @@
-export type SoundName = 'lever' | 'stop' | 'reach' | 'hit' | 'miss';
+export type SoundName = 'lever' | 'stop' | 'insert' | 'slam' | 'reach' | 'hit' | 'miss';
 
 type Note = {
   readonly frequency: number;
@@ -21,6 +21,16 @@ const FANFARE = [523, 659, 784, 1047, 784, 1047, 1319, 1568];
 const SCORES = {
   lever: [note(180, 0, 0.08, 'sawtooth'), note(360, 0.06, 0.1, 'sawtooth'), note(720, 0.12, 0.14, 'square', 0.08)],
   stop: [note(140, 0, 0.07, 'square', 0.2), note(90, 0.03, 0.09, 'triangle', 0.25)],
+  // メダルが投入口を転がる音
+  insert: [0, 1, 2].map((i) => note(2400 - i * 300, i * 0.05, 0.05, 'triangle', 0.1)),
+  // 台パン。鈍い響きと、筐体のがたつきと、下皿のメダルが跳ねる音
+  slam: [
+    note(62, 0, 0.32, 'sine', 0.7),
+    note(41, 0, 0.4, 'triangle', 0.6),
+    note(118, 0.004, 0.07, 'square', 0.18),
+    note(96, 0.05, 0.05, 'square', 0.1),
+    ...[0, 1, 2, 3, 4].map((i) => note(2900 + ((i * 523) % 1300), 0.04 + i * 0.03, 0.035, 'triangle', 0.05)),
+  ],
   reach: [0, 1, 2, 3].flatMap((i) => [note(880, i * 0.16, 0.07), note(1175, i * 0.16 + 0.08, 0.07)]),
   hit: [
     ...FANFARE.map((frequency, i) => note(frequency, i * 0.09, 0.16)),

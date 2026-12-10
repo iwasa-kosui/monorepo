@@ -47,10 +47,16 @@ body {
   outline-offset: -4px;
 }
 
-.mute {
+.toolbar {
   position: fixed;
   top: max(8px, env(safe-area-inset-top));
   right: 8px;
+  display: flex;
+  gap: 8px;
+}
+
+.mute,
+.share {
   min-width: 44px;
   min-height: 44px;
   padding: 0 12px;
@@ -62,6 +68,64 @@ body {
   cursor: pointer;
 }
 
+.share-highlighted {
+  border-color: #ffe100;
+  background: #ffe100;
+  color: #1a0004;
+  font-weight: 700;
+}
+
+.share-menu {
+  inset: auto;
+  top: calc(max(8px, env(safe-area-inset-top)) + 52px);
+  right: 8px;
+  width: min(300px, calc(100vw - 16px));
+  margin: 0;
+  padding: 12px;
+  border: 1px solid #55555c;
+  border-radius: 2px;
+  background: #0d0d10;
+  color: inherit;
+}
+
+.share-menu:popover-open {
+  display: grid;
+  gap: 8px;
+}
+
+.share-preview {
+  margin: 0 0 4px;
+  text-wrap: pretty;
+  color: #c8c8ce;
+}
+
+.share-menu a,
+.share-menu button {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #3a3a40;
+  border-radius: 2px;
+  background: #18181c;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.share-menu a:hover,
+.share-menu button:hover {
+  border-color: #ffe100;
+}
+
+.share:focus-visible,
+.share-menu a:focus-visible,
+.share-menu button:focus-visible {
+  outline: 2px solid #ffe100;
+  outline-offset: 2px;
+}
+
 .mute[aria-pressed="true"] {
   border-color: #ffe100;
   color: #ffe100;
@@ -70,4 +134,69 @@ body {
 .mute:focus-visible {
   outline: 2px solid #ffe100;
   outline-offset: 2px;
+}
+
+.discovery {
+  position: fixed;
+  left: 50%;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  translate: -50% 0;
+  width: min(420px, calc(100vw - 24px));
+  padding: 12px 16px 10px;
+  color: #1a1408;
+  background: #f4e6b8;
+  border: 3px solid #1a1408;
+  box-shadow: 4px 4px 0 #1a1408;
+  font-family: "DotGothic16", sans-serif;
+  animation: discovery-in 240ms ease-out;
+}
+
+.discovery-name {
+  margin: 2px 0 6px;
+  font-family: "Dela Gothic One", sans-serif;
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.discovery-business {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.discovery-links {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 8px 0 0;
+  font-size: 13px;
+}
+
+.discovery-links a {
+  color: #1a1408;
+}
+
+.discovery-close {
+  min-width: 44px;
+  min-height: 36px;
+  font: inherit;
+  color: #f4e6b8;
+  background: #1a1408;
+  border: 0;
+  cursor: pointer;
+}
+
+@keyframes discovery-in {
+  from {
+    translate: -50% 16px;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .discovery {
+    animation: none;
+  }
 }
