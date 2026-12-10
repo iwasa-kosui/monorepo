@@ -10,6 +10,7 @@ import {
   isSpinning,
   type Outcome,
   outcomeOf,
+  type Reel,
   slotReducer,
   type SlotState,
 } from './domain/slot.ts';
@@ -76,6 +77,10 @@ const TARGET_LABELS = {
   slam: '台を叩く',
 } as const satisfies Record<PickTarget, string>;
 
+/** 止まっているリールの絵柄の番号。回っていれば先頭 */
+const indexOnReel = <T,>(symbols: readonly T[], reel: Reel<T>): number =>
+  reel.status === 'stopped' ? Math.max(0, symbols.indexOf(reel.symbol)) : 0;
+
 /** シェアされた当たりのページ（/hit/<slug>/）から来たら、その会社をそろえた盤面で始める */
 const arrivedCompany = () => {
   const match = /^\/hit\/([a-z]+)\/?$/.exec(window.location.pathname);
@@ -83,7 +88,8 @@ const arrivedCompany = () => {
 };
 
 export const App = () => {
-  const [state, dispatch] = useReducer(slotReducer, undefined, () => initialStateFor(arrivedCompany()));
+  const [arrived] = useState(arrivedCompany);
+  const [state, dispatch] = useReducer(slotReducer, arrived, initialStateFor);
   /** 解説を閉じたときの回転数。次に当てるまで出さない */
   const [closedAt, setClosedAt] = useState<number | undefined>(undefined);
   const [sound] = useState(createSound);
@@ -94,6 +100,7 @@ export const App = () => {
   const scene = useSlotScene({
     symbols: SYMBOLS,
     paytable: PAYTABLE,
+    initial: { front: indexOnReel(FRONTS, state.front), back: indexOnReel(BACKS, state.back) },
     onStopped: (reel, index) => {
       if (reel === 'front') {
         const symbol = FRONTS[index];
@@ -113,16 +120,18 @@ export const App = () => {
   const { show } = scene;
   useEffect(() => {
     const current = outcomeOf(state);
+    // シェアされた当たりのページから来たら、最初のレバーまで当たりの光り方で迎える
+    const welcome = arrived !== undefined && state.spinCount === 0;
     show({
-      mood: moodOf(state),
+      mood: welcome ? 'hit' : moodOf(state),
       games: state.spinCount,
       hitsAt: state.hitsAt,
-      message: messageOf(state, current, moodOf(state)),
+      message: welcome ? companyName(arrived) : messageOf(state, current, moodOf(state)),
       found: new Set(COMPANIES.flatMap((company, index) => (state.collected.has(company) ? [index] : []))),
       credit: state.credit,
       tray: state.tray,
     });
-  }, [state, show]);
+  }, [state, show, arrived]);
   useEffect(() => {
     if (mood === 'reach' || mood === 'hit' || mood === 'miss') {
       sound.play(mood);

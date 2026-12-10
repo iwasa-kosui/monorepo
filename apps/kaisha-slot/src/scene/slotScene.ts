@@ -56,6 +56,8 @@ export type SceneView = {
 export type SlotSceneOptions = {
   readonly symbols: Readonly<Record<ReelId, readonly string[]>>;
   readonly paytable: readonly string[];
+  /** 最初に中段に見せる絵柄の番号 */
+  readonly initial: Readonly<Record<ReelId, number>>;
   readonly onStopped: (reel: ReelId, index: number) => void;
 };
 
@@ -461,7 +463,7 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
       sharp,
       blurred,
       button,
-      angle: angleOfSymbol(0, count),
+      angle: angleOfSymbol(options.initial[id], count),
       velocity: 0,
       motion: { kind: 'idle' },
       pressed: 9,
@@ -727,6 +729,7 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
   };
   /** 7セグに出しているクレジット。1枚ずつ view.credit に近づける */
   let shownCredit = 0;
+  let shown = false;
   /** いまの当たりで払い出した枚数。1枚ずつ数える */
   let paidOut = 0;
   let payoutTarget = 0;
@@ -1050,7 +1053,13 @@ export const createSlotScene = (canvas: HTMLCanvasElement, options: SlotSceneOpt
     show: (next) => {
       const previous = view;
       view = next;
-      if (next.mood === 'hit' && previous.mood !== 'hit') {
+      // 開いたときのクレジットは数え上げずに、そのまま出す
+      if (!shown) {
+        shown = true;
+        shownCredit = next.credit;
+      }
+      // 回していない当たり（シェアされたページで見せるもの）は払い出さない
+      if (next.mood === 'hit' && previous.mood !== 'hit' && next.games > 0) {
         payoutTarget = PAYOUT;
       }
       if (next.tray < previous.tray || next.credit > previous.credit + (next.mood === 'hit' ? PAYOUT : 0)) {
