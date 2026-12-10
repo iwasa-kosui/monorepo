@@ -73,24 +73,6 @@ body {
   background: var(--color-green-900, #115a36);
   color: #fff;
 }
-/* 近くに大きく出した場所があるときの小さな点。押せる広さ（22px）の真ん中に描く */
-.place-marker.is-dot {
-  display: grid;
-  place-items: center;
-}
-.place-marker-dot {
-  box-sizing: border-box;
-  width: 12px;
-  height: 12px;
-  border: 1.5px solid #fff;
-  border-radius: 9999px;
-  background: var(--genre-color);
-  box-shadow: 0 0 2px rgb(0 0 0 / 0.5);
-}
-.place-marker.is-dot.is-submission .place-marker-dot {
-  border: 1.5px dashed var(--genre-color);
-  background: #fff;
-}
 .place-marker.is-selected .place-marker-body {
   border: 3px solid #000;
 }
