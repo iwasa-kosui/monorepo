@@ -1,4 +1,15 @@
-export type SoundName = 'lever' | 'stop' | 'insert' | 'slam' | 'reach' | 'hit' | 'complete' | 'miss';
+import { COMPLETE_CHORD_AT, COMPLETE_SECOND_ROUND_AT, FANFARE_CHORD_AT, FANFARE_STEP } from '../scene/timing.ts';
+
+export type SoundName =
+  | 'lever'
+  | 'stop'
+  | 'insert'
+  | 'slam'
+  | 'reach'
+  | 'blackout'
+  | 'hit'
+  | 'complete'
+  | 'miss';
 
 type Note = {
   readonly frequency: number;
@@ -33,27 +44,40 @@ const SCORES = {
   ],
   reach: [0, 1, 2, 3].flatMap((i) => [note(880, i * 0.16, 0.07), note(1175, i * 0.16 + 0.08, 0.07)]),
   hit: [
-    ...FANFARE.map((frequency, i) => note(frequency, i * 0.09, 0.16)),
-    ...FANFARE.map((frequency, i) => note(frequency / 2, i * 0.09, 0.16, 'sawtooth', 0.08)),
-    note(2093, 0.74, 0.7, 'triangle', 0.16),
-    note(1568, 0.74, 0.7, 'triangle', 0.12),
+    ...FANFARE.map((frequency, i) => note(frequency, i * FANFARE_STEP, 0.16)),
+    ...FANFARE.map((frequency, i) => note(frequency / 2, i * FANFARE_STEP, 0.16, 'sawtooth', 0.08)),
+    note(2093, FANFARE_CHORD_AT, 0.7, 'triangle', 0.16),
+    note(1568, FANFARE_CHORD_AT, 0.7, 'triangle', 0.12),
   ],
   // 全社コンプリート。ファンファーレを2回、2回目は1オクターブ上で鳴らし、長い和音で締める
   complete: [
     ...[0, 1].flatMap((round) =>
       FANFARE.flatMap((frequency, i) => [
-        note(frequency * (round + 1), round * 0.8 + i * 0.09, 0.16),
-        note((frequency * (round + 1)) / 2, round * 0.8 + i * 0.09, 0.16, 'sawtooth', 0.08),
+        note(frequency * (round + 1), round * COMPLETE_SECOND_ROUND_AT + i * FANFARE_STEP, 0.16),
+        note(
+          (frequency * (round + 1)) / 2,
+          round * COMPLETE_SECOND_ROUND_AT + i * FANFARE_STEP,
+          0.16,
+          'sawtooth',
+          0.08,
+        ),
       ])
     ),
-    ...[1047, 1319, 1568, 2093].map((frequency, i) => note(frequency, 1.65 + i * 0.06, 1.6, 'triangle', 0.12)),
-    ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => note(2637 + (i % 2) * 500, 1.7 + i * 0.12, 0.08, 'square', 0.04)),
+    ...[1047, 1319, 1568, 2093].map((frequency, i) =>
+      note(frequency, COMPLETE_CHORD_AT + i * 0.06, 1.6, 'triangle', 0.12)
+    ),
+    ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) =>
+      note(2637 + (i % 2) * 500, COMPLETE_CHORD_AT + 0.05 + i * 0.12, 0.08, 'square', 0.04)
+    ),
   ],
+  // 台の明かりが落ちる音。電源が切れたような、短く低い音
+  blackout: [note(70, 0, 0.12, 'square', 0.18), note(45, 0.01, 0.25, 'sine', 0.3)],
   miss: [note(220, 0, 0.14, 'triangle', 0.16), note(165, 0.12, 0.24, 'triangle', 0.16)],
 } as const satisfies Record<SoundName, readonly Note[]>;
 
 export type Sound = {
-  readonly play: (name: SoundName) => void;
+  /** delay 秒あとに鳴らす */
+  readonly play: (name: SoundName, delay?: number) => void;
   readonly setMuted: (muted: boolean) => void;
   readonly close: () => void;
 };
@@ -67,13 +91,13 @@ export const createSound = (): Sound => {
     setMuted: (next) => {
       muted = next;
     },
-    play: (name) => {
+    play: (name, delay = 0) => {
       if (muted) {
         return;
       }
       context ??= new AudioContext();
       const audio = context;
-      const start = audio.currentTime + 0.01;
+      const start = audio.currentTime + 0.01 + delay;
       for (const { frequency, at, length, wave, gain } of SCORES[name]) {
         const oscillator = audio.createOscillator();
         const envelope = audio.createGain();

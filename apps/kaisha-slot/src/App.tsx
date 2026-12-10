@@ -16,6 +16,7 @@ import {
   type SlotState,
 } from './domain/slot.ts';
 import type { Mood, PickTarget, ReelId } from './scene/slotScene.ts';
+import { darkSecondsOf } from './scene/timing.ts';
 import { HitSheet } from './ui/HitSheet.tsx';
 import { ShareMenu } from './ui/ShareMenu.tsx';
 import { createSound } from './ui/sound.ts';
@@ -139,9 +140,11 @@ export const App = () => {
   }, [state, show, arrived]);
   const complete = justCompleted(state);
   useEffect(() => {
-    if (mood === 'hit' && complete) {
-      sound.play('complete');
-    } else if (mood === 'reach' || mood === 'hit' || mood === 'miss') {
+    if (mood === 'hit') {
+      // 明かりが落ちて、戻った瞬間にファンファーレ
+      sound.play('blackout');
+      sound.play(complete ? 'complete' : 'hit', darkSecondsOf(complete));
+    } else if (mood === 'reach' || mood === 'miss') {
       sound.play(mood);
     }
   }, [mood, complete, sound]);
