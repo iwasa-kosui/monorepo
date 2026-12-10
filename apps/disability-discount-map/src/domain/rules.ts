@@ -2,6 +2,7 @@ import { Rule } from './rule.ts';
 import { CHAIN_RULES } from './rules/chains.ts';
 import { CHAIN_02_RULES } from './rules/chains-02.ts';
 import { KANSAI_EXTRA_RULES } from './rules/kansai-extra.ts';
+import { KANSAI_EXTRA_2_RULES } from './rules/kansai-extra-2.ts';
 import { KANSAI_HYOGO_RULES } from './rules/kansai-hyogo.ts';
 import { KANSAI_KYOTO_RULES } from './rules/kansai-kyoto.ts';
 import { KANSAI_NARA_SHIGA_WAKAYAMA_RULES } from './rules/kansai-nara-shiga-wakayama.ts';
@@ -409,4 +410,5 @@ export const RULES: readonly Rule[] = [
   ...KANSAI_OSAKA_EXTRA_RULES,
   ...KYUSHU_EXTRA_RULES,
   ...TOKAI_EXTRA_RULES,
+  ...KANSAI_EXTRA_2_RULES,
 ].map((r) => Rule.schema.parse(r));
