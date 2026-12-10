@@ -23,9 +23,11 @@ export const TOKAI_EXTRA_RULES: unknown[] = [
     category: 'theme_park',
     disabled: '100円引き',
     assistant: null,
-    conditions: '障害者手帳（ミライロID可）・被爆者手帳・戦傷者手帳・指定難病の特定医療費受給者証の提示。障害者本人のみ',
+    conditions:
+      '障害者手帳（ミライロID可）・被爆者手帳・戦傷者手帳・指定難病の特定医療費受給者証の提示。障害者本人のみ',
     eligibility: 'anyone',
-    evidence: '・障害者手帳所持者 *ミライロＩＤ ・被爆者手帳所持者 ・戦傷者手帳所持者 ・指定難病の特定医療費受給者証所持者 ディノアドベンチャー名古屋（障害者のみ） 100円引き',
+    evidence:
+      '・障害者手帳所持者 *ミライロＩＤ ・被爆者手帳所持者 ・戦傷者手帳所持者 ・指定難病の特定医療費受給者証所持者 ディノアドベンチャー名古屋（障害者のみ） 100円引き',
     sourceUrl: 'https://www.pref.aichi.jp/uploaded/attachment/599946.pdf',
     checkedAt: '2026-12-10',
     match: { names: ['ディノアドベンチャー名古屋'], brands: [], osmFilter: null },
@@ -38,9 +40,11 @@ export const TOKAI_EXTRA_RULES: unknown[] = [
     category: 'gym',
     disabled: '無料',
     assistant: '介護者1名無料',
-    conditions: '障害者手帳（ミライロID可）・指定難病の特定医療費受給者証の提示。第2〜第6競技場の個人利用。改修工事で一部利用できない期間あり',
+    conditions:
+      '障害者手帳（ミライロID可）・指定難病の特定医療費受給者証の提示。第2〜第6競技場の個人利用。改修工事で一部利用できない期間あり',
     eligibility: 'anyone',
-    evidence: '愛知県武道館 ・障害者手帳所持者 *ミライロＩＤ … 第２～第６競技場施設使用料(個人利用：障害者及び介護者1名 …) 全額免除',
+    evidence:
+      '愛知県武道館 ・障害者手帳所持者 *ミライロＩＤ … 第２～第６競技場施設使用料(個人利用：障害者及び介護者1名 …) 全額免除',
     sourceUrl: 'https://www.pref.aichi.jp/uploaded/attachment/599946.pdf',
     checkedAt: '2026-12-10',
     match: { names: ['愛知県武道館'], brands: [], osmFilter: null },
@@ -56,10 +60,15 @@ export const TOKAI_EXTRA_RULES: unknown[] = [
     assistant: '付き添いも半額',
     conditions: '障がい者手帳・療育手帳の提示',
     eligibility: 'anyone',
-    evidence: '障がい者の方は、 障がい者手帳や療育手帳をお持ちください。障がい者の方は、料金が半額になります。（付き添いを含む。）',
+    evidence:
+      '障がい者の方は、 障がい者手帳や療育手帳をお持ちください。障がい者の方は、料金が半額になります。（付き添いを含む。）',
     sourceUrl: 'https://www.town.agui.lg.jp/0000007772.html',
     checkedAt: '2026-12-10',
-    match: { names: ['阿久比町交流センター温水プール', '交流センタープール', '阿久比町交流センター'], brands: [], osmFilter: null },
+    match: {
+      names: ['阿久比町交流センター温水プール', '交流センタープール', '阿久比町交流センター'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 34.941284, lon: 136.907898 },
   },
   // ---- 北名古屋市 ----
@@ -72,7 +81,8 @@ export const TOKAI_EXTRA_RULES: unknown[] = [
     assistant: '同伴者1人まで無料',
     conditions: '障害者手帳または療育手帳の提示。夏季（7月中旬〜8月末）のみ開場',
     eligibility: 'anyone',
-    evidence: '※心身障害者の方は、「障害者手帳」または「療育手帳」をご提示のうえ、ご入場ください。なお、 同伴者 1人まで無料となります。',
+    evidence:
+      '※心身障害者の方は、「障害者手帳」または「療育手帳」をご提示のうえ、ご入場ください。なお、 同伴者 1人まで無料となります。',
     sourceUrl: 'https://www.city.kitanagoya.lg.jp/bunka/sports/1004073/1004087.html',
     checkedAt: '2026-12-10',
     match: { names: ['北名古屋市ジャンボプール', 'ジャンボプール'], brands: [], osmFilter: null },
@@ -88,7 +98,8 @@ export const TOKAI_EXTRA_RULES: unknown[] = [
     assistant: null,
     conditions: '障がい者手帳などを1階事務室で提示して「確認済証」の発行を受け、利用時に提示',
     eligibility: 'anyone',
-    evidence: '障がい者の方のご利用は無料です。利用券に代わりに「確認済証」をトレーニング室内受付でご提示してください。',
+    evidence:
+      '障がい者の方のご利用は無料です。利用券に代わりに「確認済証」をトレーニング室内受付でご提示してください。',
     sourceUrl: 'https://www.town.oharu.aichi.jp/2515.htm',
     checkedAt: '2026-12-10',
     match: { names: ['大治町スポーツセンター', '大治町スポーツセンター トレーニング室'], brands: [], osmFilter: null },
@@ -104,7 +115,8 @@ export const TOKAI_EXTRA_RULES: unknown[] = [
     assistant: '第一種身体障害者・第一種知的障害者・精神1級などの付添者1名無料',
     conditions: '障害者手帳（ミライロID可）・指定難病の特定医療費受給者証の提示',
     eligibility: 'anyone',
-    evidence: 'あいち朝日遺跡ミュージアム ・障害者手帳所持者 *ミライロＩＤ ・指定難病の特定医療費受給者証所持者 … 観覧料 全額免除',
+    evidence:
+      'あいち朝日遺跡ミュージアム ・障害者手帳所持者 *ミライロＩＤ ・指定難病の特定医療費受給者証所持者 … 観覧料 全額免除',
     sourceUrl: 'https://www.pref.aichi.jp/uploaded/attachment/599946.pdf',
     checkedAt: '2026-12-10',
     match: { names: ['あいち朝日遺跡ミュージアム', '朝日遺跡ミュージアム'], brands: [], osmFilter: null },
@@ -118,9 +130,11 @@ export const TOKAI_EXTRA_RULES: unknown[] = [
     category: 'museum',
     disabled: '無料',
     assistant: '第一種身体障害者・第一種またはA判定の知的障害者・精神1級などの付添者1名無料',
-    conditions: '障害者手帳（ミライロID可）・指定難病の特定医療費受給者証の提示。入館料と駐車場料金が対象。2027年1月末までリニューアル工事で一部のみ開館',
+    conditions:
+      '障害者手帳（ミライロID可）・指定難病の特定医療費受給者証の提示。入館料と駐車場料金が対象。2027年1月末までリニューアル工事で一部のみ開館',
     eligibility: 'anyone',
-    evidence: 'あいち航空ミュージアム ・障害者手帳所持者 *ミライロＩＤ ・指定難病の特定医療費受給者証所持者 … ・入館料 ・駐車場料金 全額免除',
+    evidence:
+      'あいち航空ミュージアム ・障害者手帳所持者 *ミライロＩＤ ・指定難病の特定医療費受給者証所持者 … ・入館料 ・駐車場料金 全額免除',
     sourceUrl: 'https://www.pref.aichi.jp/uploaded/attachment/599946.pdf',
     checkedAt: '2026-12-10',
     match: { names: ['あいち航空ミュージアム'], brands: [], osmFilter: null },
@@ -136,7 +150,8 @@ export const TOKAI_EXTRA_RULES: unknown[] = [
     assistant: null,
     conditions: '障害者手帳（ミライロID可）・療育手帳・精神障害者保健福祉手帳・指定難病医療受給者証の提示。本人のみ',
     eligibility: 'anyone',
-    evidence: '愛知こどもの国 ・障害者手帳所持者 *ミライロＩＤ ・療育手帳 ・精神障害者保健福祉手帳 ・指定難病(特定疾患)医療受給者証 ランドトレイン（本人のみ） 全額免除',
+    evidence:
+      '愛知こどもの国 ・障害者手帳所持者 *ミライロＩＤ ・療育手帳 ・精神障害者保健福祉手帳 ・指定難病(特定疾患)医療受給者証 ランドトレイン（本人のみ） 全額免除',
     sourceUrl: 'https://www.pref.aichi.jp/uploaded/attachment/599946.pdf',
     checkedAt: '2026-12-10',
     match: { names: ['愛知こどもの国', '愛知県こどもの国'], brands: [], osmFilter: null },
@@ -167,10 +182,15 @@ export const TOKAI_EXTRA_RULES: unknown[] = [
     assistant: '付添人1名無料',
     conditions: '障害者手帳（ミライロID可）・指定難病の特定医療費受給者証の提示',
     eligibility: 'anyone',
-    evidence: '木曽川祖父江緑地 ＜サリオパーク祖父江＞ ・障害者手帳所持者 *ミライロＩＤ … 水泳場(障害者と付添人1名) … 全額免除',
+    evidence:
+      '木曽川祖父江緑地 ＜サリオパーク祖父江＞ ・障害者手帳所持者 *ミライロＩＤ … 水泳場(障害者と付添人1名) … 全額免除',
     sourceUrl: 'https://www.pref.aichi.jp/uploaded/attachment/599946.pdf',
     checkedAt: '2026-12-10',
-    match: { names: ['サリオパーク祖父江', '木曽川祖父江緑地', 'サリオパーク祖父江 プール'], brands: [], osmFilter: null },
+    match: {
+      names: ['サリオパーク祖父江', '木曽川祖父江緑地', 'サリオパーク祖父江 プール'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 35.261101, lon: 136.705887 },
   },
   // ---- 尾張旭市 ----
@@ -183,7 +203,8 @@ export const TOKAI_EXTRA_RULES: unknown[] = [
     assistant: '付添人1名無料',
     conditions: '障害者手帳（ミライロID可）・指定難病の特定医療費受給者証の提示',
     eligibility: 'anyone',
-    evidence: '愛知県森林公園（公園施設） ・障害者手帳所持者 *ミライロＩＤ ・指定難病の特定医療費受給者証所持者 植物園利用料金(障害者と付添人１名) … 全額免除',
+    evidence:
+      '愛知県森林公園（公園施設） ・障害者手帳所持者 *ミライロＩＤ ・指定難病の特定医療費受給者証所持者 植物園利用料金(障害者と付添人１名) … 全額免除',
     sourceUrl: 'https://www.pref.aichi.jp/uploaded/attachment/599946.pdf',
     checkedAt: '2026-12-10',
     match: { names: ['愛知県森林公園 植物園', '愛知県森林公園植物園', '愛知県森林公園'], brands: [], osmFilter: null },
@@ -199,7 +220,8 @@ export const TOKAI_EXTRA_RULES: unknown[] = [
     assistant: '介護者1名無料',
     conditions: '障害者手帳（ミライロID可）・指定難病の特定医療費受給者証の提示。水泳施設・陸上競技施設の個人利用',
     eligibility: 'anyone',
-    evidence: 'いちい信金スポーツセンター ・障害者手帳所持者 *ミライロＩＤ … 水泳施設・陸上競技施設使用料(個人利用：障害者及び介護者1名) … 全額免除',
+    evidence:
+      'いちい信金スポーツセンター ・障害者手帳所持者 *ミライロＩＤ … 水泳施設・陸上競技施設使用料(個人利用：障害者及び介護者1名) … 全額免除',
     sourceUrl: 'https://www.pref.aichi.jp/uploaded/attachment/599946.pdf',
     checkedAt: '2026-12-10',
     match: { names: ['いちい信金スポーツセンター', '愛知県一宮総合運動場'], brands: [], osmFilter: null },
@@ -212,9 +234,11 @@ export const TOKAI_EXTRA_RULES: unknown[] = [
     genre: 'sports',
     disabled: '無料',
     assistant: '介護者1名無料',
-    conditions: '障害者手帳（ミライロID可）・指定難病の特定医療費受給者証の提示。個人利用。改修工事で一部利用できない期間あり',
+    conditions:
+      '障害者手帳（ミライロID可）・指定難病の特定医療費受給者証の提示。個人利用。改修工事で一部利用できない期間あり',
     eligibility: 'anyone',
-    evidence: '愛知県総合射撃場 ・障害者手帳所持者 *ミライロＩＤ … 第１～第３射撃場施設使用料(個人利用：障害者及び介護者1名)、第４射撃場施設入場料(個人利用) … 全額免除',
+    evidence:
+      '愛知県総合射撃場 ・障害者手帳所持者 *ミライロＩＤ … 第１～第３射撃場施設使用料(個人利用：障害者及び介護者1名)、第４射撃場施設入場料(個人利用) … 全額免除',
     sourceUrl: 'https://www.pref.aichi.jp/uploaded/attachment/599946.pdf',
     checkedAt: '2026-12-10',
     match: { names: ['愛知県総合射撃場'], brands: [], osmFilter: null },
@@ -230,10 +254,15 @@ export const TOKAI_EXTRA_RULES: unknown[] = [
     assistant: '付添人1名無料',
     conditions: '障害者手帳（ミライロID可）の提示。トレーニング施設・遊戯用自転車・体育室・体育館の個人利用',
     eligibility: 'anyone',
-    evidence: '障害者手帳をお持ちの方は、施設利用料金の免除を受けられます。トレーニング施設（個人利用） 遊戯用自転車（個人利用） … 各施設の受付窓口にて手帳を提示してください。',
+    evidence:
+      '障害者手帳をお持ちの方は、施設利用料金の免除を受けられます。トレーニング施設（個人利用） 遊戯用自転車（個人利用） … 各施設の受付窓口にて手帳を提示してください。',
     sourceUrl: 'https://www.aichi-koen.com/owari/owari-annai/menjo/',
     checkedAt: '2026-12-10',
-    match: { names: ['尾張広域緑道', 'フレッシュパーク', 'フレッシュパーク（尾張広域緑道）'], brands: [], osmFilter: null },
+    match: {
+      names: ['尾張広域緑道', 'フレッシュパーク', 'フレッシュパーク（尾張広域緑道）'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 35.315128, lon: 136.960464 },
   },
   // ---- 大府市 ----
@@ -245,7 +274,8 @@ export const TOKAI_EXTRA_RULES: unknown[] = [
     assistant: '付添人1名無料',
     conditions: '障害者手帳（ミライロID可）の提示。個人利用',
     eligibility: 'anyone',
-    evidence: '障害者手帳等をお持ちの方は、施設利用料金の免除を受けられます。ベビーゴルフ場（個人利用のみ） … 各施設の受付窓口にて手帳を提示してください。',
+    evidence:
+      '障害者手帳等をお持ちの方は、施設利用料金の免除を受けられます。ベビーゴルフ場（個人利用のみ） … 各施設の受付窓口にて手帳を提示してください。',
     sourceUrl: 'https://www.aichi-koen.com/kenmori/kenmori-annai/menjo/',
     checkedAt: '2026-12-10',
     match: { names: ['あいち健康の森公園 ベビーゴルフ場', 'あいち健康の森公園'], brands: [], osmFilter: null },
@@ -260,7 +290,8 @@ export const TOKAI_EXTRA_RULES: unknown[] = [
     assistant: '付添人1名無料',
     conditions: '障がい者手帳等（ミライロID可）の提示。個人利用',
     eligibility: 'anyone',
-    evidence: '障がい者手帳等をお持ちの方は、施設利用料金の免除を受けられます。… 陸上競技場（専用利用、団体利用・個人利用） 弓道場（面貸し・一般利用）',
+    evidence:
+      '障がい者手帳等をお持ちの方は、施設利用料金の免除を受けられます。… 陸上競技場（専用利用、団体利用・個人利用） 弓道場（面貸し・一般利用）',
     sourceUrl: 'https://www.aichi-koen.com/shinshiro/shinshiro-annai/menjo/',
     checkedAt: '2026-12-10',
     match: { names: ['新城総合公園'], brands: [], osmFilter: null },
@@ -276,7 +307,8 @@ export const TOKAI_EXTRA_RULES: unknown[] = [
     assistant: null,
     conditions: '大口町在住で身体障害者手帳・療育手帳を持ち「いきいきカード」を持つ方',
     eligibility: 'residents',
-    evidence: '※町内在住の身体障害者手帳、療育手帳を有する方で、「いきいきカード」をお持ちの方は、プール利用料が無料となります。',
+    evidence:
+      '※町内在住の身体障害者手帳、療育手帳を有する方で、「いきいきカード」をお持ちの方は、プール利用料が無料となります。',
     sourceUrl: 'https://www.town.oguchi.lg.jp/2696.htm',
     checkedAt: '2026-12-10',
     match: { names: ['オークマ温水プール', '大口町温水プール'], brands: [], osmFilter: null },
@@ -292,7 +324,8 @@ export const TOKAI_EXTRA_RULES: unknown[] = [
     assistant: '付添人1名無料',
     conditions: '障害者手帳（ミライロID可）・指定難病の特定医療費受給者証の提示',
     eligibility: 'anyone',
-    evidence: '愛・地球博記念公園 ＜モリコロパーク＞ ・障害者手帳所持者 *ミライロＩＤ … 猫の城遊具、魔女の谷のみえる展望台、サイクリング用自転車使用料(障害者と付添人1名) … 全額免除',
+    evidence:
+      '愛・地球博記念公園 ＜モリコロパーク＞ ・障害者手帳所持者 *ミライロＩＤ … 猫の城遊具、魔女の谷のみえる展望台、サイクリング用自転車使用料(障害者と付添人1名) … 全額免除',
     sourceUrl: 'https://www.pref.aichi.jp/uploaded/attachment/599946.pdf',
     checkedAt: '2026-12-10',
     match: { names: ['愛・地球博記念公園', 'モリコロパーク'], brands: [], osmFilter: null },
