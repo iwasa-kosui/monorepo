@@ -174,6 +174,7 @@ export const App = () => {
     }
     scene.spin();
     dispatch({ type: 'pullLever' });
+    sound.stopMusic();
     sound.play('lever');
   };
   const stop = (reel: ReelId) => {
@@ -231,6 +232,7 @@ export const App = () => {
       return;
     }
     dispatch({ type: 'reset' });
+    sound.stopMusic();
   };
   /** 当たりのパネル。開いているあいだは、シェアをパネルのキーに任せる */
   const sheetOpen = hit !== undefined && closedAt !== state.spinCount;
