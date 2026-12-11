@@ -6,6 +6,8 @@ import {
   FANFARE_STEP,
   PAYOUT_STEP,
 } from '../scene/timing.ts';
+import { electro, type Stage } from './electro.ts';
+import { type Noise, pitch, type Synth, type Tone } from './synth.ts';
 
 export type SoundName =
   | 'lever'
@@ -17,53 +19,6 @@ export type SoundName =
   | 'freeze'
   | 'hit'
   | 'complete';
-
-/** 発振器ひとつ分の音。voices を増やすと、少しずつずらして重ねた厚い音になる */
-type Tone = {
-  readonly frequency: number;
-  /** length のあいだに、この高さまで滑らせる */
-  readonly to?: number;
-  readonly at?: number;
-  readonly length: number;
-  readonly wave?: OscillatorType;
-  readonly gain?: number;
-  /** 鳴り始めてから一番大きくなるまでの秒数 */
-  readonly attack?: number;
-  readonly voices?: number;
-  /** 重ねた音どうしのずれ（セント） */
-  readonly spread?: number;
-  /** ローパスで角を落とす周波数 */
-  readonly cutoff?: number;
-  /** 吹き始めにローパスをここまで開き、cutoff へ戻す。金管の「パッ」という立ち上がり */
-  readonly bright?: number;
-  /** 揺らす幅（セント） */
-  readonly vibrato?: number;
-  /** 残響に送る量 */
-  readonly wet?: number;
-  /** 声の共鳴。[周波数, 大きさ] のバンドパスに通して、母音のように鳴らす */
-  readonly formants?: readonly (readonly [number, number])[];
-};
-
-/** 白色雑音をフィルタに通した音。打楽器や機械の音に使う */
-type Noise = {
-  readonly at?: number;
-  readonly length: number;
-  readonly gain?: number;
-  readonly attack?: number;
-  readonly filter: BiquadFilterType;
-  readonly frequency: number;
-  readonly to?: number;
-  readonly q?: number;
-  readonly wet?: number;
-};
-
-type Synth = {
-  readonly tone: (tone: Tone) => void;
-  readonly noise: (noise: Noise) => void;
-};
-
-/** 音名から周波数。C4 = 261.63Hz を 0 とした半音の数 */
-const pitch = (semitones: number): number => 261.63 * 2 ** (semitones / 12);
 
 /**
  * 叩いた物の響き。雑音を一瞬だけ、鋭いバンドパスの束に通す。
@@ -271,176 +226,65 @@ const brassHit = (s: Synth, at: number, key: number, bar: Bar, length: number, g
   }
 };
 
-/** スネアを16分で畳みかけ、次の小節へつなぐ */
-const fill = (s: Synth, at: number, sixteenth: number) => {
-  for (let i = 0; i < 4; i++) {
-    snare(s, at + i * sixteenth, 0.12 + i * 0.04);
-  }
-};
-
-/** 母音の共鳴。ア、オ、イ */
-const VOWELS = {
-  a: [[800, 1], [1150, 0.6], [2900, 0.25]],
-  o: [[450, 1], [800, 0.5], [2830, 0.15]],
-  i: [[300, 1], [2300, 0.5], [3000, 0.3]],
-} as const satisfies Record<string, readonly (readonly [number, number])[]>;
-
 /**
- * 声を切り刻んだような「ア」。のこぎり波を母音の共鳴に通し、下からしゃくり上げて
- * 音程にぴたりと貼りつける。ピコピコした渋谷系のエレクトロの、ロボットのような声
+ * 場末のカジノのバンド。BGM の頭の bars 小節を鳴らす。eighth は8分音符の秒数。
+ * 返り値は鳴り終わる時刻
  */
-const chop = (s: Synth, frequency: number, at: number, length: number, gain: number, vowel: keyof typeof VOWELS) =>
-  s.tone({
-    frequency: frequency * 0.94,
-    to: frequency,
-    at,
-    length,
-    wave: 'sawtooth',
-    gain,
-    attack: 0.004,
-    voices: 2,
-    spread: 8,
-    formants: VOWELS[vowel],
-    wet: 0.3,
-  });
-
-/**
- * キックのたびに沈んで、拍の裏でふくらむシンセの和音。
- * 音を拍ごとに鳴らし直し、ゆっくり立ち上げて、キックに押しのけられるように聞かせる
- */
-const pumpingChord = (s: Synth, at: number, key: number, bar: Bar, beat: number) => {
-  for (let i = 0; i < 4; i++) {
-    for (const step of bar.stab) {
-      s.tone({
-        frequency: pitch(key + step),
-        at: at + i * beat,
-        length: beat,
-        wave: 'sawtooth',
-        gain: 0.035,
-        attack: beat * 0.55,
-        voices: 3,
-        spread: 25,
-        cutoff: 3500,
-        wet: 0.3,
-      });
-    }
-  }
-};
-
-/** 次の展開へ向けて、雑音のフィルタを開きながらせり上げる */
-const riser = (s: Synth, at: number, length: number) =>
-  s.noise({
-    at,
-    length,
-    attack: length * 0.95,
-    gain: 0.25,
-    filter: 'bandpass',
-    frequency: 300,
-    to: 9000,
-    q: 3,
-    wet: 0.4,
-  });
-
-/**
- * BGM を rounds 回まわし、和音で締める。eighth は8分音符の秒数。
- * 2回目からは全音上に転調し、ストリングスをやめて、キックに合わせてうねる
- * シンセの和音と、切り刻んだ声のエレクトロに変える。返り値は鳴り終わる時刻
- */
-const bonusTune = (s: Synth, offset: number, key: number, eighth: number, rounds: number): number => {
+const casinoBand = (s: Synth, offset: number, key: number, eighth: number, bars: number): number => {
   const barLength = eighth * 8;
-  for (let round = 0; round < rounds; round++) {
-    const roundKey = key + round * 2;
-    BONUS_TUNE.forEach((bar, index) => {
-      const barAt = offset + (round * BONUS_TUNE.length + index) * barLength;
-      const last = index === BONUS_TUNE.length - 1;
-      // 主旋律。シンセのリードに金管を重ね、1オクターブ上で鉄琴がきらめく
-      let position = 0;
-      for (const [step, length] of bar.lead) {
-        if (step !== undefined) {
-          const at = barAt + position * eighth;
-          const frequency = pitch(roundKey + step);
-          lead(s, frequency, at, length * eighth * 0.95, 0.09);
-          brass(s, frequency, at, length * eighth * 0.95, 0.05, { voices: 2 });
-          glockenspiel(s, frequency * 2, at, 0.025);
-        }
-        position += length;
+  BONUS_TUNE.slice(0, bars).forEach((bar, index) => {
+    const barAt = offset + index * barLength;
+    // 主旋律。シンセのリードに金管を重ね、1オクターブ上で鉄琴がきらめく
+    let position = 0;
+    for (const [step, length] of bar.lead) {
+      if (step !== undefined) {
+        const at = barAt + position * eighth;
+        const frequency = pitch(key + step);
+        lead(s, frequency, at, length * eighth * 0.95, 0.09);
+        brass(s, frequency, at, length * eighth * 0.95, 0.05, { voices: 2 });
+        glockenspiel(s, frequency * 2, at, 0.025);
       }
-      // 16分で和音をきらきら上下させ、カジノらしく飾る
-      // BGM は鳴らす音が多いので、鉄琴は重ねずに軽くする
-      twinkle(s, barAt, roundKey + 12, [bar.root, ...bar.stab], 16, eighth / 2, 0.018, false);
-      const electro = round > 0;
-      if (electro) {
-        pumpingChord(s, barAt, roundKey, bar, eighth * 2);
-        // 裏拍で声を刻み、4小節ごとの終わりは16分で畳みかけて上がっていく
-        const top = bar.stab[bar.stab.length - 1] ?? 12;
-        if (index % 4 === 3) {
-          for (let i = 0; i < 8; i++) {
-            chop(s, pitch(roundKey + top + i), barAt + eighth * 4 + i * (eighth / 2), eighth * 0.4, 0.07, 'a');
-          }
-        } else if (index % 2 === 1) {
-          for (const i of [1, 3, 5, 7]) {
-            chop(s, pitch(roundKey + top), barAt + i * eighth, eighth * 0.7, 0.07, i % 4 === 1 ? 'a' : 'o');
-          }
-        }
+      position += length;
+    }
+    // 16分で和音をきらきら上下させ、カジノらしく飾る。鳴らす音が多いので、鉄琴は重ねない
+    twinkle(s, barAt, key + 12, [bar.root, ...bar.stab], 16, eighth / 2, 0.018, false);
+    // 小節いっぱいのストリングス
+    for (const step of [bar.root - 12, ...bar.stab]) {
+      strings(s, pitch(key + step), barAt, barLength, 0.025);
+    }
+    // 奇数小節の頭で金管が鳴り、区切りの小節ではシンバルを打つ
+    if (index % 2 === 0) {
+      brassHit(s, barAt, key, bar, eighth * 1.5);
+    }
+    if (index % 4 === 0) {
+      crash(s, barAt, 0.14, 1.6);
+    }
+    for (let i = 0; i < 8; i++) {
+      const at = barAt + i * eighth;
+      // ベースは根音とオクターブを行き来する
+      const octave = [0, 12, 7, 12][i % 4] ?? 0;
+      bass(s, pitch(-24 + key + bar.root + octave), at, eighth * 0.85);
+      // 4つ打ちのキック、2拍目と4拍目のスネア、裏拍のハイハットとエレピ
+      if (i % 2 === 0) {
+        kick(s, at, 0.55);
+        hat(s, at, 0.025);
       } else {
-        // 小節いっぱいのストリングス
-        for (const step of [bar.root - 12, ...bar.stab]) {
-          strings(s, pitch(roundKey + step), barAt, barLength, 0.025);
-        }
-        // 1回目の終わりで、次の転調に向けてせり上げる
-        if (last && round + 1 < rounds) {
-          riser(s, barAt, barLength);
+        hat(s, at, 0.06, 0.09);
+        for (const step of bar.stab) {
+          epiano(s, pitch(key + step - 12), at, eighth * 1.2, 0.04);
         }
       }
-      // 奇数小節の頭で金管が鳴り、区切りの小節ではシンバルを打つ
-      if (index % 2 === 0) {
-        brassHit(s, barAt, roundKey, bar, eighth * 1.5);
+      if (i % 4 === 2) {
+        snare(s, at, 0.24);
+        clap(s, at);
       }
-      if (index % 4 === 0) {
-        crash(s, barAt, 0.14, 1.6);
-      }
-      for (let i = 0; i < 8; i++) {
-        const at = barAt + i * eighth;
-        // ベースは根音とオクターブを行き来する
-        const octave = [0, 12, 7, 12][i % 4] ?? 0;
-        bass(s, pitch(-24 + roundKey + bar.root + octave), at, eighth * 0.85);
-        // 4つ打ちのキック、2拍目と4拍目のスネア、裏拍のハイハットとエレピ
-        if (i % 2 === 0) {
-          kick(s, at, 0.55);
-          hat(s, at, 0.025);
-        } else {
-          hat(s, at, 0.06, 0.09);
-          for (const step of bar.stab) {
-            epiano(s, pitch(roundKey + step - 12), at, eighth * 1.2, 0.04);
-          }
-        }
-        if (i % 4 === 2 && !(index % 4 === 3 && i === 6)) {
-          snare(s, at, 0.24);
-          clap(s, at);
-        }
-      }
-      // 4小節ごとの終わりはフィルでつなぎ、次の頭を金管で「パッパー」と先取りする
-      if (index % 4 === 3) {
-        fill(s, barAt + eighth * 6, eighth / 2);
-        if (!last) {
-          brassHit(s, barAt + eighth * 7, roundKey, BONUS_TUNE[index + 1] ?? bar, eighth * 0.5, 0.05);
-        }
-      }
-    });
-  }
-  const end = offset + rounds * BONUS_TUNE.length * barLength;
-  const finalKey = key + (rounds - 1) * 2;
-  chord(s, end, finalKey, 2, 0.07);
-  for (const step of [0, 4, 7, 12]) {
-    strings(s, pitch(finalKey + step), end, 2.2, 0.03);
-  }
-  [0, 4, 7, 12, 16, 19, 24].forEach((step, i) => glockenspiel(s, pitch(finalKey + 12 + step), end + i * 0.05, 0.06));
-  chop(s, pitch(finalKey + 12), end, 1.2, 0.06, 'a');
-  return end + 2.2;
+    }
+  });
+  return offset + bars * barLength;
 };
 
-/** BGM を何回まわすか。次にレバーを引くと途中で止まる */
-const BONUS_ROUNDS = 2;
+/** カジノのバンドが鳴らす小節の数。そのあと、澄んだエレクトロに変わる */
+const CASINO_BARS = 4;
 
 /**
  * カジノの非常ベルのような、ジリリリと鳴り続けるベル。
@@ -507,7 +351,7 @@ const coinShower = (s: Synth, at: number, count: number, gain: number): void => 
 /**
  * 場末のアンプの電源のうなりと、スピーカーのバチバチ。曲が流れているあいだ鳴らす
  */
-const shabby = (s: Synth, length: number): void => {
+const shabbyNoise = (s: Synth, length: number): void => {
   s.tone({ frequency: 50, length, attack: 0.3, wave: 'sawtooth', gain: 0.022, cutoff: 450 });
   s.tone({ frequency: 100, length, attack: 0.3, wave: 'sine', gain: 0.012 });
   for (let at = Math.random() * 0.3; at < length; at += 0.05 + Math.random() * 0.25) {
@@ -542,7 +386,7 @@ const STOP_KEYS = [0, 5] as const;
 /**
  * 曲や飾りは s（場末のスピーカー）で、レバーやメダルのような台そのものの音は m（素の音）で鳴らす
  */
-const SCORES: Record<SoundName, (s: Synth, count: number, m: Synth) => void> = {
+const SCORES: Record<Exclude<SoundName, Show>, (s: Synth, count: number, m: Synth) => void> = {
   // レバーを叩いた、ばねの効いたガチャン。リールが回り出すのに合わせて、風を切ってせり上がる
   lever: (s, _, m) => {
     m.noise({ length: 0.05, gain: 1.6 * MECHANICAL, filter: 'lowpass', frequency: 260 });
@@ -604,28 +448,41 @@ const SCORES: Record<SoundName, (s: Synth, count: number, m: Synth) => void> = {
       s.tone({ frequency: 73, to: 70, at, length: 0.2, wave: 'sine', gain: 0.15 + (at / length) * 0.45 });
     }
   },
-  // 当たり。ファンファーレのあと、ボーナス中の BGM を流す
-  hit: (s) => {
-    crash(s, 0, 0.2, 1.2);
-    alarmBell(s, 0, 1.6, 0.06);
-    siren(s, 0, 0.7, 0.05);
-    fanfare(s, 0, 0);
-    chord(s, FANFARE_CHORD_AT, 0, 1.1, 0.07);
-    shabby(s, bonusTune(s, FANFARE_CHORD_AT + 1.1, 0, 0.2, BONUS_ROUNDS));
+};
+
+/** 当たりの演出。ファンファーレから、ボーナス中の BGM まで流れる */
+type Show = 'hit' | 'complete';
+
+/**
+ * 当たりの演出。場末のスピーカーでファンファーレとカジノのバンドが鳴り、
+ * そこからせり上がって、澄んだエレクトロのドロップに抜ける
+ */
+const SHOWS: Record<Show, (stage: Stage) => void> = {
+  hit: ({ shabby, ...stage }) => {
+    crash(shabby, 0, 0.2, 1.2);
+    alarmBell(shabby, 0, 1.6, 0.06);
+    siren(shabby, 0, 0.7, 0.05);
+    fanfare(shabby, 0, 0);
+    chord(shabby, FANFARE_CHORD_AT, 0, 1.1, 0.07);
+    const band = casinoBand(shabby, FANFARE_CHORD_AT + 1.1, 0, 0.2, CASINO_BARS);
+    shabbyNoise(shabby, band + 3.7);
+    electro({ shabby, ...stage }, band, 0);
   },
-  // 全社コンプリート。ファンファーレを2回、2回目は4度上に転調し、BGM も転調して少し速く流す
-  complete: (s) => {
-    crash(s, 0, 0.3, 1.4);
-    alarmBell(s, 0, 2.4, 0.07);
-    siren(s, 0, 0.8, 0.06);
-    siren(s, COMPLETE_SECOND_ROUND_AT, 0.8, 0.06);
-    fanfare(s, 0, 0);
-    fanfare(s, COMPLETE_SECOND_ROUND_AT, 5);
-    chord(s, COMPLETE_CHORD_AT, 5, 1.4, 0.08);
+  // 全社コンプリート。ファンファーレを2回、2回目は4度上に転調し、そのまま4度上で BGM を流す
+  complete: ({ shabby, ...stage }) => {
+    crash(shabby, 0, 0.3, 1.4);
+    alarmBell(shabby, 0, 2.4, 0.07);
+    siren(shabby, 0, 0.8, 0.06);
+    siren(shabby, COMPLETE_SECOND_ROUND_AT, 0.8, 0.06);
+    fanfare(shabby, 0, 0);
+    fanfare(shabby, COMPLETE_SECOND_ROUND_AT, 5);
+    chord(shabby, COMPLETE_CHORD_AT, 5, 1.4, 0.08);
     [0, 4, 7, 12, 16, 19, 24].forEach((step, i) =>
-      glockenspiel(s, pitch(17 + step), COMPLETE_CHORD_AT + 0.15 + i * 0.08, 0.08)
+      glockenspiel(shabby, pitch(17 + step), COMPLETE_CHORD_AT + 0.15 + i * 0.08, 0.08)
     );
-    shabby(s, bonusTune(s, COMPLETE_CHORD_AT + 1.4, 5, 0.18, BONUS_ROUNDS));
+    const band = casinoBand(shabby, COMPLETE_CHORD_AT + 1.4, 5, 0.18, CASINO_BARS);
+    shabbyNoise(shabby, band + 3.7);
+    electro({ shabby, ...stage }, band, 5);
   },
 };
 
@@ -709,11 +566,15 @@ const synthAt = (mixer: Mixer, start: number, bus: Bus = mixer): Synth => ({
       attack = 0.002,
       voices = 1,
       spread = 0,
+      width = 0,
+      pan,
       cutoff,
       bright,
+      open,
       vibrato = 0,
       wet = 0,
       formants,
+      fm,
     },
   ) => {
     const begin = start + at;
@@ -738,6 +599,8 @@ const synthAt = (mixer: Mixer, start: number, bus: Bus = mixer): Synth => ({
       if (bright !== undefined) {
         filter.frequency.linearRampToValueAtTime(bright, begin + attack + 0.02);
         filter.frequency.exponentialRampToValueAtTime(cutoff, begin + length);
+      } else if (open !== undefined) {
+        filter.frequency.exponentialRampToValueAtTime(open, begin + length);
       }
       filter.connect(out);
       input = filter;
@@ -750,6 +613,16 @@ const synthAt = (mixer: Mixer, start: number, bus: Bus = mixer): Synth => ({
         oscillator.frequency.exponentialRampToValueAtTime(to, begin + length);
       }
       oscillator.detune.value = (voice - (voices - 1) / 2) * spread;
+      if (fm !== undefined) {
+        const modulator = mixer.audio.createOscillator();
+        modulator.frequency.value = frequency * fm.ratio;
+        const depth = mixer.audio.createGain();
+        depth.gain.setValueAtTime(frequency * fm.index, begin);
+        depth.gain.exponentialRampToValueAtTime(frequency * fm.index * 0.05, begin + fm.decay);
+        modulator.connect(depth).connect(oscillator.frequency);
+        modulator.start(begin);
+        modulator.stop(begin + length + 0.02);
+      }
       if (vibrato > 0) {
         // 伸ばした音だけ、少し遅れて揺らし始める
         const lfo = mixer.audio.createOscillator();
@@ -761,12 +634,19 @@ const synthAt = (mixer: Mixer, start: number, bus: Bus = mixer): Synth => ({
         lfo.start(begin);
         lfo.stop(begin + length + 0.02);
       }
-      oscillator.connect(input);
+      const place = (pan ?? 0) + (voices > 1 ? (voice / (voices - 1) * 2 - 1) * width : 0);
+      if (place === 0) {
+        oscillator.connect(input);
+      } else {
+        const panner = mixer.audio.createStereoPanner();
+        panner.pan.value = Math.max(-1, Math.min(1, place));
+        oscillator.connect(panner).connect(input);
+      }
       oscillator.start(begin);
       oscillator.stop(begin + length + 0.02);
     }
   },
-  noise: ({ at = 0, length, gain = 0.2, attack = 0.001, filter: type, frequency, to, q = 1, wet = 0 }) => {
+  noise: ({ at = 0, length, gain = 0.2, attack = 0.001, filter: type, frequency, to, q = 1, pan, wet = 0 }) => {
     const begin = start + at;
     const out = envelope(mixer, bus, begin, length, gain, attack, wet);
     const filter = mixer.audio.createBiquadFilter();
@@ -779,7 +659,13 @@ const synthAt = (mixer: Mixer, start: number, bus: Bus = mixer): Synth => ({
     const source = mixer.audio.createBufferSource();
     source.buffer = mixer.noise;
     source.loop = true;
-    source.connect(filter).connect(out);
+    if (pan === undefined) {
+      source.connect(filter).connect(out);
+    } else {
+      const panner = mixer.audio.createStereoPanner();
+      panner.pan.value = pan;
+      source.connect(filter).connect(panner).connect(out);
+    }
     source.start(begin, Math.random() * 0.5);
     source.stop(begin + length + 0.02);
   },
@@ -873,15 +759,95 @@ const createMixer = (): Mixer => {
   };
 };
 
-/** 音楽を流す系統。止めるときは、素の音と残響の両方を絞る */
-type MusicBus = Bus & { readonly levels: readonly GainNode[] };
+/** 予約した音。鳴らす少し前になってから、本当に音を作る */
+type Cue = { readonly at: number; readonly run: () => void };
 
-const createMusicBus = (mixer: Mixer): MusicBus => {
-  const dry = mixer.audio.createGain();
-  dry.connect(mixer.speaker.dry);
-  const reverb = mixer.audio.createGain();
-  reverb.connect(mixer.speaker.reverb);
-  return { dry, reverb, levels: [dry, reverb] };
+/** 音をすぐには作らず、時刻とともに書き留めておく Synth */
+const recorder = (target: Synth, cues: Cue[]): Synth => ({
+  tone: (tone: Tone) => cues.push({ at: tone.at ?? 0, run: () => target.tone(tone) }),
+  noise: (noise: Noise) => cues.push({ at: noise.at ?? 0, run: () => target.noise(noise) }),
+});
+
+/** どれだけ先までの音を作っておくか。裏のタブでタイマーが1秒に1回まで遅れても途切れない長さ */
+const LOOKAHEAD = 1.5;
+const TICK_MS = 100;
+
+/**
+ * 当たりの演出を流す系統。曲は1分近くあり、音を一度に全部作ると重いので、
+ * 書き留めておいて、鳴らす少し前に少しずつ作る。止めるときは系統ごと音量を絞って外す
+ */
+type Music = {
+  readonly stop: () => void;
+};
+
+const startShow = (mixer: Mixer, start: number, show: (stage: Stage) => void): Music => {
+  const { audio } = mixer;
+  const levels: GainNode[] = [];
+  const level = (destination: AudioNode): GainNode => {
+    const node = audio.createGain();
+    node.connect(destination);
+    levels.push(node);
+    return node;
+  };
+  // 場末のスピーカーと、澄んだ音。澄んだ音は、無音を挟めるように1つの栓にまとめる
+  const shabbyBus: Bus = { dry: level(mixer.speaker.dry), reverb: level(mixer.speaker.reverb) };
+  const gate = level(mixer.dry);
+  const gateWet = level(mixer.reverb);
+  const cleanBus: Bus = { dry: gate, reverb: gateWet };
+  const pump = audio.createGain();
+  pump.connect(gate);
+  const pumpedBus: Bus = { dry: pump, reverb: gateWet };
+
+  const cues: Cue[] = [];
+  const stage: Stage = {
+    shabby: recorder(synthAt(mixer, start, shabbyBus), cues),
+    clean: recorder(synthAt(mixer, start, cleanBus), cues),
+    pumped: recorder(synthAt(mixer, start, pumpedBus), cues),
+    duck: (at, beat) => {
+      // キックの瞬間に沈め、拍の終わりにかけて戻す。これがうねりになる
+      pump.gain.setValueAtTime(1, start + at - 0.005);
+      pump.gain.linearRampToValueAtTime(0.12, start + at + 0.008);
+      pump.gain.setTargetAtTime(1, start + at + 0.03, beat * 0.22);
+    },
+    silence: (at, length) => {
+      for (const node of [gate, gateWet]) {
+        node.gain.setValueAtTime(1, start + at - 0.004);
+        node.gain.linearRampToValueAtTime(0, start + at);
+        node.gain.setValueAtTime(0, start + at + length - 0.004);
+        node.gain.linearRampToValueAtTime(1, start + at + length);
+      }
+    },
+  };
+  show(stage);
+  cues.sort((a, b) => a.at - b.at);
+
+  let next = 0;
+  const tick = () => {
+    const horizon = audio.currentTime - start + LOOKAHEAD;
+    while (next < cues.length && (cues[next]?.at ?? Infinity) < horizon) {
+      cues[next]?.run();
+      next += 1;
+    }
+    if (next >= cues.length) {
+      clearInterval(timer);
+    }
+  };
+  const timer = setInterval(tick, TICK_MS);
+  tick();
+
+  return {
+    stop: () => {
+      clearInterval(timer);
+      const now = audio.currentTime;
+      for (const node of [...levels, pump]) {
+        // 無音やうねりの予約を消してから絞る。消さないと、予約が音量を戻してしまう
+        node.gain.cancelScheduledValues(now);
+        node.gain.setValueAtTime(node.gain.value, now);
+        node.gain.setTargetAtTime(0, now, 0.04);
+      }
+      setTimeout(() => levels.forEach((node) => node.disconnect()), 400);
+    },
+  };
 };
 
 /** 回っているリールのモーター音。のこぎり波と雑音を、絵柄が流れる速さで揺らす */
@@ -933,7 +899,7 @@ export type Sound = {
 export const createSound = (): Sound => {
   let mixer: Mixer | undefined;
   let motor: GainNode | undefined;
-  let music: MusicBus | undefined;
+  let music: Music | undefined;
   /** レバーを引いてから押した停止ボタンの数 */
   let stops = 0;
   let muted = false;
@@ -942,17 +908,8 @@ export const createSound = (): Sound => {
     return mixer;
   };
   const startOf = (current: Mixer, delay: number) => current.audio.currentTime + 0.01 + delay;
-  /** 予約した音はもう取り消せないので、系統ごと音量を絞って外す */
   const stopMusic = () => {
-    if (mixer === undefined || music === undefined) {
-      return;
-    }
-    const { audio } = mixer;
-    const { levels } = music;
-    for (const level of levels) {
-      level.gain.setTargetAtTime(0, audio.currentTime, 0.04);
-    }
-    setTimeout(() => levels.forEach((level) => level.disconnect()), 400);
+    music?.stop();
     music = undefined;
   };
 
@@ -980,8 +937,7 @@ export const createSound = (): Sound => {
       const machine = synthAt(current, start);
       if (name === 'hit' || name === 'complete') {
         stopMusic();
-        music = createMusicBus(current);
-        SCORES[name](synthAt(current, start, music), count, machine);
+        music = startShow(current, start, SHOWS[name]);
         return;
       }
       SCORES[name](synthAt(current, start, current.speaker), count, machine);
@@ -1007,7 +963,7 @@ export const createSound = (): Sound => {
       motor.gain.setTargetAtTime(reels * 0.016, current.audio.currentTime, reels > 0 ? 0.08 : 0.03);
     },
     close: () => {
-      music = undefined;
+      stopMusic();
       void mixer?.audio.close();
       mixer = undefined;
       motor = undefined;
