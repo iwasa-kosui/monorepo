@@ -56,6 +56,18 @@ const snare = (s: Synth, at: number, gain = 0.3): void => {
   s.tone({ frequency: 220, to: 160, at, length: 0.06, wave: 'sine', gain: gain * 0.8 });
 };
 
+/**
+ * メダルが擦れ合って鳴る「ジャラッ」。count 枚を length 秒のあいだに詰めて鳴らし、
+ * 金属が擦れるシャッという雑音を重ねる。間を空けると、ばらばらこぼれる間抜けな音になる
+ */
+const jingle = (s: Synth, at: number, count: number, length: number, gain: number): void => {
+  for (let i = 0; i < count; i++) {
+    const t = at + (i / count) * length + Math.random() * (length / count) * 0.8;
+    coin(s, t, gain * (1 - (i / count) * 0.4) * (0.7 + Math.random() * 0.3), i % 5);
+  }
+  s.noise({ at, length: length + 0.04, gain: gain * 1.2, filter: 'bandpass', frequency: 7000, q: 1.2 });
+};
+
 const crash = (s: Synth, at: number, gain = 0.22, length = 1.4): void =>
   s.noise({ at, length, gain, filter: 'highpass', frequency: 4500, wet: 0.5 });
 
@@ -191,17 +203,21 @@ const SCORES: Record<Exclude<SoundName, Show>, (s: Synth, count: number, m: Synt
     knock(m, 0, [380, 1040, 2470], 0.22 * MECHANICAL, 0.07);
     // 戻ったレバーが当たる、二度目の軽い音
     knock(m, 0.05, [620, 1730, 3900], 0.12 * MECHANICAL, 0.05);
+    // ベットしたメダルが落ちる
+    jingle(m, 0.01, 8, 0.09, 0.12 * MECHANICAL);
     leverCue(s);
   },
   // 停止ボタン。歯切れよく、カコッと止まる
   stop: (s, count, m) => {
     knock(m, 0, [900, 2280, 3600], 0.25 * MECHANICAL, 0.045, 10);
     m.noise({ length: 0.06, gain: 1.5 * MECHANICAL, filter: 'lowpass', frequency: 220 });
+    // 筐体が揺れて、下皿のメダルが鳴る
+    jingle(m, 0.005, 5, 0.06, 0.07 * MECHANICAL);
     stopCue(s, count);
   },
   // メダルが投入口を転がり落ちる
   insert: (s, _, m) => {
-    [0, 0.07, 0.115, 0.15].forEach((at, i) => coin(m, at, (0.16 - i * 0.03) * MECHANICAL, i));
+    jingle(m, 0, 10, 0.14, 0.12 * MECHANICAL);
     insertCue(s);
   },
   // 台パン。鈍い響き、筐体のがたつき、下皿のメダルが跳ねる音
