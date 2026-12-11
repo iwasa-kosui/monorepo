@@ -6,7 +6,7 @@ import {
   FANFARE_STEP,
   PAYOUT_STEP,
 } from '../scene/timing.ts';
-import { BUILD_UP_SECONDS, electro, type Stage } from './electro.ts';
+import { CUT_UP_SECONDS, electro, type Stage } from './electro.ts';
 import { type Noise, pitch, type Synth, type Tone } from './synth.ts';
 
 export type SoundName =
@@ -55,6 +55,13 @@ const snare = (s: Synth, at: number, gain = 0.3): void => {
   s.noise({ at, length: 0.12, gain, filter: 'bandpass', frequency: 1900, q: 0.8, wet: 0.2 });
   s.tone({ frequency: 220, to: 160, at, length: 0.06, wave: 'sine', gain: gain * 0.8 });
 };
+
+/**
+ * 筐体のスピーカーの電子音。矩形波を減衰させずに鳴らして、ぷつっと切る。
+ * 実機の停止ボタンやクレジットの「ピッ」
+ */
+const beep = (s: Synth, at: number, frequency: number, length: number): void =>
+  s.tone({ frequency, at, length, wave: 'square', gain: 0.07, attack: 0.002, gate: true, cutoff: 5000 });
 
 const crash = (s: Synth, at: number, gain = 0.22, length = 1.4): void =>
   s.noise({ at, length, gain, filter: 'highpass', frequency: 4500, wet: 0.5 });
@@ -163,36 +170,6 @@ const siren = (s: Synth, at: number, length: number, gain: number): void => {
   });
 };
 
-/** テロレロレロと、和音を細かく上下する。スロットの当たりらしい、けばけばしい飾り */
-const twinkle = (
-  s: Synth,
-  at: number,
-  key: number,
-  steps: readonly number[],
-  count: number,
-  gap: number,
-  gain: number,
-  sparkle = true,
-) => {
-  for (let i = 0; i < count; i++) {
-    const cycle = [...steps, ...steps.slice(1, -1).reverse()];
-    const step = cycle[i % cycle.length] ?? 0;
-    const frequency = pitch(key + step);
-    // 矩形波だとファミコンのようになるので、のこぎり波の角を少し落として鳴らす
-    s.tone({ frequency, at: at + i * gap, length: gap * 2, wave: 'sawtooth', gain, cutoff: 4000, wet: 0.3 });
-    if (sparkle) {
-      glockenspiel(s, frequency * 2, at + i * gap, gain * 0.6);
-    }
-  }
-};
-
-/** メダルがジャラジャラとこぼれ落ちる */
-const coinShower = (s: Synth, at: number, count: number, gain: number): void => {
-  for (let i = 0; i < count; i++) {
-    coin(s, at + i * 0.028 + Math.random() * 0.02, gain * (1 - (i / count) * 0.5), i % 5);
-  }
-};
-
 /**
  * 場末のアンプの電源のうなりと、スピーカーのバチバチ。曲が流れているあいだ鳴らす
  */
@@ -212,53 +189,30 @@ const shabbyNoise = (s: Synth, length: number): void => {
 };
 
 /**
- * ボタンを押したときの飾り。金管の和音を「ジャン」と鳴らし、鉄琴で駆け上がる。
- * key で高さを変え、続けて押すほど上がっていくようにする
- */
-const flourish = (s: Synth, at: number, key: number, gain: number): void => {
-  for (const step of [0, 4, 7, 12]) {
-    brass(s, pitch(key + step), at, 0.22, gain, { voices: 3, wet: 0.45 });
-  }
-  s.tone({ frequency: pitch(key - 12), at, length: 0.25, wave: 'sine', gain: gain * 3 });
-  [12, 16, 19, 24].forEach((step, i) => glockenspiel(s, pitch(key + step), at + 0.03 + i * 0.035, gain * 0.9));
-  s.noise({ at, length: 0.5, gain: gain * 1.2, filter: 'highpass', frequency: 6000, wet: 0.5 });
-  twinkle(s, at + 0.05, key + 12, [0, 4, 7, 12], 8, 0.03, gain * 0.5);
-};
-
-/** 何番目の停止ボタンか。2つ目は4度上で鳴らす */
-const STOP_KEYS = [0, 5] as const;
-
-/**
  * 曲や飾りは s（場末のスピーカー）で、レバーやメダルのような台そのものの音は m（素の音）で鳴らす
  */
-const SCORES: Record<Exclude<SoundName, Show>, (s: Synth, count: number, m: Synth) => void> = {
-  // レバーを叩いた、ばねの効いたガチャン。リールが回り出すのに合わせて、風を切ってせり上がる
-  lever: (s, _, m) => {
+const SCORES: Record<Exclude<SoundName, Show>, (s: Synth, m: Synth) => void> = {
+  // レバーを叩いた、ばねの効いたガチャン
+  lever: (s, m) => {
     m.noise({ length: 0.05, gain: 1.6 * MECHANICAL, filter: 'lowpass', frequency: 260 });
     knock(m, 0, [380, 1040, 2470], 0.22 * MECHANICAL, 0.07);
     // 戻ったレバーが当たる、二度目の軽い音
     knock(m, 0.05, [620, 1730, 3900], 0.12 * MECHANICAL, 0.05);
-    s.noise({ length: 0.35, attack: 0.25, gain: 0.25, filter: 'bandpass', frequency: 800, to: 6000, q: 2, wet: 0.3 });
-    brass(s, pitch(-5), 0.02, 0.35, 0.1, { to: pitch(7), voices: 4, wet: 0.4 });
-    siren(s, 0.02, 0.4, 0.05);
-    alarmBell(s, 0.02, 0.12, 0.05);
-    kick(s, 0, 0.8);
   },
-  // 停止ボタン。歯切れよく、カコッと止まって、金管が「ジャン」と鳴る
-  stop: (s, count, m) => {
+  // 停止ボタン。歯切れよく、カコッと止まって、筐体のスピーカーが「ピッ」と鳴る
+  stop: (s, m) => {
     knock(m, 0, [900, 2280, 3600], 0.25 * MECHANICAL, 0.045, 10);
     m.noise({ length: 0.06, gain: 1.5 * MECHANICAL, filter: 'lowpass', frequency: 220 });
-    kick(s, 0, 0.9);
-    flourish(s, 0.01, STOP_KEYS[Math.min(count, STOP_KEYS.length - 1)] ?? 0, 0.09);
-    coinShower(m, 0.02, 4, 0.12);
+    beep(s, 0.005, 1760, 0.07);
   },
-  // メダルが投入口を転がり落ちて、鉄琴が鳴る
-  insert: (s, _, m) => {
-    [0, 0.07, 0.115, 0.15].forEach((at, i) => coin(m, at, (0.16 - i * 0.03) * MECHANICAL, i));
-    twinkle(s, 0.05, 12, [7, 12, 16, 19], 8, 0.03, 0.05);
+  // メダルを1枚、投入口に入れる。チャリンと当たって転がり落ち、クレジットに入ると「ピッ」と鳴る
+  insert: (s, m) => {
+    coin(m, 0, 0.18 * MECHANICAL);
+    [0.07, 0.11, 0.14, 0.16].forEach((at, i) => coin(m, at, (0.08 - i * 0.015) * MECHANICAL, i + 1));
+    beep(s, 0.2, 2093, 0.05);
   },
   // 台パン。鈍い響き、筐体のがたつき、下皿のメダルが跳ねる音
-  slam: (_, __, m) => {
+  slam: (_, m) => {
     m.tone({ frequency: 72, to: 36, length: 0.5, wave: 'sine', gain: 1 });
     m.noise({ length: 0.2, gain: 0.7, filter: 'lowpass', frequency: 900, wet: 0.1 });
     m.noise({ at: 0.03, length: 0.09, gain: 0.25, filter: 'bandpass', frequency: 1200, q: 4 });
@@ -279,7 +233,7 @@ const SCORES: Record<Exclude<SoundName, Show>, (s: Synth, count: number, m: Synt
     [0, 4, 7, 12].forEach((step, i) => glockenspiel(s, pitch(12 + step), 0.4 + i * 0.06, 0.09 * MECHANICAL));
   },
   // 当たりが決まって、台の電源が落ちる。ブツッという音と、沈む低音
-  blackout: (_, __, m) => {
+  blackout: (_, m) => {
     m.noise({ length: 0.05, gain: 0.7 * MECHANICAL, filter: 'lowpass', frequency: 300 });
     knock(m, 0, [140, 520], 0.2 * MECHANICAL, 0.08, 6);
     m.tone({ frequency: 110, to: 28, length: 0.32, wave: 'sine', gain: 0.6 * MECHANICAL });
@@ -295,6 +249,21 @@ const SCORES: Record<Exclude<SoundName, Show>, (s: Synth, count: number, m: Synt
   },
 };
 
+/** ファンファーレの締めの和音を、切り刻むための一切れ。金管だけを、減衰させずに鳴らす */
+const chordSlice = (key: number) => (s: Synth, at: number, length: number): void => {
+  for (const step of [-12, -5, 0, 4, 7, 12]) {
+    const frequency = pitch(key + step);
+    // 吹き始めの「パッ」は付けない。伸びている途中を切り出した音にする
+    brass(s, frequency, at, length, 0.07, {
+      attack: 0.004,
+      gate: true,
+      cutoff: frequency * 2.5,
+      bright: frequency * 2.5,
+      wet: 0.25,
+    });
+  }
+};
+
 /** 当たりの演出。ファンファーレから、ボーナス中の BGM まで流れる */
 type Show = 'hit' | 'complete';
 
@@ -308,11 +277,11 @@ const SHOWS: Record<Show, (stage: Stage) => void> = {
     alarmBell(shabby, 0, 1.6, 0.06);
     siren(shabby, 0, 0.7, 0.05);
     fanfare(shabby, 0, 0);
-    chord(shabby, FANFARE_CHORD_AT, 0, 1.1, 0.07);
-    // 和音の余韻が消えきる前に、ビルドアップへ入る
-    const build = FANFARE_CHORD_AT + 0.8;
-    shabbyNoise(shabby, build + BUILD_UP_SECONDS);
-    electro({ shabby, ...stage }, build, 0);
+    chord(shabby, FANFARE_CHORD_AT, 0, 0.7, 0.07);
+    // 伸ばした和音を、そのまま切り刻んでドロップへつなぐ
+    const build = FANFARE_CHORD_AT + 0.6;
+    shabbyNoise(shabby, build + CUT_UP_SECONDS);
+    electro({ shabby, ...stage }, build, 0, chordSlice(0));
   },
   // 全社コンプリート。ファンファーレを2回、2回目は4度上に転調し、そのまま4度上で BGM を流す
   complete: ({ shabby, ...stage }) => {
@@ -322,13 +291,13 @@ const SHOWS: Record<Show, (stage: Stage) => void> = {
     siren(shabby, COMPLETE_SECOND_ROUND_AT, 0.8, 0.06);
     fanfare(shabby, 0, 0);
     fanfare(shabby, COMPLETE_SECOND_ROUND_AT, 5);
-    chord(shabby, COMPLETE_CHORD_AT, 5, 1.4, 0.08);
+    chord(shabby, COMPLETE_CHORD_AT, 5, 1.1, 0.08);
     [0, 4, 7, 12, 16, 19, 24].forEach((step, i) =>
       glockenspiel(shabby, pitch(17 + step), COMPLETE_CHORD_AT + 0.15 + i * 0.08, 0.08)
     );
     const build = COMPLETE_CHORD_AT + 1;
-    shabbyNoise(shabby, build + BUILD_UP_SECONDS);
-    electro({ shabby, ...stage }, build, 5);
+    shabbyNoise(shabby, build + CUT_UP_SECONDS);
+    electro({ shabby, ...stage }, build, 5, chordSlice(5));
   },
 };
 
@@ -386,11 +355,26 @@ type Mixer = Bus & {
 };
 
 /** 鳴らし始めてから attack で gain まで上げ、length の終わりに向けて減衰させる */
-const envelope = (mixer: Mixer, bus: Bus, start: number, length: number, gain: number, attack: number, wet: number) => {
+const envelope = (
+  mixer: Mixer,
+  bus: Bus,
+  start: number,
+  length: number,
+  gain: number,
+  attack: number,
+  wet: number,
+  gate = false,
+) => {
   const node = mixer.audio.createGain();
   node.gain.setValueAtTime(0.0001, start);
   node.gain.linearRampToValueAtTime(gain, start + attack);
-  node.gain.exponentialRampToValueAtTime(0.0001, start + length);
+  if (gate) {
+    // 切り口でプツッと鳴らない程度に、最後の数ミリ秒だけで落とす
+    node.gain.setValueAtTime(gain, start + Math.max(attack, length - 0.004));
+    node.gain.linearRampToValueAtTime(0, start + length);
+  } else {
+    node.gain.exponentialRampToValueAtTime(0.0001, start + length);
+  }
   node.connect(bus.dry);
   if (wet > 0) {
     const send = mixer.audio.createGain();
@@ -410,13 +394,13 @@ const synthAt = (mixer: Mixer, start: number, bus: Bus = mixer): Synth => ({
       wave = 'sine',
       gain = 0.1,
       attack = 0.002,
+      gate = false,
       voices = 1,
       spread = 0,
       width = 0,
       pan,
       cutoff,
       bright,
-      open,
       vibrato = 0,
       wet = 0,
       formants,
@@ -424,7 +408,7 @@ const synthAt = (mixer: Mixer, start: number, bus: Bus = mixer): Synth => ({
     },
   ) => {
     const begin = start + at;
-    const out = envelope(mixer, bus, begin, length, gain / Math.sqrt(voices), attack, wet);
+    const out = envelope(mixer, bus, begin, length, gain / Math.sqrt(voices), attack, wet, gate);
     let input: AudioNode = out;
     if (formants !== undefined) {
       const voice = mixer.audio.createGain();
@@ -445,8 +429,6 @@ const synthAt = (mixer: Mixer, start: number, bus: Bus = mixer): Synth => ({
       if (bright !== undefined) {
         filter.frequency.linearRampToValueAtTime(bright, begin + attack + 0.02);
         filter.frequency.exponentialRampToValueAtTime(cutoff, begin + length);
-      } else if (open !== undefined) {
-        filter.frequency.exponentialRampToValueAtTime(open, begin + length);
       }
       filter.connect(out);
       input = filter;
@@ -746,8 +728,6 @@ export const createSound = (): Sound => {
   let mixer: Mixer | undefined;
   let motor: GainNode | undefined;
   let music: Music | undefined;
-  /** レバーを引いてから押した停止ボタンの数 */
-  let stops = 0;
   let muted = false;
   const mixerNow = (): Mixer => {
     mixer ??= createMixer();
@@ -769,12 +749,6 @@ export const createSound = (): Sound => {
       mixer?.master.gain.setTargetAtTime(next ? 0 : VOLUME, mixer.audio.currentTime, 0.02);
     },
     play: (name, delay = 0) => {
-      const count = stops;
-      if (name === 'lever') {
-        stops = 0;
-      } else if (name === 'stop') {
-        stops += 1;
-      }
       if (muted) {
         return;
       }
@@ -786,7 +760,7 @@ export const createSound = (): Sound => {
         music = startShow(current, start, SHOWS[name]);
         return;
       }
-      SCORES[name](synthAt(current, start, current.speaker), count, machine);
+      SCORES[name](synthAt(current, start, current.speaker), machine);
     },
     stopMusic,
     payout: (count, delay) => {
