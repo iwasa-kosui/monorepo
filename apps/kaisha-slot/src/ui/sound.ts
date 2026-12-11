@@ -197,6 +197,21 @@ const bass = (s: Synth, frequency: number, at: number, length: number) => {
   s.tone({ frequency, at, length, wave: 'sine', gain: 0.2 });
 };
 
+/** 手拍子。雑音を3回、少しずつずらして叩く */
+const clap = (s: Synth, at: number, gain = 0.18) => {
+  for (const [i, offset] of [0, 0.011, 0.023].entries()) {
+    s.noise({
+      at: at + offset,
+      length: i === 2 ? 0.14 : 0.02,
+      gain,
+      filter: 'bandpass',
+      frequency: 1300,
+      q: 1.2,
+      wet: 0.3,
+    });
+  }
+};
+
 const hat = (s: Synth, at: number, gain = 0.05, length = 0.05) =>
   s.noise({ at, length, gain, filter: 'highpass', frequency: 7000 });
 
@@ -284,6 +299,9 @@ const bonusTune = (s: Synth, offset: number, key: number, eighth: number, rounds
         }
         position += length;
       }
+      // 16分で和音をきらきら上下させ、カジノらしく飾る
+      // BGM は鳴らす音が多いので、鉄琴は重ねずに軽くする
+      twinkle(s, barAt, roundKey + 12, [bar.root, ...bar.stab], 16, eighth / 2, 0.018, false);
       // 小節いっぱいのストリングス
       for (const step of [bar.root - 12, ...bar.stab]) {
         strings(s, pitch(roundKey + step), barAt, barLength, 0.025);
@@ -311,7 +329,8 @@ const bonusTune = (s: Synth, offset: number, key: number, eighth: number, rounds
           }
         }
         if (i % 4 === 2 && !(index % 4 === 3 && i === 6)) {
-          snare(s, at, 0.2);
+          snare(s, at, 0.24);
+          clap(s, at);
         }
       }
       // 4小節ごとの終わりはフィルでつなぎ、次の頭を金管で「パッパー」と先取りする
@@ -336,6 +355,68 @@ const bonusTune = (s: Synth, offset: number, key: number, eighth: number, rounds
 const BONUS_ROUNDS = 2;
 
 /**
+ * カジノの非常ベルのような、ジリリリと鳴り続けるベル。
+ * 金属の打撃音を細かく繰り返す
+ */
+const alarmBell = (s: Synth, at: number, length: number, gain: number): void => {
+  for (let t = 0; t < length; t += 0.034) {
+    const fade = 1 - (t / length) * 0.5;
+    for (const [ratio, share] of [[1, 1], [2.32, 0.6], [4.1, 0.35]] as const) {
+      s.tone({ frequency: 1250 * ratio, at: at + t, length: 0.05, wave: 'sine', gain: gain * share * fade, wet: 0.25 });
+    }
+    s.noise({ at: at + t, length: 0.008, gain: gain * 0.8 * fade, filter: 'bandpass', frequency: 3000, q: 3 });
+  }
+};
+
+/** 上がって下がるサイレン。のこぎり波を揺らしながら滑らせる */
+const siren = (s: Synth, at: number, length: number, gain: number): void => {
+  s.tone({
+    frequency: pitch(0),
+    to: pitch(24),
+    at,
+    length,
+    wave: 'sawtooth',
+    gain,
+    attack: 0.05,
+    voices: 3,
+    spread: 20,
+    cutoff: 3000,
+    vibrato: 60,
+    wet: 0.4,
+  });
+};
+
+/** テロレロレロと、和音を細かく上下する。スロットの当たりらしい、けばけばしい飾り */
+const twinkle = (
+  s: Synth,
+  at: number,
+  key: number,
+  steps: readonly number[],
+  count: number,
+  gap: number,
+  gain: number,
+  sparkle = true,
+) => {
+  for (let i = 0; i < count; i++) {
+    const cycle = [...steps, ...steps.slice(1, -1).reverse()];
+    const step = cycle[i % cycle.length] ?? 0;
+    const frequency = pitch(key + step);
+    // 矩形波だとファミコンのようになるので、のこぎり波の角を少し落として鳴らす
+    s.tone({ frequency, at: at + i * gap, length: gap * 2, wave: 'sawtooth', gain, cutoff: 4000, wet: 0.3 });
+    if (sparkle) {
+      glockenspiel(s, frequency * 2, at + i * gap, gain * 0.6);
+    }
+  }
+};
+
+/** メダルがジャラジャラとこぼれ落ちる */
+const coinShower = (s: Synth, at: number, count: number, gain: number): void => {
+  for (let i = 0; i < count; i++) {
+    coin(s, at + i * 0.028 + Math.random() * 0.02, gain * (1 - (i / count) * 0.5), i % 5);
+  }
+};
+
+/**
  * ボタンを押したときの飾り。金管の和音を「ジャン」と鳴らし、鉄琴で駆け上がる。
  * key で高さを変え、続けて押すほど上がっていくようにする
  */
@@ -346,6 +427,7 @@ const flourish = (s: Synth, at: number, key: number, gain: number): void => {
   s.tone({ frequency: pitch(key - 12), at, length: 0.25, wave: 'sine', gain: gain * 3 });
   [12, 16, 19, 24].forEach((step, i) => glockenspiel(s, pitch(key + step), at + 0.03 + i * 0.035, gain * 0.9));
   s.noise({ at, length: 0.5, gain: gain * 1.2, filter: 'highpass', frequency: 6000, wet: 0.5 });
+  twinkle(s, at + 0.05, key + 12, [0, 4, 7, 12], 8, 0.03, gain * 0.5);
 };
 
 /** 何番目の停止ボタンか。2つ目は4度上で鳴らす */
@@ -359,20 +441,23 @@ const SCORES: Record<SoundName, (s: Synth, count: number) => void> = {
     // 戻ったレバーが当たる、二度目の軽い音
     knock(s, 0.05, [620, 1730, 3900], 0.12 * MECHANICAL, 0.05);
     s.noise({ length: 0.35, attack: 0.25, gain: 0.25, filter: 'bandpass', frequency: 800, to: 6000, q: 2, wet: 0.3 });
-    brass(s, pitch(-5), 0.02, 0.35, 0.07, { to: pitch(7), voices: 3, wet: 0.4 });
-    kick(s, 0, 0.5);
+    brass(s, pitch(-5), 0.02, 0.35, 0.1, { to: pitch(7), voices: 4, wet: 0.4 });
+    siren(s, 0.02, 0.4, 0.05);
+    alarmBell(s, 0.02, 0.12, 0.05);
+    kick(s, 0, 0.8);
   },
   // 停止ボタン。歯切れよく、カコッと止まって、金管が「ジャン」と鳴る
   stop: (s, count) => {
     knock(s, 0, [900, 2280, 3600], 0.25 * MECHANICAL, 0.045, 10);
     s.noise({ length: 0.06, gain: 1.5 * MECHANICAL, filter: 'lowpass', frequency: 220 });
-    kick(s, 0, 0.6);
-    flourish(s, 0.01, STOP_KEYS[Math.min(count, STOP_KEYS.length - 1)] ?? 0, 0.06);
+    kick(s, 0, 0.9);
+    flourish(s, 0.01, STOP_KEYS[Math.min(count, STOP_KEYS.length - 1)] ?? 0, 0.09);
+    coinShower(s, 0.02, 4, 0.12);
   },
   // メダルが投入口を転がり落ちて、鉄琴が鳴る
   insert: (s) => {
     [0, 0.07, 0.115, 0.15].forEach((at, i) => coin(s, at, (0.16 - i * 0.03) * MECHANICAL, i));
-    [7, 12, 16, 19].forEach((step, i) => glockenspiel(s, pitch(12 + step), 0.05 + i * 0.04, 0.07));
+    twinkle(s, 0.05, 12, [7, 12, 16, 19], 8, 0.03, 0.05);
   },
   // 台パン。鈍い響き、筐体のがたつき、下皿のメダルが跳ねる音
   slam: (s) => {
@@ -412,14 +497,19 @@ const SCORES: Record<SoundName, (s: Synth, count: number) => void> = {
   },
   // 当たり。ファンファーレのあと、ボーナス中の BGM を流す
   hit: (s) => {
-    crash(s, 0, 0.12, 0.6);
+    crash(s, 0, 0.2, 1.2);
+    alarmBell(s, 0, 1.6, 0.06);
+    siren(s, 0, 0.7, 0.05);
     fanfare(s, 0, 0);
     chord(s, FANFARE_CHORD_AT, 0, 1.1, 0.07);
     bonusTune(s, FANFARE_CHORD_AT + 1.1, 0, 0.2, BONUS_ROUNDS);
   },
   // 全社コンプリート。ファンファーレを2回、2回目は4度上に転調し、BGM も転調して少し速く流す
   complete: (s) => {
-    crash(s, 0, 0.25, 1);
+    crash(s, 0, 0.3, 1.4);
+    alarmBell(s, 0, 2.4, 0.07);
+    siren(s, 0, 0.8, 0.06);
+    siren(s, COMPLETE_SECOND_ROUND_AT, 0.8, 0.06);
     fanfare(s, 0, 0);
     fanfare(s, COMPLETE_SECOND_ROUND_AT, 5);
     chord(s, COMPLETE_CHORD_AT, 5, 1.4, 0.08);
@@ -456,8 +546,19 @@ const createNoiseBuffer = (audio: AudioContext): AudioBuffer => {
 
 /** 機械の音（レバー、停止ボタン、メダル）を、ファンファーレや BGM に負けない大きさにする */
 const MECHANICAL = 2.6;
-/** 全体の音量。全社コンプリートの和音でも割れない大きさ */
-const VOLUME = 0.95;
+/** 全体の音量。飽和させた後なので、1を超えることはない */
+const VOLUME = 0.97;
+/** コンプレッサーの後で持ち上げる倍率 */
+const DRIVE = 2.6;
+/** 柔らかく頭を丸める飽和の曲線。tanh で、どれだけ大きくても ±1 に収める */
+const SATURATION = (() => {
+  const curve = new Float32Array(2048);
+  for (let i = 0; i < curve.length; i++) {
+    const x = (i / (curve.length - 1)) * 2 - 1;
+    curve[i] = Math.tanh(x * 2.2) / Math.tanh(2.2);
+  }
+  return curve;
+})();
 
 /** 音の送り先。素の音と、残響に送る音 */
 type Bus = {
@@ -565,13 +666,20 @@ const createMixer = (): Mixer => {
   const audio = new AudioContext();
   // 大きな音が重なっても割れないように、最後にコンプレッサーを通す
   const compressor = audio.createDynamicsCompressor();
-  compressor.threshold.value = -16;
-  compressor.knee.value = 0;
-  compressor.ratio.value = 12;
+  compressor.threshold.value = -26;
+  compressor.knee.value = 4;
+  compressor.ratio.value = 10;
   compressor.attack.value = 0.002;
+  compressor.release.value = 0.12;
+  // 潰した音を持ち上げ、飽和させて音圧を稼ぐ。パチンコ屋のスピーカーのような、張り付いた音になる
+  const drive = audio.createGain();
+  drive.gain.value = DRIVE;
+  const saturator = audio.createWaveShaper();
+  saturator.curve = SATURATION;
+  saturator.oversample = 'none';
   const master = audio.createGain();
   master.gain.value = VOLUME;
-  compressor.connect(master).connect(audio.destination);
+  compressor.connect(drive).connect(saturator).connect(master).connect(audio.destination);
   const reverb = createReverb(audio);
   const reverbLevel = audio.createGain();
   reverbLevel.gain.value = 0.5;
@@ -704,7 +812,8 @@ export const createSound = (): Sound => {
       const current = mixerNow();
       const s = synthAt(current, startOf(current, delay));
       for (let i = 0; i < count; i++) {
-        coin(s, i * PAYOUT_STEP, 0.1, i % 3);
+        coin(s, i * PAYOUT_STEP, 0.16, i % 3);
+        coin(s, i * PAYOUT_STEP + PAYOUT_STEP / 2, 0.07, (i + 1) % 5);
       }
     },
     setSpinning: (reels) => {
