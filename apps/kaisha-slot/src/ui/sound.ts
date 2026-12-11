@@ -6,7 +6,7 @@ import {
   FANFARE_STEP,
   PAYOUT_STEP,
 } from '../scene/timing.ts';
-import { BUILD_UP_SECONDS, electro, type Stage } from './electro.ts';
+import { CUT_UP_SECONDS, electro, type Stage } from './electro.ts';
 import { type Noise, pitch, type Synth, type Tone } from './synth.ts';
 
 export type SoundName =
@@ -295,6 +295,21 @@ const SCORES: Record<Exclude<SoundName, Show>, (s: Synth, count: number, m: Synt
   },
 };
 
+/** ファンファーレの締めの和音を、切り刻むための一切れ。金管だけを、減衰させずに鳴らす */
+const chordSlice = (key: number) => (s: Synth, at: number, length: number): void => {
+  for (const step of [-12, -5, 0, 4, 7, 12]) {
+    const frequency = pitch(key + step);
+    // 吹き始めの「パッ」は付けない。伸びている途中を切り出した音にする
+    brass(s, frequency, at, length, 0.07, {
+      attack: 0.004,
+      gate: true,
+      cutoff: frequency * 2.5,
+      bright: frequency * 2.5,
+      wet: 0.25,
+    });
+  }
+};
+
 /** 当たりの演出。ファンファーレから、ボーナス中の BGM まで流れる */
 type Show = 'hit' | 'complete';
 
@@ -308,11 +323,11 @@ const SHOWS: Record<Show, (stage: Stage) => void> = {
     alarmBell(shabby, 0, 1.6, 0.06);
     siren(shabby, 0, 0.7, 0.05);
     fanfare(shabby, 0, 0);
-    chord(shabby, FANFARE_CHORD_AT, 0, 1.1, 0.07);
-    // 和音の余韻が消えきる前に、ビルドアップへ入る
-    const build = FANFARE_CHORD_AT + 0.8;
-    shabbyNoise(shabby, build + BUILD_UP_SECONDS);
-    electro({ shabby, ...stage }, build, 0);
+    chord(shabby, FANFARE_CHORD_AT, 0, 0.7, 0.07);
+    // 伸ばした和音を、そのまま切り刻んでドロップへつなぐ
+    const build = FANFARE_CHORD_AT + 0.6;
+    shabbyNoise(shabby, build + CUT_UP_SECONDS);
+    electro({ shabby, ...stage }, build, 0, chordSlice(0));
   },
   // 全社コンプリート。ファンファーレを2回、2回目は4度上に転調し、そのまま4度上で BGM を流す
   complete: ({ shabby, ...stage }) => {
@@ -322,13 +337,13 @@ const SHOWS: Record<Show, (stage: Stage) => void> = {
     siren(shabby, COMPLETE_SECOND_ROUND_AT, 0.8, 0.06);
     fanfare(shabby, 0, 0);
     fanfare(shabby, COMPLETE_SECOND_ROUND_AT, 5);
-    chord(shabby, COMPLETE_CHORD_AT, 5, 1.4, 0.08);
+    chord(shabby, COMPLETE_CHORD_AT, 5, 1.1, 0.08);
     [0, 4, 7, 12, 16, 19, 24].forEach((step, i) =>
       glockenspiel(shabby, pitch(17 + step), COMPLETE_CHORD_AT + 0.15 + i * 0.08, 0.08)
     );
     const build = COMPLETE_CHORD_AT + 1;
-    shabbyNoise(shabby, build + BUILD_UP_SECONDS);
-    electro({ shabby, ...stage }, build, 5);
+    shabbyNoise(shabby, build + CUT_UP_SECONDS);
+    electro({ shabby, ...stage }, build, 5, chordSlice(5));
   },
 };
 
@@ -386,11 +401,26 @@ type Mixer = Bus & {
 };
 
 /** 鳴らし始めてから attack で gain まで上げ、length の終わりに向けて減衰させる */
-const envelope = (mixer: Mixer, bus: Bus, start: number, length: number, gain: number, attack: number, wet: number) => {
+const envelope = (
+  mixer: Mixer,
+  bus: Bus,
+  start: number,
+  length: number,
+  gain: number,
+  attack: number,
+  wet: number,
+  gate = false,
+) => {
   const node = mixer.audio.createGain();
   node.gain.setValueAtTime(0.0001, start);
   node.gain.linearRampToValueAtTime(gain, start + attack);
-  node.gain.exponentialRampToValueAtTime(0.0001, start + length);
+  if (gate) {
+    // 切り口でプツッと鳴らない程度に、最後の数ミリ秒だけで落とす
+    node.gain.setValueAtTime(gain, start + Math.max(attack, length - 0.004));
+    node.gain.linearRampToValueAtTime(0, start + length);
+  } else {
+    node.gain.exponentialRampToValueAtTime(0.0001, start + length);
+  }
   node.connect(bus.dry);
   if (wet > 0) {
     const send = mixer.audio.createGain();
@@ -410,13 +440,13 @@ const synthAt = (mixer: Mixer, start: number, bus: Bus = mixer): Synth => ({
       wave = 'sine',
       gain = 0.1,
       attack = 0.002,
+      gate = false,
       voices = 1,
       spread = 0,
       width = 0,
       pan,
       cutoff,
       bright,
-      open,
       vibrato = 0,
       wet = 0,
       formants,
@@ -424,7 +454,7 @@ const synthAt = (mixer: Mixer, start: number, bus: Bus = mixer): Synth => ({
     },
   ) => {
     const begin = start + at;
-    const out = envelope(mixer, bus, begin, length, gain / Math.sqrt(voices), attack, wet);
+    const out = envelope(mixer, bus, begin, length, gain / Math.sqrt(voices), attack, wet, gate);
     let input: AudioNode = out;
     if (formants !== undefined) {
       const voice = mixer.audio.createGain();
@@ -445,8 +475,6 @@ const synthAt = (mixer: Mixer, start: number, bus: Bus = mixer): Synth => ({
       if (bright !== undefined) {
         filter.frequency.linearRampToValueAtTime(bright, begin + attack + 0.02);
         filter.frequency.exponentialRampToValueAtTime(cutoff, begin + length);
-      } else if (open !== undefined) {
-        filter.frequency.exponentialRampToValueAtTime(open, begin + length);
       }
       filter.connect(out);
       input = filter;

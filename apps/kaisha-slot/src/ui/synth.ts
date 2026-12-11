@@ -9,6 +9,8 @@ export type Tone = {
   readonly gain?: number;
   /** 鳴り始めてから一番大きくなるまでの秒数 */
   readonly attack?: number;
+  /** 減衰させずに鳴らし続け、length の終わりでぶつっと切る。DAW で切り貼りした音になる */
+  readonly gate?: boolean;
   readonly voices?: number;
   /** 重ねた音どうしのずれ（セント） */
   readonly spread?: number;
@@ -20,8 +22,6 @@ export type Tone = {
   readonly cutoff?: number;
   /** 吹き始めにローパスをここまで開き、cutoff へ戻す。金管の「パッ」という立ち上がり */
   readonly bright?: number;
-  /** length をかけて、ローパスを cutoff からここまで開いていく */
-  readonly open?: number;
   /** 揺らす幅（セント） */
   readonly vibrato?: number;
   /** 残響に送る量 */

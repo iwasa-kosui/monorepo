@@ -3,7 +3,7 @@
  *
  * 作り方の方針は、中田ヤスタカ（capsule、Perfume）が語ってきた作り方を手がかりにしている。
  * 曲そのものを真似るのではなく、考え方を借りる。
- * - 展開はドラムのフィルで作らない。音を16分、32分、64分で切り刻んで繰り返し、半拍の無音を挟む
+ * - 展開はドラムのフィルや、せり上がる雑音で作らない。前の音を切り刻んで繰り返し、半拍の無音を挟む
  * - 声は鍵盤のように弾く。ピッチを音程に貼りつけるのは補正のためではなく、声をトラックに馴染ませるため
  * - 「デジタルがデジタルだと分かった頃のデジタル」の手触りを、今の澄んだ音で鳴らす（FM 合成の鐘やエレピ）
  * - 交差するシンセのメロディ。3つ刻みのフレーズを4拍子に重ね、小節の線をまたいで回す
@@ -179,67 +179,42 @@ const clap = (s: Synth, at: number, gain = 0.22) => {
 const hat = (s: Synth, at: number, gain: number, length: number, pan = 0) =>
   s.noise({ at, length, gain, filter: 'highpass', frequency: 8000, pan });
 
-/** 吸い込むように、雑音のフィルタを開きながらせり上げる */
-const riser = (s: Synth, at: number, length: number, gain = 0.25) => {
-  s.noise({ at, length, attack: length * 0.95, gain, filter: 'bandpass', frequency: 300, to: 9000, q: 3, wet: 0.4 });
-  s.tone({
-    frequency: pitch(-12),
-    to: pitch(24),
-    at,
-    length,
-    attack: length * 0.9,
-    wave: 'sawtooth',
-    gain: gain * 0.3,
-    voices: 3,
-    spread: 30,
-    width: 1,
-    cutoff: 6000,
-    wet: 0.4,
-  });
-};
-
 /**
  * 声を切り刻む。同じ音を、16分、32分、64分と細かくしながら鳴らし直す。
- * テープのように音程を少しずつ上げていく
+ * 音程は上げない。せり上げるのではなく、編集で切ったように同じ音を繰り返す
  */
 const stutter = (s: Synth, semitones: number, at: number, length: number, vowel: Vowel, gain = 0.08) => {
   const stages = [SIXTEENTH, SIXTEENTH / 2, SIXTEENTH / 4];
   let t = 0;
-  let index = 0;
   while (t < length - 0.005) {
     const stage = Math.min(stages.length - 1, Math.floor((t / length) * stages.length));
     const gap = stages[stage] ?? SIXTEENTH;
-    voice(s, semitones + stage, at + t, gap * 0.8, gain, vowel, index % 2 === 0 ? -0.3 : 0.3);
+    voice(s, semitones, at + t, gap * 0.9, gain, vowel);
     t += gap;
-    index += 1;
   }
 };
 
 /** ビルドアップの長さ。場末のスピーカーのうなりを、ここまで鳴らす */
-export const BUILD_UP_SECONDS = BAR * 2;
+/** 切り刻んだ音が鳴っている長さ。そのあと半拍だけ無音にして、ドロップに入る */
+export const CUT_UP_SECONDS = BAR - BEAT / 2;
+
+/** 前の音の一切れを、at から length だけ鳴らす */
+export type Slice = (s: Synth, at: number, length: number) => void;
 
 /**
- * ドロップの前の2小節。場末のスピーカーから鳴る和音のフィルタを開き、声を刻み、
- * 最後の半拍は無音にする。返り値はドロップの頭の時刻
+ * ドロップの前の1小節。せり上がる雑音も、上がっていく音程も、強まるキックも使わない。
+ * 直前に伸ばしていた音を、8分、16分、32分と細かく切り刻んで繰り返し、
+ * 唐突に半拍の無音を置いて、ドロップに切り替える。返り値はドロップの頭の時刻
  */
-const buildUp = (stage: Stage, at: number, key: number): number => {
-  const { shabby, clean } = stage;
-  const first = PROGRESSION[0] ?? { root: 0, tones: [] };
-  for (const tone of first.tones) {
-    supersaw(shabby, key + tone - 12, at, BAR * 2, 0.03, { cutoff: 300, open: 6000, attack: BAR });
+const cutUp = (stage: Stage, at: number, slice: Slice): number => {
+  const pieces = [2, 2, 2, 2, 1, 1, 1, 1, 0.5, 0.5, 0.5, 0.5];
+  let t = 0;
+  for (const piece of pieces) {
+    const length = piece * SIXTEENTH;
+    slice(stage.shabby, at + t, length * 0.9);
+    t += length;
   }
-  for (let i = 0; i < 8; i++) {
-    kick(shabby, at + i * BEAT, 0.5 + i * 0.05);
-  }
-  // 1小節目は8分で声を置き、2小節目は細かく切り刻んで上がっていく
-  for (let i = 0; i < 8; i++) {
-    voice(shabby, key + 16, at + i * (BEAT / 2), BEAT * 0.3, 0.07, i % 2 === 0 ? 'a' : 'i');
-  }
-  stutter(shabby, key + 16, at + BAR, BAR - BEAT / 2, 'a');
-  riser(clean, at, BAR * 2 - BEAT / 2);
-  const drop = at + BAR * 2;
-  stage.silence(drop - BEAT / 2, BEAT / 2);
-  return drop;
+  return at + BAR;
 };
 
 /**
@@ -380,5 +355,5 @@ const ending = (stage: Stage, at: number, key: number): number => {
 };
 
 /** 後半をまとめて鳴らす。返り値は鳴り終わる時刻 */
-export const electro = (stage: Stage, at: number, key: number): number =>
-  ending(stage, drop(stage, buildUp(stage, at, key), key), key);
+export const electro = (stage: Stage, at: number, key: number, slice: Slice): number =>
+  ending(stage, drop(stage, cutUp(stage, at, slice), key), key);
