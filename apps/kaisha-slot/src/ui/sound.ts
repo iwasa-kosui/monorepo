@@ -225,67 +225,154 @@ const BONUS_TUNE: readonly Bar[] = [
   { ...C, lead: [[24, 4], [19, 1], [16, 1], [12, 2]] },
 ];
 
-/** BGM を rounds 回まわし、ドの和音で締める。eighth は8分音符の秒数 */
-const bonusTune = (s: Synth, offset: number, key: number, eighth: number, rounds: number): void => {
-  const bars = Array.from({ length: rounds }, () => BONUS_TUNE).flat();
-  bars.forEach((bar, index) => {
-    const barAt = offset + index * eighth * 8;
-    let position = 0;
-    for (const [step, length] of bar.lead) {
-      if (step !== undefined) {
-        lead(s, pitch(key + step), barAt + position * eighth, length * eighth * 0.95, 0.1);
-      }
-      position += length;
-    }
-    for (let i = 0; i < 8; i++) {
-      const at = barAt + i * eighth;
-      // ベースは根音とオクターブを行き来する
-      const octave = [0, 12, 7, 12][i % 4] ?? 0;
-      bass(s, pitch(-24 + key + bar.root + octave), at, eighth * 0.85);
-      // 4つ打ちのキック、2拍目と4拍目のスネア、裏拍のハイハットとエレピ
-      if (i % 2 === 0) {
-        kick(s, at, 0.55);
-        hat(s, at, 0.025);
-      } else {
-        hat(s, at, 0.06, 0.09);
-        for (const step of bar.stab) {
-          epiano(s, pitch(key + step - 12), at, eighth * 1.2, 0.05);
-        }
-      }
-      if (i % 4 === 2) {
-        snare(s, at, 0.2);
-      }
-    }
-  });
-  const end = offset + bars.length * eighth * 8;
-  chord(s, end, key, 1.6, 0.07);
-};
-
-/** BGM を何回まわすか。次にレバーを引くと途中で止まる */
-const BONUS_ROUNDS = 2;
-
 /** 鉄琴。正弦波に、2.76倍の倍音を少しだけ足す */
 const glockenspiel = (s: Synth, frequency: number, at: number, gain: number): void => {
   s.tone({ frequency, at, length: 0.9, wave: 'sine', gain, wet: 0.5 });
   s.tone({ frequency: frequency * 2.76, at, length: 0.25, wave: 'sine', gain: gain * 0.3, wet: 0.5 });
 };
 
-const SCORES: Record<SoundName, (s: Synth) => void> = {
-  // レバーを叩いた、ばねの効いたガチャン
+/** ストリングス。のこぎり波を何本も重ね、ゆっくり立ち上げて小節いっぱい伸ばす */
+const strings = (s: Synth, frequency: number, at: number, length: number, gain: number) =>
+  s.tone({
+    frequency,
+    at,
+    length,
+    wave: 'sawtooth',
+    gain,
+    attack: 0.12,
+    voices: 4,
+    spread: 16,
+    cutoff: 2200,
+    vibrato: 8,
+    wet: 0.6,
+  });
+
+/** 金管の短い和音。小節の頭で「パッ」と鳴らす */
+const brassHit = (s: Synth, at: number, key: number, bar: Bar, length: number, gain = 0.06) => {
+  for (const step of [bar.root - 12, ...bar.stab]) {
+    brass(s, pitch(key + step), at, length, gain, { voices: 3, wet: 0.4 });
+  }
+};
+
+/** スネアを16分で畳みかけ、次の小節へつなぐ */
+const fill = (s: Synth, at: number, sixteenth: number) => {
+  for (let i = 0; i < 4; i++) {
+    snare(s, at + i * sixteenth, 0.12 + i * 0.04);
+  }
+};
+
+/**
+ * BGM を rounds 回まわし、和音で締める。eighth は8分音符の秒数。
+ * 2回目は全音上に転調して、盛り上げる
+ */
+const bonusTune = (s: Synth, offset: number, key: number, eighth: number, rounds: number): void => {
+  const barLength = eighth * 8;
+  for (let round = 0; round < rounds; round++) {
+    const roundKey = key + round * 2;
+    BONUS_TUNE.forEach((bar, index) => {
+      const barAt = offset + (round * BONUS_TUNE.length + index) * barLength;
+      const last = index === BONUS_TUNE.length - 1;
+      // 主旋律。シンセのリードに金管を重ね、1オクターブ上で鉄琴がきらめく
+      let position = 0;
+      for (const [step, length] of bar.lead) {
+        if (step !== undefined) {
+          const at = barAt + position * eighth;
+          const frequency = pitch(roundKey + step);
+          lead(s, frequency, at, length * eighth * 0.95, 0.09);
+          brass(s, frequency, at, length * eighth * 0.95, 0.05, { voices: 2 });
+          glockenspiel(s, frequency * 2, at, 0.025);
+        }
+        position += length;
+      }
+      // 小節いっぱいのストリングス
+      for (const step of [bar.root - 12, ...bar.stab]) {
+        strings(s, pitch(roundKey + step), barAt, barLength, 0.025);
+      }
+      // 奇数小節の頭で金管が鳴り、区切りの小節ではシンバルを打つ
+      if (index % 2 === 0) {
+        brassHit(s, barAt, roundKey, bar, eighth * 1.5);
+      }
+      if (index % 4 === 0) {
+        crash(s, barAt, 0.14, 1.6);
+      }
+      for (let i = 0; i < 8; i++) {
+        const at = barAt + i * eighth;
+        // ベースは根音とオクターブを行き来する
+        const octave = [0, 12, 7, 12][i % 4] ?? 0;
+        bass(s, pitch(-24 + roundKey + bar.root + octave), at, eighth * 0.85);
+        // 4つ打ちのキック、2拍目と4拍目のスネア、裏拍のハイハットとエレピ
+        if (i % 2 === 0) {
+          kick(s, at, 0.55);
+          hat(s, at, 0.025);
+        } else {
+          hat(s, at, 0.06, 0.09);
+          for (const step of bar.stab) {
+            epiano(s, pitch(roundKey + step - 12), at, eighth * 1.2, 0.04);
+          }
+        }
+        if (i % 4 === 2 && !(index % 4 === 3 && i === 6)) {
+          snare(s, at, 0.2);
+        }
+      }
+      // 4小節ごとの終わりはフィルでつなぎ、次の頭を金管で「パッパー」と先取りする
+      if (index % 4 === 3) {
+        fill(s, barAt + eighth * 6, eighth / 2);
+        if (!last) {
+          brassHit(s, barAt + eighth * 7, roundKey, BONUS_TUNE[index + 1] ?? bar, eighth * 0.5, 0.05);
+        }
+      }
+    });
+  }
+  const end = offset + rounds * BONUS_TUNE.length * barLength;
+  const finalKey = key + (rounds - 1) * 2;
+  chord(s, end, finalKey, 2, 0.07);
+  for (const step of [0, 4, 7, 12]) {
+    strings(s, pitch(finalKey + step), end, 2.2, 0.03);
+  }
+  [0, 4, 7, 12, 16, 19, 24].forEach((step, i) => glockenspiel(s, pitch(finalKey + 12 + step), end + i * 0.05, 0.06));
+};
+
+/** BGM を何回まわすか。次にレバーを引くと途中で止まる */
+const BONUS_ROUNDS = 2;
+
+/**
+ * ボタンを押したときの飾り。金管の和音を「ジャン」と鳴らし、鉄琴で駆け上がる。
+ * key で高さを変え、続けて押すほど上がっていくようにする
+ */
+const flourish = (s: Synth, at: number, key: number, gain: number): void => {
+  for (const step of [0, 4, 7, 12]) {
+    brass(s, pitch(key + step), at, 0.22, gain, { voices: 3, wet: 0.45 });
+  }
+  s.tone({ frequency: pitch(key - 12), at, length: 0.25, wave: 'sine', gain: gain * 3 });
+  [12, 16, 19, 24].forEach((step, i) => glockenspiel(s, pitch(key + step), at + 0.03 + i * 0.035, gain * 0.9));
+  s.noise({ at, length: 0.5, gain: gain * 1.2, filter: 'highpass', frequency: 6000, wet: 0.5 });
+};
+
+/** 何番目の停止ボタンか。2つ目は4度上で鳴らす */
+const STOP_KEYS = [0, 5] as const;
+
+const SCORES: Record<SoundName, (s: Synth, count: number) => void> = {
+  // レバーを叩いた、ばねの効いたガチャン。リールが回り出すのに合わせて、風を切ってせり上がる
   lever: (s) => {
     s.noise({ length: 0.05, gain: 1.6 * MECHANICAL, filter: 'lowpass', frequency: 260 });
     knock(s, 0, [380, 1040, 2470], 0.22 * MECHANICAL, 0.07);
     // 戻ったレバーが当たる、二度目の軽い音
     knock(s, 0.05, [620, 1730, 3900], 0.12 * MECHANICAL, 0.05);
+    s.noise({ length: 0.35, attack: 0.25, gain: 0.25, filter: 'bandpass', frequency: 800, to: 6000, q: 2, wet: 0.3 });
+    brass(s, pitch(-5), 0.02, 0.35, 0.07, { to: pitch(7), voices: 3, wet: 0.4 });
+    kick(s, 0, 0.5);
   },
-  // 停止ボタン。歯切れよく、カコッと止まる
-  stop: (s) => {
+  // 停止ボタン。歯切れよく、カコッと止まって、金管が「ジャン」と鳴る
+  stop: (s, count) => {
     knock(s, 0, [900, 2280, 3600], 0.25 * MECHANICAL, 0.045, 10);
     s.noise({ length: 0.06, gain: 1.5 * MECHANICAL, filter: 'lowpass', frequency: 220 });
+    kick(s, 0, 0.6);
+    flourish(s, 0.01, STOP_KEYS[Math.min(count, STOP_KEYS.length - 1)] ?? 0, 0.06);
   },
-  // メダルが投入口を転がり落ちる
+  // メダルが投入口を転がり落ちて、鉄琴が鳴る
   insert: (s) => {
     [0, 0.07, 0.115, 0.15].forEach((at, i) => coin(s, at, (0.16 - i * 0.03) * MECHANICAL, i));
+    [7, 12, 16, 19].forEach((step, i) => glockenspiel(s, pitch(12 + step), 0.05 + i * 0.04, 0.07));
   },
   // 台パン。鈍い響き、筐体のがたつき、下皿のメダルが跳ねる音
   slam: (s) => {
@@ -559,6 +646,8 @@ export const createSound = (): Sound => {
   let mixer: Mixer | undefined;
   let motor: GainNode | undefined;
   let music: MusicBus | undefined;
+  /** レバーを引いてから押した停止ボタンの数 */
+  let stops = 0;
   let muted = false;
   const mixerNow = (): Mixer => {
     mixer ??= createMixer();
@@ -589,6 +678,12 @@ export const createSound = (): Sound => {
       mixer?.master.gain.setTargetAtTime(next ? 0 : VOLUME, mixer.audio.currentTime, 0.02);
     },
     play: (name, delay = 0) => {
+      const count = stops;
+      if (name === 'lever') {
+        stops = 0;
+      } else if (name === 'stop') {
+        stops += 1;
+      }
       if (muted) {
         return;
       }
@@ -596,10 +691,10 @@ export const createSound = (): Sound => {
       if (name === 'hit' || name === 'complete') {
         stopMusic();
         music = createMusicBus(current);
-        SCORES[name](synthAt(current, startOf(current, delay), music));
+        SCORES[name](synthAt(current, startOf(current, delay), music), count);
         return;
       }
-      SCORES[name](synthAt(current, startOf(current, delay)));
+      SCORES[name](synthAt(current, startOf(current, delay)), count);
     },
     stopMusic,
     payout: (count, delay) => {
