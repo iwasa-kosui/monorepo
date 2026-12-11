@@ -6,7 +6,7 @@ import {
   FANFARE_STEP,
   PAYOUT_STEP,
 } from '../scene/timing.ts';
-import { CUT_UP_SECONDS, electro, insertCue, leverCue, type Stage, stopCue } from './electro.ts';
+import { CUT_UP_SECONDS, electro, type Stage } from './electro.ts';
 import { type Noise, pitch, type Synth, type Tone } from './synth.ts';
 
 export type SoundName =
@@ -57,16 +57,11 @@ const snare = (s: Synth, at: number, gain = 0.3): void => {
 };
 
 /**
- * メダルが擦れ合って鳴る「ジャラッ」。count 枚を length 秒のあいだに詰めて鳴らし、
- * 金属が擦れるシャッという雑音を重ねる。間を空けると、ばらばらこぼれる間抜けな音になる
+ * 筐体のスピーカーの電子音。矩形波を減衰させずに鳴らして、ぷつっと切る。
+ * 実機の停止ボタンやクレジットの「ピッ」
  */
-const jingle = (s: Synth, at: number, count: number, length: number, gain: number): void => {
-  for (let i = 0; i < count; i++) {
-    const t = at + (i / count) * length + Math.random() * (length / count) * 0.8;
-    coin(s, t, gain * (1 - (i / count) * 0.4) * (0.7 + Math.random() * 0.3), i % 5);
-  }
-  s.noise({ at, length: length + 0.04, gain: gain * 1.2, filter: 'bandpass', frequency: 7000, q: 1.2 });
-};
+const beep = (s: Synth, at: number, frequency: number, length: number): void =>
+  s.tone({ frequency, at, length, wave: 'square', gain: 0.07, attack: 0.002, gate: true, cutoff: 5000 });
 
 const crash = (s: Synth, at: number, gain = 0.22, length = 1.4): void =>
   s.noise({ at, length, gain, filter: 'highpass', frequency: 4500, wet: 0.5 });
@@ -196,32 +191,28 @@ const shabbyNoise = (s: Synth, length: number): void => {
 /**
  * 曲や飾りは s（場末のスピーカー）で、レバーやメダルのような台そのものの音は m（素の音）で鳴らす
  */
-const SCORES: Record<Exclude<SoundName, Show>, (s: Synth, count: number, m: Synth) => void> = {
+const SCORES: Record<Exclude<SoundName, Show>, (s: Synth, m: Synth) => void> = {
   // レバーを叩いた、ばねの効いたガチャン
-  lever: (s, _, m) => {
+  lever: (s, m) => {
     m.noise({ length: 0.05, gain: 1.6 * MECHANICAL, filter: 'lowpass', frequency: 260 });
     knock(m, 0, [380, 1040, 2470], 0.22 * MECHANICAL, 0.07);
     // 戻ったレバーが当たる、二度目の軽い音
     knock(m, 0.05, [620, 1730, 3900], 0.12 * MECHANICAL, 0.05);
-    // ベットしたメダルが落ちる
-    jingle(m, 0.01, 8, 0.09, 0.12 * MECHANICAL);
-    leverCue(s);
   },
-  // 停止ボタン。歯切れよく、カコッと止まる
-  stop: (s, count, m) => {
+  // 停止ボタン。歯切れよく、カコッと止まって、筐体のスピーカーが「ピッ」と鳴る
+  stop: (s, m) => {
     knock(m, 0, [900, 2280, 3600], 0.25 * MECHANICAL, 0.045, 10);
     m.noise({ length: 0.06, gain: 1.5 * MECHANICAL, filter: 'lowpass', frequency: 220 });
-    // 筐体が揺れて、下皿のメダルが鳴る
-    jingle(m, 0.005, 5, 0.06, 0.07 * MECHANICAL);
-    stopCue(s, count);
+    beep(s, 0.005, 1760, 0.07);
   },
-  // メダルが投入口を転がり落ちる
-  insert: (s, _, m) => {
-    jingle(m, 0, 10, 0.14, 0.12 * MECHANICAL);
-    insertCue(s);
+  // メダルを1枚、投入口に入れる。チャリンと当たって転がり落ち、クレジットに入ると「ピッ」と鳴る
+  insert: (s, m) => {
+    coin(m, 0, 0.18 * MECHANICAL);
+    [0.07, 0.11, 0.14, 0.16].forEach((at, i) => coin(m, at, (0.08 - i * 0.015) * MECHANICAL, i + 1));
+    beep(s, 0.2, 2093, 0.05);
   },
   // 台パン。鈍い響き、筐体のがたつき、下皿のメダルが跳ねる音
-  slam: (_, __, m) => {
+  slam: (_, m) => {
     m.tone({ frequency: 72, to: 36, length: 0.5, wave: 'sine', gain: 1 });
     m.noise({ length: 0.2, gain: 0.7, filter: 'lowpass', frequency: 900, wet: 0.1 });
     m.noise({ at: 0.03, length: 0.09, gain: 0.25, filter: 'bandpass', frequency: 1200, q: 4 });
@@ -242,7 +233,7 @@ const SCORES: Record<Exclude<SoundName, Show>, (s: Synth, count: number, m: Synt
     [0, 4, 7, 12].forEach((step, i) => glockenspiel(s, pitch(12 + step), 0.4 + i * 0.06, 0.09 * MECHANICAL));
   },
   // 当たりが決まって、台の電源が落ちる。ブツッという音と、沈む低音
-  blackout: (_, __, m) => {
+  blackout: (_, m) => {
     m.noise({ length: 0.05, gain: 0.7 * MECHANICAL, filter: 'lowpass', frequency: 300 });
     knock(m, 0, [140, 520], 0.2 * MECHANICAL, 0.08, 6);
     m.tone({ frequency: 110, to: 28, length: 0.32, wave: 'sine', gain: 0.6 * MECHANICAL });
@@ -737,8 +728,6 @@ export const createSound = (): Sound => {
   let mixer: Mixer | undefined;
   let motor: GainNode | undefined;
   let music: Music | undefined;
-  /** レバーを引いてから押した停止ボタンの数 */
-  let stops = 0;
   let muted = false;
   const mixerNow = (): Mixer => {
     mixer ??= createMixer();
@@ -760,12 +749,6 @@ export const createSound = (): Sound => {
       mixer?.master.gain.setTargetAtTime(next ? 0 : VOLUME, mixer.audio.currentTime, 0.02);
     },
     play: (name, delay = 0) => {
-      const count = stops;
-      if (name === 'lever') {
-        stops = 0;
-      } else if (name === 'stop') {
-        stops += 1;
-      }
       if (muted) {
         return;
       }
@@ -777,9 +760,7 @@ export const createSound = (): Sound => {
         music = startShow(current, start, SHOWS[name]);
         return;
       }
-      // ボタンの音は澄んだまま、曲の飾りやリーチは場末のスピーカーで鳴らす
-      const bus = name === 'lever' || name === 'stop' || name === 'insert' ? current : current.speaker;
-      SCORES[name](synthAt(current, start, bus), count, machine);
+      SCORES[name](synthAt(current, start, current.speaker), machine);
     },
     stopMusic,
     payout: (count, delay) => {

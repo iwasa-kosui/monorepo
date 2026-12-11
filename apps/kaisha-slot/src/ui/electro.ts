@@ -357,34 +357,3 @@ const ending = (stage: Stage, at: number, key: number): number => {
 /** 後半をまとめて鳴らす。返り値は鳴り終わる時刻 */
 export const electro = (stage: Stage, at: number, key: number, slice: Slice): number =>
   ending(stage, drop(stage, cutUp(stage, at, slice), key), key);
-
-/*
- * ボタンの音。台の機械の音（ガチャン、カコッ、メダル）に、短く歯切れのいいデジタルの音を一つだけ重ねる。
- * 音色はドロップと同じものを使い、ボタンを押すたびに曲の手触りを少しだけ先に聞かせる
- */
-
-/** レバー。締まったキックと、短く息を吸うような雑音。音程は滑らせない */
-export const leverCue = (s: Synth): void => {
-  kick(s, 0, 0.7);
-  s.noise({ length: 0.12, attack: 0.1, gain: 0.12, filter: 'bandpass', frequency: 2500, to: 7000, q: 1.5 });
-  hat(s, 0.12, 0.05, 0.04);
-};
-
-/**
- * 停止ボタン。count 番目に押したボタンで、王道進行の和音を一つずつ進める。
- * 1つ目は IVM7、2つ目は V の響きになり、止めるたびに和声が前へ動く
- */
-export const stopCue = (s: Synth, count: number): void => {
-  const chord = PROGRESSION[count % PROGRESSION.length] ?? { root: 0, tones: [] };
-  for (const tone of chord.tones.slice(0, 3)) {
-    pluck(s, tone, 0, 0.03);
-  }
-  bell(s, (chord.tones[chord.tones.length - 1] ?? 12) + 12, 0.005, 0.05);
-  s.tone({ frequency: pitch(chord.root - 24), length: 0.12, wave: 'sine', gain: 0.25 });
-};
-
-/** メダルの投入。FM の鐘で、5度上へ2音「ピロン」と鳴らす */
-export const insertCue = (s: Synth): void => {
-  bell(s, 28, 0.04, 0.045, -0.2);
-  bell(s, 35, 0.1, 0.04, 0.2);
-};
