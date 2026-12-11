@@ -6,7 +6,7 @@ import {
   FANFARE_STEP,
   PAYOUT_STEP,
 } from '../scene/timing.ts';
-import { CUT_UP_SECONDS, electro, type Stage } from './electro.ts';
+import { CUT_UP_SECONDS, electro, insertCue, leverCue, type Stage, stopCue } from './electro.ts';
 import { type Noise, pitch, type Synth, type Tone } from './synth.ts';
 
 export type SoundName =
@@ -163,36 +163,6 @@ const siren = (s: Synth, at: number, length: number, gain: number): void => {
   });
 };
 
-/** テロレロレロと、和音を細かく上下する。スロットの当たりらしい、けばけばしい飾り */
-const twinkle = (
-  s: Synth,
-  at: number,
-  key: number,
-  steps: readonly number[],
-  count: number,
-  gap: number,
-  gain: number,
-  sparkle = true,
-) => {
-  for (let i = 0; i < count; i++) {
-    const cycle = [...steps, ...steps.slice(1, -1).reverse()];
-    const step = cycle[i % cycle.length] ?? 0;
-    const frequency = pitch(key + step);
-    // 矩形波だとファミコンのようになるので、のこぎり波の角を少し落として鳴らす
-    s.tone({ frequency, at: at + i * gap, length: gap * 2, wave: 'sawtooth', gain, cutoff: 4000, wet: 0.3 });
-    if (sparkle) {
-      glockenspiel(s, frequency * 2, at + i * gap, gain * 0.6);
-    }
-  }
-};
-
-/** メダルがジャラジャラとこぼれ落ちる */
-const coinShower = (s: Synth, at: number, count: number, gain: number): void => {
-  for (let i = 0; i < count; i++) {
-    coin(s, at + i * 0.028 + Math.random() * 0.02, gain * (1 - (i / count) * 0.5), i % 5);
-  }
-};
-
 /**
  * 場末のアンプの電源のうなりと、スピーカーのバチバチ。曲が流れているあいだ鳴らす
  */
@@ -212,50 +182,27 @@ const shabbyNoise = (s: Synth, length: number): void => {
 };
 
 /**
- * ボタンを押したときの飾り。金管の和音を「ジャン」と鳴らし、鉄琴で駆け上がる。
- * key で高さを変え、続けて押すほど上がっていくようにする
- */
-const flourish = (s: Synth, at: number, key: number, gain: number): void => {
-  for (const step of [0, 4, 7, 12]) {
-    brass(s, pitch(key + step), at, 0.22, gain, { voices: 3, wet: 0.45 });
-  }
-  s.tone({ frequency: pitch(key - 12), at, length: 0.25, wave: 'sine', gain: gain * 3 });
-  [12, 16, 19, 24].forEach((step, i) => glockenspiel(s, pitch(key + step), at + 0.03 + i * 0.035, gain * 0.9));
-  s.noise({ at, length: 0.5, gain: gain * 1.2, filter: 'highpass', frequency: 6000, wet: 0.5 });
-  twinkle(s, at + 0.05, key + 12, [0, 4, 7, 12], 8, 0.03, gain * 0.5);
-};
-
-/** 何番目の停止ボタンか。2つ目は4度上で鳴らす */
-const STOP_KEYS = [0, 5] as const;
-
-/**
  * 曲や飾りは s（場末のスピーカー）で、レバーやメダルのような台そのものの音は m（素の音）で鳴らす
  */
 const SCORES: Record<Exclude<SoundName, Show>, (s: Synth, count: number, m: Synth) => void> = {
-  // レバーを叩いた、ばねの効いたガチャン。リールが回り出すのに合わせて、風を切ってせり上がる
+  // レバーを叩いた、ばねの効いたガチャン
   lever: (s, _, m) => {
     m.noise({ length: 0.05, gain: 1.6 * MECHANICAL, filter: 'lowpass', frequency: 260 });
     knock(m, 0, [380, 1040, 2470], 0.22 * MECHANICAL, 0.07);
     // 戻ったレバーが当たる、二度目の軽い音
     knock(m, 0.05, [620, 1730, 3900], 0.12 * MECHANICAL, 0.05);
-    s.noise({ length: 0.35, attack: 0.25, gain: 0.25, filter: 'bandpass', frequency: 800, to: 6000, q: 2, wet: 0.3 });
-    brass(s, pitch(-5), 0.02, 0.35, 0.1, { to: pitch(7), voices: 4, wet: 0.4 });
-    siren(s, 0.02, 0.4, 0.05);
-    alarmBell(s, 0.02, 0.12, 0.05);
-    kick(s, 0, 0.8);
+    leverCue(s);
   },
-  // 停止ボタン。歯切れよく、カコッと止まって、金管が「ジャン」と鳴る
+  // 停止ボタン。歯切れよく、カコッと止まる
   stop: (s, count, m) => {
     knock(m, 0, [900, 2280, 3600], 0.25 * MECHANICAL, 0.045, 10);
     m.noise({ length: 0.06, gain: 1.5 * MECHANICAL, filter: 'lowpass', frequency: 220 });
-    kick(s, 0, 0.9);
-    flourish(s, 0.01, STOP_KEYS[Math.min(count, STOP_KEYS.length - 1)] ?? 0, 0.09);
-    coinShower(m, 0.02, 4, 0.12);
+    stopCue(s, count);
   },
-  // メダルが投入口を転がり落ちて、鉄琴が鳴る
+  // メダルが投入口を転がり落ちる
   insert: (s, _, m) => {
     [0, 0.07, 0.115, 0.15].forEach((at, i) => coin(m, at, (0.16 - i * 0.03) * MECHANICAL, i));
-    twinkle(s, 0.05, 12, [7, 12, 16, 19], 8, 0.03, 0.05);
+    insertCue(s);
   },
   // 台パン。鈍い響き、筐体のがたつき、下皿のメダルが跳ねる音
   slam: (_, __, m) => {
@@ -814,7 +761,9 @@ export const createSound = (): Sound => {
         music = startShow(current, start, SHOWS[name]);
         return;
       }
-      SCORES[name](synthAt(current, start, current.speaker), count, machine);
+      // ボタンの音は澄んだまま、曲の飾りやリーチは場末のスピーカーで鳴らす
+      const bus = name === 'lever' || name === 'stop' || name === 'insert' ? current : current.speaker;
+      SCORES[name](synthAt(current, start, bus), count, machine);
     },
     stopMusic,
     payout: (count, delay) => {
