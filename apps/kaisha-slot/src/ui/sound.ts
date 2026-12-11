@@ -6,7 +6,7 @@ import {
   FANFARE_STEP,
   PAYOUT_STEP,
 } from '../scene/timing.ts';
-import { electro, type Stage } from './electro.ts';
+import { BUILD_UP_SECONDS, electro, type Stage } from './electro.ts';
 import { type Noise, pitch, type Synth, type Tone } from './synth.ts';
 
 export type SoundName =
@@ -125,166 +125,11 @@ const chord = (s: Synth, at: number, key: number, length: number, gain: number):
   crash(s, at);
 };
 
-/** ボーナス中の曲のシンセのリード。のこぎり波を重ね、弾いた瞬間だけ明るくする */
-const lead = (s: Synth, frequency: number, at: number, length: number, gain: number) =>
-  s.tone({
-    frequency,
-    at,
-    length,
-    wave: 'sawtooth',
-    gain,
-    attack: 0.01,
-    voices: 3,
-    spread: 12,
-    cutoff: frequency * 2.5,
-    bright: Math.min(7000, frequency * 8),
-    vibrato: length > 0.3 ? 12 : 0,
-    wet: 0.3,
-  });
-
-/** エレピ。正弦波に三角波を少し混ぜた、丸く鳴ってすぐ消える和音 */
-const epiano = (s: Synth, frequency: number, at: number, length: number, gain: number) => {
-  s.tone({ frequency, at, length, wave: 'sine', gain, wet: 0.35 });
-  s.tone({ frequency: frequency * 2, at, length: length * 0.4, wave: 'triangle', gain: gain * 0.35, wet: 0.35 });
-};
-
-/** シンセベース。のこぎり波をローパスで太くし、正弦波で底を支える */
-const bass = (s: Synth, frequency: number, at: number, length: number) => {
-  s.tone({ frequency, at, length, wave: 'sawtooth', gain: 0.13, cutoff: 320, bright: 1400 });
-  s.tone({ frequency, at, length, wave: 'sine', gain: 0.2 });
-};
-
-/** 手拍子。雑音を3回、少しずつずらして叩く */
-const clap = (s: Synth, at: number, gain = 0.18) => {
-  for (const [i, offset] of [0, 0.011, 0.023].entries()) {
-    s.noise({
-      at: at + offset,
-      length: i === 2 ? 0.14 : 0.02,
-      gain,
-      filter: 'bandpass',
-      frequency: 1300,
-      q: 1.2,
-      wet: 0.3,
-    });
-  }
-};
-
-const hat = (s: Synth, at: number, gain = 0.05, length = 0.05) =>
-  s.noise({ at, length, gain, filter: 'highpass', frequency: 7000 });
-
-/** BGM のコード。根音と、裏拍で刻む3音 */
-type Bar = {
-  readonly root: number;
-  readonly stab: readonly number[];
-  /** 主旋律。[音の高さ, 8分音符いくつ分]。高さが undefined なら休み */
-  readonly lead: readonly (readonly [number | undefined, number])[];
-};
-
-const C: Pick<Bar, 'root' | 'stab'> = { root: 0, stab: [4, 7, 12] };
-const AM: Pick<Bar, 'root' | 'stab'> = { root: -3, stab: [4, 9, 12] };
-const F: Pick<Bar, 'root' | 'stab'> = { root: 5, stab: [5, 9, 12] };
-const G: Pick<Bar, 'root' | 'stab'> = { root: 7, stab: [2, 7, 11] };
-
-/** ボーナス中の BGM。ハ長調で8小節、C Am F G を2回まわす、明るく跳ねるポップス */
-const BONUS_TUNE: readonly Bar[] = [
-  { ...C, lead: [[7, 1], [12, 1], [16, 2], [14, 1], [12, 1], [14, 2]] },
-  { ...AM, lead: [[16, 1], [21, 1], [19, 2], [16, 2], [12, 2]] },
-  { ...F, lead: [[17, 1], [16, 1], [17, 2], [21, 2], [24, 2]] },
-  { ...G, lead: [[23, 2], [21, 1], [19, 1], [14, 2], [undefined, 2]] },
-  { ...C, lead: [[7, 1], [12, 1], [16, 2], [14, 1], [12, 1], [14, 2]] },
-  { ...AM, lead: [[16, 1], [21, 1], [24, 2], [23, 1], [21, 1], [19, 2]] },
-  { ...F, lead: [[17, 1], [21, 1], [24, 2], [23, 1], [26, 1], [23, 2]] },
-  { ...C, lead: [[24, 4], [19, 1], [16, 1], [12, 2]] },
-];
-
 /** 鉄琴。正弦波に、2.76倍の倍音を少しだけ足す */
 const glockenspiel = (s: Synth, frequency: number, at: number, gain: number): void => {
   s.tone({ frequency, at, length: 0.9, wave: 'sine', gain, wet: 0.5 });
   s.tone({ frequency: frequency * 2.76, at, length: 0.25, wave: 'sine', gain: gain * 0.3, wet: 0.5 });
 };
-
-/** ストリングス。のこぎり波を何本も重ね、ゆっくり立ち上げて小節いっぱい伸ばす */
-const strings = (s: Synth, frequency: number, at: number, length: number, gain: number) =>
-  s.tone({
-    frequency,
-    at,
-    length,
-    wave: 'sawtooth',
-    gain,
-    attack: 0.12,
-    voices: 4,
-    spread: 16,
-    cutoff: 2200,
-    vibrato: 8,
-    wet: 0.6,
-  });
-
-/** 金管の短い和音。小節の頭で「パッ」と鳴らす */
-const brassHit = (s: Synth, at: number, key: number, bar: Bar, length: number, gain = 0.06) => {
-  for (const step of [bar.root - 12, ...bar.stab]) {
-    brass(s, pitch(key + step), at, length, gain, { voices: 3, wet: 0.4 });
-  }
-};
-
-/**
- * 場末のカジノのバンド。BGM の頭の bars 小節を鳴らす。eighth は8分音符の秒数。
- * 返り値は鳴り終わる時刻
- */
-const casinoBand = (s: Synth, offset: number, key: number, eighth: number, bars: number): number => {
-  const barLength = eighth * 8;
-  BONUS_TUNE.slice(0, bars).forEach((bar, index) => {
-    const barAt = offset + index * barLength;
-    // 主旋律。シンセのリードに金管を重ね、1オクターブ上で鉄琴がきらめく
-    let position = 0;
-    for (const [step, length] of bar.lead) {
-      if (step !== undefined) {
-        const at = barAt + position * eighth;
-        const frequency = pitch(key + step);
-        lead(s, frequency, at, length * eighth * 0.95, 0.09);
-        brass(s, frequency, at, length * eighth * 0.95, 0.05, { voices: 2 });
-        glockenspiel(s, frequency * 2, at, 0.025);
-      }
-      position += length;
-    }
-    // 16分で和音をきらきら上下させ、カジノらしく飾る。鳴らす音が多いので、鉄琴は重ねない
-    twinkle(s, barAt, key + 12, [bar.root, ...bar.stab], 16, eighth / 2, 0.018, false);
-    // 小節いっぱいのストリングス
-    for (const step of [bar.root - 12, ...bar.stab]) {
-      strings(s, pitch(key + step), barAt, barLength, 0.025);
-    }
-    // 奇数小節の頭で金管が鳴り、区切りの小節ではシンバルを打つ
-    if (index % 2 === 0) {
-      brassHit(s, barAt, key, bar, eighth * 1.5);
-    }
-    if (index % 4 === 0) {
-      crash(s, barAt, 0.14, 1.6);
-    }
-    for (let i = 0; i < 8; i++) {
-      const at = barAt + i * eighth;
-      // ベースは根音とオクターブを行き来する
-      const octave = [0, 12, 7, 12][i % 4] ?? 0;
-      bass(s, pitch(-24 + key + bar.root + octave), at, eighth * 0.85);
-      // 4つ打ちのキック、2拍目と4拍目のスネア、裏拍のハイハットとエレピ
-      if (i % 2 === 0) {
-        kick(s, at, 0.55);
-        hat(s, at, 0.025);
-      } else {
-        hat(s, at, 0.06, 0.09);
-        for (const step of bar.stab) {
-          epiano(s, pitch(key + step - 12), at, eighth * 1.2, 0.04);
-        }
-      }
-      if (i % 4 === 2) {
-        snare(s, at, 0.24);
-        clap(s, at);
-      }
-    }
-  });
-  return offset + bars * barLength;
-};
-
-/** カジノのバンドが鳴らす小節の数。そのあと、澄んだエレクトロに変わる */
-const CASINO_BARS = 4;
 
 /**
  * カジノの非常ベルのような、ジリリリと鳴り続けるベル。
@@ -454,7 +299,7 @@ const SCORES: Record<Exclude<SoundName, Show>, (s: Synth, count: number, m: Synt
 type Show = 'hit' | 'complete';
 
 /**
- * 当たりの演出。場末のスピーカーでファンファーレとカジノのバンドが鳴り、
+ * 当たりの演出。場末のスピーカーでファンファーレが鳴り、
  * そこからせり上がって、澄んだエレクトロのドロップに抜ける
  */
 const SHOWS: Record<Show, (stage: Stage) => void> = {
@@ -464,9 +309,10 @@ const SHOWS: Record<Show, (stage: Stage) => void> = {
     siren(shabby, 0, 0.7, 0.05);
     fanfare(shabby, 0, 0);
     chord(shabby, FANFARE_CHORD_AT, 0, 1.1, 0.07);
-    const band = casinoBand(shabby, FANFARE_CHORD_AT + 1.1, 0, 0.2, CASINO_BARS);
-    shabbyNoise(shabby, band + 3.7);
-    electro({ shabby, ...stage }, band, 0);
+    // 和音の余韻が消えきる前に、ビルドアップへ入る
+    const build = FANFARE_CHORD_AT + 0.8;
+    shabbyNoise(shabby, build + BUILD_UP_SECONDS);
+    electro({ shabby, ...stage }, build, 0);
   },
   // 全社コンプリート。ファンファーレを2回、2回目は4度上に転調し、そのまま4度上で BGM を流す
   complete: ({ shabby, ...stage }) => {
@@ -480,9 +326,9 @@ const SHOWS: Record<Show, (stage: Stage) => void> = {
     [0, 4, 7, 12, 16, 19, 24].forEach((step, i) =>
       glockenspiel(shabby, pitch(17 + step), COMPLETE_CHORD_AT + 0.15 + i * 0.08, 0.08)
     );
-    const band = casinoBand(shabby, COMPLETE_CHORD_AT + 1.4, 5, 0.18, CASINO_BARS);
-    shabbyNoise(shabby, band + 3.7);
-    electro({ shabby, ...stage }, band, 5);
+    const build = COMPLETE_CHORD_AT + 1;
+    shabbyNoise(shabby, build + BUILD_UP_SECONDS);
+    electro({ shabby, ...stage }, build, 5);
   },
 };
 
