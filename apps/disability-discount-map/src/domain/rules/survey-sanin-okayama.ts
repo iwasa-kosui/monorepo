@@ -752,7 +752,7 @@ export const SURVEY_SANIN_OKAYAMA_RULES: unknown[] = [
       'https://www.pref.shimane.lg.jp/medical/fukushi/syougai/ippan/syougaishashuukan/index.data/03_sityosonn-tuunenn.pdf',
     checkedAt: '2026-12-13',
     match: { names: ['龍源寺間歩', '石見銀山 龍源寺間歩', '石見銀山龍源寺間歩'], brands: [], osmFilter: null },
-    location: { lat: 35.109283, lon: 132.452957 },
+    location: { lat: 35.099636, lon: 132.428886 },
   },
   {
     id: 'oda-iwami-ginzan-shiryokan',

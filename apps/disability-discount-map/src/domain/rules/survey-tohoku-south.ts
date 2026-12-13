@@ -8,9 +8,11 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     category: 'museum',
     disabled: '無料（特別展は5割引）',
     assistant: '1名同額（介護人が必要と判断できる場合）',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳などの提示（障害者手帳アプリ可）。常設展・企画展は無料、特別展は5割引',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳などの提示（障害者手帳アプリ可）。常設展・企画展は無料、特別展は5割引',
     eligibility: 'anyone',
-    evidence: '下記の手帳（カード等）をお持ちの方（ご本人と介護人の方1名） 身体障害者手帳（障害者手帳アプリを含む） … 常設展、企画展：無料 特別展：5割引',
+    evidence:
+      '下記の手帳（カード等）をお持ちの方（ご本人と介護人の方1名） 身体障害者手帳（障害者手帳アプリを含む） … 常設展、企画展：無料 特別展：5割引',
     sourceUrl: 'https://www.city.sendai.jp/museum/shisetsuannai/hakubutsukan/waribiki/index.html',
     checkedAt: '2026-12-13',
     match: { names: ['仙台市博物館'], brands: [], osmFilter: null },
@@ -23,9 +25,11 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     category: 'science',
     disabled: '無料（特別展は5割引）',
     assistant: '1名同額（介護人が必要と判断できる場合）',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳などの提示（ミライロID可）。常設展は10割、特別展は5割の減免',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳などの提示（ミライロID可）。常設展は10割、特別展は5割の減免',
     eligibility: 'anyone',
-    evidence: '下記の手帳を提示した方 身体障害者手帳 療育手帳 精神障害者保健福祉手帳 戦傷病者手帳 被爆者健康手帳 手帳の提示者の介護人※1 常設展：10割 特別展：5割',
+    evidence:
+      '下記の手帳を提示した方 身体障害者手帳 療育手帳 精神障害者保健福祉手帳 戦傷病者手帳 被爆者健康手帳 手帳の提示者の介護人※1 常設展：10割 特別展：5割',
     sourceUrl: 'https://www.kagakukan.sendai-c.ed.jp/access/',
     checkedAt: '2026-12-13',
     match: { names: ['仙台市科学館', 'HOKUSHU仙台市科学館', 'スリーエム仙台市科学館'], brands: [], osmFilter: null },
@@ -40,7 +44,8 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳などを窓口で提示（ミライロID可）',
     eligibility: 'anyone',
-    evidence: '手帳などの提示による減免（無料） … ２）身体障害者手帳 ３）療育手帳 ４）精神障害者保健福祉手帳 … ※１）〜６）の方は、介護の方１名が無料となります。',
+    evidence:
+      '手帳などの提示による減免（無料） … ２）身体障害者手帳 ３）療育手帳 ４）精神障害者保健福祉手帳 … ※１）〜６）の方は、介護の方１名が無料となります。',
     sourceUrl: 'https://www.sendai-rekimin.jp/riyouannai/index.html',
     checkedAt: '2026-12-13',
     match: { names: ['仙台市歴史民俗資料館'], brands: [], osmFilter: null },
@@ -53,12 +58,24 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     category: 'zoo',
     disabled: '無料または半額',
     assistant: '介護人1名も減免（身体障害者手帳1・2級、療育手帳、精神障害者保健福祉手帳の方に付き添う場合）',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示（ミライロID可）。無料か半額かは施設による。動物公園の公式ページでは減免対象を「本人と付添の方1名まで」としている',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示（ミライロID可）。無料か半額かは施設による。動物公園の公式ページでは減免対象を「本人と付添の方1名まで」としている',
     eligibility: 'anyone',
-    evidence: '対象施設が無料または半額でご利用いただけます。対象文化施設 天文台、仙台市科学館、博物館、歴史民俗資料館、富沢遺跡保存館、縄文の森広場、戦災復興記念館資料展示室、野草園、八木山動物公園フジサキの杜、仙台文学館、秋保大滝植物園',
-    sourceUrl: 'https://www.city.sendai.jp/joseikyuhu/kurashi/kenkotofukushi/shogai/fureaiguide/documents/11_zeikin.pdf',
+    evidence:
+      '対象施設が無料または半額でご利用いただけます。対象文化施設 天文台、仙台市科学館、博物館、歴史民俗資料館、富沢遺跡保存館、縄文の森広場、戦災復興記念館資料展示室、野草園、八木山動物公園フジサキの杜、仙台文学館、秋保大滝植物園',
+    sourceUrl:
+      'https://www.city.sendai.jp/joseikyuhu/kurashi/kenkotofukushi/shogai/fureaiguide/documents/11_zeikin.pdf',
     checkedAt: '2026-12-13',
-    match: { names: ['八木山動物公園', '仙台市八木山動物公園', '八木山動物公園フジサキの杜', '仙台市八木山動物公園フジサキの杜'], brands: [], osmFilter: null },
+    match: {
+      names: [
+        '八木山動物公園',
+        '仙台市八木山動物公園',
+        '八木山動物公園フジサキの杜',
+        '仙台市八木山動物公園フジサキの杜',
+      ],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 38.24556, lon: 140.845535 },
   },
   {
@@ -70,8 +87,10 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     assistant: '介護人1名も減免（身体障害者手帳1・2級、療育手帳、精神障害者保健福祉手帳の方に付き添う場合）',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示（ミライロID可）。無料か半額かは施設による',
     eligibility: 'anyone',
-    evidence: '対象施設が無料または半額でご利用いただけます。対象文化施設 天文台、仙台市科学館、博物館、歴史民俗資料館、富沢遺跡保存館、縄文の森広場、戦災復興記念館資料展示室、野草園、八木山動物公園フジサキの杜、仙台文学館、秋保大滝植物園',
-    sourceUrl: 'https://www.city.sendai.jp/joseikyuhu/kurashi/kenkotofukushi/shogai/fureaiguide/documents/11_zeikin.pdf',
+    evidence:
+      '対象施設が無料または半額でご利用いただけます。対象文化施設 天文台、仙台市科学館、博物館、歴史民俗資料館、富沢遺跡保存館、縄文の森広場、戦災復興記念館資料展示室、野草園、八木山動物公園フジサキの杜、仙台文学館、秋保大滝植物園',
+    sourceUrl:
+      'https://www.city.sendai.jp/joseikyuhu/kurashi/kenkotofukushi/shogai/fureaiguide/documents/11_zeikin.pdf',
     checkedAt: '2026-12-13',
     match: { names: ['仙台市野草園'], brands: [], osmFilter: null },
     location: { lat: 38.238808, lon: 140.871948 },
@@ -85,8 +104,10 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     assistant: '介護人1名も減免（身体障害者手帳1・2級、療育手帳、精神障害者保健福祉手帳の方に付き添う場合）',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示（ミライロID可）。無料か半額かは施設による',
     eligibility: 'anyone',
-    evidence: '対象施設が無料または半額でご利用いただけます。対象文化施設 天文台、仙台市科学館、博物館、歴史民俗資料館、富沢遺跡保存館、縄文の森広場、戦災復興記念館資料展示室、野草園、八木山動物公園フジサキの杜、仙台文学館、秋保大滝植物園',
-    sourceUrl: 'https://www.city.sendai.jp/joseikyuhu/kurashi/kenkotofukushi/shogai/fureaiguide/documents/11_zeikin.pdf',
+    evidence:
+      '対象施設が無料または半額でご利用いただけます。対象文化施設 天文台、仙台市科学館、博物館、歴史民俗資料館、富沢遺跡保存館、縄文の森広場、戦災復興記念館資料展示室、野草園、八木山動物公園フジサキの杜、仙台文学館、秋保大滝植物園',
+    sourceUrl:
+      'https://www.city.sendai.jp/joseikyuhu/kurashi/kenkotofukushi/shogai/fureaiguide/documents/11_zeikin.pdf',
     checkedAt: '2026-12-13',
     match: { names: ['仙台文学館'], brands: [], osmFilter: null },
     location: { lat: 38.295761, lon: 140.876724 },
@@ -100,8 +121,10 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     assistant: '介護人1名も減免（身体障害者手帳1・2級、療育手帳、精神障害者保健福祉手帳の方に付き添う場合）',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示（ミライロID可）。無料か半額かは施設による',
     eligibility: 'anyone',
-    evidence: '対象施設が無料または半額でご利用いただけます。対象文化施設 天文台、仙台市科学館、博物館、歴史民俗資料館、富沢遺跡保存館、縄文の森広場、戦災復興記念館資料展示室、野草園、八木山動物公園フジサキの杜、仙台文学館、秋保大滝植物園',
-    sourceUrl: 'https://www.city.sendai.jp/joseikyuhu/kurashi/kenkotofukushi/shogai/fureaiguide/documents/11_zeikin.pdf',
+    evidence:
+      '対象施設が無料または半額でご利用いただけます。対象文化施設 天文台、仙台市科学館、博物館、歴史民俗資料館、富沢遺跡保存館、縄文の森広場、戦災復興記念館資料展示室、野草園、八木山動物公園フジサキの杜、仙台文学館、秋保大滝植物園',
+    sourceUrl:
+      'https://www.city.sendai.jp/joseikyuhu/kurashi/kenkotofukushi/shogai/fureaiguide/documents/11_zeikin.pdf',
     checkedAt: '2026-12-13',
     match: { names: ['地底の森ミュージアム', '仙台市富沢遺跡保存館', '富沢遺跡保存館'], brands: [], osmFilter: null },
     location: { lat: 38.2229, lon: 140.872757 },
@@ -115,8 +138,10 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     assistant: '介護人1名も減免（身体障害者手帳1・2級、療育手帳、精神障害者保健福祉手帳の方に付き添う場合）',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示（ミライロID可）。無料か半額かは施設による',
     eligibility: 'anyone',
-    evidence: '対象施設が無料または半額でご利用いただけます。対象文化施設 天文台、仙台市科学館、博物館、歴史民俗資料館、富沢遺跡保存館、縄文の森広場、戦災復興記念館資料展示室、野草園、八木山動物公園フジサキの杜、仙台文学館、秋保大滝植物園',
-    sourceUrl: 'https://www.city.sendai.jp/joseikyuhu/kurashi/kenkotofukushi/shogai/fureaiguide/documents/11_zeikin.pdf',
+    evidence:
+      '対象施設が無料または半額でご利用いただけます。対象文化施設 天文台、仙台市科学館、博物館、歴史民俗資料館、富沢遺跡保存館、縄文の森広場、戦災復興記念館資料展示室、野草園、八木山動物公園フジサキの杜、仙台文学館、秋保大滝植物園',
+    sourceUrl:
+      'https://www.city.sendai.jp/joseikyuhu/kurashi/kenkotofukushi/shogai/fureaiguide/documents/11_zeikin.pdf',
     checkedAt: '2026-12-13',
     match: { names: ['仙台市縄文の森広場', '山田上ノ台遺跡 仙台市縄文の森広場'], brands: [], osmFilter: null },
     location: { lat: 38.219101, lon: 140.833344 },
@@ -143,12 +168,22 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     category: 'theme_park',
     disabled: '半額',
     assistant: '1名半額',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳をチケットうりばで提示（ミライロID可、受給者証は対象外）',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳をチケットうりばで提示（ミライロID可、受給者証は対象外）',
     eligibility: 'anyone',
-    evidence: '下記の障がい者手帳をお持ちの方は、「チケットうりば」にてご提示ください。 ご本人とつきそいの方1名様まで半額でご入場いただけます。',
+    evidence:
+      '下記の障がい者手帳をお持ちの方は、「チケットうりば」にてご提示ください。 ご本人とつきそいの方1名様まで半額でご入場いただけます。',
     sourceUrl: 'https://www.sendai-anpanman.jp/guide/',
     checkedAt: '2026-12-13',
-    match: { names: ['仙台アンパンマンこどもミュージアム&モール', '仙台アンパンマンこどもミュージアム＆モール', '仙台アンパンマンこどもミュージアム'], brands: [], osmFilter: null },
+    match: {
+      names: [
+        '仙台アンパンマンこどもミュージアム&モール',
+        '仙台アンパンマンこどもミュージアム＆モール',
+        '仙台アンパンマンこどもミュージアム',
+      ],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 38.264767, lon: 140.88678 },
   },
   // ---- 松島町・塩竈市・利府町 ----
@@ -161,7 +196,8 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     assistant: '1名400円',
     conditions: '障がい者手帳を受付窓口で提示し現金で支払う。大人400円・子供200円',
     eligibility: 'anyone',
-    evidence: '障がい者の割引について 区分 個人 大人 400円 子供 200円 受付窓口にて手帳を提示し、現金にてお支払いください。（クーポンの対応はしておりません） 手帳所持者本人及び介護者１名も割引となります。',
+    evidence:
+      '障がい者の割引について 区分 個人 大人 400円 子供 200円 受付窓口にて手帳を提示し、現金にてお支払いください。（クーポンの対応はしておりません） 手帳所持者本人及び介護者１名も割引となります。',
     sourceUrl: 'https://www.zuiganji.or.jp/guide/',
     checkedAt: '2026-12-13',
     match: { names: ['瑞巌寺', '国宝瑞巌寺', '国宝 瑞巌寺'], brands: [], osmFilter: null },
@@ -189,12 +225,24 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     category: 'pool',
     disabled: '無料',
     assistant: '無料（等級などの条件あり）',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳。個人利用が対象。介護者は身体1・2級、療育手帳、精神1級などの場合1人',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳。個人利用が対象。介護者は身体1・2級、療育手帳、精神1級などの場合1人',
     eligibility: 'anyone',
-    evidence: '（２）個人利用 有料公園施設 ・宮城スタジアム ・補助競技場 ・投てき場 ・総合体育館 ・総合プール ・テニスコート １．障害者が利用する場合（介護者を含む） 十割',
+    evidence:
+      '（２）個人利用 有料公園施設 ・宮城スタジアム ・補助競技場 ・投てき場 ・総合体育館 ・総合プール ・テニスコート １．障害者が利用する場合（介護者を含む） 十割',
     sourceUrl: 'https://www.mspf.jp/grande21/index.php?action=sisetu_riyou',
     checkedAt: '2026-12-13',
-    match: { names: ['グランディ・21', 'グランディ・21総合プール', '宮城県総合運動公園総合プール', 'セキスイハイムスーパーアリーナ', '宮城県総合運動公園総合体育館'], brands: [], osmFilter: null },
+    match: {
+      names: [
+        'グランディ・21',
+        'グランディ・21総合プール',
+        '宮城県総合運動公園総合プール',
+        'セキスイハイムスーパーアリーナ',
+        '宮城県総合運動公園総合体育館',
+      ],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 38.33662, lon: 140.947601 },
   },
   // ---- 石巻市 ----
@@ -225,7 +273,11 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     evidence: '各種障がい者手帳等のご提示により、本人及び介護者1名は入館料が無料となります。',
     sourceUrl: 'https://www.santjuan.or.jp/information/group/',
     checkedAt: '2026-12-13',
-    match: { names: ['サン・ファン館', '宮城県慶長使節船ミュージアム', '宮城県慶長使節船ミュージアム（サン・ファン館）'], brands: [], osmFilter: null },
+    match: {
+      names: ['サン・ファン館', '宮城県慶長使節船ミュージアム', '宮城県慶長使節船ミュージアム（サン・ファン館）'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 38.409637, lon: 141.369064 },
   },
   // ---- 気仙沼市 ----
@@ -238,7 +290,8 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     assistant: '同額（身体障害者手帳は1級・2級の場合に1名）',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳。常設展示は無料、企画展は半額',
     eligibility: 'anyone',
-    evidence: '※療育手帳、精神障害者保健福祉手帳をお持ちの方、及びその介護者は常設展示無料、企画展半額。 身体障害者手帳をお持ちの方、及びその方の身体障害者手帳の障害の程度に一級または二級と記載されている方の 介護者1名は常設展示無料、企画展半額となります。',
+    evidence:
+      '※療育手帳、精神障害者保健福祉手帳をお持ちの方、及びその介護者は常設展示無料、企画展半額。 身体障害者手帳をお持ちの方、及びその方の身体障害者手帳の障害の程度に一級または二級と記載されている方の 介護者1名は常設展示無料、企画展半額となります。',
     sourceUrl: 'https://rias-ark.sakura.ne.jp/2/admission-fees/',
     checkedAt: '2026-12-13',
     match: { names: ['リアス・アーク美術館'], brands: [], osmFilter: null },
@@ -256,7 +309,11 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     evidence: '身体障害者手帳、療育手帳、精神障害者保健福祉手帳をご提示いただいた方と同伴者1名は半額',
     sourceUrl: 'https://www.kesennuma-memorial.jp/about/',
     checkedAt: '2026-12-13',
-    match: { names: ['気仙沼市東日本大震災遺構・伝承館', '気仙沼市東日本大震災遺構伝承館'], brands: [], osmFilter: null },
+    match: {
+      names: ['気仙沼市東日本大震災遺構・伝承館', '気仙沼市東日本大震災遺構伝承館'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 38.830994, lon: 141.589661 },
   },
   // ---- 白石市・大崎市 ----
@@ -269,7 +326,8 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     assistant: '1名無料（身体1〜2級・療育手帳A・精神1〜2級の場合）',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳を受付で提示',
     eligibility: 'anyone',
-    evidence: '入館料が免除となる方 … 身体障害・精神障害・療育手帳の交付を受けている方とその介添え人の方（下記に該当する等級の方1人まで）',
+    evidence:
+      '入館料が免除となる方 … 身体障害・精神障害・療育手帳の交付を受けている方とその介添え人の方（下記に該当する等級の方1人まで）',
     sourceUrl: 'https://www.shiro-f.jp/shiroishijo/info',
     checkedAt: '2026-12-13',
     match: { names: ['白石城', '白石城天守閣'], brands: [], osmFilter: null },
@@ -284,7 +342,8 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     assistant: '1名無料（身体障害者手帳・精神障害者保健福祉手帳は1級・2級の場合）',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳。減免の申請書を出す',
     eligibility: 'anyone',
-    evidence: '吉野作造記念館の展示観覧は、以下の場合に無料にすることができます。 … ３，身体障害者福祉法の規定による身体障害者手帳の交付を受けている者及びその者の身体障害者の程度が1級または2級であるものの介護者（1人に限る）が展示物を見学する場合。',
+    evidence:
+      '吉野作造記念館の展示観覧は、以下の場合に無料にすることができます。 … ３，身体障害者福祉法の規定による身体障害者手帳の交付を受けている者及びその者の身体障害者の程度が1級または2級であるものの介護者（1人に限る）が展示物を見学する場合。',
     sourceUrl: 'https://www.yoshinosakuzou.info/blank-4',
     checkedAt: '2026-12-13',
     match: { names: ['吉野作造記念館'], brands: [], osmFilter: null },
@@ -300,7 +359,8 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     assistant: '無料',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示',
     eligibility: 'anyone',
-    evidence: '※ 下記に該当する場合は無料となります。 … 障がい者と付添人 →身体障害者手帳、療育手帳、精神障害者福祉手帳をご提示ください。',
+    evidence:
+      '※ 下記に該当する場合は無料となります。 … 障がい者と付添人 →身体障害者手帳、療育手帳、精神障害者福祉手帳をご提示ください。',
     sourceUrl: 'https://www.yamagata-museum.jp/information',
     checkedAt: '2026-12-13',
     match: { names: ['山形県立博物館'], brands: [], osmFilter: null },
@@ -330,7 +390,8 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '身体障がい者手帳・戦傷病者手帳・療育手帳・精神障がい者保健福祉手帳の提示',
     eligibility: 'anyone',
-    evidence: '※身体障がい者手帳、戦傷病者手帳、療育手帳、精神障がい者保健福祉手帳の所持者及びその介助者1名の入館料が無料になります。',
+    evidence:
+      '※身体障がい者手帳、戦傷病者手帳、療育手帳、精神障がい者保健福祉手帳の所持者及びその介助者1名の入館料が無料になります。',
     sourceUrl: 'https://www.yamadera-basho.jp/information',
     checkedAt: '2026-12-13',
     match: { names: ['山寺芭蕉記念館'], brands: [], osmFilter: null },
@@ -346,9 +407,14 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     conditions: '身体障がい者手帳・戦傷病者手帳・療育手帳・精神障がい者保健福祉手帳の提示',
     eligibility: 'anyone',
     evidence: '身体障がい者手帳、戦傷病者手帳、療育手帳、精神障がい者保健福祉手帳の所持者及びその介助者１名まで無料。',
-    sourceUrl: 'https://www.city.yamagata-yamagata.lg.jp/_res/projects/default_project/_page_/001/004/615/r7_shisetugennmenn.pdf',
+    sourceUrl:
+      'https://www.city.yamagata-yamagata.lg.jp/_res/projects/default_project/_page_/001/004/615/r7_shisetugennmenn.pdf',
     checkedAt: '2026-12-13',
-    match: { names: ['山形市馬見ヶ崎プール ジャバ', '山形市馬見ヶ崎プール', '馬見ヶ崎プール ジャバ', '馬見ヶ崎プールジャバ'], brands: [], osmFilter: null },
+    match: {
+      names: ['山形市馬見ヶ崎プール ジャバ', '山形市馬見ヶ崎プール', '馬見ヶ崎プール ジャバ', '馬見ヶ崎プールジャバ'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 38.249104, lon: 140.367706 },
   },
   {
@@ -360,8 +426,10 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '身体障がい者手帳・戦傷病者手帳・療育手帳・精神障がい者保健福祉手帳を入浴前に提示（一般浴場）',
     eligibility: 'anyone',
-    evidence: '・一般浴場の場合、入浴前に手帳の提示で身体障がい者手帳、戦傷病者手帳、療育手帳、精神障がい者保健福祉手帳の所持者及びその介助者１名まで無料',
-    sourceUrl: 'https://www.city.yamagata-yamagata.lg.jp/_res/projects/default_project/_page_/001/004/615/r7_shisetugennmenn.pdf',
+    evidence:
+      '・一般浴場の場合、入浴前に手帳の提示で身体障がい者手帳、戦傷病者手帳、療育手帳、精神障がい者保健福祉手帳の所持者及びその介助者１名まで無料',
+    sourceUrl:
+      'https://www.city.yamagata-yamagata.lg.jp/_res/projects/default_project/_page_/001/004/615/r7_shisetugennmenn.pdf',
     checkedAt: '2026-12-13',
     match: { names: ['山形市総合福祉センター'], brands: [], osmFilter: null },
     location: { lat: 38.254452, lon: 140.321335 },
@@ -373,10 +441,13 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     category: 'gym',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '身体障がい者手帳・戦傷病者手帳・療育手帳・精神障がい者保健福祉手帳の提示。個人利用（普通使用料）が対象',
+    conditions:
+      '身体障がい者手帳・戦傷病者手帳・療育手帳・精神障がい者保健福祉手帳の提示。個人利用（普通使用料）が対象',
     eligibility: 'anyone',
-    evidence: '普通使用料:身体障がい者手帳、戦傷病者手帳、療育手帳、精神障がい者保健福祉手帳の所持者及びその介助者１名まで全額免除。',
-    sourceUrl: 'https://www.city.yamagata-yamagata.lg.jp/_res/projects/default_project/_page_/001/004/615/r7_shisetugennmenn.pdf',
+    evidence:
+      '普通使用料:身体障がい者手帳、戦傷病者手帳、療育手帳、精神障がい者保健福祉手帳の所持者及びその介助者１名まで全額免除。',
+    sourceUrl:
+      'https://www.city.yamagata-yamagata.lg.jp/_res/projects/default_project/_page_/001/004/615/r7_shisetugennmenn.pdf',
     checkedAt: '2026-12-13',
     match: { names: ['山形市総合スポーツセンター'], brands: [], osmFilter: null },
     location: { lat: 38.279758, lon: 140.344315 },
@@ -388,10 +459,13 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     category: 'gym',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '身体障がい者手帳・戦傷病者手帳・療育手帳・精神障がい者保健福祉手帳の提示。個人利用（普通使用料）が対象',
+    conditions:
+      '身体障がい者手帳・戦傷病者手帳・療育手帳・精神障がい者保健福祉手帳の提示。個人利用（普通使用料）が対象',
     eligibility: 'anyone',
-    evidence: '普通使用料:身体障がい者手帳、戦傷病者手帳、療育手帳、精神障がい者保健福祉手帳の所持者及びその介助者１名まで全額免除。',
-    sourceUrl: 'https://www.city.yamagata-yamagata.lg.jp/_res/projects/default_project/_page_/001/004/615/r7_shisetugennmenn.pdf',
+    evidence:
+      '普通使用料:身体障がい者手帳、戦傷病者手帳、療育手帳、精神障がい者保健福祉手帳の所持者及びその介助者１名まで全額免除。',
+    sourceUrl:
+      'https://www.city.yamagata-yamagata.lg.jp/_res/projects/default_project/_page_/001/004/615/r7_shisetugennmenn.pdf',
     checkedAt: '2026-12-13',
     match: { names: ['山形市南部体育館'], brands: [], osmFilter: null },
     location: { lat: 38.23875, lon: 140.341171 },
@@ -403,10 +477,13 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     category: 'gym',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '身体障がい者手帳・戦傷病者手帳・療育手帳・精神障がい者保健福祉手帳の提示。個人利用（普通使用料）が対象',
+    conditions:
+      '身体障がい者手帳・戦傷病者手帳・療育手帳・精神障がい者保健福祉手帳の提示。個人利用（普通使用料）が対象',
     eligibility: 'anyone',
-    evidence: '普通使用料:身体障がい者手帳、戦傷病者手帳、療育手帳、精神障がい者保健福祉手帳の所持者及びその介助者１名まで全額免除。',
-    sourceUrl: 'https://www.city.yamagata-yamagata.lg.jp/_res/projects/default_project/_page_/001/004/615/r7_shisetugennmenn.pdf',
+    evidence:
+      '普通使用料:身体障がい者手帳、戦傷病者手帳、療育手帳、精神障がい者保健福祉手帳の所持者及びその介助者１名まで全額免除。',
+    sourceUrl:
+      'https://www.city.yamagata-yamagata.lg.jp/_res/projects/default_project/_page_/001/004/615/r7_shisetugennmenn.pdf',
     checkedAt: '2026-12-13',
     match: { names: ['山形市福祉体育館'], brands: [], osmFilter: null },
     location: { lat: 38.249672, lon: 140.351578 },
@@ -418,10 +495,13 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     category: 'gym',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '身体障がい者手帳・戦傷病者手帳・療育手帳・精神障がい者保健福祉手帳の提示。個人利用（普通使用料）が対象',
+    conditions:
+      '身体障がい者手帳・戦傷病者手帳・療育手帳・精神障がい者保健福祉手帳の提示。個人利用（普通使用料）が対象',
     eligibility: 'anyone',
-    evidence: '普通使用料:身体障がい者手帳、戦傷病者手帳、療育手帳、精神障がい者保健福祉手帳の所持者及びその介助者１名まで全額免除。',
-    sourceUrl: 'https://www.city.yamagata-yamagata.lg.jp/_res/projects/default_project/_page_/001/004/615/r7_shisetugennmenn.pdf',
+    evidence:
+      '普通使用料:身体障がい者手帳、戦傷病者手帳、療育手帳、精神障がい者保健福祉手帳の所持者及びその介助者１名まで全額免除。',
+    sourceUrl:
+      'https://www.city.yamagata-yamagata.lg.jp/_res/projects/default_project/_page_/001/004/615/r7_shisetugennmenn.pdf',
     checkedAt: '2026-12-13',
     match: { names: ['山形市江南体育館'], brands: [], osmFilter: null },
     location: { lat: 38.268482, lon: 140.32312 },
@@ -433,10 +513,13 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     category: 'pool',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '身体障がい者手帳・戦傷病者手帳・療育手帳・精神障がい者保健福祉手帳の提示。個人利用（普通使用料）が対象。開放期間は7月〜8月',
+    conditions:
+      '身体障がい者手帳・戦傷病者手帳・療育手帳・精神障がい者保健福祉手帳の提示。個人利用（普通使用料）が対象。開放期間は7月〜8月',
     eligibility: 'anyone',
-    evidence: '普通使用料:身体障がい者手帳、戦傷病者手帳、療育手帳、精神障がい者保健福祉手帳の所持者及びその介助者１名まで全額免除。',
-    sourceUrl: 'https://www.city.yamagata-yamagata.lg.jp/_res/projects/default_project/_page_/001/004/615/r7_shisetugennmenn.pdf',
+    evidence:
+      '普通使用料:身体障がい者手帳、戦傷病者手帳、療育手帳、精神障がい者保健福祉手帳の所持者及びその介助者１名まで全額免除。',
+    sourceUrl:
+      'https://www.city.yamagata-yamagata.lg.jp/_res/projects/default_project/_page_/001/004/615/r7_shisetugennmenn.pdf',
     checkedAt: '2026-12-13',
     match: { names: ['山形市北市民プール'], brands: [], osmFilter: null },
     location: { lat: 38.277538, lon: 140.328934 },
@@ -448,10 +531,13 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     category: 'pool',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '身体障がい者手帳・戦傷病者手帳・療育手帳・精神障がい者保健福祉手帳の提示。個人利用（普通使用料）が対象。開放期間は7月〜8月',
+    conditions:
+      '身体障がい者手帳・戦傷病者手帳・療育手帳・精神障がい者保健福祉手帳の提示。個人利用（普通使用料）が対象。開放期間は7月〜8月',
     eligibility: 'anyone',
-    evidence: '普通使用料:身体障がい者手帳、戦傷病者手帳、療育手帳、精神障がい者保健福祉手帳の所持者及びその介助者１名まで全額免除。',
-    sourceUrl: 'https://www.city.yamagata-yamagata.lg.jp/_res/projects/default_project/_page_/001/004/615/r7_shisetugennmenn.pdf',
+    evidence:
+      '普通使用料:身体障がい者手帳、戦傷病者手帳、療育手帳、精神障がい者保健福祉手帳の所持者及びその介助者１名まで全額免除。',
+    sourceUrl:
+      'https://www.city.yamagata-yamagata.lg.jp/_res/projects/default_project/_page_/001/004/615/r7_shisetugennmenn.pdf',
     checkedAt: '2026-12-13',
     match: { names: ['山形市みなみ市民プール'], brands: [], osmFilter: null },
     location: { lat: 38.232887, lon: 140.32753 },
@@ -466,7 +552,8 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '身体障害者手帳・精神障害者保健福祉手帳・療育手帳を受付で提示',
     eligibility: 'anyone',
-    evidence: '障がい者手帳をお持ちの方へ 身体障害者手帳 精神障害者保健福祉手帳 療育手帳 上記手帳を受付に ご提示いただきますと ご本人と付添いの方1名まで 入館料が無料となります。',
+    evidence:
+      '障がい者手帳をお持ちの方へ 身体障害者手帳 精神障害者保健福祉手帳 療育手帳 上記手帳を受付に ご提示いただきますと ご本人と付添いの方1名まで 入館料が無料となります。',
     sourceUrl: 'https://kaminoyama-castle.info/openclose.html',
     checkedAt: '2026-12-13',
     match: { names: ['上山城', '上山城郷土資料館'], brands: [], osmFilter: null },
@@ -512,10 +599,15 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '障害者手帳の提示（ミライロIDは不可）。一般500円・小中学生200円',
     eligibility: 'anyone',
-    evidence: '障害者 障害者手帳の提示が必要 ※ミライロIDは対応していません。 一般 500 円 小・中学生 200 円 … 障害者の介助者 1名まで 無料',
+    evidence:
+      '障害者 障害者手帳の提示が必要 ※ミライロIDは対応していません。 一般 500 円 小・中学生 200 円 … 障害者の介助者 1名まで 無料',
     sourceUrl: 'https://kamo-kurage.jp/nyukan/',
     checkedAt: '2026-12-13',
-    match: { names: ['鶴岡市立加茂水族館', '加茂水族館', '東北エプソンアクアリウムかもすい'], brands: [], osmFilter: null },
+    match: {
+      names: ['鶴岡市立加茂水族館', '加茂水族館', '東北エプソンアクアリウムかもすい'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 38.761768, lon: 139.724777 },
   },
   {
@@ -527,7 +619,8 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '身体障害者手帳・精神障害者保健福祉手帳・療育手帳の提示',
     eligibility: 'anyone',
-    evidence: '身体障害者手帳、精神障害者保健福祉手帳、療育手帳をお持ちの方とその付き添いの1名の方 上の手帳をお持ちの方…入館料半額免除 その付き添いの方…入館料全額免除',
+    evidence:
+      '身体障害者手帳、精神障害者保健福祉手帳、療育手帳をお持ちの方とその付き添いの1名の方 上の手帳をお持ちの方…入館料半額免除 その付き添いの方…入館料全額免除',
     sourceUrl: 'https://www.city.tsuruoka.lg.jp/kenko/shogaifukushi/jyosei/sisetuhoyoujyo.html',
     checkedAt: '2026-12-13',
     match: { names: ['鶴岡市立藤沢周平記念館', '藤沢周平記念館'], brands: [], osmFilter: null },
@@ -571,9 +664,11 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     category: 'bath',
     disabled: '無料',
     assistant: '1名無料（身体障害者手帳1種・療育手帳第1種・精神障害者保健福祉手帳1級などの場合）',
-    conditions: '福島市在住で身体障害者手帳・療育手帳・精神障害者保健福祉手帳などを持つ人。市外在住者は別の障がい者料金。介護者は同性の場合のみ免除',
+    conditions:
+      '福島市在住で身体障害者手帳・療育手帳・精神障害者保健福祉手帳などを持つ人。市外在住者は別の障がい者料金。介護者は同性の場合のみ免除',
     eligibility: 'residents',
-    evidence: '身体障害者手帳等所持者が、市施設を個人または専用使用で使用する際の使用料等が全額免除（温泉施設を利用する市外在住の障がい者を除く。）となります。',
+    evidence:
+      '身体障害者手帳等所持者が、市施設を個人または専用使用で使用する際の使用料等が全額免除（温泉施設を利用する市外在住の障がい者を除く。）となります。',
     sourceUrl: 'https://www.city.fukushima.fukushima.jp/material/files/group/45/R8_kakusyuwaribiki1.pdf',
     checkedAt: '2026-12-13',
     match: { names: ['鯖湖湯', '飯坂温泉 鯖湖湯'], brands: [], osmFilter: null },
@@ -586,9 +681,11 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     category: 'bath',
     disabled: '無料',
     assistant: '1名無料（身体障害者手帳1種・療育手帳第1種・精神障害者保健福祉手帳1級などの場合）',
-    conditions: '福島市在住で身体障害者手帳・療育手帳・精神障害者保健福祉手帳などを持つ人。市外在住者は別の障がい者料金。介護者は同性の場合のみ免除',
+    conditions:
+      '福島市在住で身体障害者手帳・療育手帳・精神障害者保健福祉手帳などを持つ人。市外在住者は別の障がい者料金。介護者は同性の場合のみ免除',
     eligibility: 'residents',
-    evidence: '身体障害者手帳等所持者が、市施設を個人または専用使用で使用する際の使用料等が全額免除（温泉施設を利用する市外在住の障がい者を除く。）となります。',
+    evidence:
+      '身体障害者手帳等所持者が、市施設を個人または専用使用で使用する際の使用料等が全額免除（温泉施設を利用する市外在住の障がい者を除く。）となります。',
     sourceUrl: 'https://www.city.fukushima.fukushima.jp/material/files/group/45/R8_kakusyuwaribiki1.pdf',
     checkedAt: '2026-12-13',
     match: { names: ['波来湯', '飯坂温泉 波来湯'], brands: [], osmFilter: null },
@@ -606,7 +703,11 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     evidence: '（注意）福島市外在住障がい者 大人200円 小人100円',
     sourceUrl: 'https://www.city.fukushima.fukushima.jp/shisetsu/kanko/2149.html',
     checkedAt: '2026-12-13',
-    match: { names: ['あったか湯', '高湯温泉共同浴場「あったか湯」', '高湯温泉共同浴場あったか湯', '高湯温泉 あったか湯'], brands: [], osmFilter: null },
+    match: {
+      names: ['あったか湯', '高湯温泉共同浴場「あったか湯」', '高湯温泉共同浴場あったか湯', '高湯温泉 あったか湯'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 37.768501, lon: 140.305222 },
   },
   {
@@ -618,7 +719,8 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     assistant: '1名無料（身体障害者手帳1種・療育手帳第1種・精神障害者保健福祉手帳1級などの場合）',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・指定難病医療費受給者証などを持参',
     eligibility: 'anyone',
-    evidence: '身体障害者手帳等所持者が、市施設を個人または専用使用で使用する際の使用料等が全額免除（温泉施設を利用する市外在住の障がい者を除く。）となります。',
+    evidence:
+      '身体障害者手帳等所持者が、市施設を個人または専用使用で使用する際の使用料等が全額免除（温泉施設を利用する市外在住の障がい者を除く。）となります。',
     sourceUrl: 'https://www.city.fukushima.fukushima.jp/material/files/group/45/R8_kakusyuwaribiki1.pdf',
     checkedAt: '2026-12-13',
     match: { names: ['福島市南体育館'], brands: [], osmFilter: null },
@@ -652,7 +754,11 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     evidence: '身体障害者手帳、療育手帳又は精神障害者保健福祉手帳をお持ちの方は観覧料が無料になります。',
     sourceUrl: 'https://www.bunka-manabi.or.jp/bungakunomori/guide/',
     checkedAt: '2026-12-13',
-    match: { names: ['こおりやま文学の森資料館', '郡山市こおりやま文学の森資料館', '郡山市文学資料館', '郡山市久米正雄記念館'], brands: [], osmFilter: null },
+    match: {
+      names: ['こおりやま文学の森資料館', '郡山市こおりやま文学の森資料館', '郡山市文学資料館', '郡山市久米正雄記念館'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 37.396141, lon: 140.362701 },
   },
   {
@@ -667,7 +773,11 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     evidence: 'ムシテックワールドでは、以下の手帳をお持ちの方は、申請手続きを行うと入館料が免除となります。',
     sourceUrl: 'https://www.mushitec-fukushima.gr.jp/news/1126/',
     checkedAt: '2026-12-13',
-    match: { names: ['ムシテックワールド', 'ふくしま森の科学体験センター', 'ふくしま森の科学体験センター ムシテックワールド'], brands: [], osmFilter: null },
+    match: {
+      names: ['ムシテックワールド', 'ふくしま森の科学体験センター', 'ふくしま森の科学体験センター ムシテックワールド'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 37.251511, lon: 140.4608 },
   },
   // ---- 会津若松市・猪苗代町 ----
@@ -710,7 +820,8 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     assistant: '1名700円',
     conditions: '障がい者手帳の提示。大人700円・中高生450円・小学生350円',
     eligibility: 'anyone',
-    evidence: '【障がい者料金】 大人：700円 中高生：450円 小学生：350円 … 障がい者割引のお客様は障がい者手帳のご掲示をお願い致します。 お付添い１名様まで障がい者割引となります。',
+    evidence:
+      '【障がい者料金】 大人：700円 中高生：450円 小学生：350円 … 障がい者割引のお客様は障がい者手帳のご掲示をお願い致します。 お付添い１名様まで障がい者割引となります。',
     sourceUrl: 'https://bukeyashiki.com/',
     checkedAt: '2026-12-13',
     match: { names: ['会津武家屋敷'], brands: [], osmFilter: null },
@@ -725,7 +836,8 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     assistant: '1名割引料金',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳などの提示。額は窓口で確認',
     eligibility: 'anyone',
-    evidence: '各種手帳（身体障害者手帳、療育手帳、精神障害福祉手帳など）を提示の場合、ご本人と付添い1名が割引料金となります。',
+    evidence:
+      '各種手帳（身体障害者手帳、療育手帳、精神障害福祉手帳など）を提示の場合、ご本人と付添い1名が割引料金となります。',
     sourceUrl: 'https://www.noguchihideyo.or.jp/about/barrierfree.html',
     checkedAt: '2026-12-13',
     match: { names: ['野口英世記念館'], brands: [], osmFilter: null },
@@ -740,10 +852,15 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     assistant: '1名無料（身体・療育手帳が第1種、精神1級の場合）',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示（写しでも可）',
     eligibility: 'anyone',
-    evidence: 'アクママリンいなわしろカワセミ水族館では、下記の手帳をお持ちの方につきましては手帳（写しでも可）をご提示いただくと入館料が全額免除になります。',
+    evidence:
+      'アクママリンいなわしろカワセミ水族館では、下記の手帳をお持ちの方につきましては手帳（写しでも可）をご提示いただくと入館料が全額免除になります。',
     sourceUrl: 'https://www.aquamarine.or.jp/kawasemi/guide/info/discount/',
     checkedAt: '2026-12-13',
-    match: { names: ['アクアマリンいなわしろカワセミ水族館', 'いなわしろカワセミ水族館', 'カワセミ水族館'], brands: [], osmFilter: null },
+    match: {
+      names: ['アクアマリンいなわしろカワセミ水族館', 'いなわしろカワセミ水族館', 'カワセミ水族館'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 37.561256, lon: 140.074524 },
   },
   // ---- いわき市・双葉町 ----
@@ -759,7 +876,11 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     evidence: '身体障害者手帳、療育手帳又は精神障害者保健福祉手帳を所持している方は無料です。',
     sourceUrl: 'https://www.sekitankasekikan.or.jp/information.html',
     checkedAt: '2026-12-13',
-    match: { names: ['いわき市石炭・化石館', 'いわき市石炭・化石館ほるる', 'いわき市石炭・化石館 ほるる', 'ほるる'], brands: [], osmFilter: null },
+    match: {
+      names: ['いわき市石炭・化石館', 'いわき市石炭・化石館ほるる', 'いわき市石炭・化石館 ほるる', 'ほるる'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 37.012817, lon: 140.84845 },
   },
   {
@@ -771,7 +892,8 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     assistant: '1名無料（身体第1種・療育手帳A・精神1級の場合）',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳を入館の際に提示',
     eligibility: 'anyone',
-    evidence: 'いわき市内に住所を有する65歳以上の方、身体障害者手帳・療育手帳・精神障害者保健福祉手帳をお持ちの方は入館無料です。',
+    evidence:
+      'いわき市内に住所を有する65歳以上の方、身体障害者手帳・療育手帳・精神障害者保健福祉手帳をお持ちの方は入館無料です。',
     sourceUrl: 'https://www.k-shimpei.jp/guidance.html',
     checkedAt: '2026-12-13',
     match: { names: ['いわき市立草野心平記念文学館', '草野心平記念文学館'], brands: [], osmFilter: null },
@@ -786,7 +908,8 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     assistant: null,
     conditions: '障碍者手帳・療育手帳を入場券売場窓口で提示。本人のみ。大人1,785円・小人1,125円・幼児820円',
     eligibility: 'anyone',
-    evidence: '障碍者手帳を お持ちの方※ 1,785円 1,125円 820円 ※障碍者手帳、療育手帳をお持ちのご本人のみ適用。 入場券をお求めの際に、ハワイアンズ入場券売場窓口でご提示ください。',
+    evidence:
+      '障碍者手帳を お持ちの方※ 1,785円 1,125円 820円 ※障碍者手帳、療育手帳をお持ちのご本人のみ適用。 入場券をお求めの際に、ハワイアンズ入場券売場窓口でご提示ください。',
     sourceUrl: 'https://www.hawaiians.co.jp/sys/calendar/prices/',
     checkedAt: '2026-12-13',
     match: { names: ['スパリゾートハワイアンズ', 'スパリゾート・ハワイアンズ'], brands: [], osmFilter: null },
@@ -801,7 +924,8 @@ export const SURVEY_TOHOKU_SOUTH_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示（写しでも可）',
     eligibility: 'anyone',
-    evidence: '当館では、下記の手帳をお持ちの方につきましては、手帳（写しでも可）をご提示いただくと入館料が全額免除になります。',
+    evidence:
+      '当館では、下記の手帳をお持ちの方につきましては、手帳（写しでも可）をご提示いただくと入館料が全額免除になります。',
     sourceUrl: 'https://www.fipo.or.jp/lore/reservation',
     checkedAt: '2026-12-13',
     match: { names: ['東日本大震災・原子力災害伝承館', '東日本大震災原子力災害伝承館'], brands: [], osmFilter: null },

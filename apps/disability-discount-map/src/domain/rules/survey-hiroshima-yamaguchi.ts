@@ -853,7 +853,7 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
       brands: [],
       osmFilter: null,
     },
-    location: { lat: 34.290535, lon: 131.330826 },
+    location: { lat: 34.282267, lon: 131.332733 },
   },
   // ---- 宇部市 ----
   {

@@ -769,7 +769,7 @@ export const SURVEY_HOKKAIDO_RULES: unknown[] = [
     sourceUrl: 'https://www.kangoku.jp/info/visit',
     checkedAt: '2026-12-13',
     match: { names: ['博物館網走監獄', '博物館 網走監獄', '網走監獄'], brands: [], osmFilter: null },
-    location: { lat: 44.0007065, lon: 144.2396583 },
+    location: { lat: 43.995293, lon: 144.229921 },
   },
   {
     id: 'abashiri-ryuhyokan',

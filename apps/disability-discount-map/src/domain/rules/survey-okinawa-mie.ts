@@ -534,7 +534,7 @@ export const SURVEY_OKINAWA_MIE_RULES: unknown[] = [
     category: 'pool',
     disabled: '半額',
     assistant: '半額',
-    conditions: '津市内在住で、身体障害者手帳・療育手帳・精神障害者保健福祉手帳などを受付で提示（夏季のみ営業）',
+    conditions: '津市内在住で、身体障害者手帳・療育手帳・精神障害者保健福祉手帳などを受付で提示',
     eligibility: 'residents',
     evidence:
       '市内に在住で、身体障害者手帳、療育手帳、精神障害者保健福祉手帳またはこれに代わるものを持っている人は、利用料金を半額免除します。介助者にも適用されます。',
