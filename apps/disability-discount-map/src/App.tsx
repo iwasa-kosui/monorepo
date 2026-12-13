@@ -23,6 +23,7 @@ import { FilterChips } from './ui/FilterChips.tsx';
 import { FilterDialog } from './ui/FilterDialog.tsx';
 import { GenreChips } from './ui/GenreChips.tsx';
 import { GenreIcon } from './ui/GenreIcon.tsx';
+import { InstallBanner } from './ui/InstallBanner.tsx';
 import { type Bounds, type LatLon, MapView } from './ui/MapView.tsx';
 import { PlaceSheet } from './ui/PlaceSheet.tsx';
 import type { PopupActions } from './ui/popup.ts';
@@ -34,6 +35,7 @@ import { SubmissionChip } from './ui/SubmissionChip.tsx';
 import { type SubmitDraft, SubmitForm } from './ui/SubmitForm.tsx';
 import { useBottomSheet, useIsNarrow, useOverlayBottom } from './ui/useBottomSheet.ts';
 import { usePlaces, useSubmissions } from './ui/useData.ts';
+import { useInstallPrompt } from './ui/useInstallPrompt.ts';
 
 const formatDistance = (km: number): string => (km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)}km`);
 
@@ -127,6 +129,12 @@ export const App = () => {
     [allPlaces, selectedId],
   );
   const detailOpen = narrow && selectedPlace !== undefined;
+  // 場所を開いて中身を見たら、役に立ったと分かったところで「ホーム画面に追加」を勧める
+  const [engaged, setEngaged] = useState(false);
+  useEffect(() => {
+    if (selectedId !== undefined) setEngaged(true);
+  }, [selectedId]);
+  const install = useInstallPrompt(engaged);
   const closeDetail = useCallback(() => setSelectedId(undefined), []);
   // スマホで選んだ場所の詳細は、吹き出しではなく画面の下に出す。地図はその上に場所を寄せる
   const [detailCovered, setDetailCovered] = useState(0);
@@ -395,6 +403,11 @@ export const App = () => {
         </div>
       </details>
       <a className={link} href='/discounts/'>割引の制度の一覧</a>
+      {install.method !== 'none' && !install.visible && (
+        <button type='button' onClick={install.open} className={link}>
+          {narrow ? 'ホーム画面に追加' : 'アプリとして追加'}
+        </button>
+      )}
       <p className='basis-full'>
         ©{' '}
         <a
@@ -563,6 +576,8 @@ export const App = () => {
               {notice}
             </div>
           )}
+
+          <InstallBanner prompt={install} narrow={narrow} />
 
           {/* スマホでは同じ件数をシートの上端に出しているので、ここは読み上げ用にだけ残す */}
           <div className='flex items-center justify-between gap-3 px-4 max-md:contents md:px-6 md:pb-2 md:pt-3'>
