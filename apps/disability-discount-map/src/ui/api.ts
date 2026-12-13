@@ -1,4 +1,4 @@
-import type { SubmissionInput } from '../domain/submission.ts';
+import { type Comment, type CommentInput, CommentSchema, CommentsResponseSchema } from '../domain/comment.ts';
 
 const errorMessage = async (res: Response): Promise<string> => {
   try {
@@ -10,16 +10,24 @@ const errorMessage = async (res: Response): Promise<string> => {
   return `エラーが起きました（HTTP ${res.status}）`;
 };
 
-export const postSubmission = async (input: SubmissionInput): Promise<void> => {
-  const res = await fetch('/api/submissions', {
+export const fetchComments = async (placeId: string): Promise<readonly Comment[]> => {
+  const res = await fetch(`/api/comments?place=${encodeURIComponent(placeId)}`);
+  if (!res.ok) throw new Error(await errorMessage(res));
+  return CommentsResponseSchema.parse(await res.json()).comments;
+};
+
+export const postComment = async (input: CommentInput): Promise<Comment> => {
+  const res = await fetch('/api/comments', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(input),
   });
   if (!res.ok) throw new Error(await errorMessage(res));
+  const body = (await res.json()) as { comment?: unknown };
+  return CommentSchema.parse(body.comment);
 };
 
-export const reportSubmission = async (id: string): Promise<void> => {
-  const res = await fetch(`/api/submissions/${id}/report`, { method: 'POST' });
+export const reportComment = async (id: string): Promise<void> => {
+  const res = await fetch(`/api/comments/${id}/report`, { method: 'POST' });
   if (!res.ok) throw new Error(await errorMessage(res));
 };

@@ -58,7 +58,7 @@ export const FAQ: readonly Faq[] = [
   {
     question: '情報はどこから集めていますか？',
     answer:
-      '自治体や運営者の公式ページで確かめた割引制度（出典の URL と確認日つき）を中心に、施設の台帳（OpenStreetMap から移した障害者料金を含む）、Overture Maps の店舗の情報、このサイトの利用者の投稿をまとめています。',
+      '自治体や運営者の公式ページで確かめた割引制度（出典の URL と確認日つき）を中心に、施設の台帳（OpenStreetMap から移した障害者料金を含む）、Overture Maps の店舗の情報をまとめています。各施設の詳細には、利用者のコメントも載ります（未確認）。',
   },
   {
     question: 'どの障害者手帳が使えますか？',
@@ -77,7 +77,7 @@ export const FAQ: readonly Faq[] = [
   {
     question: '情報が古い・間違っているときは？',
     answer:
-      '料金や制度は変わることがあります。お出かけ前に施設の公式ページで確かめてください。知っている割引は、このサイトから投稿してください。',
+      '料金や制度は変わることがあります。お出かけ前に施設の公式ページで確かめてください。実際に使えた割引や変わっていた料金は、地図の施設の詳細からコメントで知らせてください。',
   },
 ];
 
@@ -270,7 +270,7 @@ ${
       )
       .join('\n')
   }
-<footer><p>このほか、施設の台帳の料金と利用者の投稿は<a href="/">地図</a>で見られます。地図データ © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>、店舗データ © <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></p></footer>
+<footer><p>このほか、施設の台帳の料金と利用者のコメントは<a href="/">地図</a>で見られます。地図データ © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>、店舗データ © <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></p></footer>
 </main>
 </body>
 </html>
@@ -285,7 +285,7 @@ export const llmsTxt = (rules: readonly Rule[]): string => {
 > ${SITE_DESCRIPTION}
 
 日本国内で、障害者手帳の提示により入場料・利用料が割引・無料になる施設を地図で探せる Web サイトです。
-情報の出どころは、自治体や運営者の公式ページで確かめた割引制度（${rules.length} 件、出典 URL と確認日つき）、施設の台帳（OpenStreetMap から移した障害者料金を含む）、Overture Maps の店舗の情報、利用者の投稿です。
+情報の出どころは、自治体や運営者の公式ページで確かめた割引制度（${rules.length} 件、出典 URL と確認日つき）、施設の台帳（OpenStreetMap から移した障害者料金を含む）、Overture Maps の店舗の情報です。地図の施設の詳細には、確かめていない利用者のコメントも載ります。
 料金は変わることがあるため、利用者には施設の公式ページで確かめるよう案内してください。
 
 ## 主なページ
@@ -344,11 +344,11 @@ ${body}
 `;
 };
 
-/** AI の検索・回答に使うクローラーも含めてすべて許可する。確かめていない利用者の投稿だけは拾わせない */
+/** AI の検索・回答に使うクローラーも含めてすべて許可する。確かめていない利用者のコメントだけは拾わせない */
 export const robotsTxt = (): string =>
   `User-agent: *
 Allow: /
-Disallow: /api/submissions
+Disallow: /api/comments
 
 Sitemap: ${absolute('/sitemap.xml')}
 `;

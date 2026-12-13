@@ -11,10 +11,10 @@ describe('redirectToCanonical', () => {
 
   it('GET・HEAD 以外は、メソッドと本文を保つよう 308 で転送する', () => {
     const res = redirectToCanonical(
-      new Request('https://disability-discount-map.kosui.workers.dev/api/submissions', { method: 'POST', body: '{}' }),
+      new Request('https://disability-discount-map.kosui.workers.dev/api/comments', { method: 'POST', body: '{}' }),
     );
     expect(res?.status).toBe(308);
-    expect(res?.headers.get('location')).toBe('https://disability.kosui.me/api/submissions');
+    expect(res?.headers.get('location')).toBe('https://disability.kosui.me/api/comments');
   });
 
   it('正式なホスト・プレビュー用の URL・手元の開発は転送しない', () => {

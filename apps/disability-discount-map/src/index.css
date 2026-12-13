@@ -46,11 +46,6 @@ body {
   width: 60%;
   height: 60%;
 }
-.place-marker.is-submission .place-marker-body {
-  border: 2px dashed var(--genre-color);
-  background: #fff;
-  color: var(--genre-color);
-}
 .place-marker-badge {
   position: absolute;
   top: calc(100% - 3px);
@@ -80,12 +75,6 @@ body {
   outline: 4px solid #000;
   outline-offset: 2px;
   box-shadow: 0 0 0 2px var(--color-yellow-300);
-}
-
-.picking,
-.picking .leaflet-interactive,
-.picking .place-marker {
-  cursor: crosshair !important;
 }
 
 .leaflet-popup-content-wrapper {
@@ -131,8 +120,94 @@ body {
   color: var(--color-solid-gray-700);
 }
 
-.popup-group-submission .popup-group-title {
+.popup-comments .popup-group-title {
   color: var(--color-yellow-1100);
+}
+
+.popup .popup-comments-status {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  color: var(--color-solid-gray-700);
+}
+
+.popup-comment-list {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.popup-comment {
+  border-bottom: 1px solid var(--color-solid-gray-200);
+  padding: 0.375rem 0;
+}
+
+.popup .popup-comment-body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.popup-comment-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.5rem;
+  font-size: 0.875rem;
+  color: var(--color-solid-gray-700);
+}
+
+.popup-comment-form {
+  margin-top: 0.5rem;
+}
+
+.popup-comment-label {
+  display: block;
+  font-weight: 700;
+}
+
+.popup-comment-input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 0.25rem;
+  border: 1px solid var(--color-solid-gray-600);
+  border-radius: var(--radius-8);
+  background: #fff;
+  padding: 0.5rem 0.75rem;
+  /* 16px 未満だと iPhone が入力時に拡大する */
+  font: inherit;
+  font-size: 1rem;
+  color: var(--color-solid-gray-800);
+  resize: vertical;
+}
+
+.popup-comment-input:hover {
+  border-color: #000;
+}
+
+.popup-comment-input:focus {
+  outline: 4px solid #000;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--color-yellow-300);
+}
+
+.popup-comment-input[aria-invalid="true"] {
+  border-color: var(--color-error-1);
+}
+
+.popup .popup-comment-hint {
+  margin: 0.25rem 0 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--color-solid-gray-700);
+}
+
+.popup-comment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
 }
 
 .popup-discounts {
@@ -243,6 +318,17 @@ body {
 
 .popup-button-quiet:hover {
   background: var(--color-solid-gray-50);
+}
+
+.popup-button-small {
+  min-height: 1.75rem;
+  padding: 0 0.5rem;
+  font-size: 0.875rem;
+}
+
+.popup-button:disabled {
+  color: var(--color-solid-gray-300);
+  cursor: default;
 }
 
 .popup-status {

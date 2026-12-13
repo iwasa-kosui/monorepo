@@ -12,7 +12,7 @@ const PlaceIdSym = Symbol('PlaceId');
 const PlaceIdSchema = z
   .string()
   .regex(
-    /^(?:(?:node|way|relation)\/\d+|submission\/[0-9a-f-]{36}|overture\/[0-9a-f-]{36}|(?:rule|facility)\/[a-z0-9-]+)$/,
+    /^(?:(?:node|way|relation)\/\d+|overture\/[0-9a-f-]{36}|(?:rule|facility)\/[a-z0-9-]+)$/,
   )
   .brand(PlaceIdSym);
 export type PlaceId = z.infer<typeof PlaceIdSchema>;
@@ -106,8 +106,6 @@ export const Place = {
   prefecture: (place: Place): Prefecture | undefined => Prefecture.of(place.area) ?? Prefecture.of(place.address),
   /** 一覧に出す地域（都道府県と市区町村。町名は長くなるので出さない） */
   areaLabel: (area: string): string => area.split(' ')[0] ?? area,
-  /** OSM から移した台帳の施設なら「node/123」などを返す（投稿がどの施設のものかを示す）。ほかは undefined */
-  osmId: (place: Place): string | undefined => (/^(node|way|relation)\//.test(place.id) ? place.id : undefined),
   isFree: (place: Place): boolean => place.discounts.some((d) => d.target === 'disabled' && d.free),
   /** 2 点間の距離（km） */
   distanceKm,

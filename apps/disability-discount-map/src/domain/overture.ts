@@ -132,7 +132,7 @@ export const findLocated = (rule: Rule, candidates: readonly OverturePlace[]): O
     ? undefined
     : findNear({ names: rule.match.names, ...rule.location }, candidates);
 
-/** 台帳の施設か。ルールの位置・Overture・投稿から作った場所は除く */
+/** 台帳の施設か。ルールの位置・Overture から作った場所は除く */
 const isRegistered = (p: Place): boolean => /^(node|way|relation|facility)\//.test(p.id);
 
 /** チェーンのルールの店か。ブランドが名前かブランドに含まれ、種類が合うもの */

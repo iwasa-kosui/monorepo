@@ -1,14 +1,15 @@
-import { SubmissionInputSchema } from '../src/domain/submission.ts';
+import { CommentInputSchema } from '../src/domain/comment.ts';
+import { Place } from '../src/domain/place.ts';
 
 type Fetcher = Readonly<{ fetch: (request: Request) => Promise<Response> }>;
 
-export type SubmissionsEnv = Readonly<{
-  SUBMISSIONS?: Readonly<{
+export type CommentsEnv = Readonly<{
+  COMMENTS?: Readonly<{
     idFromName: (name: string) => unknown;
     get: (id: never) => Fetcher;
   }>;
-  SUBMIT_RATE_LIMIT?: Readonly<{ limit: (opts: { key: string }) => Promise<{ success: boolean }> }>;
-  /** 管理者が投稿を消すためのトークン（wrangler secret put ADMIN_TOKEN） */
+  COMMENT_RATE_LIMIT?: Readonly<{ limit: (opts: { key: string }) => Promise<{ success: boolean }> }>;
+  /** 管理者がコメントを消すためのトークン（wrangler secret put ADMIN_TOKEN） */
   ADMIN_TOKEN?: string;
 }>;
 
@@ -39,11 +40,19 @@ const isSameOrigin = (request: Request): boolean => {
   return origin === null || origin === new URL(request.url).origin;
 };
 
-export const handleSubmissions = async (request: Request, env: SubmissionsEnv): Promise<Response> => {
-  const ns = env.SUBMISSIONS;
-  if (!ns) return json({ error: '投稿機能は準備中です' }, 503);
+/**
+ * 地図の場所ごとのコメント。
+ * - GET /api/comments?place=<場所の id>: その場所のコメント（新しい順）
+ * - POST /api/comments: コメントする（{ placeId, body }）
+ * - POST /api/comments/:id/report: 通報する
+ * - DELETE /api/comments/:id: 管理者が消す（Authorization: Bearer <ADMIN_TOKEN>）
+ */
+export const handleComments = async (request: Request, env: CommentsEnv): Promise<Response> => {
+  const ns = env.COMMENTS;
+  if (!ns) return json({ error: 'コメント機能は準備中です' }, 503);
   const store = ns.get(ns.idFromName('global') as never);
-  const { pathname } = new URL(request.url);
+  const url = new URL(request.url);
+  const { pathname } = url;
   const internal = (path: string, init?: RequestInit & { ipHash?: string }) =>
     store.fetch(
       new Request(`https://store${path}`, {
@@ -52,29 +61,28 @@ export const handleSubmissions = async (request: Request, env: SubmissionsEnv): 
       }),
     );
 
-  if (pathname === '/api/submissions') {
+  if (pathname === '/api/comments') {
     if (request.method === 'GET') {
-      const res = await internal('/list');
-      return new Response(res.body, {
-        status: res.status,
-        headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=30' },
-      });
+      const place = Place.schema.shape.id.safeParse(url.searchParams.get('place'));
+      if (!place.success) return json({ error: '場所の指定が正しくありません' }, 400);
+      const res = await internal(`/list?place=${encodeURIComponent(place.data)}`);
+      return json(await res.json(), res.status);
     }
     if (request.method === 'POST') {
       if (!isSameOrigin(request)) return json({ error: 'forbidden' }, 403);
       const ipHash = await hashIp(request);
-      if (env.SUBMIT_RATE_LIMIT && !(await env.SUBMIT_RATE_LIMIT.limit({ key: ipHash })).success) {
-        return json({ error: '短い時間に投稿しすぎです。少し待ってください' }, 429);
+      if (env.COMMENT_RATE_LIMIT && !(await env.COMMENT_RATE_LIMIT.limit({ key: ipHash })).success) {
+        return json({ error: '短い時間にコメントしすぎです。少し待ってください' }, 429);
       }
       const text = await request.text();
-      if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) return json({ error: '大きすぎます' }, 413);
+      if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) return json({ error: '長すぎます' }, 413);
       let raw: unknown;
       try {
         raw = JSON.parse(text);
       } catch {
         return json({ error: '入力が正しくありません' }, 400);
       }
-      const parsed = SubmissionInputSchema.safeParse(raw);
+      const parsed = CommentInputSchema.safeParse(raw);
       if (!parsed.success) {
         return json({ error: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join(', ') }, 400);
       }
@@ -84,19 +92,19 @@ export const handleSubmissions = async (request: Request, env: SubmissionsEnv): 
     return json({ error: 'method not allowed' }, 405, { allow: 'GET, POST' });
   }
 
-  const report = /^\/api\/submissions\/([0-9a-f-]{36})\/report$/.exec(pathname);
+  const report = /^\/api\/comments\/([0-9a-f-]{36})\/report$/.exec(pathname);
   if (report?.[1]) {
     if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405, { allow: 'POST' });
     if (!isSameOrigin(request)) return json({ error: 'forbidden' }, 403);
     const ipHash = await hashIp(request);
-    if (env.SUBMIT_RATE_LIMIT && !(await env.SUBMIT_RATE_LIMIT.limit({ key: `report:${ipHash}` })).success) {
+    if (env.COMMENT_RATE_LIMIT && !(await env.COMMENT_RATE_LIMIT.limit({ key: `report:${ipHash}` })).success) {
       return json({ error: 'too many requests' }, 429);
     }
     const res = await internal(`/report/${report[1]}`, { method: 'POST', ipHash });
     return json(await res.json(), res.status);
   }
 
-  const remove = /^\/api\/submissions\/([0-9a-f-]{36})$/.exec(pathname);
+  const remove = /^\/api\/comments\/([0-9a-f-]{36})$/.exec(pathname);
   if (remove?.[1] && request.method === 'DELETE') {
     const auth = request.headers.get('authorization') ?? '';
     const token = env.ADMIN_TOKEN;
