@@ -1,5 +1,6 @@
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 
+import { type AnalyticsEvent, normalizeKeyword } from './analytics/event.ts';
 import { Category, type CategoryId } from './domain/category.ts';
 import { Condition, type ConditionId } from './domain/condition.ts';
 import type { Discount } from './domain/discount.ts';
@@ -30,6 +31,7 @@ import { SearchBar } from './ui/SearchBar.tsx';
 import { searchFromUrl, syncSearchUrl } from './ui/searchUrl.ts';
 import { placeIdFromUrl, syncPlaceUrl } from './ui/share.ts';
 import { cycle } from './ui/sheet.ts';
+import { track } from './ui/track.ts';
 import { useBottomSheet, useIsNarrow, useOverlayBottom } from './ui/useBottomSheet.ts';
 import { usePlaces } from './ui/useData.ts';
 import { useInstallPrompt } from './ui/useInstallPrompt.ts';
@@ -61,7 +63,15 @@ const LIST_PAGE = 50;
 
 /** 詳細に出すコメント欄の読み書き */
 const POPUP_ACTIONS: PopupActions = {
-  comments: { list: fetchComments, post: postComment, report: reportComment },
+  comments: {
+    list: fetchComments,
+    post: async (input) => {
+      const comment = await postComment(input);
+      track({ type: 'comment', placeId: input.placeId });
+      return comment;
+    },
+    report: reportComment,
+  },
 };
 
 const toggled = <T,>(set: ReadonlySet<T>, id: T): Set<T> => {
@@ -131,6 +141,27 @@ export const App = () => {
   }, [selectedId]);
   const install = useInstallPrompt(engaged);
   const closeDetail = useCallback(() => setSelectedId(undefined), []);
+
+  // 利用の計測（誰の操作かは送らない）。開かれた場所と、そこから公式サイトや電話へ進んだ数を数える
+  const openedId = selectedPlace?.id;
+  const openedGenre = selectedPlace?.genre;
+  useEffect(() => {
+    if (openedId !== undefined && openedGenre !== undefined) {
+      track({ type: 'place_open', placeId: openedId, genre: openedGenre });
+    }
+  }, [openedId, openedGenre]);
+  useEffect(() => {
+    const onClick = (e: MouseEvent) => {
+      const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
+      if (!(a instanceof HTMLAnchorElement)) return;
+      if (a.protocol === 'tel:') track({ type: 'outbound', placeId: openedId, kind: 'tel' });
+      else if (/^https?:$/.test(a.protocol) && a.host !== window.location.host) {
+        track({ type: 'outbound', placeId: openedId, kind: 'web', host: a.host.slice(0, 100) });
+      }
+    };
+    document.addEventListener('click', onClick);
+    return () => document.removeEventListener('click', onClick);
+  }, [openedId]);
   // スマホで選んだ場所の詳細は、吹き出しではなく画面の下に出す。地図はその上に場所を寄せる
   const [detailCovered, setDetailCovered] = useState(0);
 
@@ -225,6 +256,31 @@ export const App = () => {
 
   const suggestions = useMemo(() => suggest(allPlaces, keyword), [allPlaces, keyword]);
 
+  // 探された条件と当たった件数を数える。入力の途中を送らないよう、条件が落ち着いてから 1 回だけ送る
+  const ready = state.status === 'ready';
+  const hits = listPlaces.length;
+  const lastSearchRef = useRef('');
+  useEffect(() => {
+    const normalized = normalizeKeyword(keyword);
+    if (!ready || (normalized === '' && genres.size + categories.size + conditions.size === 0 && !prefecture)) return;
+    const timer = setTimeout(() => {
+      const event: AnalyticsEvent = {
+        type: 'search',
+        keyword: normalized,
+        genres: [...genres],
+        categories: [...categories],
+        conditions: [...conditions],
+        prefecture,
+        hits,
+      };
+      const key = JSON.stringify(event);
+      if (key === lastSearchRef.current) return;
+      lastSearchRef.current = key;
+      track(event);
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [ready, keyword, genres, categories, conditions, prefecture, hits]);
+
   const fitToMatches = () => {
     if (mapPlaces.length === 0) return;
     const lats = mapPlaces.map((p) => p.lat);
@@ -289,6 +345,7 @@ export const App = () => {
   const locate = () => {
     if (!('geolocation' in navigator)) {
       setGeoMessage('この端末では現在地を使えません');
+      track({ type: 'locate', result: 'unsupported' });
       return;
     }
     setGeoMessage('現在地を調べています');
@@ -299,8 +356,12 @@ export const App = () => {
         setFocus((prev) => ({ center: loc, zoom: 12, seq: (prev?.seq ?? 0) + 1 }));
         showMap();
         setGeoMessage('現在地から近い順に並べました');
+        track({ type: 'locate', result: 'ok' });
       },
-      () => setGeoMessage('現在地を取得できませんでした'),
+      () => {
+        setGeoMessage('現在地を取得できませんでした');
+        track({ type: 'locate', result: 'failed' });
+      },
       { enableHighAccuracy: false, timeout: 10_000 },
     );
   };
@@ -364,6 +425,20 @@ export const App = () => {
                 {state.fromSnapshot && '（保存データ）'}
               </>
             )}
+          </p>
+          <p className='text-dns-14N-130 text-solid-gray-700'>
+            サイトを良くするため、訪問数と、探された条件・開かれた施設などの操作の回数を数えています。 Cookie
+            は使わず、だれの操作かは記録しません。現在地も送りません。訪問数の計測には{' '}
+            <a
+              className={link}
+              href='https://www.cloudflare.com/web-analytics/'
+              target='_blank'
+              rel='noopener noreferrer'
+            >
+              Cloudflare Web Analytics
+            </a>{' '}
+            を使っています。ブラウザーで「追跡を拒否」（Do Not Track / Global Privacy Control）
+            にしていると、操作の回数は送りません。
           </p>
         </div>
       </details>

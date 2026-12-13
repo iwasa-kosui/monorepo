@@ -53,6 +53,23 @@
 - `/robots.txt`・`/sitemap.xml`: AI のクローラーも含めて許可する。利用者のコメントの API だけ拾わせない
 - `index.html` に構造化データ（WebSite・WebApplication・Dataset・FAQPage）と、JS なしで読める本文（React が描くと置き換わる）
 
+## 利用の計測
+
+誰の操作かは記録しない（利用者や端末の ID・Cookie・位置・IP を持たない）。画面の「このサイトについて」にも書いている。
+
+- **訪問数**: Cloudflare Web Analytics のビーコン（`src/analytics/beacon.ts`）。ビルド時の環境変数 `CF_WEB_ANALYTICS_TOKEN` があるときだけ HTML に入る。デプロイでは、リポジトリの変数 `DISABILITY_DISCOUNT_MAP_CF_WEB_ANALYTICS_TOKEN` から渡す。トークンは Cloudflare のダッシュボードの Web Analytics で `disability.kosui.me` を足すと出る
+- **操作**: 画面が `POST /api/events` に送り（`src/ui/track.ts`）、Worker が Workers Analytics Engine のデータセット `disability_discount_map_events` に書く（`worker/events.ts`）。Do Not Track・Global Privacy Control の端末からは送らない
+  - 記録するもの（`src/analytics/event.ts`）: 場所を開いた（`place_open`）、探した条件と当たった件数（`search`）、公式サイト・電話へ進んだ（`outbound`）、共有（`share`）、現在地（`locate`、位置は送らない）、コメント（`comment`、本文は送らない）
+  - 列: `blob1` 種類 / `blob2` 場所の id / `blob3` ジャンル / `blob4` 種類（カテゴリ） / `blob5` 条件 / `blob6` 都道府県 / `blob7` 検索語（先頭 40 字） / `blob8` 補足 / `blob9` リンク先のホスト / `double1` 当たった件数
+  - 見るには Analytics Engine の SQL API を使う。例（探されたのに 1 件も当たらなかった語）:
+
+    ```sql
+    SELECT blob7 AS keyword, SUM(_sample_interval) AS n
+    FROM disability_discount_map_events
+    WHERE blob1 = 'search' AND double1 = 0 AND blob7 != '' AND timestamp > NOW() - INTERVAL '30' DAY
+    GROUP BY keyword ORDER BY n DESC LIMIT 50
+    ```
+
 ## 開発
 
 ```bash

@@ -1,4 +1,5 @@
 import type { Place } from '../domain/place.ts';
+import { track } from './track.ts';
 
 /** 共有した場所を開くための URL の検索パラメーター */
 const PARAM = 'place';
@@ -34,6 +35,12 @@ export type ShareResult = 'shared' | 'copied' | 'cancelled';
 
 /** 端末の共有シートで共有する。使えなければ URL をクリップボードにコピーする */
 export const sharePlace = async (place: Place): Promise<ShareResult> => {
+  const result = await shareOrCopy(place);
+  track({ type: 'share', placeId: place.id, result });
+  return result;
+};
+
+const shareOrCopy = async (place: Place): Promise<ShareResult> => {
   const url = placeUrl(place.id, window.location.href);
   const data = { title: place.name, text: `${place.name}（障害者割引マップ）`, url };
   if (typeof navigator.share === 'function' && (navigator.canShare?.(data) ?? true)) {

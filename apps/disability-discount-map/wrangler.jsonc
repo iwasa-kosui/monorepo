@@ -28,11 +28,20 @@
     // 利用者の投稿をやめ、場所ごとのコメントにした。保存済みのデータを消さないよう、投稿の置き場の名前を変えて使う
     { "tag": "v4", "renamed_classes": [{ "from": "SubmissionStore", "to": "CommentStore" }] },
   ],
+  // 画面の操作の記録（worker/events.ts）。誰の操作かは持たない
+  "analytics_engine_datasets": [
+    { "binding": "EVENTS", "dataset": "disability_discount_map_events" },
+  ],
   "ratelimits": [
     {
       "name": "COMMENT_RATE_LIMIT",
       "namespace_id": "2001",
       "simple": { "limit": 5, "period": 60 },
+    },
+    {
+      "name": "EVENT_RATE_LIMIT",
+      "namespace_id": "2002",
+      "simple": { "limit": 120, "period": 60 },
     },
   ],
 }
