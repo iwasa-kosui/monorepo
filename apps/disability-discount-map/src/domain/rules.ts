@@ -31,6 +31,16 @@ import { NATIONWIDE_05_RULES } from './rules/nationwide-05.ts';
 import { NATIONWIDE_06_RULES } from './rules/nationwide-06.ts';
 import { NATIONWIDE_07_RULES } from './rules/nationwide-07.ts';
 import { REGIONAL_SIGHT_RULES } from './rules/regional-sights.ts';
+import { SURVEY_GIFU_SHIZUOKA_RULES } from './rules/survey-gifu-shizuoka.ts';
+import { SURVEY_HIROSHIMA_YAMAGUCHI_RULES } from './rules/survey-hiroshima-yamaguchi.ts';
+import { SURVEY_HOKKAIDO_RULES } from './rules/survey-hokkaido.ts';
+import { SURVEY_HOKURIKU_RULES } from './rules/survey-hokuriku.ts';
+import { SURVEY_KOSHIN_RULES } from './rules/survey-koshin.ts';
+import { SURVEY_OKINAWA_MIE_RULES } from './rules/survey-okinawa-mie.ts';
+import { SURVEY_SANIN_OKAYAMA_RULES } from './rules/survey-sanin-okayama.ts';
+import { SURVEY_SHIKOKU_RULES } from './rules/survey-shikoku.ts';
+import { SURVEY_TOHOKU_NORTH_RULES } from './rules/survey-tohoku-north.ts';
+import { SURVEY_TOHOKU_SOUTH_RULES } from './rules/survey-tohoku-south.ts';
 import { THEME_PARK_RULES } from './rules/theme-parks.ts';
 import { TOKAI_AICHI_OTHER_RULES } from './rules/tokai-aichi-other.ts';
 import { TOKAI_EXTRA_RULES } from './rules/tokai-extra.ts';
@@ -411,4 +421,14 @@ export const RULES: readonly Rule[] = [
   ...KYUSHU_EXTRA_RULES,
   ...TOKAI_EXTRA_RULES,
   ...KANSAI_EXTRA_2_RULES,
+  ...SURVEY_GIFU_SHIZUOKA_RULES,
+  ...SURVEY_HIROSHIMA_YAMAGUCHI_RULES,
+  ...SURVEY_HOKKAIDO_RULES,
+  ...SURVEY_HOKURIKU_RULES,
+  ...SURVEY_KOSHIN_RULES,
+  ...SURVEY_OKINAWA_MIE_RULES,
+  ...SURVEY_SANIN_OKAYAMA_RULES,
+  ...SURVEY_SHIKOKU_RULES,
+  ...SURVEY_TOHOKU_NORTH_RULES,
+  ...SURVEY_TOHOKU_SOUTH_RULES,
 ].map((r) => Rule.schema.parse(r));
