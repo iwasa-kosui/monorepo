@@ -1,0 +1,18 @@
+{
+  "id": "/",
+  "name": "障害者割引マップ",
+  "short_name": "割引マップ",
+  "description": "障害者手帳で割引・無料になる施設を地図で探せます。",
+  "lang": "ja",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0017c1",
+  "categories": ["navigation", "travel", "lifestyle"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

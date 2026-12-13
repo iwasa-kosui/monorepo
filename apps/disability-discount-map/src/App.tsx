@@ -23,6 +23,7 @@ import { FilterChips } from './ui/FilterChips.tsx';
 import { FilterDialog } from './ui/FilterDialog.tsx';
 import { GenreChips } from './ui/GenreChips.tsx';
 import { GenreIcon } from './ui/GenreIcon.tsx';
+import { InstallBanner } from './ui/InstallBanner.tsx';
 import { type Bounds, type LatLon, MapView } from './ui/MapView.tsx';
 import { PlaceSheet } from './ui/PlaceSheet.tsx';
 import type { PopupActions } from './ui/popup.ts';
@@ -34,6 +35,7 @@ import { SubmissionChip } from './ui/SubmissionChip.tsx';
 import { type SubmitDraft, SubmitForm } from './ui/SubmitForm.tsx';
 import { useBottomSheet, useIsNarrow, useOverlayBottom } from './ui/useBottomSheet.ts';
 import { usePlaces, useSubmissions } from './ui/useData.ts';
+import { useInstallPrompt } from './ui/useInstallPrompt.ts';
 
 const formatDistance = (km: number): string => (km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)}km`);
 
@@ -127,6 +129,12 @@ export const App = () => {
     [allPlaces, selectedId],
   );
   const detailOpen = narrow && selectedPlace !== undefined;
+  // 場所を開いて中身を見たら、役に立ったと分かったところで「ホーム画面に追加」を勧める
+  const [engaged, setEngaged] = useState(false);
+  useEffect(() => {
+    if (selectedId !== undefined) setEngaged(true);
+  }, [selectedId]);
+  const install = useInstallPrompt(engaged);
   const closeDetail = useCallback(() => setSelectedId(undefined), []);
   // スマホで選んだ場所の詳細は、吹き出しではなく画面の下に出す。地図はその上に場所を寄せる
   const [detailCovered, setDetailCovered] = useState(0);
@@ -395,6 +403,11 @@ export const App = () => {
         </div>
       </details>
       <a className={link} href='/discounts/'>割引の制度の一覧</a>
+      {install.method !== 'none' && !install.visible && (
+        <button type='button' onClick={install.open} className={link}>
+          {narrow ? 'ホーム画面に追加' : 'アプリとして追加'}
+        </button>
+      )}
       <p className='basis-full'>
         ©{' '}
         <a
@@ -519,6 +532,14 @@ export const App = () => {
                 <path d='M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8m8.94 3A9 9 0 0 0 13 3.06V1h-2v2.06A9 9 0 0 0 3.06 11H1v2h2.06A9 9 0 0 0 11 20.94V23h2v-2.06A9 9 0 0 0 20.94 13H23v-2zM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14' />
               </svg>
             </button>
+          )}
+          {/* 「ホーム画面に追加」は一覧の邪魔をしないよう、シートの上（地図の上）に小さく浮かせる。詳細を見ている間は出さない */}
+          {narrow && sheet.snap !== 'full' && !detailOpen && (
+            <InstallBanner
+              prompt={install}
+              narrow
+              className='absolute bottom-full left-3 right-[4.5rem] mb-3'
+            />
           )}
           {narrow && (
             <div className='touch-pan-x'>
@@ -727,6 +748,13 @@ export const App = () => {
             </svg>
             {mapFull ? '元に戻す' : '全画面'}
           </button>
+          {!narrow && (
+            <InstallBanner
+              prompt={install}
+              narrow={false}
+              className='absolute bottom-6 left-3 z-[600] w-[24rem] max-w-[calc(100%-1.5rem)]'
+            />
+          )}
           {picking && (
             <div
               role='status'
