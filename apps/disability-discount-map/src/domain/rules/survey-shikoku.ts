@@ -9,7 +9,8 @@ export const SURVEY_SHIKOKU_RULES: unknown[] = [
     category: 'museum',
     disabled: '無料',
     assistant: '付添人を必要とする場合は1名無料',
-    conditions: '身体障がい者手帳・精神障がい者保健福祉手帳・療育手帳の交付を受けている方。阿波おどり公演（昼・夜）と阿波おどりミュージアムが対象',
+    conditions:
+      '身体障がい者手帳・精神障がい者保健福祉手帳・療育手帳の交付を受けている方。阿波おどり公演（昼・夜）と阿波おどりミュージアムが対象',
     eligibility: 'anyone',
     evidence:
       '身体障がい者手帳、精神障がい者保健福祉手帳、療育手帳の交付を受けている方およびご本人様が付添人を必要とする場合の付添人(１人に限る)は、｢無料｣でご利用いただけます。',
@@ -45,7 +46,8 @@ export const SURVEY_SHIKOKU_RULES: unknown[] = [
     category: 'museum',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・戦傷病者手帳・被爆者健康手帳を窓口で提示。特別展の観覧料は別に定める',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・戦傷病者手帳・被爆者健康手帳を窓口で提示。特別展の観覧料は別に定める',
     eligibility: 'anyone',
     evidence:
       '備考3：身体障害者手帳、療育手帳、精神障害者保健福祉手帳、戦傷病者手帳、被爆者健康手帳所持者と介護者1名は無料（窓口で各手帳をご掲示ください）',
@@ -130,21 +132,6 @@ export const SURVEY_SHIKOKU_RULES: unknown[] = [
     location: { lat: 34.035789, lon: 134.572937 },
   },
   {
-    id: 'tokushima-bungaku-shodokan',
-    title: '徳島県立文学書道館',
-    genre: 'museum',
-    category: 'museum',
-    disabled: '半額',
-    assistant: null,
-    conditions: '各障害者手帳を受付で提示。常設展・特別展が対象',
-    eligibility: 'anyone',
-    evidence: '高齢者(65歳以上)と各障害者手帳をお持ちの方は半額です。受付でお申し出ください。',
-    sourceUrl: 'https://www.bungakushodo.jp/charge.html',
-    checkedAt: '2026-12-13',
-    match: { names: ['徳島県立文学書道館', '文学書道館'], brands: [], osmFilter: null },
-    location: { lat: 34.080006, lon: 134.554214 },
-  },
-  {
     id: 'tokushima-awa-jurobe-yashiki',
     title: '徳島県立阿波十郎兵衛屋敷',
     genre: 'culture',
@@ -166,7 +153,8 @@ export const SURVEY_SHIKOKU_RULES: unknown[] = [
     category: 'parking',
     disabled: '最初の2時間無料',
     assistant: null,
-    conditions: '身体障害者手帳・精神障害者保健福祉手帳・療育手帳の交付を受けている方が運転あるいは同乗する場合。管理事務所で手帳を提示',
+    conditions:
+      '身体障害者手帳・精神障害者保健福祉手帳・療育手帳の交付を受けている方が運転あるいは同乗する場合。管理事務所で手帳を提示',
     eligibility: 'anyone',
     evidence:
       '以下の手帳の交付を受けている方が運転あるいは同乗する場合、駐車場料金を減額します。・身体障害者手帳 ・精神障害者保健福祉手帳 ・療育手帳 ●減額内容 藍場町地下駐車場・・・最初の2時間分無料',
@@ -183,7 +171,8 @@ export const SURVEY_SHIKOKU_RULES: unknown[] = [
     category: 'parking',
     disabled: '最初の24時間無料',
     assistant: null,
-    conditions: '身体障害者手帳・精神障害者保健福祉手帳・療育手帳の交付を受けている方が運転あるいは同乗する場合。手帳と領収書を提示して減額分を受け取る',
+    conditions:
+      '身体障害者手帳・精神障害者保健福祉手帳・療育手帳の交付を受けている方が運転あるいは同乗する場合。手帳と領収書を提示して減額分を受け取る',
     eligibility: 'anyone',
     evidence:
       '以下の手帳の交付を受けている方が運転あるいは同乗する場合、駐車場料金を減額します。・身体障害者手帳 ・精神障害者保健福祉手帳 ・療育手帳 ●減額内容 松茂駐車場・・・・・・最初の24時間分無料',
@@ -199,13 +188,18 @@ export const SURVEY_SHIKOKU_RULES: unknown[] = [
     category: 'science',
     disabled: '割引',
     assistant: '1名割引（身体障がい者手帳第2種は本人のみ）',
-    conditions: '身体障がい者手帳・療育手帳・精神障がい者保健福祉手帳をチケット購入時に提示。入園料・駐車料金はもともと無料',
+    conditions:
+      '身体障がい者手帳・療育手帳・精神障がい者保健福祉手帳をチケット購入時に提示。入園料・駐車料金はもともと無料',
     eligibility: 'anyone',
     evidence:
       '身体障がい者手帳、療育手帳、精神障がい者保健福祉手帳の交付を受けている方及びその介護者(１名に限る）がご利用するときは料金の割引があります。ただし、身体障がい者手帳第２種の交付を受けている方はご本人様のみの適用となります。',
     sourceUrl: 'https://asutamuland.jp/guidance/',
     checkedAt: '2026-12-13',
-    match: { names: ['あすたむらんど徳島', 'あすたむらんど', '徳島県立あすたむらんど', '子ども科学館'], brands: [], osmFilter: null },
+    match: {
+      names: ['あすたむらんど徳島', 'あすたむらんど', '徳島県立あすたむらんど', 'あすたむらんど徳島子ども科学館'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 34.151778, lon: 134.43926 },
   },
   {
@@ -586,7 +580,8 @@ export const SURVEY_SHIKOKU_RULES: unknown[] = [
     assistant: '無料',
     conditions: '心身障がい者（児）とその介護者。手帳など確認できるものを提示',
     eligibility: 'anyone',
-    evidence: '以下のいずれかに該当する方は、無料です。*2 丸亀市に住所を有する65歳以上の方 心身障がい者（児）とその介護者',
+    evidence:
+      '以下のいずれかに該当する方は、無料です。*2 丸亀市に住所を有する65歳以上の方 心身障がい者（児）とその介護者',
     sourceUrl: 'https://www.city.marugame.lg.jp/site/castle/7454.html',
     checkedAt: '2026-12-13',
     match: { names: ['丸亀城', '丸亀城天守'], brands: [], osmFilter: null },
@@ -673,7 +668,11 @@ export const SURVEY_SHIKOKU_RULES: unknown[] = [
       '窓口にチケット購入の際、各手帳（身体障害者手帳、療育手帳、精神障害者保健福祉手帳）を提示していただくと普通運賃の半額になります。',
     sourceUrl: 'https://www.kankakei.co.jp/ropeway/',
     checkedAt: '2026-12-13',
-    match: { names: ['寒霞渓ロープウェイ', '寒霞渓ロープウェイ こううん駅', '寒霞渓ロープウェイ紅雲駅'], brands: [], osmFilter: null },
+    match: {
+      names: ['寒霞渓ロープウェイ', '寒霞渓ロープウェイ こううん駅', '寒霞渓ロープウェイ紅雲駅'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 34.503201, lon: 134.295715 },
   },
 
@@ -686,7 +685,8 @@ export const SURVEY_SHIKOKU_RULES: unknown[] = [
     category: 'art_museum',
     disabled: '無料',
     assistant: '介護が必要な場合は無料',
-    conditions: '療育手帳・身体障害者手帳・精神障害者保健福祉手帳（ミライロIDも可）の提示。コレクション展の観覧料が対象',
+    conditions:
+      '療育手帳・身体障害者手帳・精神障害者保健福祉手帳（ミライロIDも可）の提示。コレクション展の観覧料が対象',
     eligibility: 'anyone',
     evidence:
       '■次の方は、コレクション展観覧料が免除されます。Ｃ：療育手帳をお持ちの方 Ｄ：身体障害者手帳をお持ちの方 Ｅ：精神障害者保健福祉手帳をお持ちの方 ※C・D・Eの方で介護が必要な場合は、介護者も免除されます。',
@@ -717,7 +717,8 @@ export const SURVEY_SHIKOKU_RULES: unknown[] = [
     category: 'park',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳（ミライロIDも可）を遊具利用の際に提示。減免される遊具が対象',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳（ミライロIDも可）を遊具利用の際に提示。減免される遊具が対象',
     eligibility: 'anyone',
     evidence: '遊具利用の際に手帳のご提示により、ご本人様と介護者の方1名様が、無料で利用いただけます。',
     sourceUrl: 'https://www.i-kodomo.jp/guide/support/',
@@ -922,7 +923,8 @@ export const SURVEY_SHIKOKU_RULES: unknown[] = [
     category: 'science',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳など認定内容のわかるものを総合案内で提示。要介護認定者も対象',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳など認定内容のわかるものを総合案内で提示。要介護認定者も対象',
     eligibility: 'anyone',
     evidence:
       '※身体障害者手帳保持者及びその介護者1名は無料となります。療育手帳保持者及びその介護者1名は無料となります。精神障害者保健福祉手帳保持者及びその介護者1名は無料となります。',
@@ -946,7 +948,12 @@ export const SURVEY_SHIKOKU_RULES: unknown[] = [
     sourceUrl: 'https://www.ishizuchi.com/price/',
     checkedAt: '2026-12-13',
     match: {
-      names: ['石鎚登山ロープウェイ', '石鎚登山ロープウェイ 山麓下谷駅', '石鎚登山ロープウェイ山麓下谷駅', '山麓下谷駅'],
+      names: [
+        '石鎚登山ロープウェイ',
+        '石鎚登山ロープウェイ 山麓下谷駅',
+        '石鎚登山ロープウェイ山麓下谷駅',
+        '山麓下谷駅',
+      ],
       brands: [],
       osmFilter: null,
     },
@@ -1074,7 +1081,8 @@ export const SURVEY_SHIKOKU_RULES: unknown[] = [
     category: 'art_museum',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '身体障害者手帳・療育手帳・障害者手帳・戦傷病者手帳・被爆者健康手帳の所持者。美術館以外の団体が主催するものは除く',
+    conditions:
+      '身体障害者手帳・療育手帳・障害者手帳・戦傷病者手帳・被爆者健康手帳の所持者。美術館以外の団体が主催するものは除く',
     eligibility: 'anyone',
     evidence:
       '※身体障害者手帳、療育手帳、障害者手帳、戦傷病者手帳及び被爆者健康手帳所持者とその介護者（1名）、高知県及び高知市長寿手帳所持者は無料',
@@ -1182,12 +1190,17 @@ export const SURVEY_SHIKOKU_RULES: unknown[] = [
     category: 'gym',
     disabled: '無料',
     assistant: '1名無料（介助目的以外での利用は有料）',
-    conditions: '障害者手帳（ミライロIDも可）の提示。陸上競技場が対象。その他の施設は利用グループの過半数の手帳提示で半額',
+    conditions:
+      '障害者手帳（ミライロIDも可）の提示。陸上競技場が対象。その他の施設は利用グループの過半数の手帳提示で半額',
     eligibility: 'anyone',
     evidence: '・陸上競技場 障害者及び介助者１名まで無料（介助目的以外での利用は有料）。',
     sourceUrl: 'https://www.city.kochi.kochi.jp/uploaded/life/225126_955865_misc.pdf',
     checkedAt: '2026-12-13',
-    match: { names: ['日本トーター高知市総合運動場', '高知市総合運動場', '高知市総合運動場陸上競技場'], brands: [], osmFilter: null },
+    match: {
+      names: ['日本トーター高知市総合運動場', '高知市総合運動場', '高知市総合運動場陸上競技場'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 33.552731, lon: 133.531418 },
   },
   {
@@ -1232,7 +1245,11 @@ export const SURVEY_SHIKOKU_RULES: unknown[] = [
     evidence: '最初の１時間までの駐車料金が全額免除。',
     sourceUrl: 'https://www.city.kochi.kochi.jp/uploaded/life/225126_955865_misc.pdf',
     checkedAt: '2026-12-13',
-    match: { names: ['東洋電化中央公園地下駐車場', '高知市中央公園地下駐車場', '中央公園地下駐車場'], brands: [], osmFilter: null },
+    match: {
+      names: ['東洋電化中央公園地下駐車場', '高知市中央公園地下駐車場', '中央公園地下駐車場'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 33.56052, lon: 133.54039 },
   },
   {
@@ -1274,14 +1291,20 @@ export const SURVEY_SHIKOKU_RULES: unknown[] = [
     category: 'museum',
     disabled: '半額',
     assistant: '1名半額',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳のいずれかを提示。企画展開催時は料金設定が変わる場合がある',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳のいずれかを提示。企画展開催時は料金設定が変わる場合がある',
     eligibility: 'anyone',
     evidence:
       '身体障害者手帳、療育手帳、精神障害者保健福祉手帳のいずれかをご提示いただいた場合、手帳所持者とその介助者1名まで半額。',
     sourceUrl: 'https://anpanman-museum.net/',
     checkedAt: '2026-12-13',
     match: {
-      names: ['香美市立やなせたかし記念館', 'やなせたかし記念館', '詩とメルヘン絵本館', 'やなせたかし記念館アンパンマンミュージアム'],
+      names: [
+        '香美市立やなせたかし記念館',
+        'やなせたかし記念館',
+        '詩とメルヘン絵本館',
+        'やなせたかし記念館アンパンマンミュージアム',
+      ],
       brands: [],
       osmFilter: null,
     },
@@ -1347,7 +1370,7 @@ export const SURVEY_SHIKOKU_RULES: unknown[] = [
     evidence: '（２）身体障害者手帳1.2級・精神障害者保健福祉手帳・療育手帳保持者とその介護者1名は半額',
     sourceUrl: 'https://kamihaku.com/access',
     checkedAt: '2026-12-13',
-    match: { names: ['いの町紙の博物館', '紙の博物館', '土佐和紙伝統産業会館'], brands: [], osmFilter: null },
+    match: { names: ['いの町紙の博物館', '土佐和紙伝統産業会館'], brands: [], osmFilter: null },
     location: { lat: 33.547215, lon: 133.423691 },
   },
   {
@@ -1363,7 +1386,11 @@ export const SURVEY_SHIKOKU_RULES: unknown[] = [
       '身体障がい者手帳（1・2級）、精神障がい者手帳（1級）、療育手帳（A1・A2）をお持ちの方と付添いの方各1名は無料でご利用いただけます。チケット売り場にて手帳をご掲示ください。',
     sourceUrl: 'https://www.kjmonet.jp/information/',
     checkedAt: '2026-12-13',
-    match: { names: ['北川村「モネの庭」マルモッタン', '北川村モネの庭マルモッタン', 'モネの庭マルモッタン', 'モネの庭'], brands: [], osmFilter: null },
+    match: {
+      names: ['北川村「モネの庭」マルモッタン', '北川村モネの庭マルモッタン', 'モネの庭マルモッタン', 'モネの庭'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 33.448486, lon: 134.038559 },
   },
   {
@@ -1375,7 +1402,8 @@ export const SURVEY_SHIKOKU_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '身体障がい者手帳（1・2級）、精神障がい者手帳（1級）、療育手帳（A1・A2）をお持ちの方',
     eligibility: 'anyone',
-    evidence: '身体障がい者手帳（1・2級）、精神障がい者手帳（1級）、療育手帳（A1・A2）をお持ちの方と付添いの方各1名は無料',
+    evidence:
+      '身体障がい者手帳（1・2級）、精神障がい者手帳（1級）、療育手帳（A1・A2）をお持ちの方と付添いの方各1名は無料',
     sourceUrl: 'https://www.nakaokashintarokan.jp/guide-01.html',
     checkedAt: '2026-12-13',
     match: { names: ['中岡慎太郎館', '北川村立中岡慎太郎館'], brands: [], osmFilter: null },
@@ -1394,7 +1422,11 @@ export const SURVEY_SHIKOKU_RULES: unknown[] = [
       '無料 ●障がい者本人（ 手帳 身体障害者手帳 療育手帳 精神障害者保健福祉手帳 戦傷病者手帳 被爆者健康手帳 ）＋介助者、障がい者施設（利用届）',
     sourceUrl: 'https://kaiyoukan.jp/user_guide.html',
     checkedAt: '2026-12-13',
-    match: { names: ['高知県立足摺海洋館', '足摺海洋館', '足摺海洋館SATOUMI', '高知県立足摺海洋館 SATOUMI'], brands: [], osmFilter: null },
+    match: {
+      names: ['高知県立足摺海洋館', '足摺海洋館', '足摺海洋館SATOUMI', '高知県立足摺海洋館 SATOUMI'],
+      brands: [],
+      osmFilter: null,
+    },
     location: { lat: 32.796127, lon: 132.8703 },
   },
   {
