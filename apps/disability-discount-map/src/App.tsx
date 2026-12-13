@@ -533,6 +533,14 @@ export const App = () => {
               </svg>
             </button>
           )}
+          {/* 「ホーム画面に追加」は一覧の邪魔をしないよう、シートの上（地図の上）に小さく浮かせる。詳細を見ている間は出さない */}
+          {narrow && sheet.snap !== 'full' && !detailOpen && (
+            <InstallBanner
+              prompt={install}
+              narrow
+              className='absolute bottom-full left-3 right-[4.5rem] mb-3'
+            />
+          )}
           {narrow && (
             <div className='touch-pan-x'>
               <button
@@ -576,8 +584,6 @@ export const App = () => {
               {notice}
             </div>
           )}
-
-          <InstallBanner prompt={install} narrow={narrow} />
 
           {/* スマホでは同じ件数をシートの上端に出しているので、ここは読み上げ用にだけ残す */}
           <div className='flex items-center justify-between gap-3 px-4 max-md:contents md:px-6 md:pb-2 md:pt-3'>
@@ -742,6 +748,13 @@ export const App = () => {
             </svg>
             {mapFull ? '元に戻す' : '全画面'}
           </button>
+          {!narrow && (
+            <InstallBanner
+              prompt={install}
+              narrow={false}
+              className='absolute bottom-6 left-3 z-[600] w-[24rem] max-w-[calc(100%-1.5rem)]'
+            />
+          )}
           {picking && (
             <div
               role='status'

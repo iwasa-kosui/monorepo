@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 
-import { button } from './dads.ts';
+import { button, focusRing } from './dads.ts';
 import type { InstallPrompt } from './useInstallPrompt.ts';
 
 /** iOS の共有ボタン（四角から上向きの矢印） */
@@ -11,66 +11,66 @@ const ShareIcon = () => (
 );
 
 /**
- * 「ホーム画面に追加」の案内。次からアプリのようにすぐ開けることを伝え、続けて使ってもらう。
+ * 「ホーム画面に追加」の案内。次からすぐ開けることを伝え、続けて使ってもらう。
+ * 一覧の邪魔をしないよう、地図の上に小さく浮かせる（置き場所は呼ぶ側が className で決める）。
  * Android や PC の Chrome ではブラウザの確認画面を出し、iPhone では共有メニューからの手順を見せる。
  */
 export const InstallBanner = (
-  { prompt, narrow }: Readonly<{ prompt: InstallPrompt; narrow: boolean }>,
+  { prompt, narrow, className }: Readonly<{ prompt: InstallPrompt; narrow: boolean; className: string }>,
 ) => {
-  const headingId = useId();
+  const textId = useId();
   const [howTo, setHowTo] = useState(false);
   if (!prompt.visible) return null;
-  const where = narrow ? 'ホーム画面' : 'パソコン';
   const showHowTo = prompt.method === 'ios' && (howTo || prompt.requested);
 
   return (
     <section
-      aria-labelledby={headingId}
-      className='mx-4 mt-3 rounded-8 border border-key-900 bg-key-50 px-4 py-3 md:mx-6'
+      aria-labelledby={textId}
+      className={`rounded-8 border border-solid-gray-420 bg-white py-2 pl-2 pr-1 shadow-2 ${className}`}
     >
-      <div className='flex items-start gap-3'>
-        <img src='/icon-192.png' alt='' width='40' height='40' className='size-10 shrink-0 rounded-8' />
-        <div className='min-w-0 flex-1'>
-          <h2 id={headingId} className='text-std-16B-170 text-solid-gray-900'>
-            {narrow ? 'ホーム画面に追加' : 'アプリとして追加'}
-          </h2>
-          <p className='text-dns-14N-130 text-solid-gray-800'>
-            {where}のアイコンから、次からすぐに地図を開けます。
-          </p>
-        </div>
-      </div>
-      {showHowTo && (
-        <ol className='mt-2 list-decimal space-y-1 pl-6 text-std-16N-170 text-solid-gray-800'>
-          <li>
-            画面の下（iPad は上）にある共有ボタン <ShareIcon /> を押す
-          </li>
-          <li>メニューから「ホーム画面に追加」を選ぶ</li>
-          <li>右上の「追加」を押す</li>
-        </ol>
-      )}
-      <div className='mt-2 flex flex-wrap justify-end gap-2'>
-        <button type='button' onClick={prompt.dismiss} className={`${button.text} ${button.sm}`}>
-          {showHowTo ? '閉じる' : '今はしない'}
-        </button>
+      <div className='flex items-center gap-2'>
+        <img src='/icon-192.png' alt='' width='32' height='32' className='size-8 shrink-0 rounded-6' />
+        <p id={textId} className='min-w-0 flex-1 text-dns-14N-130 text-solid-gray-900'>
+          {narrow ? 'ホーム画面' : 'パソコン'}に追加して、次からすぐ開く
+        </p>
         {prompt.method === 'prompt' && (
           <button
             type='button'
             onClick={() => void prompt.install()}
-            className={`${button.solid} ${button.sm}`}
+            className={`${button.solid} ${button.sm} shrink-0`}
           >
-            追加する
+            追加
           </button>
         )}
         {prompt.method === 'ios' && !showHowTo && (
           <button
             type='button'
             onClick={() => setHowTo(true)}
-            className={`${button.solid} ${button.sm}`}
+            className={`${button.outline} ${button.sm} shrink-0`}
           >
-            追加のしかた
+            方法
           </button>
         )}
+        <button
+          type='button'
+          onClick={prompt.dismiss}
+          aria-label='閉じる'
+          className={`grid size-9 shrink-0 place-items-center rounded-full text-solid-gray-700 hover:bg-solid-gray-50 ${focusRing}`}
+        >
+          <svg aria-hidden='true' viewBox='0 0 24 24' className='size-5 fill-current'>
+            <path d='M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4l5.6 5.6L5 17.6 6.4 19l5.6-5.6 5.6 5.6 1.4-1.4-5.6-5.6z' />
+          </svg>
+        </button>
       </div>
+      {showHowTo && (
+        <ol className='mt-1 list-decimal space-y-0.5 pl-8 pr-2 text-dns-14N-130 text-solid-gray-800'>
+          <li>
+            共有ボタン <ShareIcon /> を押す
+          </li>
+          <li>「ホーム画面に追加」を選ぶ</li>
+          <li>「追加」を押す</li>
+        </ol>
+      )}
     </section>
   );
 };
