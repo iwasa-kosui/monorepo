@@ -92,13 +92,13 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
     title: 'おりづるタワー',
     genre: 'leisure',
     category: 'tower',
-    disabled: '割引（大人1,100円）',
-    assistant: '小学生以上の介助者も割引料金',
+    disabled: '大人1,100円（通常2,200円）',
+    assistant: '小学生以上の介助者も同じ割引料金',
     conditions:
       '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・戦傷病者手帳・各種医療受給者証をインフォメーションカウンターで提示。団体料金との併用不可',
     eligibility: 'anyone',
     evidence:
-      '身体障害者手帳、療育手帳、精神障害者保健福祉手帳、戦傷疾病者手帳、特定疾患医療受給者証、特定医療費（指定難病）受給者証、小児慢性特定疾患医療受診券をお持ちのご本人と小学生以上の介助者は、入館料が割引となります。',
+      '身体障害者手帳、療育手帳、精神障害者保健福祉手帳、戦傷疾病者手帳、特定疾患医療受給者証、特定医療費（指定難病）受給者証、小児慢性特定疾患医療受診券をお持ちのご本人と小学生以上の介助者は、入館料が割引となります。 区分 | 大人 | 中・高生 | 小学生 | 幼児（4歳以上） | 入場料金 | 1,100円 | 700円 | 400円 | 300円',
     sourceUrl: 'https://www.orizurutower.jp/user-guide/ticket/',
     checkedAt: '2026-12-13',
     match: { names: ['おりづるタワー'], brands: [], osmFilter: null },
@@ -110,13 +110,13 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
     genre: 'museum',
     category: 'science',
     disabled: '無料（プラネタリウム）',
-    assistant: null,
+    assistant: '無料（プラネタリウム）',
     conditions:
-      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証の提示。等級などで扱いが違う施設があるため事前に施設へ確認。対象はプラネタリウムの観覧料',
+      '原爆障害者章・戦傷病者手帳・療育手帳・身体障害者手帳・精神障害者保健福祉手帳・各種医療受給者証の保持者。対象はプラネタリウムの観覧料',
     eligibility: 'anyone',
     evidence:
-      '対象：身体障害者手帳、療育手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証、小児慢性特定疾病医療費受給者証を持っている方／5-Daysこども文化科学館｜中区基町5-83｜免除｜※1 プラネタリウムのみ免除',
-    sourceUrl: 'https://www.city.hiroshima.lg.jp/living/fukushi-kaigo/1014921/1025788/1022070.html',
+      'プラネタリウム料金の減免制度 …●原爆障害者章・戦傷病者手帳・療育手帳・身体障害者手帳・精神障害者保健福祉手帳・特定疾患医療受給者証・特定医療費（指定難病）受給者証・先天性血液凝固因子障害等医療受給者証・小児慢性特定疾病医療受給者証の保持者、及び以上の者の介添者',
+    sourceUrl: 'https://www.pyonta.city.hiroshima.jp/guide/base/',
     checkedAt: '2026-12-13',
     match: {
       names: ['5-Daysこども文化科学館', '広島市こども文化科学館'],
@@ -131,13 +131,13 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
     genre: 'leisure',
     category: 'zoo',
     disabled: '無料',
-    assistant: null,
+    assistant: '1名無料（介添が必要な場合）',
     conditions:
-      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証の提示。等級などで扱いが違う施設があるため事前に施設へ確認',
+      '原爆障害者章・身体障害者手帳・療育手帳・精神障害者保健福祉手帳・戦傷病者手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証（ミライロID可）を来園当日に窓口で提示',
     eligibility: 'anyone',
     evidence:
-      '対象：身体障害者手帳、療育手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証、小児慢性特定疾病医療費受給者証を持っている方／安佐動物公園｜安佐北区安佐町大字動物園｜免除',
-    sourceUrl: 'https://www.city.hiroshima.lg.jp/living/fukushi-kaigo/1014921/1025788/1022070.html',
+      '次の方はご来園当日、窓口で手帳等（ミライロID含む）を提示いただくことにより入園料を免除できます。…原爆障害者章（バッジ）、身体障害者手帳、療育手帳、精神障害者保健福祉手帳又は戦傷病者手帳の交付を受けている方 上記の介添者（介添が必要な場合に限り手帳等の提示者1人につき1人）…特定医療費（指定難病）受給者証保持者及び小児慢性特定疾病医療費受給者証保持者並びにその介添人',
+    sourceUrl: 'http://www.asazoo.jp/info/fee.php',
     checkedAt: '2026-12-13',
     match: {
       names: ['広島市安佐動物公園', '安佐動物公園'],
@@ -152,13 +152,13 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
     genre: 'garden',
     category: 'botanical',
     disabled: '無料',
-    assistant: null,
+    assistant: '無料',
     conditions:
-      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証の提示。等級などで扱いが違う施設があるため事前に施設へ確認',
+      '原爆障害者章・身体障害者手帳・療育手帳・精神障害者保健福祉手帳・戦傷病者手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証の提示',
     eligibility: 'anyone',
     evidence:
-      '対象：身体障害者手帳、療育手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証、小児慢性特定疾病医療費受給者証を持っている方／植物公園｜佐伯区倉重三丁目495｜免除',
-    sourceUrl: 'https://www.city.hiroshima.lg.jp/living/fukushi-kaigo/1014921/1025788/1022070.html',
+      '原爆障害者章(バッジ)、身体障害者手帳、療育手帳、精神障害者保健福祉手帳又は戦傷病者手帳の交付を受けている方、特定医療費（指定難病）受給者証又は小児慢性特定疾病医療費受給者証保持者の方は本人及び介添人が無料となります。',
+    sourceUrl: 'http://www.hiroshima-bot.jp/nyuuen/',
     checkedAt: '2026-12-13',
     match: { names: ['広島市植物公園'], brands: [], osmFilter: null },
     location: { lat: 34.392982, lon: 132.346436 },
@@ -169,13 +169,13 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
     genre: 'museum',
     category: 'science',
     disabled: '無料',
-    assistant: null,
+    assistant: '無料',
     conditions:
-      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証の提示。等級などで扱いが違う施設があるため事前に施設へ確認',
+      '原爆障害者章・戦傷病者手帳・療育手帳・身体障害者手帳・精神障害者保健福祉手帳・各種医療受給者証（ミライロID可）を受付で提示',
     eligibility: 'anyone',
     evidence:
-      '対象：身体障害者手帳、療育手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証、小児慢性特定疾病医療費受給者証を持っている方／江波山気象館｜中区江波南一丁目40-1｜免除',
-    sourceUrl: 'https://www.city.hiroshima.lg.jp/living/fukushi-kaigo/1014921/1025788/1022070.html',
+      '原爆障害者章・戦傷病者手帳・療育手帳・身体障害者手帳・精神障害者保健福祉手帳・特定疾患医療受給者証・特定医療費（指定難病）受給者証・先天性血液凝固因子障害等医療受給者証・小児慢性特定疾病医療受給者証を受付にてご提示いただいた場合はご本人と介添の方の入館料が、留学生学生証を受付にてご提示いただいた場合はご本人の入館料が無料になります。 ※障害者手帳アプリ「ミライロＩＤ」のご提示も対象となります。',
+    sourceUrl: 'https://www.ebayama.jp/?page_id=3121',
     checkedAt: '2026-12-13',
     match: {
       names: ['広島市江波山気象館', '江波山気象館'],
@@ -190,37 +190,16 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
     genre: 'museum',
     category: 'museum',
     disabled: '無料',
-    assistant: null,
+    assistant: '無料',
     conditions:
-      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証の提示。等級などで扱いが違う施設があるため事前に施設へ確認',
+      '身体障害者手帳・戦傷病者手帳・療育手帳・原爆障害者章・精神障害者保健福祉手帳・各種医療受給者証（ミライロID可）を受付で提示',
     eligibility: 'anyone',
     evidence:
-      '対象：身体障害者手帳、療育手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証、小児慢性特定疾病医療費受給者証を持っている方／郷土資料館｜南区宇品御幸二丁目6-20｜免除',
-    sourceUrl: 'https://www.city.hiroshima.lg.jp/living/fukushi-kaigo/1014921/1025788/1022070.html',
+      '★身体障害者手帳、戦傷病者手帳、療育手帳、原爆障害者章、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証、特定疾患医療受給者証、先天性血液凝固因子障害等医療受給者証、小児慢性特定疾病医療受給者証をお持ちの方と介助の方は受付にて記章、手帳、証書をご提示いただくと入館料が無料になります。※障害者手帳アプリ「ミライロID」のご提示も対象となります。',
+    sourceUrl: 'http://www.cf.city.hiroshima.jp/kyodo/riyouannnai.html',
     checkedAt: '2026-12-13',
     match: { names: ['広島市郷土資料館'], brands: [], osmFilter: null },
     location: { lat: 34.365734, lon: 132.461899 },
-  },
-  {
-    id: 'hiroshima-family-pool',
-    title: '広島市中央公園ファミリープール',
-    genre: 'sports',
-    category: 'pool',
-    disabled: '無料',
-    assistant: null,
-    conditions:
-      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証の提示。等級などで扱いが違う施設があるため事前に施設へ確認',
-    eligibility: 'anyone',
-    evidence:
-      '対象：身体障害者手帳、療育手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証、小児慢性特定疾病医療費受給者証を持っている方／中央公園ファミリープール｜中区基町4-41｜免除',
-    sourceUrl: 'https://www.city.hiroshima.lg.jp/living/fukushi-kaigo/1014921/1025788/1022070.html',
-    checkedAt: '2026-12-13',
-    match: {
-      names: ['中央公園ファミリープール', '広島市中央公園ファミリープール'],
-      brands: [],
-      osmFilter: null,
-    },
-    location: { lat: 34.399258, lon: 132.45369 },
   },
   {
     id: 'hiroshima-big-wave',
@@ -228,13 +207,13 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
     genre: 'sports',
     category: 'pool',
     disabled: '無料',
-    assistant: null,
+    assistant: '無料',
     conditions:
-      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証の提示。等級などで扱いが違う施設があるため事前に施設へ確認',
+      '原爆障害者章・身体障害者手帳・療育手帳・戦傷病者手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証を受付で提示。個人利用の料金（プール・スケートリンク。コインロッカーを除く）が対象',
     eligibility: 'anyone',
     evidence:
-      '対象：身体障害者手帳、療育手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証、小児慢性特定疾病医療費受給者証を持っている方／ひろしんビッグウェーブ｜東区牛田新町一丁目8-3｜免除',
-    sourceUrl: 'https://www.city.hiroshima.lg.jp/living/fukushi-kaigo/1014921/1025788/1022070.html',
+      '次の方は、利用料金(コインロッカーを除く)が免除されます(目的内で利用する場合に限る)。それぞれの手帳等を受付でご提示ください。 ～原爆障害者章、身体障害者手帳、療育手帳、戦傷病者手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証または小児慢性特定疾病医療費受給者証の交付をうけている人およびその介添者～',
+    sourceUrl: 'https://www.sports-or.city.hiroshima.jp/facilities/sogo-p/use/kojin',
     checkedAt: '2026-12-13',
     match: {
       names: ['ひろしんビッグウェーブ', '広島市総合屋内プール'],
@@ -248,14 +227,14 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
     title: 'クアハウス湯の山',
     genre: 'sports',
     category: 'bath',
-    disabled: '半額',
-    assistant: null,
+    disabled: '1回利用券が半額（通常は大人1,560円）',
+    assistant: '1回利用券が半額',
     conditions:
-      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証の提示。等級などで扱いが違う施設があるため事前に施設へ確認',
+      '原爆障害者章・身体障害者手帳・療育手帳・戦傷病者手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証を総合受付で提示。休憩・裸風呂のみの利用料金は対象外',
     eligibility: 'anyone',
     evidence:
-      '対象：身体障害者手帳、療育手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証、小児慢性特定疾病医療費受給者証を持っている方／クアハウス湯の山｜佐伯区湯来町和田443｜半額割引',
-    sourceUrl: 'https://www.city.hiroshima.lg.jp/living/fukushi-kaigo/1014921/1025788/1022070.html',
+      '次の方は、１回利用券の利用料金（ただし休憩及び裸風呂のみの利用料金は除く）が半額免除されます。それぞれの手帳等を総合受付でご提示ください。 ・～原爆障害者章、身体障害者手帳、療育手帳、戦傷病者手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証または小児慢性特定疾病医療費受給者証の交付をうけている人およびその介添者～',
+    sourceUrl: 'https://shinko-sports.jp/kurhaus-yunoyama/price',
     checkedAt: '2026-12-13',
     match: {
       names: ['クアハウス湯の山', '広島市湯の山温泉館'],
@@ -270,13 +249,13 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
     genre: 'sports',
     category: 'gym',
     disabled: '無料',
-    assistant: null,
+    assistant: '無料',
     conditions:
-      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証の提示。等級などで扱いが違う施設があるため事前に施設へ確認',
+      '原爆障害者章・身体障害者手帳・療育手帳・戦傷病者手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証を受付で提示。個人利用の料金（トレーニング室・体育室。コインロッカーを除く）が対象',
     eligibility: 'anyone',
     evidence:
-      '対象：身体障害者手帳、療育手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証、小児慢性特定疾病医療費受給者証を持っている方／コジマホールディングス中区スポーツセンター｜中区千田町三丁目8-12｜免除',
-    sourceUrl: 'https://www.city.hiroshima.lg.jp/living/fukushi-kaigo/1014921/1025788/1022070.html',
+      '次の方は、利用料金(コインロッカーを除く)が免除されます(目的内で利用する場合に限る)。それぞれの手帳等を受付でご提示ください。 ～原爆障害者章、身体障害者手帳、療育手帳、戦傷病者手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証または小児慢性特定疾病医療費受給者証の交付をうけている人およびその介添者～',
+    sourceUrl: 'https://www.sports-or.city.hiroshima.jp/facilities/naka-sc/use/kojin',
     checkedAt: '2026-12-13',
     match: {
       names: [
@@ -294,13 +273,13 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
     genre: 'sports',
     category: 'gym',
     disabled: '無料',
-    assistant: null,
+    assistant: '無料',
     conditions:
-      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証の提示。等級などで扱いが違う施設があるため事前に施設へ確認',
+      '原爆障害者章・身体障害者手帳・療育手帳・戦傷病者手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証を受付で提示。個人利用の料金（トレーニング室・プール・体育室。コインロッカーを除く）が対象',
     eligibility: 'anyone',
     evidence:
-      '対象：身体障害者手帳、療育手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証、小児慢性特定疾病医療費受給者証を持っている方／マエダハウジング東区スポーツセンター｜東区牛田新町一丁目8-3｜免除',
-    sourceUrl: 'https://www.city.hiroshima.lg.jp/living/fukushi-kaigo/1014921/1025788/1022070.html',
+      '次の方は、利用料金(コインロッカーを除く)が免除されます(目的内で利用する場合に限る)。それぞれの手帳等を受付でご提示ください。 ～原爆障害者章、身体障害者手帳、療育手帳、戦傷病者手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証または小児慢性特定疾病医療費受給者証の交付をうけている人およびその介添者～',
+    sourceUrl: 'https://www.sports-or.city.hiroshima.jp/facilities/higashi-sc/use/kojin',
     checkedAt: '2026-12-13',
     match: {
       names: [
@@ -318,13 +297,13 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
     genre: 'sports',
     category: 'gym',
     disabled: '無料',
-    assistant: null,
+    assistant: '無料',
     conditions:
-      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証の提示。等級などで扱いが違う施設があるため事前に施設へ確認',
+      '原爆障害者章・身体障害者手帳・療育手帳・戦傷病者手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証を受付で提示。個人利用の料金（トレーニング室・体育室・柔剣道場。コインロッカーを除く）が対象',
     eligibility: 'anyone',
     evidence:
-      '対象：身体障害者手帳、療育手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証、小児慢性特定疾病医療費受給者証を持っている方／南区スポーツセンター｜南区楠那町7-31｜免除',
-    sourceUrl: 'https://www.city.hiroshima.lg.jp/living/fukushi-kaigo/1014921/1025788/1022070.html',
+      '・次の方は、利用料金（コインロッカーを除く）が免除されます（目的内で利用する場合に限る）。それぞれの手帳等を受付でご提示下さい。 ～原爆障害者章、身体障害者手帳、療育手帳、戦傷病者手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証または小児慢性特定疾病医療費受給者証の交付をうけている人およびその介助者～',
+    sourceUrl: 'https://shinko-sports.jp/minami-sc/price',
     checkedAt: '2026-12-13',
     match: {
       names: ['広島市南区スポーツセンター'],
@@ -339,13 +318,13 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
     genre: 'sports',
     category: 'gym',
     disabled: '無料',
-    assistant: null,
+    assistant: '無料',
     conditions:
-      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証の提示。等級などで扱いが違う施設があるため事前に施設へ確認',
+      '原爆障害者章・身体障害者手帳・療育手帳・戦傷病者手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証を受付で提示。個人利用の料金（プール・体育室。コインロッカーを除く）が対象',
     eligibility: 'anyone',
     evidence:
-      '対象：身体障害者手帳、療育手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証、小児慢性特定疾病医療費受給者証を持っている方／西区スポーツセンター｜西区庚午南二丁目41-1｜免除',
-    sourceUrl: 'https://www.city.hiroshima.lg.jp/living/fukushi-kaigo/1014921/1025788/1022070.html',
+      '※ 次の方は、利用料金(コインロッカーを除く)が免除されます(目的内で利用する場合に限る)。それぞれの手帳等を受付でご提示ください。 ・ 原爆障害者章、身体障害者手帳、療育手帳、戦傷病者手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証または小児慢性特定疾病医療費受給者証の交付をうけている人およびその介添者～',
+    sourceUrl: 'https://shinko-sports.jp/nishi-sc/price',
     checkedAt: '2026-12-13',
     match: {
       names: ['広島市西区スポーツセンター'],
@@ -360,13 +339,13 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
     genre: 'sports',
     category: 'gym',
     disabled: '無料',
-    assistant: null,
+    assistant: '無料',
     conditions:
-      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証の提示。等級などで扱いが違う施設があるため事前に施設へ確認',
+      '原爆障害者章・身体障害者手帳・療育手帳・戦傷病者手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証を受付で提示。個人利用の料金（トレーニング室・プール・体育室・弓道場・柔剣道場。コインロッカーを除く）が対象',
     eligibility: 'anyone',
     evidence:
-      '対象：身体障害者手帳、療育手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証、小児慢性特定疾病医療費受給者証を持っている方／プローバグループ安佐南区スポーツセンター｜安佐南区伴東三丁目13-16｜免除',
-    sourceUrl: 'https://www.city.hiroshima.lg.jp/living/fukushi-kaigo/1014921/1025788/1022070.html',
+      '次の方は、利用料金(コインロッカーを除く)が免除されます(目的内で利用する場合に限る)。それぞれの手帳等を受付でご提示ください。 ～原爆障害者章、身体障害者手帳、療育手帳、戦傷病者手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証または小児慢性特定疾病医療費受給者証の交付をうけている人およびその介添者～',
+    sourceUrl: 'https://www.sports-or.city.hiroshima.jp/facilities/asaminami-sc/use/kojin',
     checkedAt: '2026-12-13',
     match: {
       names: [
@@ -384,13 +363,13 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
     genre: 'sports',
     category: 'gym',
     disabled: '無料',
-    assistant: null,
+    assistant: '無料',
     conditions:
-      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証の提示。等級などで扱いが違う施設があるため事前に施設へ確認',
+      '原爆障害者章・身体障害者手帳・療育手帳・戦傷病者手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証を受付で提示。個人利用の料金（トレーニング室・プール・体育室。コインロッカーを除く）が対象',
     eligibility: 'anyone',
     evidence:
-      '対象：身体障害者手帳、療育手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証、小児慢性特定疾病医療費受給者証を持っている方／大和興産安佐北区スポーツセンター｜安佐北区深川二丁目50-1｜免除',
-    sourceUrl: 'https://www.city.hiroshima.lg.jp/living/fukushi-kaigo/1014921/1025788/1022070.html',
+      '次の方は、利用料金(コインロッカーを除く)が免除されます(目的内で利用する場合に限る)。それぞれの手帳等を受付でご提示ください。 ～原爆障害者章、身体障害者手帳、療育手帳、戦傷病者手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証または小児慢性特定疾病医療費受給者証の交付をうけている人およびその介添者～',
+    sourceUrl: 'https://www.sports-or.city.hiroshima.jp/facilities/asakita-sc/use/kojin',
     checkedAt: '2026-12-13',
     match: {
       names: [
@@ -408,13 +387,13 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
     genre: 'sports',
     category: 'gym',
     disabled: '無料',
-    assistant: null,
+    assistant: '無料',
     conditions:
-      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証の提示。等級などで扱いが違う施設があるため事前に施設へ確認',
+      '原爆障害者章・身体障害者手帳・療育手帳・戦傷病者手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証を受付で提示。個人利用の料金（トレーニング室・プール・体育室・庭球場。コインロッカーを除く）が対象',
     eligibility: 'anyone',
     evidence:
-      '対象：身体障害者手帳、療育手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証、小児慢性特定疾病医療費受給者証を持っている方／安芸区スポーツセンター｜安芸区中野東二丁目3-1｜免除',
-    sourceUrl: 'https://www.city.hiroshima.lg.jp/living/fukushi-kaigo/1014921/1025788/1022070.html',
+      '・次の方は、利用料金（コインロッカーを除く）が免除されます（目的内で利用する場合に限る）。それぞれの手帳等を受付でご提示下さい。 ～原爆障害者章、身体障害者手帳、療育手帳、戦傷病者手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証または小児慢性特定疾病医療費受給者証の交付をうけている人およびその介助者～',
+    sourceUrl: 'https://shinko-sports.jp/aki-sc/price',
     checkedAt: '2026-12-13',
     match: {
       names: ['広島市安芸区スポーツセンター'],
@@ -429,13 +408,13 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
     genre: 'sports',
     category: 'gym',
     disabled: '無料',
-    assistant: null,
+    assistant: '無料',
     conditions:
-      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証の提示。等級などで扱いが違う施設があるため事前に施設へ確認',
+      '原爆障害者章・身体障害者手帳・療育手帳・戦傷病者手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証・小児慢性特定疾病医療費受給者証を受付で提示。個人利用の料金（トレーニング室・プール・体育室。コインロッカーを除く）が対象',
     eligibility: 'anyone',
     evidence:
-      '対象：身体障害者手帳、療育手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証、小児慢性特定疾病医療費受給者証を持っている方／佐伯区スポーツセンター｜佐伯区楽々園六丁目1-27｜免除',
-    sourceUrl: 'https://www.city.hiroshima.lg.jp/living/fukushi-kaigo/1014921/1025788/1022070.html',
+      '次の方は、利用料金(コインロッカーを除く)が免除されます(目的内で利用する場合に限る)。それぞれの手帳等を受付でご提示ください。 ～原爆障害者章、身体障害者手帳、療育手帳、戦傷病者手帳、精神障害者保健福祉手帳、特定医療費（指定難病）受給者証または小児慢性特定疾病医療費受給者証の交付をうけている人およびその介添者～',
+    sourceUrl: 'https://www.sports-or.city.hiroshima.jp/facilities/saeki-sc/use/kojin',
     checkedAt: '2026-12-13',
     match: {
       names: ['広島市佐伯区スポーツセンター'],
@@ -626,12 +605,13 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
     title: 'みろくの里',
     genre: 'leisure',
     category: 'theme_park',
-    disabled: '障がい者料金',
-    assistant: '同伴者1名も障がい者料金',
-    conditions: '障がい者手帳を窓口で提示',
+    disabled:
+      '入園券 おとな1,200〜1,700円（通常1,500〜2,000円）・フリーパス おとな2,600〜3,100円（通常3,600〜3,900円）',
+    assistant: '同伴者1名も同じ障がい者料金',
+    conditions: '障がい者手帳を窓口で提示。料金は期間で変わる',
     eligibility: 'anyone',
     evidence:
-      '障がい者手帳をお持ちの方の料金 ※窓口にて手帳の提示をお願いします。 【ご本人と同伴者1名は障がい者料金を適用】',
+      '障がい者手帳をお持ちの方の料金 ※窓口にて手帳の提示をお願いします。 【ご本人と同伴者1名は障がい者料金を適用】…入園券 遊園地入園＋いつか来た道入園 期間 | おとな | こども3歳～小学生まで | A | 1,200円 | 1,000円 | B | 1,700円 | 1,300円 | C | 1,400円 | 1,200円 …フリーパス …A | 2,600円 | 2,300円 | B | 3,100円 | 2,600円 | C | 2,800円 | 2,500円',
     sourceUrl: 'https://www.mirokunosato.com/price/',
     checkedAt: '2026-12-13',
     match: { names: ['みろくの里'], brands: [], osmFilter: null },
@@ -804,12 +784,12 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
     title: '大正洞',
     genre: 'leisure',
     category: 'nature',
-    disabled: '大人650円',
-    assistant: '同伴者1名も割引料金',
+    disabled: '半額（大人650円、通常1,300円）',
+    assistant: '同伴者1名も半額',
     conditions: '身体障害者手帳・精神障害者手帳・療育手帳の所持者（種別・等級・判定を問わず）',
     eligibility: 'anyone',
     evidence:
-      '障害者手帳割引適用条件 ※身体障害者手帳所持の方 所有者及び同伴者1名に適用。（種別を問わず） ※精神障害者手帳所持の方 所有者及び同伴者1名に適用。（等級を問わず） ※療育手帳所持の方 所有者及び同伴者1名に適用。（判定を問わず） 個人（大正洞） 大人 | 高校生以上学生 | 中学生 | 小学生 | ￥650 | ￥650 | ￥600 | ￥350',
+      '一般料金 個人（大正洞） 大人 | 高校生以上学生 | 中学生 | 小学生 | ￥1,300 | ￥1,300 | ￥1,200 | ￥700 …障害者手帳割引適用条件 ※身体障害者手帳所持の方 所有者及び同伴者1名に適用。（種別を問わず） ※精神障害者手帳所持の方 所有者及び同伴者1名に適用。（等級を問わず） ※療育手帳所持の方 所有者及び同伴者1名に適用。（判定を問わず） 個人（大正洞） 大人 | 高校生以上学生 | 中学生 | 小学生 | ￥650 | ￥650 | ￥600 | ￥350',
     sourceUrl: 'https://karusuto.com/spot/taishodo/',
     checkedAt: '2026-12-13',
     match: { names: ['大正洞'], brands: [], osmFilter: null },
@@ -820,12 +800,12 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
     title: '景清洞',
     genre: 'leisure',
     category: 'nature',
-    disabled: '大人650円',
-    assistant: '同伴者1名も割引料金',
+    disabled: '半額（大人650円、通常1,300円）',
+    assistant: '同伴者1名も半額',
     conditions: '身体障害者手帳・精神障害者手帳・療育手帳の所持者（種別・等級・判定を問わず）',
     eligibility: 'anyone',
     evidence:
-      '障害者手帳割引 適用条件 ※身体障害者手帳所持の方 所有者及び同伴者1名に適用。（種別を問わず） ※精神障害者手帳所持の方 所有者及び同伴者1名に適用。（等級を問わず） ※療育手帳所持の方 所有者及び同伴者1名に適用。（判定を問わず） 割引料金 個人（景清洞） 大人 | 高校生以上学生 | 中学生 | 小学生 | ￥650 | ￥650 | ￥600 | ￥350',
+      '一般料金 個人（景清洞） 大人 | 高校生以上学生 | 中学生 | 小学生 | ￥1,300 | ￥1,300 | ￥1,200 | ￥700 …障害者手帳割引 適用条件 ※身体障害者手帳所持の方 所有者及び同伴者1名に適用。（種別を問わず） ※精神障害者手帳所持の方 所有者及び同伴者1名に適用。（等級を問わず） ※療育手帳所持の方 所有者及び同伴者1名に適用。（判定を問わず） 割引料金 個人（景清洞） 大人 | 高校生以上学生 | 中学生 | 小学生 | ￥650 | ￥650 | ￥600 | ￥350',
     sourceUrl: 'https://karusuto.com/spot/kagekiyodo/',
     checkedAt: '2026-12-13',
     match: { names: ['景清洞'], brands: [], osmFilter: null },
@@ -882,13 +862,13 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
     title: '錦帯橋',
     genre: 'other',
     category: 'historic',
-    disabled: '大人250円・小学生120円',
+    disabled: '大人250円・小学生120円（通常500円・250円）',
     assistant: '1名も同じ割引（身体障害者手帳1種・療育手帳A判定・精神障害者保健福祉手帳1級の場合）',
     conditions: '障がい者手帳等を料金所で提示',
     eligibility: 'anyone',
     evidence:
-      '３-①錦帯橋の入橋料金を教えてください。 個人料金 | 団体料金 | 障がい者 | 大人（中・高校含む） | 500円 | 450円 | 250円 | 小学生 | 250円 | 200円 | 120円 ※【障がい者手帳等】 料金所で障がい者手帳等を提示された場合に以下のとおり割引になります。 身体障害者手帳1種、療育手帳A判定、精神障害者保健福祉手帳1級 → 本人＋介護者1名を割引 身体障害者手帳2種、療育手帳B判定、精神障害者保健福祉手帳2級～３級 → 本人のみ割引',
-    sourceUrl: 'https://kankou.iwakuni-city.net/faq',
+      '大人（中学生以上） | 個人500円 団体450円（15名以上） | 小学生 | 個人250円 団体200円（15名以上） （幼児無料）…※【障がい者手帳等】 料金所で障がい者手帳等を提示された場合に以下のとおり割引になります。 身体障害者手帳1種、療育手帳A判定、精神障害者保健福祉手帳1級 → 本人＋介護者1名を割引 身体障害者手帳2種、療育手帳B判定、精神障害者保健福祉手帳2級～３級 → 本人のみ割引 ・入橋料 大人（中学生以上） 250円 小人（小学生） 120円 幼児 無料',
+    sourceUrl: 'https://kankou.iwakuni-city.net/kintaikyo.html',
     checkedAt: '2026-12-13',
     match: { names: ['錦帯橋'], brands: [], osmFilter: null },
     location: { lat: 34.165962, lon: 132.179688 },
@@ -898,13 +878,13 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
     title: '岩国城ロープウエー',
     genre: 'transport',
     category: 'ropeway',
-    disabled: '大人 片道250円・往復450円',
+    disabled: '大人 片道250円・往復450円（通常500円・900円）、小学生 片道120円・往復200円',
     assistant: '1名も同じ割引（身体障害者手帳1種・療育手帳A判定・精神障害者保健福祉手帳1級の場合）',
     conditions: '障がい者手帳等を料金所で提示',
     eligibility: 'anyone',
     evidence:
-      '３-②ロープウエー料金を教えてください。…障がい者 | 片道料金 | 往復料金 | 大人(中・高含む) | 500円 | 900円 | 450円 | 800円 | 250円 | 450円 ※【障がい者手帳等】 料金所で障がい者手帳等を提示された場合に以下のとおり割引になります。 身体障害者手帳1種、療育手帳A判定、精神障害者保健福祉手帳1級 → 本人＋介護者1名を割引 身体障害者手帳2種、療育手帳B判定、精神障害者保健福祉手帳2級～３級 → 本人のみ割引',
-    sourceUrl: 'https://kankou.iwakuni-city.net/faq',
+      'ロープウエー利用料金 ■ | 往復 | 片道 | 大人 | 900円 | 500円 | 小学生 | 400円 | 250円 …※【障がい者手帳等】 料金所で障がい者手帳等を提示された場合に以下のとおり割引になります。 身体障害者手帳1種、療育手帳A判定、精神障害者保健福祉手帳1級 → 本人＋介護者1名を割引 身体障害者手帳2種、療育手帳B判定、精神障害者保健福祉手帳2級～３級 → 本人のみ割引 ロープウエー片道料金 大人（中学生以上） 250円 小人（小学生） 120円 ロープウエー往復料金 大人(中学生以上) 450円 小人(小学生) 200円',
+    sourceUrl: 'https://kankou.iwakuni-city.net/ropeway.html',
     checkedAt: '2026-12-13',
     match: {
       names: ['岩国城ロープウエー', '岩国城ロープウェイ'],
@@ -918,13 +898,13 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
     title: '岩国城',
     genre: 'museum',
     category: 'castle',
-    disabled: '大人170円・小学生100円',
+    disabled: '大人170円・小学生100円（通常350円・200円）',
     assistant: '1名も同じ割引（身体障害者手帳1種・療育手帳A判定・精神障害者保健福祉手帳1級の場合）',
     conditions: '障がい者手帳等を料金所で提示',
     eligibility: 'anyone',
     evidence:
-      '３-③岩国城入場料金を教えてください。 個人料金 | 団体料金 | 障がい者 | 大人(中・高含む) | 350円 | 300円 | 170円 | 小学生 | 200円 | 150円 | 100円 ※【障がい者手帳等】 料金所で障がい者手帳等を提示された場合に以下のとおり割引になります。 身体障害者手帳1種、療育手帳A判定、精神障害者保健福祉手帳1級 → 本人＋介護者1名を割引 身体障害者手帳2種、療育手帳B判定、精神障害者保健福祉手帳2級～３級 → 本人のみ割引',
-    sourceUrl: 'https://kankou.iwakuni-city.net/faq',
+      '大人(中学生以上） | 個人350円 団体300円（団体は15名以上） | 小学生 | 個人200円 団体150円（団体は15名以上）…※【障がい者手帳等】 料金所で障がい者手帳等を提示された場合に以下のとおり割引になります。 身体障害者手帳1種、療育手帳A判定、精神障害者保健福祉手帳1級 → 本人＋介護者1名を割引 身体障害者手帳2種、療育手帳B判定、精神障害者保健福祉手帳2級～３級 → 本人のみ割引 入城料金 大人（中学生以上） 170円 小人（小学生） 100円 幼児 無料',
+    sourceUrl: 'https://kankou.iwakuni-city.net/iwakunijyo.html',
     checkedAt: '2026-12-13',
     match: { names: ['岩国城'], brands: [], osmFilter: null },
     location: { lat: 34.175327, lon: 132.177689 },
@@ -974,13 +954,13 @@ export const SURVEY_HIROSHIMA_YAMAGUCHI_RULES: unknown[] = [
     title: '萩博物館',
     genre: 'museum',
     category: 'museum',
-    disabled: '団体料金（一般410円）',
+    disabled: '一般410円（通常520円）',
     assistant: '無料',
     conditions:
       '身体障がい者手帳・療育手帳・精神障がい者保健福祉手帳の提示。他の割引との併用不可。特別展の期間は料金が変わる',
     eligibility: 'anyone',
     evidence:
-      '身体障がい者手帳、療育手帳、精神障がい者保険福祉手帳を所持されている方について 【入館料について】 手帳を提示すれば、個人でも入館料が団体金額と同等になります。…【介助の方】 介助の方は入館料が無料となります',
+      '身体障がい者手帳、療育手帳、精神障がい者保険福祉手帳を所持されている方について 【入館料について】 手帳を提示すれば、個人でも入館料が団体金額と同等になります。 他の割引との併用はできません …■特別展開催期間以外の割引料金 区分 | 個人・団体 | 1人1回につき | 一般（大人） | 410 円 | 高校・大学生 | 250 円 | 小学・中学生 | 80 円 …【介助の方】 介助の方は入館料が無料となります',
     sourceUrl: 'https://www.city.hagi.lg.jp/hagihaku/visit_info/index.htm',
     checkedAt: '2026-12-13',
     match: { names: ['萩博物館'], brands: [], osmFilter: null },
