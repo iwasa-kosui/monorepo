@@ -1,5 +1,5 @@
 import { AnalyticsEventSchema, type DataPoint, toDataPoint } from '../src/analytics/event.ts';
-import { hashIp, isSameOrigin } from './submissions.ts';
+import { hashIp, isSameOrigin } from './comments.ts';
 
 export type EventsEnv = Readonly<{
   /** Workers Analytics Engine のデータセット（wrangler.jsonc の analytics_engine_datasets） */

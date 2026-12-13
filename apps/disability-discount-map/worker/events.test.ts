@@ -32,14 +32,17 @@ describe('/api/events', () => {
 
   it('よそのサイトからの記録は受けない', async () => {
     const write = vi.fn();
-    const res = await handleRequest(post('{"type":"submit"}', { origin: 'https://evil.example' }), env(write));
+    const res = await handleRequest(
+      post('{"type":"comment","placeId":"node/1"}', { origin: 'https://evil.example' }),
+      env(write),
+    );
     expect(res.status).toBe(403);
     expect(write).not.toHaveBeenCalled();
   });
 
   it('回数の制限を超えたら 429', async () => {
     const write = vi.fn();
-    const res = await handleRequest(post('{"type":"submit"}'), {
+    const res = await handleRequest(post('{"type":"comment","placeId":"node/1"}'), {
       ...env(write),
       EVENT_RATE_LIMIT: { limit: async () => ({ success: false }) },
     });
@@ -50,7 +53,7 @@ describe('/api/events', () => {
   it('POST 以外は 405、データセットが無くても落ちない', async () => {
     const get = await handleRequest(new Request('https://example.com/api/events'), env());
     expect(get.status).toBe(405);
-    const res = await handleRequest(post('{"type":"submit"}'), { ASSETS: { fetch: vi.fn() } });
+    const res = await handleRequest(post('{"type":"comment","placeId":"node/1"}'), { ASSETS: { fetch: vi.fn() } });
     expect(res.status).toBe(204);
   });
 });

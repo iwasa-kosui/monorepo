@@ -238,9 +238,15 @@ export const PlaceSheet = ({ place, actions, onClose, container, topInset, onCov
           {shareStatus}
         </p>
       )}
-      {/* 半分のときは中身をスクロールさせず、指の動きはパネルの上げ下げに使う */}
+      {
+        /* 半分のときは中身をスクロールさせず、指の動きはパネルの上げ下げに使う。
+          コメントを書き始めたら、キーボードに入力欄が隠れないよう画面いっぱいに広げる */
+      }
       <div
         ref={bodyRef}
+        onFocus={(e) => {
+          if (e.target instanceof HTMLTextAreaElement) setExpanded(true);
+        }}
         className={`place-sheet-body min-h-0 flex-1 overscroll-contain px-5 pb-5 pt-1 ${
           expanded ? 'overflow-y-auto' : 'touch-none overflow-y-hidden'
         }`}

@@ -2,7 +2,8 @@ import { Category } from '../domain/category.ts';
 import type { Discount } from '../domain/discount.ts';
 import { Genre } from '../domain/genre.ts';
 import { Photo } from '../domain/photo.ts';
-import { Place } from '../domain/place.ts';
+import type { Place } from '../domain/place.ts';
+import { type CommentApi, commentSection } from './comments.ts';
 import { sharePlace } from './share.ts';
 
 const el = <K extends keyof HTMLElementTagNameMap>(
@@ -39,18 +40,12 @@ const WHEELCHAIR_LABEL: Record<string, string> = {
 };
 
 export type PopupActions = Readonly<{
-  /** この場所について投稿する */
-  onPostHere: (place: Place) => void;
-  /** 投稿を通報する */
-  onReport: (place: Place) => Promise<void>;
-  /** 投稿機能が使えるか */
-  canPost: boolean;
+  /** 場所ごとのコメントの読み書き */
+  comments: CommentApi;
 }>;
 
 const discountGroup = (origin: Discount['origin'], discounts: readonly Discount[]): HTMLElement => {
   const box = el('section', { className: `popup-group popup-group-${origin}` });
-  // 確かめていない投稿だけは、そうと分かるように見出しを付ける
-  if (origin === 'submission') box.append(el('h3', { className: 'popup-group-title', text: '利用者の投稿（未確認）' }));
   const list = el('ul', { className: 'popup-discounts' });
   for (const d of discounts) {
     const li = el('li');
@@ -66,13 +61,11 @@ const discountGroup = (origin: Discount['origin'], discounts: readonly Discount[
   for (const d of discounts) sources.set(`${d.source}|${d.sourceUrl ?? ''}|${d.note ?? ''}`, d);
   for (const d of sources.values()) {
     if (d.note) box.append(el('div', { className: 'popup-note', text: d.note }));
-    // 出典のページがあるか、投稿の日付だけを出す（地図データのタグは利用者には意味が無いので出さない）
+    // 出典のページがあるときだけ出す（地図データのタグは利用者には意味が無いので出さない）
     if (d.sourceUrl) {
       const src = el('div', { className: 'popup-source' });
       src.append('出典: ', link(d.sourceUrl, d.source));
       box.append(src);
-    } else if (origin === 'submission') {
-      box.append(el('div', { className: 'popup-source', text: d.source }));
     }
   }
   return box;
@@ -83,7 +76,7 @@ export const shareMessage = (result: Awaited<ReturnType<typeof sharePlace>>): st
   result === 'copied' ? 'リンクをコピーしました' : '';
 
 /**
- * 台帳や Overture、投稿の値はそのまま innerHTML に入れず、textContent で組み立てる
+ * 台帳や Overture、コメントの値はそのまま innerHTML に入れず、textContent で組み立てる
  * @param withShare 共有ボタンを入れるか（スマホの詳細パネルは自前で上端に出すので入れない）
  */
 export const buildPopup = (place: Place, actions: PopupActions, withShare = true): HTMLElement => {
@@ -116,8 +109,6 @@ export const buildPopup = (place: Place, actions: PopupActions, withShare = true
     .map((o) => ({ o, ds: place.discounts.filter((d) => d.origin === o) }))
     .find(({ ds }) => ds.length > 0);
   if (verified) root.append(discountGroup(verified.o, verified.ds));
-  const posted = place.discounts.filter((d) => d.origin === 'submission');
-  if (posted.length > 0) root.append(discountGroup('submission', posted));
 
   const rows: [string, string | undefined][] = [
     ['通常料金', place.regularCharge],
@@ -160,28 +151,7 @@ export const buildPopup = (place: Place, actions: PopupActions, withShare = true
       status,
     );
   }
-  const isSubmission = place.id.startsWith('submission/');
-  if (actions.canPost && !isSubmission) {
-    buttons.append(button('この場所の割引を投稿', () => actions.onPostHere(place)));
-  }
-  if (isSubmission) {
-    const status = el('span', { className: 'popup-status' });
-    status.setAttribute('role', 'status');
-    const reportButton = button('間違い・不適切として通報', () => {
-      if (!window.confirm('この投稿を通報しますか？ 何人かに通報されると表示されなくなります。')) return;
-      reportButton.disabled = true;
-      actions.onReport(place).then(
-        () => {
-          status.textContent = '通報しました';
-        },
-        (e: unknown) => {
-          reportButton.disabled = false;
-          status.textContent = e instanceof Error ? e.message : '通報できませんでした';
-        },
-      );
-    }, 'popup-button popup-button-quiet');
-    buttons.append(reportButton, status);
-  }
   if (buttons.childNodes.length > 0) root.append(buttons);
+  root.append(commentSection(place, actions.comments));
   return root;
 };

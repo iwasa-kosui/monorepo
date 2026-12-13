@@ -4,7 +4,7 @@ import { Category } from '../domain/category.ts';
 import { Place } from '../domain/place.ts';
 import type { Suggestion } from '../domain/search.ts';
 import { summarize } from '../domain/summary.ts';
-import { button, focusRing, input, label } from './dads.ts';
+import { focusRing, input, label } from './dads.ts';
 import { GenreIcon } from './GenreIcon.tsx';
 
 type Props = Readonly<{
@@ -21,7 +21,6 @@ type Props = Readonly<{
   onFocus: () => void;
   /** スマホで一覧を広げているときだけ渡す。検索バーの左端が「地図に戻る」になる */
   onBack: (() => void) | undefined;
-  post: Readonly<{ onClick: () => void; disabled: boolean; pressed: boolean }>;
   ref?: Ref<HTMLFormElement>;
 }>;
 
@@ -84,11 +83,11 @@ const SuggestionRow = ({ suggestion: s }: Readonly<{ suggestion: Suggestion }>) 
 
 /**
  * 施設名・地名・種類の検索。入力の途中で候補を出す（コンボボックス）。
- * - スマホ: Google マップのように地図の上に浮かぶ丸い検索バー。右に投稿ボタンを並べる
- * - PC: 左のパネルの先頭に、見出し付きの入力欄を置く（投稿ボタンはヘッダーにある）
+ * - スマホ: Google マップのように地図の上に浮かぶ丸い検索バー
+ * - PC: 左のパネルの先頭に、見出し付きの入力欄を置く
  */
 export const SearchBar = (
-  { id, keyword, onKeyword, suggestions, onPick, onSearch, narrow, onFocus, onBack, post, ref }: Props,
+  { id, keyword, onKeyword, suggestions, onPick, onSearch, narrow, onFocus, onBack, ref }: Props,
 ) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const listId = useId();
@@ -260,18 +259,6 @@ export const SearchBar = (
           </button>
         )}
       </div>
-      <button
-        type='button'
-        onClick={post.onClick}
-        disabled={post.disabled}
-        aria-pressed={post.pressed}
-        aria-label='割引情報を投稿'
-        className={`${button.outline} grid size-12 shrink-0 place-items-center rounded-full border-0 shadow-2 aria-pressed:bg-key-900 aria-pressed:text-white`}
-      >
-        <svg aria-hidden='true' viewBox='0 0 24 24' className='size-6 fill-current'>
-          <path d='M3 17.25V21h3.75L17.81 9.94l-3.75-3.75zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75z' />
-        </svg>
-      </button>
       {listbox}
     </form>
   );

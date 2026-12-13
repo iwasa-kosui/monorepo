@@ -38,8 +38,8 @@ export const AnalyticsEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('share'), placeId: PlaceIdSchema, result: z.enum(['shared', 'copied', 'cancelled']) }),
   /** 現在地を使った。位置そのものは送らない */
   z.object({ type: z.literal('locate'), result: z.enum(['ok', 'failed', 'unsupported']) }),
-  /** 割引を投稿した */
-  z.object({ type: z.literal('submit') }),
+  /** 場所にコメントを書いた。本文は送らない */
+  z.object({ type: z.literal('comment'), placeId: PlaceIdSchema }),
 ]);
 export type AnalyticsEvent = z.infer<typeof AnalyticsEventSchema>;
 
@@ -101,7 +101,7 @@ export const toDataPoint = (event: AnalyticsEvent): DataPoint => {
       return row({ placeId: event.placeId, detail: event.result });
     case 'locate':
       return row({ detail: event.result });
-    case 'submit':
-      return row({});
+    case 'comment':
+      return row({ placeId: event.placeId });
   }
 };

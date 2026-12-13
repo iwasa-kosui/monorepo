@@ -13,7 +13,7 @@ describe('placeUrl', () => {
 
 describe('placeIdFromUrl', () => {
   it('placeUrl で作った URL から ID を取り出せる', () => {
-    expect(placeIdFromUrl(placeUrl('submission/abc-1', 'https://example.com/'))).toBe('submission/abc-1');
+    expect(placeIdFromUrl(placeUrl('facility/abc-1', 'https://example.com/'))).toBe('facility/abc-1');
   });
   it('指定が無ければ undefined', () => {
     expect(placeIdFromUrl('https://example.com/')).toBeUndefined();

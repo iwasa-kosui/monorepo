@@ -44,6 +44,6 @@ describe('toDataPoint', () => {
     const out = toDataPoint({ type: 'outbound', placeId: 'node/1', kind: 'web', host: 'example.com' });
     expect(open.blobs).toEqual(['place_open', 'node/1', 'museum', '', '', '', '', '', '']);
     expect(out.blobs).toEqual(['outbound', 'node/1', '', '', '', '', '', 'web', 'example.com']);
-    expect(toDataPoint({ type: 'submit' }).blobs).toHaveLength(open.blobs.length);
+    expect(toDataPoint({ type: 'comment', placeId: 'node/1' }).blobs).toHaveLength(open.blobs.length);
   });
 });

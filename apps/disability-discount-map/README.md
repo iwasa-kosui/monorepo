@@ -23,7 +23,9 @@
   - チェーン以外のルールは、`location` を書くか、台帳の施設に当てる（どちらも無いと地図に出ないので、テストで止める）
 - **台帳の施設**: 2026-12 に OSM から移した（© OpenStreetMap contributors, ODbL 1.0）。施設の id は移す前の OSM の要素の id のまま。OSM のタグにしかなかった料金（`charge:disabled` など）も `osmDiscounts` に残した。新しく足す施設の id は `facility/<名前>` にする
 - **Overture Maps**: 施設の位置・公式サイト・電話・住所と、チェーンの店。許諾は提供元ごとに CDLA Permissive 2.0・Apache 2.0・CC0（https://docs.overturemaps.org/attribution/#places）。画面と `places.json` の `attribution` に出典を書く
-- **投稿**: 利用者の投稿。Durable Object（SQLite）に保存する。URL は書けない。同じ人は 1 日 10 件まで、1 分 5 件まで。別々の 3 人に通報されたら非表示。管理者は `wrangler secret put ADMIN_TOKEN` で設定したトークンで `DELETE /api/submissions/:id` できる
+- **コメント**: 地図の場所ごとに、利用者が書けるコメント（`src/domain/comment.ts`、`worker/comments.ts`）。割引の情報そのものにはせず、場所の詳細の下に「利用者のコメント（未確認）」として出す
+  - Durable Object（SQLite）に保存する。URL は書けない。500 文字まで。同じ人は 1 日 20 件まで、1 分 5 件まで。別々の 3 人に通報されたら非表示。管理者は `wrangler secret put ADMIN_TOKEN` で設定したトークンで `DELETE /api/comments/:id` できる
+  - 2026-12 に、場所と割引を足せる利用者の投稿をやめ、コメントに置き換えた。投稿の Durable Object（`SubmissionStore`）は名前を変えて（`CommentStore`）使っている。投稿の表（`submissions`・`reports`）は消さずに残してあるが、もう読み書きしない
 
 ## 検索と絞り込み
 
@@ -34,7 +36,7 @@
 - **住民限定**: その自治体に住む人だけが対象の割引は、ルールに `eligibility: 'residents'` を書く。一覧と詳細に「住民限定」と出し、「住民以外も対象」で外せる
 - 一覧には地図の外の場所も出し、現在地（無ければ地図の中心）から近い順に並べる
 - 条件は URL に映る（`?q=…&genre=…&category=…&cond=…&pref=…`）ので、絞り込んだ地図をそのまま渡せる
-- 画面では、公式の制度と台帳に移した OSM の料金を区別して見せない。確かめていない「利用者の投稿」だけ、そうと分かるようにする
+- 画面では、公式の制度と台帳に移した OSM の料金を区別して見せない。確かめていない利用者のコメントは、割引とは分けて「未確認」と分かるようにする
 
 ## URL
 
@@ -48,7 +50,7 @@
 
 - `/discounts/`: 制度（`src/domain/rules.ts`）をジャンルごとに並べた静的な HTML。出典と確認日つき
 - `/llms.txt`・`/llms-full.txt`: AI 向けの案内と、制度をすべて Markdown にしたもの（[llms.txt](https://llmstxt.org/)）
-- `/robots.txt`・`/sitemap.xml`: AI のクローラーも含めて許可する。利用者の投稿の API だけ拾わせない
+- `/robots.txt`・`/sitemap.xml`: AI のクローラーも含めて許可する。利用者のコメントの API だけ拾わせない
 - `index.html` に構造化データ（WebSite・WebApplication・Dataset・FAQPage）と、JS なしで読める本文（React が描くと置き換わる）
 
 ## 利用の計測
@@ -57,7 +59,7 @@
 
 - **訪問数**: Cloudflare Web Analytics のビーコン（`src/analytics/beacon.ts`）。ビルド時の環境変数 `CF_WEB_ANALYTICS_TOKEN` があるときだけ HTML に入る。デプロイでは、リポジトリの変数 `DISABILITY_DISCOUNT_MAP_CF_WEB_ANALYTICS_TOKEN` から渡す。トークンは Cloudflare のダッシュボードの Web Analytics で `disability.kosui.me` を足すと出る
 - **操作**: 画面が `POST /api/events` に送り（`src/ui/track.ts`）、Worker が Workers Analytics Engine のデータセット `disability_discount_map_events` に書く（`worker/events.ts`）。Do Not Track・Global Privacy Control の端末からは送らない
-  - 記録するもの（`src/analytics/event.ts`）: 場所を開いた（`place_open`）、探した条件と当たった件数（`search`）、公式サイト・電話へ進んだ（`outbound`）、共有（`share`）、現在地（`locate`、位置は送らない）、投稿（`submit`）
+  - 記録するもの（`src/analytics/event.ts`）: 場所を開いた（`place_open`）、探した条件と当たった件数（`search`）、公式サイト・電話へ進んだ（`outbound`）、共有（`share`）、現在地（`locate`、位置は送らない）、コメント（`comment`、本文は送らない）
   - 列: `blob1` 種類 / `blob2` 場所の id / `blob3` ジャンル / `blob4` 種類（カテゴリ） / `blob5` 条件 / `blob6` 都道府県 / `blob7` 検索語（先頭 40 字） / `blob8` 補足 / `blob9` リンク先のホスト / `double1` 当たった件数
   - 見るには Analytics Engine の SQL API を使う。例（探されたのに 1 件も当たらなかった語）:
 

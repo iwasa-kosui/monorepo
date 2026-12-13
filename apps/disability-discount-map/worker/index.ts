@@ -1,12 +1,12 @@
 import { redirectToCanonical } from '../src/seo/url.ts';
+import { type CommentsEnv, handleComments } from './comments.ts';
 import { type EventsEnv, handleEvents } from './events.ts';
 import { handlePlaces, type PlacesEnv } from './places.ts';
-import { handleSubmissions, type SubmissionsEnv } from './submissions.ts';
 
-export { SubmissionStore } from './submission-store.ts';
+export { CommentStore } from './comment-store.ts';
 
 type Env =
-  & SubmissionsEnv
+  & CommentsEnv
   & PlacesEnv
   & EventsEnv
   & Readonly<{
@@ -23,8 +23,8 @@ export const handleRequest = async (request: Request, env: Env): Promise<Respons
     }
     return handlePlaces(request, env);
   }
-  if (pathname === '/api/submissions' || pathname.startsWith('/api/submissions/')) {
-    return handleSubmissions(request, env);
+  if (pathname === '/api/comments' || pathname.startsWith('/api/comments/')) {
+    return handleComments(request, env);
   }
   if (pathname === '/api/events') return handleEvents(request, env);
   if (pathname.startsWith('/api/')) {

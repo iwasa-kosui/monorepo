@@ -9,8 +9,8 @@ export const DiscountSchema = z.object({
   label: z.string(),
   /** 根拠。OSM ならタグ（例: charge:disabled=500 JPY。台帳に移したときのまま）、ルールならルール名 */
   source: z.string(),
-  /** 情報の出どころ。osm は台帳に移した OSM のタグ、rule は制度・チェーン共通のルール、submission は利用者の投稿 */
-  origin: z.enum(['osm', 'rule', 'submission']),
+  /** 情報の出どころ。osm は台帳に移した OSM のタグ、rule は制度・チェーン共通のルール */
+  origin: z.enum(['osm', 'rule']),
   /** 根拠のページ */
   sourceUrl: z.string().optional(),
   /** 条件や補足 */
