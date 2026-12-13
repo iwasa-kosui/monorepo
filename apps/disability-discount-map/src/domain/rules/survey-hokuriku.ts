@@ -194,7 +194,7 @@ export const SURVEY_HOKURIKU_RULES: unknown[] = [
     assistant: '1名380円',
     conditions: '身体障がい者手帳・療育手帳・精神障がい者保健福祉手帳をチケット売場で提示',
     eligibility: 'anyone',
-    evidence: '・チケット売場で手帳（身体障がい者手帳、療育手帳、精神障がい者保健福祉手帳）をご提示ください。',
+    evidence: '障がい者料金（割引料金） 一般 (高校生以上) 380円 小学生・中学生 210円 幼児 (3歳以上) 50円 ・チケット売場で手帳（身体障がい者手帳、療育手帳、精神障がい者保健福祉手帳）をご提示ください。',
     sourceUrl: 'https://www.uozu-aquarium.jp/wp-content/uploads/7e0873d696a945f4c9cbed8348d9359c-1.pdf',
     checkedAt: '2026-12-13',
     match: { names: ['魚津水族館'], brands: [], osmFilter: null },
@@ -241,7 +241,7 @@ export const SURVEY_HOKURIKU_RULES: unknown[] = [
     assistant: '1名無料',
     conditions: '身体障がい者・精神障がい者保健福祉・療育など各種手帳を受付で提示',
     eligibility: 'anyone',
-    evidence: '※障がい者手帳をお持ちの方は、受付にて証明できるもの（身体障がい者・精神障がい者保健福祉・療育など各種手帳）をご提示ください。',
+    evidence: '障がい者手帳をお持ちの方 ご本人様 無料 付き添いの方（1名） 無料 ※障がい者手帳をお持ちの方は、受付にて証明できるもの（身体障がい者・精神障がい者保健福祉・療育など各種手帳）をご提示ください。',
     sourceUrl: 'https://tulipfair.or.jp/guidance',
     checkedAt: '2026-12-13',
     match: { names: ['チューリップ四季彩館', '砺波チューリップ四季彩館'], brands: [], osmFilter: null },
@@ -293,7 +293,7 @@ export const SURVEY_HOKURIKU_RULES: unknown[] = [
     sourceUrl: 'https://tatehaku.jp/user-guide/',
     checkedAt: '2026-12-13',
     match: { names: ['富山県［立山博物館］', '立山博物館', '富山県立山博物館'], brands: [], osmFilter: null },
-    location: { lat: 36.583675, lon: 137.581909 },
+    location: { lat: 36.582730, lon: 137.390883 },
   },
   {
     id: 'tateyama-caldera-sabo-museum',
@@ -308,7 +308,7 @@ export const SURVEY_HOKURIKU_RULES: unknown[] = [
     sourceUrl: 'https://www.tatecal.or.jp/tatecal/hakubutu/haku-60.html',
     checkedAt: '2026-12-13',
     match: { names: ['富山県立山カルデラ砂防博物館', '立山カルデラ砂防博物館'], brands: [], osmFilter: null },
-    location: { lat: 36.583675, lon: 137.581909 },
+    location: { lat: 36.582208, lon: 137.445887 },
   },
   // ---- 砺波市 ----
   {
@@ -462,7 +462,7 @@ export const SURVEY_HOKURIKU_RULES: unknown[] = [
     sourceUrl: 'https://www.city.nagaoka.niigata.jp/shisetsu/bunka/hasegawa1.html',
     checkedAt: '2026-12-13',
     match: { names: ['旧長谷川家住宅', '重要文化財旧長谷川家住宅', '長谷川邸'], brands: [], osmFilter: null },
-    location: { lat: 37.348949, lon: 138.726013 },
+    location: { lat: 37.344391, lon: 138.726393 },
   },
   {
     id: 'nagaoka-tochio-art-museum',
@@ -829,7 +829,7 @@ export const SURVEY_HOKURIKU_RULES: unknown[] = [
     sourceUrl: 'https://www.echigo-tsumari.jp/assets/uploads/2025/12/障がい者手帳鑑賞料ご案内.pdf',
     checkedAt: '2026-12-13',
     match: { names: ['清津峡渓谷トンネル', '清津峡'], brands: [], osmFilter: null },
-    location: { lat: 36.953156, lon: 138.734940 },
+    location: { lat: 36.972717, lon: 138.749836 },
   },
   {
     id: 'tokamachi-kyororo',
@@ -844,7 +844,7 @@ export const SURVEY_HOKURIKU_RULES: unknown[] = [
     sourceUrl: 'https://www.matsunoyama.com/kyororo/access/',
     checkedAt: '2026-12-13',
     match: { names: ['越後松之山「森の学校」キョロロ', '森の学校キョロロ', '十日町市立里山科学館', 'キョロロ'], brands: [], osmFilter: null },
-    location: { lat: 37.100395, lon: 138.622406 },
+    location: { lat: 37.099702, lon: 138.617346 },
   },
   // ---- 南魚沼市 ----
   {
