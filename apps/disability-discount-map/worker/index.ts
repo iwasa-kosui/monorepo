@@ -1,4 +1,5 @@
 import { redirectToCanonical } from '../src/seo/url.ts';
+import { type EventsEnv, handleEvents } from './events.ts';
 import { handlePlaces, type PlacesEnv } from './places.ts';
 import { handleSubmissions, type SubmissionsEnv } from './submissions.ts';
 
@@ -7,6 +8,7 @@ export { SubmissionStore } from './submission-store.ts';
 type Env =
   & SubmissionsEnv
   & PlacesEnv
+  & EventsEnv
   & Readonly<{
     ASSETS: Readonly<{ fetch: (request: Request) => Promise<Response> }>;
   }>;
@@ -24,6 +26,7 @@ export const handleRequest = async (request: Request, env: Env): Promise<Respons
   if (pathname === '/api/submissions' || pathname.startsWith('/api/submissions/')) {
     return handleSubmissions(request, env);
   }
+  if (pathname === '/api/events') return handleEvents(request, env);
   if (pathname.startsWith('/api/')) {
     return new Response('Not Found', { status: 404 });
   }

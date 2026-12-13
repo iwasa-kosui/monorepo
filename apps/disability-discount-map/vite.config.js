@@ -8,7 +8,8 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    seoPlugin(),
+    // 訪問数の計測（Cloudflare Web Analytics）。トークンが無ければビーコンは入らない
+    seoPlugin({ beaconToken: process.env.CF_WEB_ANALYTICS_TOKEN }),
   ],
   build: {
     outDir: 'dist',

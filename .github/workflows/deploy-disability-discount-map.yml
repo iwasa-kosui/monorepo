@@ -61,7 +61,10 @@ jobs:
           echo "最低の件数: $MIN"
           pnpm --filter disability-discount-map run build:places --overture "$RUNNER_TEMP/overture.json" --min "$MIN"
 
+      # 訪問数の計測（Cloudflare Web Analytics）のトークン。リポジトリの変数が無ければビーコンは入らない
       - name: Build
+        env:
+          CF_WEB_ANALYTICS_TOKEN: ${{ vars.DISABILITY_DISCOUNT_MAP_CF_WEB_ANALYTICS_TOKEN }}
         run: pnpm --filter disability-discount-map run build
 
       - name: Deploy to Cloudflare Workers

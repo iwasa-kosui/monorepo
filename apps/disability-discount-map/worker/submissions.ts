@@ -21,7 +21,7 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
 const MAX_BODY_BYTES = 4096;
 
 /** IP をそのまま残さないよう、ハッシュにしてから DO に渡す */
-const hashIp = async (request: Request): Promise<string> => {
+export const hashIp = async (request: Request): Promise<string> => {
   const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`disability-discount-map:${ip}`));
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
@@ -34,7 +34,7 @@ const timingSafeEqual = (a: string, b: string): boolean => {
   return diff === 0;
 };
 
-const isSameOrigin = (request: Request): boolean => {
+export const isSameOrigin = (request: Request): boolean => {
   const origin = request.headers.get('origin');
   return origin === null || origin === new URL(request.url).origin;
 };
