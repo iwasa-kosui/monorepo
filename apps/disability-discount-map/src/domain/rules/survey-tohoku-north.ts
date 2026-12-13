@@ -325,11 +325,13 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     title: '太宰治記念館「斜陽館」',
     genre: 'museum',
     category: 'museum',
-    disabled: '団体割引料金',
+    disabled: '500円（一般600円）',
     assistant: null,
-    conditions: '障がい者手帳を受付で提示。本人のみ',
+    conditions:
+      '障がい者手帳を受付で提示。本人のみ団体料金。高・大学生300円（通常400円）、小・中学生200円（通常250円）',
     eligibility: 'anyone',
-    evidence: '障がい者手帳をお持ちの方は、受付にてご提示いただければご本人のみ団体割引料金が適用となります。',
+    evidence:
+      '◆太宰治記念館「斜陽館」入館料 一般 個人600円 団体500円 高・大学生 個人400円 団体300円 小・中学生 個人250円 団体200円（中略）障がい者手帳をお持ちの方は、受付にてご提示いただければご本人のみ団体割引料金が適用となります。',
     sourceUrl: 'https://www.city.goshogawara.lg.jp/kyouiku/bunka/syayokan.html',
     checkedAt: '2026-12-13',
     match: {
@@ -463,11 +465,11 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     disabled: '無料',
     assistant: '無料',
     conditions:
-      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳。手続きは事前に施設へ問い合わせ。ロッカー・シャワー料金は別',
+      '障がい者手帳を窓口で提示（ミライロID可）。個人利用の場合。ロッカー・シャワー料金は別。貸切は利用者の半数以上が障がい者のとき無料',
     eligibility: 'anyone',
     evidence:
-      '県営運動公園 利用料金： 身体障がい者手帳対象者 無料（ロッカー及びシャワー料金は除く） 療育手帳対象者 無料（ロッカー及びシャワー料金は除く） 精神保健福祉手帳対象者 無料（ロッカー及びシャワー料金は除く） 介護者 無料（ロッカー及びシャワー料金は除く）',
-    sourceUrl: 'https://www.pref.iwate.jp/kurashikankyou/fukushi/shougai/techou/1004112.html',
+      '障がい者の方のご利用については、下記のとおり利用料金（ロッカー及びシャワーの利用料金を除く）が無料です。（中略）①〔個人利用〕障がい者の方と介護の方、パスポートの方は無料です。窓口で手帳（子育て応援パスポートを含む）あるいは障害者手帳アプリ「ミライロ ＩＤ」で本人確認を行いますので、ご提示をお願いします。',
+    sourceUrl: 'https://iwate-sposhin.jp/wp/wp-content/uploads/2026/09/R8.10.1-undoukouen-riyouryoukin.pdf',
     checkedAt: '2026-12-13',
     match: { names: ['岩手県営運動公園'], brands: [], osmFilter: null },
     location: { lat: 39.735172, lon: 141.118393 },
@@ -495,13 +497,13 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     genre: 'sports',
     category: 'gym',
     disabled: '無料',
-    assistant: '無料',
+    assistant: '原則1名無料',
     conditions:
-      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳。手続きは事前に施設へ問い合わせ。ロッカー・シャワー料金は別',
+      '身体障害者手帳・精神障害者保健福祉手帳・療育手帳の提示（ミライロID可）。免除基準では利用料金の全額を免除、介護者は原則1名。ロッカー・シャワー料金は別（県の一覧）',
     eligibility: 'anyone',
     evidence:
-      '県営武道館 利用料金： 身体障がい者手帳対象者 無料（ロッカー及びシャワー料金は除く） 療育手帳対象者 無料（ロッカー及びシャワー料金は除く） 精神保健福祉手帳対象者 無料（ロッカー及びシャワー料金は除く） 介護者 無料（ロッカー及びシャワー料金は除く）',
-    sourceUrl: 'https://www.pref.iwate.jp/kurashikankyou/fukushi/shougai/techou/1004112.html',
+      '※身体障害者手帳、精神障害者保健福祉手帳又は療育手帳の交付を受けている者が利用する時や、県又は県教委が主催する県規模以上の体育大会などの場合は、減免を受ける事ができます。なお、手帳の提示に替えて、障害者手帳アプリ「ミライロID」もご利用いただけます。',
+    sourceUrl: 'https://iwate-sposhin.jp/budou/06riyou/',
     checkedAt: '2026-12-13',
     match: { names: ['岩手県営武道館'], brands: [], osmFilter: null },
     location: { lat: 39.740265, lon: 141.114807 },
@@ -512,12 +514,13 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     genre: 'sports',
     category: 'gym',
     disabled: '無料',
-    assistant: '無料',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳。手続きは事前に施設へ問い合わせ',
+    assistant: '1名無料',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・障害者児通所支援サービス受給者証・特定医療（指定難病）受給者証。総合受付で利用登録をして利用証の交付を受ける',
     eligibility: 'anyone',
     evidence:
-      'ふれあいランド岩手 利用料金： 身体障がい者手帳対象者 無料 療育手帳対象者 無料 精神保健福祉手帳対象者 無料 介護者 無料',
-    sourceUrl: 'https://www.pref.iwate.jp/kurashikankyou/fukushi/shougai/techou/1004112.html',
+      '利用料金 次項料金表のとおり。だだし、障がい者（障がい者手帳の交付を受けている者等）、高齢者（65 歳以上の者）、介護者（1 名）及び幼児は無料。',
+    sourceUrl: 'https://fureailand.jp/media/2026/03/b7ae8b96df1efc41290305d0c6eb50f7.pdf',
     checkedAt: '2026-12-13',
     match: { names: ['ふれあいランド岩手'], brands: [], osmFilter: null },
     location: { lat: 39.656712, lon: 141.164398 },
@@ -550,11 +553,11 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     category: 'science',
     disabled: '無料',
     assistant: '無料',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳。手続きは事前に施設へ問い合わせ',
+    conditions: '身体障害者手帳・精神障害者保健福祉手帳・療育手帳（ミライロID可）。通常は一般330円',
     eligibility: 'anyone',
     evidence:
-      '農業科学博物館 入館料： 身体障がい者手帳対象者 無料 療育手帳対象者 無料 精神保健福祉手帳対象者 無料 介護者 無料',
-    sourceUrl: 'https://www.pref.iwate.jp/kurashikankyou/fukushi/shougai/techou/1004112.html',
+      '身体障害者手帳、精神障害者保健福祉手帳または療育手帳の交付を受けている方及び手帳の交付を受けている方の介護を行う方については、入館料が免除となります。なお、障害者手帳アプリ「ミライロID」もご利用いただけます。',
+    sourceUrl: 'https://www.pref.iwate.jp/agri/nouken/park/riyou.html',
     checkedAt: '2026-12-13',
     match: {
       names: [
@@ -574,11 +577,11 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     category: 'science',
     disabled: '無料',
     assistant: '無料',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳。手続きは事前に施設へ問い合わせ',
+    conditions: '身体障害者手帳・精神障害者保健福祉手帳・療育手帳を受付で提示。通常は一般310円',
     eligibility: 'anyone',
     evidence:
-      '県立水産科学館 入館料： 身体障がい者手帳対象者 無料 療育手帳対象者 無料 精神保健福祉手帳対象者 無料 介護者 無料',
-    sourceUrl: 'https://www.pref.iwate.jp/kurashikankyou/fukushi/shougai/techou/1004112.html',
+      '（注意）次の方は入館料が免除になります。（中略）身体障害者手帳をお持ちの方 精神障害者保健福祉手帳をお持ちの方 療育手帳をお持ちの方 1.2.3.の付き添いの方 手帳を受付で提示',
+    sourceUrl: 'https://www.city.miyako.iwate.jp/gyosei/soshiki/suisan/2/1/1/1759.html',
     checkedAt: '2026-12-13',
     match: {
       names: ['岩手県立水産科学館', '岩手県立水産科学館ウォリヤス'],
@@ -725,12 +728,12 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     category: 'pool',
     disabled: '無料',
     assistant: '原則1名無料',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳。個人使用の場合',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示（ミライロID可）。個人使用の場合、介護者は手帳所持者1人につき1人が原則（県の一覧）。貸切は事前に免除申請',
     eligibility: 'anyone',
     evidence:
-      '施設使用料無料（個人使用の場合、手帳所持者１人につき介護者１人が原則。ただし、障害の程度により２人以上の介護者が必要な場合は、必要な介護者分を免除する）',
-    sourceUrl:
-      'https://www.pref.akita.lg.jp/uploads/public/archive_0000008442_00/%E5%90%84%E7%A8%AE%E9%9A%9C%E5%AE%B3%E8%80%85%E6%89%8B%E5%B8%B3%E3%81%A7%E5%8F%97%E3%81%91%E3%82%89%E3%82%8C%E3%82%8B%E4%B8%BB%E3%81%AA%E3%82%B5%E3%83%BC%E3%83%93%E3%82%B9%E4%B8%80%E8%A6%A7%EF%BC%88R8.8.1%E6%99%82%E7%82%B9%EF%BC%89%20%281%29.pdf',
+      '次に該当する場合は、使用料の全額または一部が免除となります。（中略）〇全額免除申請の対象（中略）⑤ 身体障害者手帳の交付を受けている者 ⑥ 精神障害者保健福祉手帳の交付を受けている者 ⑦ 療育手帳の交付を受けている者 ⑧ ⑤から⑦までの身体障害者等の介護を行う者 ※⑤から⑦までは、身体障害者等であることを証明する書類または手帳（ﾐﾗｲﾛ ID 可）の提示が必要',
+    sourceUrl: 'https://www.akisouko.com/_files/00024952/R8genmen.pdf',
     checkedAt: '2026-12-13',
     match: { names: ['秋田県立総合プール'], brands: [], osmFilter: null },
     location: { lat: 39.726048, lon: 140.069916 },
@@ -742,12 +745,12 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     category: 'gym',
     disabled: '無料',
     assistant: '原則1名無料',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳。個人使用の場合',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示（ミライロID可）。個人使用の場合、介護者は手帳所持者1人につき1人が原則（県の一覧）。貸切は事前に免除申請',
     eligibility: 'anyone',
     evidence:
-      '施設使用料無料（個人使用の場合、手帳所持者１人につき介護者１人が原則。ただし、障害の程度により２人以上の介護者が必要な場合は、必要な介護者分を免除する）',
-    sourceUrl:
-      'https://www.pref.akita.lg.jp/uploads/public/archive_0000008442_00/%E5%90%84%E7%A8%AE%E9%9A%9C%E5%AE%B3%E8%80%85%E6%89%8B%E5%B8%B3%E3%81%A7%E5%8F%97%E3%81%91%E3%82%89%E3%82%8C%E3%82%8B%E4%B8%BB%E3%81%AA%E3%82%B5%E3%83%BC%E3%83%93%E3%82%B9%E4%B8%80%E8%A6%A7%EF%BC%88R8.8.1%E6%99%82%E7%82%B9%EF%BC%89%20%281%29.pdf',
+      '次に該当する場合は、使用料の全額または一部が免除となります。（中略）〇全額免除申請の対象（中略）⑤ 身体障害者手帳の交付を受けている者 ⑥ 精神障害者保健福祉手帳の交付を受けている者 ⑦ 療育手帳の交付を受けている者 ⑧ ⑤から⑦までの身体障害者等の介護を行う者 ※⑤から⑦までは、身体障害者等であることを証明する書類または手帳（ﾐﾗｲﾛ ID 可）の提示が必要',
+    sourceUrl: 'https://www.akisouko.com/_files/00024891/R8genmen.pdf',
     checkedAt: '2026-12-13',
     match: { names: ['秋田県立武道館'], brands: [], osmFilter: null },
     location: { lat: 39.726089, lon: 140.076187 },
@@ -759,12 +762,12 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     category: 'gym',
     disabled: '無料',
     assistant: '原則1名無料',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳。個人使用の場合',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示（ミライロID可）。個人使用の場合、介護者は手帳所持者1人につき1人が原則（県の一覧）。貸切は事前に免除申請',
     eligibility: 'anyone',
     evidence:
-      '施設使用料無料（個人使用の場合、手帳所持者１人につき介護者１人が原則。ただし、障害の程度により２人以上の介護者が必要な場合は、必要な介護者分を免除する）',
-    sourceUrl:
-      'https://www.pref.akita.lg.jp/uploads/public/archive_0000008442_00/%E5%90%84%E7%A8%AE%E9%9A%9C%E5%AE%B3%E8%80%85%E6%89%8B%E5%B8%B3%E3%81%A7%E5%8F%97%E3%81%91%E3%82%89%E3%82%8C%E3%82%8B%E4%B8%BB%E3%81%AA%E3%82%B5%E3%83%BC%E3%83%93%E3%82%B9%E4%B8%80%E8%A6%A7%EF%BC%88R8.8.1%E6%99%82%E7%82%B9%EF%BC%89%20%281%29.pdf',
+      '次に該当する場合は、使用料の全額または一部が免除となります。（中略）〇全額免除申請の対象（中略）⑤ 身体障害者手帳の交付を受けている者 ⑥ 精神障害者保健福祉手帳の交付を受けている者 ⑦ 療育手帳の交付を受けている者 ⑧ ⑤から⑦までの身体障害者等の介護を行う者 ※⑤から⑦までは、身体障害者等であることを証明する書類または手帳（ﾐﾗｲﾛ ID 可）の提示が必要',
+    sourceUrl: 'https://www.akisouko.com/_files/00024945/R8genmen.pdf',
     checkedAt: '2026-12-13',
     match: { names: ['秋田県立体育館'], brands: [], osmFilter: null },
     location: { lat: 39.71941, lon: 140.093933 },
@@ -793,11 +796,11 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     disabled: '半額',
     assistant: null,
     conditions:
-      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・戦傷病者手帳（ミライロID可）。精算前に割引窓口で駐車券とともに提示',
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳・戦傷病者手帳（ミライロID可）。本人が運転または同乗する車。精算前に有人窓口で駐車券とともに提示（精算後の払い戻しは不可）',
     eligibility: 'anyone',
-    evidence: '手帳所持者本人が運転又は同乗する自動車１台につき、駐車料1/2に減額',
-    sourceUrl:
-      'https://www.pref.akita.lg.jp/uploads/public/archive_0000008442_00/%E5%90%84%E7%A8%AE%E9%9A%9C%E5%AE%B3%E8%80%85%E6%89%8B%E5%B8%B3%E3%81%A7%E5%8F%97%E3%81%91%E3%82%89%E3%82%8C%E3%82%8B%E4%B8%BB%E3%81%AA%E3%82%B5%E3%83%BC%E3%83%93%E3%82%B9%E4%B8%80%E8%A6%A7%EF%BC%88R8.8.1%E6%99%82%E7%82%B9%EF%BC%89%20%281%29.pdf',
+    evidence:
+      '駐車料金が半額になります（中略）以下の手帳をお持ちのお客様が運転、または同乗している自動車が対象となります。・身体障害者手帳 ・療育手帳 ・精神障害者保健福祉手帳 ・戦傷病者手帳 ※障害者手帳アプリ「ミライロID」も対象になります。（中略）割引の適用には、自動精算機で支払う前に有人窓口での事前処理が必須となります。',
+    sourceUrl: 'https://www.pref.akita.lg.jp/pages/archive/97547',
     checkedAt: '2026-12-13',
     match: { names: ['秋田空港駐車場'], brands: [], osmFilter: null },
     location: { lat: 39.613617, lon: 140.205215 },
@@ -809,11 +812,11 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     category: 'museum',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳（ミライロID可）',
+    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳を受付で提示（ミライロID可）。通常は一般310円',
     eligibility: 'anyone',
-    evidence: '手帳の交付を受けている方とその介護をする方１名まで無料。',
-    sourceUrl:
-      'https://www.pref.akita.lg.jp/uploads/public/archive_0000008442_00/%E5%90%84%E7%A8%AE%E9%9A%9C%E5%AE%B3%E8%80%85%E6%89%8B%E5%B8%B3%E3%81%A7%E5%8F%97%E3%81%91%E3%82%89%E3%82%8C%E3%82%8B%E4%B8%BB%E3%81%AA%E3%82%B5%E3%83%BC%E3%83%93%E3%82%B9%E4%B8%80%E8%A6%A7%EF%BC%88R8.8.1%E6%99%82%E7%82%B9%EF%BC%89%20%281%29.pdf',
+    evidence:
+      '観覧料：一般310円、団体（20名以上）240円、年間観覧券460円、高校生以下無料、身体障害者手帳、療育手帳または精神障害者保健福祉手帳の交付を受けている方、およびその介護をする方1名は、手帳またはミライロIDの提示により無料。',
+    sourceUrl: 'https://www.city.akita.lg.jp/kanko/kanrenshisetsu/1003616/1017491.html',
     checkedAt: '2026-12-13',
     match: {
       names: ['秋田城跡歴史資料館', '秋田市立秋田城跡歴史資料館'],
@@ -829,11 +832,11 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     category: 'museum',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳（ミライロID可）',
+    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳を受付で提示（ミライロID可）。通常は310円',
     eligibility: 'anyone',
-    evidence: '交付を受けている方およびその介護をする方1名無料（手帳またはミライロIDの掲示が必要）',
-    sourceUrl:
-      'https://www.pref.akita.lg.jp/uploads/public/archive_0000008442_00/%E5%90%84%E7%A8%AE%E9%9A%9C%E5%AE%B3%E8%80%85%E6%89%8B%E5%B8%B3%E3%81%A7%E5%8F%97%E3%81%91%E3%82%89%E3%82%8C%E3%82%8B%E4%B8%BB%E3%81%AA%E3%82%B5%E3%83%BC%E3%83%93%E3%82%B9%E4%B8%80%E8%A6%A7%EF%BC%88R8.8.1%E6%99%82%E7%82%B9%EF%BC%89%20%281%29.pdf',
+    evidence:
+      '身体障害者手帳、療育手帳および精神障害者保健福祉手帳の交付を受けている方と介護をする方1名は無料です。（注意：受付で手帳をご提示ください。ミライロID可）',
+    sourceUrl: 'https://www.city.akita.lg.jp/kanko/kanrenshisetsu/1003617/1002325.html',
     checkedAt: '2026-12-13',
     match: {
       names: ['赤れんが郷土館', '秋田市立赤れんが郷土館'],
@@ -849,11 +852,12 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     category: 'historic',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳（ミライロID可）',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳を受付で提示（ミライロID可）。民俗芸能伝承館と共通の観覧料で、通常は130円',
     eligibility: 'anyone',
-    evidence: '手帳の交付を受けている方とその介護をする方１名まで無料。',
-    sourceUrl:
-      'https://www.pref.akita.lg.jp/uploads/public/archive_0000008442_00/%E5%90%84%E7%A8%AE%E9%9A%9C%E5%AE%B3%E8%80%85%E6%89%8B%E5%B8%B3%E3%81%A7%E5%8F%97%E3%81%91%E3%82%89%E3%82%8C%E3%82%8B%E4%B8%BB%E3%81%AA%E3%82%B5%E3%83%BC%E3%83%93%E3%82%B9%E4%B8%80%E8%A6%A7%EF%BC%88R8.8.1%E6%99%82%E7%82%B9%EF%BC%89%20%281%29.pdf',
+    evidence:
+      '身体障害者手帳、療育手帳または精神障害者保健福祉手帳の交付を受けている方とその介護をする方1名は無料です。（注意：受付で手帳をご提示ください。ミライロID可）',
+    sourceUrl: 'https://www.city.akita.lg.jp/kanko/kanrenshisetsu/1003644/1002380.html',
     checkedAt: '2026-12-13',
     match: { names: ['旧金子家住宅'], brands: [], osmFilter: null },
     location: { lat: 39.720024, lon: 140.116653 },
@@ -865,11 +869,12 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     category: 'museum',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳（ミライロID可）。企画展の観覧料は問い合わせ',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳。通常は常設展500円。企画展の観覧料は企画展により異なる',
     eligibility: 'anyone',
-    evidence: '常設展 交付を受けている方およびその介護をする方1名無料（手帳またはミライロIDの掲示が必要）',
-    sourceUrl:
-      'https://www.pref.akita.lg.jp/uploads/public/archive_0000008442_00/%E5%90%84%E7%A8%AE%E9%9A%9C%E5%AE%B3%E8%80%85%E6%89%8B%E5%B8%B3%E3%81%A7%E5%8F%97%E3%81%91%E3%82%89%E3%82%8C%E3%82%8B%E4%B8%BB%E3%81%AA%E3%82%B5%E3%83%BC%E3%83%93%E3%82%B9%E4%B8%80%E8%A6%A7%EF%BC%88R8.8.1%E6%99%82%E7%82%B9%EF%BC%89%20%281%29.pdf',
+    evidence:
+      '【常設展】500円（400円） 高校生以下無料 【企画展】企画展により異なります。（中略）注：身体障害者手帳、療育手帳、精神障害者保健福祉手帳をお持ちの方とその介護者1名は無料。',
+    sourceUrl: 'https://www.city.akita.lg.jp/kanko/kanrenshisetsu/1002685/1009871/1048047.html',
     checkedAt: '2026-12-13',
     match: {
       names: ['佐竹史料館', '秋田市立佐竹史料館'],
@@ -885,11 +890,11 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     category: 'castle',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳（ミライロID可）',
+    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示（ミライロID可）。通常は一般150円',
     eligibility: 'anyone',
-    evidence: '交付を受けている方およびその介護をする方1名無料（手帳またはミライロIDの掲示が必要）',
-    sourceUrl:
-      'https://www.pref.akita.lg.jp/uploads/public/archive_0000008442_00/%E5%90%84%E7%A8%AE%E9%9A%9C%E5%AE%B3%E8%80%85%E6%89%8B%E5%B8%B3%E3%81%A7%E5%8F%97%E3%81%91%E3%82%89%E3%82%8C%E3%82%8B%E4%B8%BB%E3%81%AA%E3%82%B5%E3%83%BC%E3%83%93%E3%82%B9%E4%B8%80%E8%A6%A7%EF%BC%88R8.8.1%E6%99%82%E7%82%B9%EF%BC%89%20%281%29.pdf',
+    evidence:
+      '身体障害者手帳、療育手帳または精神障害者保健福祉手帳の交付を受けている方およびその介護する方1名は無料です。（手帳またはミライロIDをご掲示ください）',
+    sourceUrl: 'https://www.city.akita.lg.jp/kanko/kanrenshisetsu/1002685/1009873/1035791/1002301.html',
     checkedAt: '2026-12-13',
     match: { names: ['久保田城御隅櫓', '御隅櫓'], brands: [], osmFilter: null },
     location: { lat: 39.720779, lon: 140.123352 },
@@ -901,11 +906,11 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     category: 'historic',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳（ミライロID可）',
+    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示（ミライロID可）。通常は一般150円',
     eligibility: 'anyone',
-    evidence: '交付を受けている方およびその介護をする方1名無料（手帳またはミライロIDの掲示が必要）',
-    sourceUrl:
-      'https://www.pref.akita.lg.jp/uploads/public/archive_0000008442_00/%E5%90%84%E7%A8%AE%E9%9A%9C%E5%AE%B3%E8%80%85%E6%89%8B%E5%B8%B3%E3%81%A7%E5%8F%97%E3%81%91%E3%82%89%E3%82%8C%E3%82%8B%E4%B8%BB%E3%81%AA%E3%82%B5%E3%83%BC%E3%83%93%E3%82%B9%E4%B8%80%E8%A6%A7%EF%BC%88R8.8.1%E6%99%82%E7%82%B9%EF%BC%89%20%281%29.pdf',
+    evidence:
+      '身体障害者手帳、療育手帳または精神障害者保健福祉手帳の交付を受けている方およびその介護する方1名は無料です。（手帳またはミライロIDをご掲示ください）',
+    sourceUrl: 'https://www.city.akita.lg.jp/kanko/kanrenshisetsu/1002685/1009869/1035798/1035799.html',
     checkedAt: '2026-12-13',
     match: { names: ['旧黒澤家住宅'], brands: [], osmFilter: null },
     location: { lat: 39.701851, lon: 140.136993 },
@@ -917,11 +922,11 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     category: 'garden',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳（ミライロID可）',
+    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳の提示（ミライロID可）。通常は一般310円',
     eligibility: 'anyone',
-    evidence: '交付を受けている方およびその介護をする方1名無料（手帳またはミライロIDの掲示が必要）',
-    sourceUrl:
-      'https://www.pref.akita.lg.jp/uploads/public/archive_0000008442_00/%E5%90%84%E7%A8%AE%E9%9A%9C%E5%AE%B3%E8%80%85%E6%89%8B%E5%B8%B3%E3%81%A7%E5%8F%97%E3%81%91%E3%82%89%E3%82%8C%E3%82%8B%E4%B8%BB%E3%81%AA%E3%82%B5%E3%83%BC%E3%83%93%E3%82%B9%E4%B8%80%E8%A6%A7%EF%BC%88R8.8.1%E6%99%82%E7%82%B9%EF%BC%89%20%281%29.pdf',
+    evidence:
+      '身体障害者手帳、療育手帳または精神障害者保健福祉手帳の交付を受けている方およびその介護する方1名は無料です。（手帳またはミライロIDをご掲示ください）',
+    sourceUrl: 'https://www.city.akita.lg.jp/kanko/kanrenshisetsu/1002685/1013885/1035794/1002284.html',
     checkedAt: '2026-12-13',
     match: {
       names: ['如斯亭', '旧秋田藩主佐竹氏別邸（如斯亭）庭園', '如斯亭庭園'],
@@ -938,7 +943,8 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     category: 'art_museum',
     disabled: '半額',
     assistant: '1名半額',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳。実行委員会主催の展覧会が対象（一部は無料）',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳（ミライロID可）。B1階チケット売り場で購入時に提示。実行委員会主催の展覧会が対象で、減免後の料金は展覧会ごとに異なる（一部は無料）。コレクション展は誰でも無料',
     eligibility: 'anyone',
     evidence: '実行委員会主催による展覧会については、手帳所持者及び付添者１名入場料半額',
     sourceUrl:
@@ -954,11 +960,12 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     category: 'art_museum',
     disabled: '無料',
     assistant: '1名無料',
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳。小学生以上の特別企画展観覧料が対象',
+    conditions:
+      '身体障がい者手帳・精神障がい者保健福祉手帳・療育手帳・指定難病特定医療費受給者証を企画展受付で提示（ミライロID可）。特別企画展の観覧料が対象（常設は誰でも無料）',
     eligibility: 'anyone',
-    evidence: '小学生以上の特別企画展観覧料：無料（付添人も1名まで無料）',
-    sourceUrl:
-      'https://www.pref.akita.lg.jp/uploads/public/archive_0000008442_00/%E5%90%84%E7%A8%AE%E9%9A%9C%E5%AE%B3%E8%80%85%E6%89%8B%E5%B8%B3%E3%81%A7%E5%8F%97%E3%81%91%E3%82%89%E3%82%8C%E3%82%8B%E4%B8%BB%E3%81%AA%E3%82%B5%E3%83%BC%E3%83%93%E3%82%B9%E4%B8%80%E8%A6%A7%EF%BC%88R8.8.1%E6%99%82%E7%82%B9%EF%BC%89%20%281%29.pdf',
+    evidence:
+      '身体障がい者手帳、精神障がい者保健福祉手帳、療育手帳、指定難病特定医療費受給者証をお持ちの方については、減免の対象となりますので、特別企画展の観覧料を無料といたします。本人確認のため手帳を企画展受付にご提示ください。ミライロIDもご利用いただけます。・上記手帳をお持ちの方1名につき、付き添いの方１名の観覧料を減免の対象とし、無料といたします。',
+    sourceUrl: 'https://manga-museum.com/userguide-2020/',
     checkedAt: '2026-12-13',
     match: {
       names: ['横手市増田まんが美術館', '増田まんが美術館'],
@@ -968,26 +975,6 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     location: { lat: 39.204617, lon: 140.550552 },
   },
   // ---- 秋田県 仙北市 ----
-  {
-    id: 'semboku-ishiguroke',
-    title: '角館武家屋敷石黒家',
-    genre: 'culture',
-    category: 'historic',
-    disabled: '100円割引',
-    assistant: null,
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳。大人500円・小中学生300円から100円引き',
-    eligibility: 'anyone',
-    evidence: '入館料金大人５００円、小中学生３００円を１００円割引き',
-    sourceUrl:
-      'https://www.pref.akita.lg.jp/uploads/public/archive_0000008442_00/%E5%90%84%E7%A8%AE%E9%9A%9C%E5%AE%B3%E8%80%85%E6%89%8B%E5%B8%B3%E3%81%A7%E5%8F%97%E3%81%91%E3%82%89%E3%82%8C%E3%82%8B%E4%B8%BB%E3%81%AA%E3%82%B5%E3%83%BC%E3%83%93%E3%82%B9%E4%B8%80%E8%A6%A7%EF%BC%88R8.8.1%E6%99%82%E7%82%B9%EF%BC%89%20%281%29.pdf',
-    checkedAt: '2026-12-13',
-    match: {
-      names: ['角館武家屋敷石黒家', '石黒家', '武家屋敷「石黒家」'],
-      brands: [],
-      osmFilter: null,
-    },
-    location: { lat: 39.600273, lon: 140.561691 },
-  },
   {
     id: 'semboku-shinchosha-bungakukan',
     title: '新潮社記念文学館',
@@ -1058,13 +1045,12 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     title: '鹿角市先人顕彰館',
     genre: 'museum',
     category: 'museum',
-    disabled: '半額',
+    disabled: '半額（一般110円）',
     assistant: '半額',
-    conditions: '身体障害者手帳の提示',
+    conditions: '障がい手帳の提示。通常は一般220円・高校生110円・小中学生60円',
     eligibility: 'anyone',
-    evidence: '身体障害者手帳を所持している方(手帳の掲示)とその介添えの方の入館料を半額',
-    sourceUrl:
-      'https://www.pref.akita.lg.jp/uploads/public/archive_0000008442_00/%E5%90%84%E7%A8%AE%E9%9A%9C%E5%AE%B3%E8%80%85%E6%89%8B%E5%B8%B3%E3%81%A7%E5%8F%97%E3%81%91%E3%82%89%E3%82%8C%E3%82%8B%E4%B8%BB%E3%81%AA%E3%82%B5%E3%83%BC%E3%83%93%E3%82%B9%E4%B8%80%E8%A6%A7%EF%BC%88R8.8.1%E6%99%82%E7%82%B9%EF%BC%89%20%281%29.pdf',
+    evidence: '障がい手帳をお持ちの方とその介添えの方は、手帳の掲示で半額になります。',
+    sourceUrl: 'https://www.city.kazuno.lg.jp/soshiki/bunkazai_sekai-isan/gyomu/1/8/2279.html',
     checkedAt: '2026-12-13',
     match: {
       names: ['鹿角市先人顕彰館', '先人顕彰館'],
@@ -1078,13 +1064,14 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     title: '大湯ストーンサークル館',
     genre: 'museum',
     category: 'museum',
-    disabled: '3割引',
-    assistant: '1名3割引',
-    conditions: '障害者手帳の提示',
+    disabled: 'おとな224円（通常320円）',
+    assistant: '1名同額',
+    conditions:
+      '身体障害者手帳・精神障害者福祉手帳・療育手帳・戦傷病者手帳をチケット購入時に窓口で提示。展示ホール観覧料が対象で、こどもは77円（通常110円）。団体料金とは併用不可。入館は無料',
     eligibility: 'anyone',
-    evidence: '障害者手帳を所持している方(手帳の掲示)とその介添えの方１名の利用料を3割引き',
-    sourceUrl:
-      'https://www.pref.akita.lg.jp/uploads/public/archive_0000008442_00/%E5%90%84%E7%A8%AE%E9%9A%9C%E5%AE%B3%E8%80%85%E6%89%8B%E5%B8%B3%E3%81%A7%E5%8F%97%E3%81%91%E3%82%89%E3%82%8C%E3%82%8B%E4%B8%BB%E3%81%AA%E3%82%B5%E3%83%BC%E3%83%93%E3%82%B9%E4%B8%80%E8%A6%A7%EF%BC%88R8.8.1%E6%99%82%E7%82%B9%EF%BC%89%20%281%29.pdf',
+    evidence:
+      'チケット購入時の窓口へのご提示で、展示ホール観覧料の減免（割引）が受けられます。（中略）《提示した本人及び介助者1名》・身体障害者手帳 ・精神障害者福祉手帳 ・療育手帳 ・戦傷病者手帳 おとな こども 観覧料 224円 77円',
+    sourceUrl: 'https://www.city.kazuno.lg.jp/kanko_bunka_sports/bunkazai/7/6718.html',
     checkedAt: '2026-12-13',
     match: { names: ['大湯ストーンサークル館'], brands: [], osmFilter: null },
     location: { lat: 40.273903, lon: 140.806335 },
@@ -1094,9 +1081,10 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     title: '康楽館',
     genre: 'culture',
     category: 'theatre',
-    disabled: '団体割引料金',
+    disabled: '見学640円（通常700円）',
     assistant: null,
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳。団体料金を適用。観劇は大人2,200円（通常2,500円）、土日祝は2,400円（通常2,700円）。小人は見学320円（通常350円）。額は施設の料金表（2026年4月〜、kosaka-mco.com/pages/223/）による',
     eligibility: 'anyone',
     evidence: '入館料団体割引料金',
     sourceUrl:
@@ -1110,9 +1098,10 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     title: '小坂鉱山事務所',
     genre: 'culture',
     category: 'historic',
-    disabled: '団体割引料金',
+    disabled: '320円（一般380円）',
     assistant: null,
-    conditions: '身体障害者手帳・療育手帳・精神障害者保健福祉手帳',
+    conditions:
+      '身体障害者手帳・療育手帳・精神障害者保健福祉手帳。団体料金を適用。小・中学生は160円（通常200円）。額は施設の料金表（kosaka-mco.com/pages/92/）による',
     eligibility: 'anyone',
     evidence: '入館料団体割引料金',
     sourceUrl:
@@ -1127,12 +1116,12 @@ export const SURVEY_TOHOKU_NORTH_RULES: unknown[] = [
     genre: 'museum',
     category: 'museum',
     disabled: '無料',
-    assistant: '1名無料',
-    conditions: '障害者手帳の提示（対象の手帳は県の一覧を参照）',
+    assistant: '無料',
+    conditions: '障害者手帳・療育手帳の提示。通常は大人300円（12月1日〜2月28日は誰でも無料）',
     eligibility: 'anyone',
-    evidence: '入館料無料（障がい者本人及び付き添い１名）',
-    sourceUrl:
-      'https://www.pref.akita.lg.jp/uploads/public/archive_0000008442_00/%E5%90%84%E7%A8%AE%E9%9A%9C%E5%AE%B3%E8%80%85%E6%89%8B%E5%B8%B3%E3%81%A7%E5%8F%97%E3%81%91%E3%82%89%E3%82%8C%E3%82%8B%E4%B8%BB%E3%81%AA%E3%82%B5%E3%83%BC%E3%83%93%E3%82%B9%E4%B8%80%E8%A6%A7%EF%BC%88R8.8.1%E6%99%82%E7%82%B9%EF%BC%89%20%281%29.pdf',
+    evidence:
+      '入館料 大人 300円 小・中学生・高校生 100円 ※15名様以上の団体は50円引き ※障害者手帳・療育手帳をお持ちのお客様は付添人も含めて無料です。',
+    sourceUrl: 'https://museum.vill.ogata.akita.jp/',
     checkedAt: '2026-12-13',
     match: { names: ['大潟村干拓博物館'], brands: [], osmFilter: null },
     location: { lat: 40.00951, lon: 139.947037 },
