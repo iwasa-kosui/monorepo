@@ -15,9 +15,8 @@ import { Genre, type GenreId } from './domain/genre.ts';
 import { Place } from './domain/place.ts';
 import type { Prefecture } from './domain/prefecture.ts';
 import { placesBounds, suggest, type Suggestion } from './domain/search.ts';
-import { Submission } from './domain/submission.ts';
 import { summarize } from './domain/summary.ts';
-import { reportSubmission } from './ui/api.ts';
+import { fetchComments, postComment, reportComment } from './ui/api.ts';
 import { button, focusRing, link } from './ui/dads.ts';
 import { FilterChips } from './ui/FilterChips.tsx';
 import { FilterDialog } from './ui/FilterDialog.tsx';
@@ -31,10 +30,8 @@ import { SearchBar } from './ui/SearchBar.tsx';
 import { searchFromUrl, syncSearchUrl } from './ui/searchUrl.ts';
 import { placeIdFromUrl, syncPlaceUrl } from './ui/share.ts';
 import { cycle } from './ui/sheet.ts';
-import { SubmissionChip } from './ui/SubmissionChip.tsx';
-import { type SubmitDraft, SubmitForm } from './ui/SubmitForm.tsx';
 import { useBottomSheet, useIsNarrow, useOverlayBottom } from './ui/useBottomSheet.ts';
-import { usePlaces, useSubmissions } from './ui/useData.ts';
+import { usePlaces } from './ui/useData.ts';
 import { useInstallPrompt } from './ui/useInstallPrompt.ts';
 
 const formatDistance = (km: number): string => (km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)}km`);
@@ -62,6 +59,11 @@ const placeKind = (place: Place): string => {
 /** 一覧に一度に出す件数 */
 const LIST_PAGE = 50;
 
+/** 詳細に出すコメント欄の読み書き */
+const POPUP_ACTIONS: PopupActions = {
+  comments: { list: fetchComments, post: postComment, report: reportComment },
+};
+
 const toggled = <T,>(set: ReadonlySet<T>, id: T): Set<T> => {
   const next = new Set(set);
   if (next.has(id)) next.delete(id);
@@ -73,7 +75,6 @@ export const App = () => {
   const ids = { keyword: useId(), list: useId(), map: useId() };
   const [filtersOpen, setFiltersOpen] = useState(false);
   const state = usePlaces();
-  const subs = useSubmissions();
   // 条件を付けた URL（?q=…&genre=…）で開いたら、その条件から始める
   const [initial] = useState(() => searchFromUrl(window.location.href));
   const [genres, setGenres] = useState<ReadonlySet<GenreId>>(initial.genres);
@@ -89,7 +90,6 @@ export const App = () => {
   const [focus, setFocus] = useState<{ center: LatLon; zoom: number; seq: number } | undefined>(undefined);
   const [fit, setFit] = useState<{ bounds: Bounds; seq: number } | undefined>(undefined);
   const [geoMessage, setGeoMessage] = useState<string | undefined>(undefined);
-  const [picking, setPicking] = useState(false);
   const [mapFull, setMapFull] = useState(false);
   const narrow = useIsNarrow();
   // 地図の上に浮かぶ部品（スマホは検索バー、PC はジャンル）。場所を見せるときはこの下に寄せる
@@ -117,13 +117,8 @@ export const App = () => {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [mapFull]);
-  const [draft, setDraft] = useState<SubmitDraft | undefined>(undefined);
-  const [notice, setNotice] = useState<string | undefined>(undefined);
 
-  const allPlaces = useMemo(
-    () => [...(state.status === 'ready' ? state.data.places : []), ...subs.submissions.map(Submission.toPlace)],
-    [state, subs.submissions],
-  );
+  const allPlaces = useMemo(() => (state.status === 'ready' ? state.data.places : []), [state]);
   const selectedPlace = useMemo(
     () => (selectedId ? allPlaces.find((p) => p.id === selectedId) : undefined),
     [allPlaces, selectedId],
@@ -332,36 +327,6 @@ export const App = () => {
     }
   }, [selectedId, shown, ids.list, sheet.refs.scrollerRef]);
 
-  const popupActions: PopupActions = useMemo(
-    () => ({
-      canPost: subs.available,
-      onPostHere: (place) =>
-        setDraft({
-          lat: place.lat,
-          lon: place.lon,
-          name: place.hasName ? place.name : '',
-          genre: place.genre,
-          osmId: Place.osmId(place),
-        }),
-      onReport: async (place) => {
-        await reportSubmission(place.id.slice('submission/'.length));
-        subs.reload();
-      },
-    }),
-    [subs],
-  );
-
-  const onPick = useCallback((at: LatLon) => {
-    setPicking(false);
-    setDraft({ lat: at.lat, lon: at.lon, name: '', genre: 'other', osmId: undefined });
-  }, []);
-
-  const togglePicking = () => {
-    setPicking((v) => !v);
-    setNotice(undefined);
-    showMap();
-  };
-
   const anyFilter = genres.size + categories.size + conditions.size > 0 || prefecture !== undefined
     || keyword.trim() !== '';
 
@@ -383,10 +348,10 @@ export const App = () => {
         <summary className={`cursor-pointer ${link}`}>このサイトについて</summary>
         <div className='mt-2 space-y-2 text-std-16N-170 text-solid-gray-800'>
           <p>
-            公式に案内されている割引と、利用者の投稿をまとめています。
+            公式に案内されている割引をまとめています。
             情報は古い・不足している場合があります。お出かけ前に施設へご確認ください。
           </p>
-          <p>知っている割引があれば、このサイトで投稿してください。</p>
+          <p>実際に使えた割引や、変わっていた料金は、場所の詳細からコメントで知らせてください。</p>
           <p className='text-dns-14N-130 text-solid-gray-700'>
             店舗データは{' '}
             <a className={link} href='https://cdla.dev/permissive-2-0/' target='_blank' rel='noopener noreferrer'>
@@ -456,26 +421,10 @@ export const App = () => {
       >
         地図へ移動
       </a>
-      {/* スマホでは見出しを読み上げ用にだけ残し、画面は地図と検索バーに譲る（投稿は検索バーの右にある） */}
-      <header
-        inert={mapFull}
-        className='flex items-center justify-between gap-4 border-b border-solid-gray-420 px-6 py-3 max-md:sr-only'
-      >
-        <div>
-          <h1 className='text-std-20B-150 text-solid-gray-900'>障害者割引マップ</h1>
-          <p className='text-dns-14N-130 text-solid-gray-700'>障害者手帳で割引・無料になる場所の地図</p>
-        </div>
-        {!narrow && (
-          <button
-            type='button'
-            onClick={togglePicking}
-            disabled={!subs.available}
-            aria-pressed={picking}
-            className={`${button.outline} ${button.sm} shrink-0`}
-          >
-            割引情報を投稿
-          </button>
-        )}
+      {/* スマホでは見出しを読み上げ用にだけ残し、画面は地図と検索バーに譲る */}
+      <header inert={mapFull} className='border-b border-solid-gray-420 px-6 py-3 max-md:sr-only'>
+        <h1 className='text-std-20B-150 text-solid-gray-900'>障害者割引マップ</h1>
+        <p className='text-dns-14N-130 text-solid-gray-700'>障害者手帳で割引・無料になる場所の地図</p>
       </header>
 
       {
@@ -504,7 +453,6 @@ export const App = () => {
                 setSnap('half');
               }
               : undefined}
-            post={{ onClick: togglePicking, disabled: !subs.available, pressed: picking }}
           />
           {/* スマホでは Google マップのように、ジャンルを検索バーのすぐ下に浮かせる */}
           {narrow && genreChips}
@@ -574,15 +522,6 @@ export const App = () => {
           </div>
           {geoMessage && (
             <p role='status' className='px-4 pt-2 text-dns-14N-130 text-solid-gray-700 md:px-6'>{geoMessage}</p>
-          )}
-
-          {notice && (
-            <div
-              role='status'
-              className='mx-4 mt-4 rounded-8 border border-success-2 bg-green-50 px-4 py-3 text-std-16N-170 md:mx-6'
-            >
-              {notice}
-            </div>
           )}
 
           {/* スマホでは同じ件数をシートの上端に出しているので、ここは読み上げ用にだけ残す */}
@@ -667,7 +606,6 @@ export const App = () => {
                       )}
                     </span>
                     <span className='ml-[1.875rem] flex flex-wrap items-center gap-x-3 gap-y-1 empty:hidden'>
-                      {s.origin === 'submission' && <SubmissionChip />}
                       {Condition.residentsOnly(p) && (
                         <span className='inline-flex items-center rounded-4 border border-solid-gray-700 bg-white px-1.5 py-0.5 text-dns-14N-120 text-solid-gray-800'>
                           住民限定
@@ -725,8 +663,7 @@ export const App = () => {
             focus={focus}
             fit={fit}
             userLocation={userLocation}
-            popupActions={popupActions}
-            onPick={picking ? onPick : undefined}
+            popupActions={POPUP_ACTIONS}
             coveredHeight={detailOpen ? Math.max(sheet.coveredHeight, detailCovered) : sheet.coveredHeight}
             coveredTop={mapFull ? 0 : mapTopInset}
             onUserPan={showMap}
@@ -755,28 +692,11 @@ export const App = () => {
               className='absolute bottom-6 left-3 z-[600] w-[24rem] max-w-[calc(100%-1.5rem)]'
             />
           )}
-          {picking && (
-            <div
-              role='status'
-              className='absolute inset-x-3 top-[calc(var(--map-top-inset)+0.75rem)] z-[500] flex md:top-[calc(var(--map-top-inset)+4rem)] items-center justify-between gap-3 rounded-8 border border-key-900 bg-white px-4 py-3 shadow-2'
-            >
-              <span className='text-std-16N-170'>
-                地図を{narrow ? 'タップ' : 'クリック'}して、投稿する場所を選んでください
-              </span>
-              <button
-                type='button'
-                onClick={() => setPicking(false)}
-                className={`${button.text} ${button.sm} shrink-0`}
-              >
-                やめる
-              </button>
-            </div>
-          )}
         </div>
         {detailOpen && selectedPlace && (
           <PlaceSheet
             place={selectedPlace}
-            actions={popupActions}
+            actions={POPUP_ACTIONS}
             onClose={closeDetail}
             container={sheet.container}
             topInset={searchBottom + 8}
@@ -816,18 +736,6 @@ export const App = () => {
             { id: 'chain', label: 'チェーン店も表示', pressed: showChains, onToggle: () => setShowChains((v) => !v) },
             { id: 'parking', label: '駐車場も表示', pressed: showParking, onToggle: () => setShowParking((v) => !v) },
           ].map((e) => ({ ...e, pressed: e.pressed || explicit, disabled: explicit }))}
-        />
-      )}
-      {draft && (
-        <SubmitForm
-          key={`${draft.lat},${draft.lon},${draft.osmId ?? ''}`}
-          draft={draft}
-          onClose={() => setDraft(undefined)}
-          onSubmitted={() => {
-            setDraft(undefined);
-            setNotice('投稿しました。地図に「利用者の投稿」として表示しています。');
-            subs.reload();
-          }}
         />
       )}
     </div>

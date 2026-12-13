@@ -1,7 +1,7 @@
 import type { Discount } from './discount.ts';
 import type { Place } from './place.ts';
 
-const ORIGIN_PRIORITY: readonly Discount['origin'][] = ['rule', 'osm', 'submission'];
+const ORIGIN_PRIORITY: readonly Discount['origin'][] = ['rule', 'osm'];
 
 const pick = (place: Place, target: Discount['target']): Discount | undefined => {
   for (const origin of ORIGIN_PRIORITY) {
@@ -15,12 +15,12 @@ const pick = (place: Place, target: Discount['target']): Discount | undefined =>
 export type PlaceSummary = Readonly<{
   disabled: Discount | undefined;
   assistant: Discount | undefined;
-  /** 一番確かな情報源（公式の制度 > OSM > 投稿） */
+  /** 一番確かな情報源（公式の制度 > OSM） */
   origin: Discount['origin'];
 }>;
 
 export const summarize = (place: Place): PlaceSummary => {
-  const origin = ORIGIN_PRIORITY.find((o) => place.discounts.some((d) => d.origin === o)) ?? 'submission';
+  const origin = ORIGIN_PRIORITY.find((o) => place.discounts.some((d) => d.origin === o)) ?? 'osm';
   return { disabled: pick(place, 'disabled'), assistant: pick(place, 'assistant'), origin };
 };
 

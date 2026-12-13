@@ -78,7 +78,7 @@ const places: Target[] = existsSync(builtPath)
 const photos: Record<string, Photo> = all ? {} : { ...PLACE_PHOTOS };
 const wanted = places.filter((p) =>
   photos[p.id] === undefined && !SKIP.has(p.id) && p.chain !== true && p.hasName !== false
-  && !p.id.startsWith('overture/') && !p.id.startsWith('submission/')
+  && !p.id.startsWith('overture/')
 );
 
 /** 場所の id → Commons のファイル名（File: は付けない） */

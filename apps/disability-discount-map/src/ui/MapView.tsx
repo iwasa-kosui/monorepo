@@ -24,8 +24,6 @@ type Props = Readonly<{
   fit: Readonly<{ bounds: Bounds; seq: number }> | undefined;
   userLocation: LatLon | undefined;
   popupActions: PopupActions;
-  /** 投稿する場所を選んでいるときだけ渡す */
-  onPick: ((at: LatLon) => void) | undefined;
   /** 地図の下端のうち、上に重なった一覧で隠れている高さ（px）。場所を見せるときはその上に寄せる */
   coveredHeight: number;
   /** 地図の上端のうち、上に浮かぶ検索バーやジャンルで隠れている高さ（px） */
@@ -34,7 +32,7 @@ type Props = Readonly<{
   onUserPan: () => void;
   /** false なら選んだ場所の吹き出しを出さない（スマホでは画面の下に詳細を出すため） */
   showPopup: boolean;
-  /** マーカー以外の地図の場所を押したとき（投稿する場所を選んでいるときは呼ばない） */
+  /** マーカー以外の地図の場所を押したとき */
   onBackgroundClick: () => void;
 }>;
 
@@ -57,17 +55,16 @@ type MarkerKind = Readonly<
   {
     genre: GenreId;
     category: CategoryId | undefined;
-    isSubmission: boolean;
     label: string;
     badge: PriceBadge | undefined;
   }
 >;
 
 // ジャンルはアイコンの形と色で見分ける（色だけに頼らない）。
-// 投稿は白抜き＋破線、選んだ場所は大きくして黒で縁取る（見た目は index.css の .place-marker）
-const markerIcon = ({ genre, category, isSubmission, badge }: MarkerKind, selected: boolean): L.DivIcon => {
+// 選んだ場所は大きくして黒で縁取る（見た目は index.css の .place-marker）
+const markerIcon = ({ genre, category, badge }: MarkerKind, selected: boolean): L.DivIcon => {
   const size = selected ? 40 : 30;
-  const classes = ['place-marker', isSubmission && 'is-submission', selected && 'is-selected'].filter(Boolean);
+  const classes = ['place-marker', selected && 'is-selected'].filter(Boolean);
   return L.divIcon({
     className: classes.join(' '),
     html: `<span class="place-marker-body" style="--genre-color:${GENRE_COLORS[genre]}">${
@@ -86,15 +83,14 @@ const markerIcon = ({ genre, category, isSubmission, badge }: MarkerKind, select
   });
 };
 
-// 近くに大きく出した場所があるときの小さな点（直径 12px）。投稿は白抜き＋破線
-const dotStyle = ({ genre, isSubmission }: MarkerKind): L.CircleMarkerOptions => ({
+// 近くに大きく出した場所があるときの小さな点（直径 12px）
+const dotStyle = ({ genre }: MarkerKind): L.CircleMarkerOptions => ({
   radius: 5.25,
   weight: 1.5,
   opacity: 1,
   fillOpacity: 1,
-  color: isSubmission ? GENRE_COLORS[genre] : '#ffffff',
-  fillColor: isSubmission ? '#ffffff' : GENRE_COLORS[genre],
-  dashArray: isSubmission ? '2 2' : undefined,
+  color: '#ffffff',
+  fillColor: GENRE_COLORS[genre],
 });
 
 const toKind = (place: Place): MarkerKind => {
@@ -102,7 +98,6 @@ const toKind = (place: Place): MarkerKind => {
   return {
     genre: place.genre,
     category: Category.of(place),
-    isSubmission: place.discounts.every((d) => d.origin === 'submission'),
     badge,
     label: `${place.name}（${Genre.info(place.genre).label}${badgeLabel(badge)}）`,
   };
@@ -136,7 +131,6 @@ export const MapView = (
     fit,
     userLocation,
     popupActions,
-    onPick,
     coveredHeight,
     coveredTop,
     onUserPan,
@@ -158,7 +152,6 @@ export const MapView = (
   const onSelectRef = useRef(onSelect);
   const onBoundsChangeRef = useRef(onBoundsChange);
   const popupActionsRef = useRef(popupActions);
-  const onPickRef = useRef(onPick);
   const coveredRef = useRef(coveredHeight);
   const onUserPanRef = useRef(onUserPan);
   const coveredTopRef = useRef(coveredTop);
@@ -172,7 +165,6 @@ export const MapView = (
   onSelectRef.current = onSelect;
   onBoundsChangeRef.current = onBoundsChange;
   popupActionsRef.current = popupActions;
-  onPickRef.current = onPick;
 
   // 地図に映っていないマーカーには Tab で移れないようにする
   const syncTabIndex = () => {
@@ -208,16 +200,25 @@ export const MapView = (
     const map = mapRef.current;
     const place = entriesRef.current.get(id)?.place;
     if (!map || !place || !showPopupRef.current) return;
-    L.popup({
+    const content = buildPopup(place, popupActionsRef.current);
+    const popup = L.popup({
       maxWidth: 320,
+      // コメントが多くても地図からはみ出さないよう、上に浮かぶ部品とマーカーの分を除いた高さに収めてスクロールさせる
+      maxHeight: Math.max(240, map.getSize().y - coveredTopRef.current - 80),
       // 選んだマーカー（40px）の上端に吹き出しの先を合わせる
       offset: L.point(0, 7 - 20),
       // 上に浮かぶ検索バーやジャンルの下に吹き出しが潜らないようにする
       autoPanPaddingTopLeft: L.point(8, coveredTopRef.current + 8),
     })
       .setLatLng([place.lat, place.lon])
-      .setContent(buildPopup(place, popupActionsRef.current))
+      .setContent(content)
       .openOn(map);
+    // コメントを読み込むと中身が伸びるので、吹き出しの大きさと位置を合わせ直す
+    const resize = new ResizeObserver(() => {
+      if (popup.isOpen()) popup.update();
+    });
+    resize.observe(content);
+    popup.once('remove', () => resize.disconnect());
   };
 
   const onMarkerClick = (id: string) => {
@@ -305,11 +306,7 @@ export const MapView = (
     // zoomend のあとに moveend も来るので、マーカーはそこで出し直す
     map.on('zoomend', () => retierRef.current());
     toggleBadges();
-    map.on('click', (e: L.LeafletMouseEvent) => {
-      const pick = onPickRef.current;
-      if (pick) pick({ lat: e.latlng.lat, lon: e.latlng.lng });
-      else onBackgroundClickRef.current();
-    });
+    map.on('click', () => onBackgroundClickRef.current());
     report();
     // 全画面にしたときなど、入れ物の大きさが変わったら地図を描き直す
     const resize = new ResizeObserver(() => map.invalidateSize());
@@ -443,10 +440,6 @@ export const MapView = (
         .addTo(map);
     }
   }, [userLocation]);
-
-  useEffect(() => {
-    containerRef.current?.classList.toggle('picking', onPick !== undefined);
-  }, [onPick]);
 
   return (
     <div

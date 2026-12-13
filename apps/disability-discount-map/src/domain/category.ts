@@ -386,7 +386,7 @@ export const Category = {
   ofGenre: (genre: GenreId): readonly CategoryInfo[] => Category.all().filter((c) => c.genre === genre),
   classify,
   /**
-   * 場所のカテゴリ。データに入っていなければ（古いデータや投稿）、名前とジャンルから見分ける
+   * 場所のカテゴリ。データに入っていなければ（古いデータ）、名前とジャンルから見分ける
    */
   of: (place: Readonly<{ category?: CategoryId | undefined; name: string; genre: GenreId }>): CategoryId | undefined =>
     place.category ?? classify({ tags: {}, name: place.name, genre: place.genre }),

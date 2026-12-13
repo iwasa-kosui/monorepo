@@ -108,9 +108,9 @@ describe('llms', () => {
 });
 
 describe('robots / sitemap', () => {
-  it('sitemap を案内し、投稿の API だけ拾わせない', () => {
+  it('sitemap を案内し、コメントの API だけ拾わせない', () => {
     expect(robotsTxt()).toContain('Sitemap: https://disability.kosui.me/sitemap.xml');
-    expect(robotsTxt()).toContain('Disallow: /api/submissions');
+    expect(robotsTxt()).toContain('Disallow: /api/comments');
   });
 
   it('sitemap にトップと一覧を載せる', () => {
