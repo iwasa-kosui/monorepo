@@ -31,6 +31,17 @@ export const settle = (heights: SnapHeights, height: number, velocity: number): 
   return SNAPS.reduce((best, s) => (Math.abs(heights[s] - height) < Math.abs(heights[best] - height) ? s : best));
 };
 
+/**
+ * 指で引いた量を、シートの高さと一覧のスクロール量に分ける。
+ * シートを広げきってもまだ引き上げているぶんは、一覧のスクロールに回す（同じ指の操作のまま一覧を読み進められるように）。
+ * @param wanted 指の動きのとおりならシートが見えているはずの高さ
+ * @param scroll0 シートを動かし始めたときの一覧のスクロール量
+ */
+export const splitDrag = (heights: SnapHeights, wanted: number, scroll0: number) => ({
+  height: Math.min(Math.max(wanted, heights.peek), heights.full),
+  scroll: scroll0 + Math.max(wanted - heights.full, 0),
+});
+
 /** 取っ手を押したときの次の位置。広げていき、いちばん広げたら畳む */
 export const cycle = (snap: Snap): Snap => (snap === 'peek' ? 'half' : snap === 'half' ? 'full' : 'peek');
 
