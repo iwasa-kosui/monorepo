@@ -115,5 +115,11 @@ export const breadcrumbHtml = (crumbs: readonly Crumb[]): string =>
       .join(' › ')
   }</nav>`;
 
+/**
+ * AI・開発者向けの入口。<head> の link や構造化データは、本文だけを取り出す AI には見えないので、本文にも普通のリンクで置く
+ */
+export const AI_LINKS_HTML =
+  `<p>AI・開発者向けに、<a href="/llms.txt">llms.txt</a>、<a href="/openapi.json">OpenAPI</a>、<a href="/api/v1/places?format=markdown">施設検索 API</a>、MCP サーバー（<code>${SITE_URL}/mcp</code>）を公開しています。</p>`;
+
 export const FOOTER_HTML =
-  `<footer><p>料金や制度は変わることがあります。お出かけ前に公式ページで確かめてください。地図データ © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>、店舗データ © <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></p></footer>`;
+  `<footer>${AI_LINKS_HTML}<p>料金や制度は変わることがあります。お出かけ前に公式ページで確かめてください。地図データ © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>、店舗データ © <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></p></footer>`;

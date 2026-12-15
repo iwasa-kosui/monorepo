@@ -1,3 +1,4 @@
+import { API_PATHS } from '../src/api/paths.ts';
 import { markdownPathFor, prefersMarkdown } from '../src/seo/negotiation.ts';
 import { redirectToCanonical } from '../src/seo/url.ts';
 import { type CommentsEnv, handleComments } from './comments.ts';
@@ -30,6 +31,22 @@ const markdownFor = async (request: Request, env: Env, pathname: string): Promis
   });
 };
 
+/**
+ * HTML のページに、AI 向けの案内と API の定義を Link ヘッダーで示す。
+ * HTML を読まずにヘッダーだけを見るクライアントにも見つけられるようにする
+ */
+const DISCOVERY_LINK = [
+  '</llms.txt>; rel="alternate"; type="text/markdown"',
+  `<${API_PATHS.openapi}>; rel="service-desc"; type="application/vnd.oai.openapi+json"`,
+].join(', ');
+
+const withDiscoveryLinks = (res: Response): Response => {
+  if (!(res.headers.get('content-type') ?? '').includes('text/html')) return res;
+  const headers = new Headers(res.headers);
+  headers.append('link', DISCOVERY_LINK);
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+};
+
 export const handleRequest = async (request: Request, env: Env): Promise<Response> => {
   const redirect = redirectToCanonical(request);
   if (redirect) return redirect;
@@ -50,7 +67,7 @@ export const handleRequest = async (request: Request, env: Env): Promise<Respons
   }
   const markdown = await markdownFor(request, env, pathname);
   if (markdown) return markdown;
-  return env.ASSETS.fetch(request);
+  return withDiscoveryLinks(await env.ASSETS.fetch(request));
 };
 
 export default {

@@ -100,3 +100,20 @@ describe('Markdown の出し分け', () => {
     expect(await res.text()).toBe('<html>');
   });
 });
+
+describe('Link ヘッダー', () => {
+  it('HTML のページに llms.txt と OpenAPI の定義を示す', async () => {
+    const fetchAsset = vi.fn(async () => new Response('<html>', { headers: { 'content-type': 'text/html' } }));
+    const res = await handleRequest(new Request('https://disability.kosui.me/'), { ASSETS: { fetch: fetchAsset } });
+    expect(res.headers.get('link')).toContain('</llms.txt>; rel="alternate"; type="text/markdown"');
+    expect(res.headers.get('link')).toContain('</openapi.json>; rel="service-desc"');
+  });
+
+  it('HTML でなければ付けない', async () => {
+    const fetchAsset = vi.fn(async () => new Response('png', { headers: { 'content-type': 'image/png' } }));
+    const res = await handleRequest(new Request('https://disability.kosui.me/og.png'), {
+      ASSETS: { fetch: fetchAsset },
+    });
+    expect(res.headers.get('link')).toBeNull();
+  });
+});

@@ -14,6 +14,7 @@ import {
   llmsTxt,
   robotsTxt,
   sitemapXml,
+  websiteJsonLd,
 } from '../src/seo/site.ts';
 import { placeIndex } from './places-source.ts';
 
@@ -55,8 +56,8 @@ export const seoPlugin = (): Plugin => ({
         .replace(
           '</head>',
           `    <link rel="service-desc" href="${API_PATHS.openapi}" type="application/vnd.oai.openapi+json" />\n    ${
-            jsonLdScript(homeJsonLd(RULES))
-          }\n  </head>`,
+            jsonLdScript(websiteJsonLd())
+          }\n    ${jsonLdScript(homeJsonLd(RULES))}\n  </head>`,
         )
         .replace('<div id="root"></div>', `<div id="root">${homeFallbackHtml(RULES, pages().hubs)}</div>`),
   },

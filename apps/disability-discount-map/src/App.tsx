@@ -368,6 +368,8 @@ export const App = () => {
         </div>
       </details>
       <a className={link} href='/discounts/'>割引の制度の一覧</a>
+      {/* AI・開発者向けの入口。本文だけを読む AI にも見つけられるよう、普通のリンクで置く */}
+      <a className={link} href='/llms.txt'>AI・開発者向け（API）</a>
       {install.method !== 'none' && !install.visible && (
         <button type='button' onClick={install.open} className={link}>
           {narrow ? 'ホーム画面に追加' : 'アプリとして追加'}

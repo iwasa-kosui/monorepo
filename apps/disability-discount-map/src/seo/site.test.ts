@@ -13,6 +13,7 @@ import {
   llmsTxt,
   robotsTxt,
   sitemapXml,
+  websiteJsonLd,
 } from './site.ts';
 
 const rule = (over: Partial<Rule>): Rule =>
@@ -81,6 +82,20 @@ describe('homeFallbackHtml', () => {
     const html = homeFallbackHtml([rule({})]);
     expect(html).toContain('href="/discounts/"');
     expect(html).toContain('よくある質問');
+    expect(html).toContain('<a href="/llms.txt">llms.txt</a>');
+    expect(html).toContain('<a href="/openapi.json">OpenAPI</a>');
+  });
+});
+
+describe('websiteJsonLd', () => {
+  it('サイト名を、トップページの URL と一緒に WebSite だけで書く', () => {
+    expect(websiteJsonLd()).toMatchObject({
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: '障害者割引マップ',
+      alternateName: ['割引マップ'],
+      url: 'https://disability.kosui.me/',
+    });
   });
 });
 
@@ -143,5 +158,7 @@ describe('robots / sitemap', () => {
     expect(xml).toContain('<loc>https://disability.kosui.me/</loc>');
     expect(xml).toContain('<loc>https://disability.kosui.me/discounts/</loc>');
     expect(xml).toContain('<lastmod>2026-02-03</lastmod>');
+    expect(xml).toContain('<loc>https://disability.kosui.me/llms.txt</loc>');
+    expect(xml).toContain('<loc>https://disability.kosui.me/llms-full.txt</loc>');
   });
 });
