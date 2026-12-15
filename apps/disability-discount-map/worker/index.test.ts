@@ -66,3 +66,37 @@ describe('/api/places', () => {
     expect(res.status).toBe(503);
   });
 });
+
+describe('Markdown の出し分け', () => {
+  const fetchAsset = vi.fn(async (req: Request) =>
+    new URL(req.url).pathname === '/prefectures/tokyo/index.md'
+      ? new Response('# 東京都', { headers: { 'content-type': 'text/markdown' } })
+      : new Response('<html>', { headers: { 'content-type': 'text/html' } })
+  );
+
+  it('Accept で Markdown を好むなら、ページの Markdown 版を返す', async () => {
+    const res = await handleRequest(
+      new Request('https://disability.kosui.me/prefectures/tokyo/', { headers: { accept: 'text/markdown' } }),
+      { ASSETS: { fetch: fetchAsset } },
+    );
+    expect(await res.text()).toBe('# 東京都');
+    expect(res.headers.get('content-type')).toContain('text/markdown');
+    expect(res.headers.get('vary')).toBe('Accept');
+  });
+
+  it('ブラウザには HTML を返す', async () => {
+    const res = await handleRequest(
+      new Request('https://disability.kosui.me/prefectures/tokyo/', { headers: { accept: 'text/html,*/*;q=0.8' } }),
+      { ASSETS: { fetch: fetchAsset } },
+    );
+    expect(await res.text()).toBe('<html>');
+  });
+
+  it('Markdown 版が無ければ（index.html が返っても）そのまま HTML を返す', async () => {
+    const res = await handleRequest(
+      new Request('https://disability.kosui.me/prefectures/nowhere/', { headers: { accept: 'text/markdown' } }),
+      { ASSETS: { fetch: fetchAsset } },
+    );
+    expect(await res.text()).toBe('<html>');
+  });
+});

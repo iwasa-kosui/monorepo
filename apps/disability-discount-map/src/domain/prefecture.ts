@@ -50,10 +50,63 @@ export const PREFECTURES = [
 ] as const;
 export type Prefecture = (typeof PREFECTURES)[number];
 
+/** URL に使う都道府県の名前（ローマ字）。PREFECTURES と同じ並び */
+const SLUGS = [
+  'hokkaido',
+  'aomori',
+  'iwate',
+  'miyagi',
+  'akita',
+  'yamagata',
+  'fukushima',
+  'ibaraki',
+  'tochigi',
+  'gunma',
+  'saitama',
+  'chiba',
+  'tokyo',
+  'kanagawa',
+  'niigata',
+  'toyama',
+  'ishikawa',
+  'fukui',
+  'yamanashi',
+  'nagano',
+  'gifu',
+  'shizuoka',
+  'aichi',
+  'mie',
+  'shiga',
+  'kyoto',
+  'osaka',
+  'hyogo',
+  'nara',
+  'wakayama',
+  'tottori',
+  'shimane',
+  'okayama',
+  'hiroshima',
+  'yamaguchi',
+  'tokushima',
+  'kagawa',
+  'ehime',
+  'kochi',
+  'fukuoka',
+  'saga',
+  'nagasaki',
+  'kumamoto',
+  'oita',
+  'miyazaki',
+  'kagoshima',
+  'okinawa',
+] as const satisfies { length: 47 };
+
 export const Prefecture = {
   all: PREFECTURES,
   is: (value: string): value is Prefecture => (PREFECTURES as readonly string[]).includes(value),
   /** 「東京都立川市 緑町」のような地域や住所の先頭から都道府県を取り出す */
   of: (area: string | undefined): Prefecture | undefined =>
     area === undefined ? undefined : PREFECTURES.find((p) => area.startsWith(p)),
+  /** URL に使う名前（例: 東京都 → tokyo） */
+  slug: (prefecture: Prefecture): string => SLUGS[PREFECTURES.indexOf(prefecture)] ?? '',
 } as const;

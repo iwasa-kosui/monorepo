@@ -60,9 +60,30 @@
 地図は JavaScript で描くので、JS を動かさないクローラーには中身が見えない。そこで `scripts/seo-plugin.ts` がビルド時に次を書き出す（中身は `src/seo/site.ts`）。
 
 - `/discounts/`: 制度（`src/domain/rules.ts`）をジャンルごとに並べた静的な HTML。出典と確認日つき
-- `/llms.txt`・`/llms-full.txt`: AI 向けの案内と、制度をすべて Markdown にしたもの（[llms.txt](https://llmstxt.org/)）
-- `/robots.txt`・`/sitemap.xml`: AI のクローラーも含めて許可する。利用者のコメントの API だけ拾わせない
+- `/prefectures/<ローマ字>/`・`/categories/<種類>/`: 都道府県別・種類別のページ（`src/seo/pages.ts`）。「東京都 障害者手帳 割引」「水族館 障害者割引」のような検索の入口にする
+  - 場所のデータ（API の索引）から作る。場所が 3 件より少ないページは作らない
+  - 先頭に、件数と主な施設を書いた要約を置く（AI が答えに引きやすいように）。施設ごとに本人・介助者の料金、条件、出典、地図のリンク
+  - チェーンの店は 1 店ずつ並べず、制度ごとに店の数をまとめる
+  - 構造化データ（CollectionPage・BreadcrumbList・ItemList・FAQPage）と、同じ内容の Markdown（`index.md`）
+- `Accept` で Markdown を HTML より好むリクエスト（AI のエージェント）には、そのページの Markdown 版を返す（`src/seo/negotiation.ts`。トップは `llms.txt`、`/discounts/` は `llms-full.txt`）
+- `/llms.txt`・`/llms-full.txt`: AI 向けの案内と、制度をすべて Markdown にしたもの（[llms.txt](https://llmstxt.org/)）。llms.txt には都道府県別・種類別のページの Markdown 版も並べる
+- `/robots.txt`・`/sitemap.xml`: AI のクローラーも含めて許可する。利用者のコメントの API と、API が読む索引だけ拾わせない。Content-Signal で、検索と AI の回答には使ってよく、AI の学習には使わないでほしいことを示す（`ai-train=no`）
+- `index.html` に `<link rel="service-desc">` で OpenAPI の定義を示す
 - `index.html` に構造化データ（WebSite・WebApplication・Dataset・FAQPage）と、JS なしで読める本文（React が描くと置き換わる）
+
+## LLM 向けの API
+
+LLM やエージェントが、条件に合う場所だけを取れるようにする読み取り専用の API（`worker/llm-api.ts`）。認証は無く、CORS を許可している。
+使い方は `/llms.txt` の「API」と `/openapi.json` に書く。利用者のコメント（未確認）は返さない。
+
+- `GET /api/v1/places`: キーワード（`q`）・位置（`near` か `lat`・`lon`、`radius_km`）・ジャンル・種類・都道府県・条件で探す。`format=markdown` で LLM の文脈に入れやすい短い文章で返す
+- `GET /api/v1/places/{id}`: 1 件の詳細
+- `GET /api/v1/filters`: 絞り込みに使える id と件数
+- `POST /mcp`: MCP サーバー（Streamable HTTP、状態なし）。ツールは `search_places`・`get_place`・`list_filters`
+- 検索の条件は `src/api/place-query.ts` の Zod スキーマ 1 つで、REST・MCP の入力の確かめと、OpenAPI・MCP の入力スキーマを作る。返す形は `src/api/schema.ts`
+- `places.json`（7MB ほど）を Worker で毎回読むと重いので、`scripts/api-plugin.ts` がビルド時に索引（`/data/place-index.json`）を作る。検索に使う名前・地域を正規化し、都道府県・条件を求め、チェーンで同じになる割引をまとめておく。Worker は isolate ごとに一度だけ読む
+  - 索引は `public/places.json`（GitHub Actions がビルドの前に作る）から作る。無ければ予備のスナップショットから作る
+  - キーワードの当て方は画面の検索（`src/domain/search.ts`）と同じ
 
 ## 開発
 

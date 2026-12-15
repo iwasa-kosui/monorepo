@@ -1,6 +1,7 @@
 import { Category, type CategoryId } from './category.ts';
-import { Condition } from './condition.ts';
-import { Genre } from './genre.ts';
+import { Condition, type ConditionId } from './condition.ts';
+import type { Discount } from './discount.ts';
+import { Genre, type GenreId } from './genre.ts';
 import type { Place } from './place.ts';
 import { Prefecture } from './prefecture.ts';
 
@@ -16,28 +17,54 @@ export const normalizeText = (s: string): string =>
 export const tokenize = (keyword: string): string[] =>
   keyword.normalize('NFKC').split(/\s+/).map(normalizeText).filter((t) => t !== '');
 
-type Index = Readonly<{ name: string; area: string; extra: string }>;
+/** 検索で当てる、正規化した文字列 */
+export type SearchIndex = Readonly<{ name: string; area: string; extra: string }>;
+type Index = SearchIndex;
+
+const kindTextCache = new Map<string, string>();
+
+/**
+ * 「上野 無料」「映画 ミライロ」のように、種類や条件の言葉でも探せるようにするための文字列。
+ * ジャンル・種類・条件の組み合わせは少ないので、組み合わせごとに覚えておく
+ */
+export const kindSearchText = (
+  genre: GenreId,
+  category: CategoryId | undefined,
+  conditions: readonly ConditionId[],
+): string => {
+  const key = `${genre}|${category ?? ''}|${conditions.join(',')}`;
+  const cached = kindTextCache.get(key);
+  if (cached !== undefined) return cached;
+  const info = category === undefined ? undefined : Category.info(category);
+  const text = normalizeText(
+    [
+      Genre.info(genre).label,
+      info?.label ?? '',
+      ...(info?.keywords ?? []),
+      ...conditions.flatMap((id) => [Condition.info(id).label, ...Condition.info(id).keywords]),
+    ].join(' '),
+  );
+  kindTextCache.set(key, text);
+  return text;
+};
+
+/** 割引の根拠にした制度の名前でも探せるようにする。OSM のタグは探す言葉にしない */
+export const discountSearchText = (discount: Pick<Discount, 'origin' | 'source'>): string =>
+  discount.origin === 'osm' ? '' : normalizeText(discount.source);
+
+export const areaSearchText = (place: Readonly<{ area?: string | undefined; address?: string | undefined }>): string =>
+  normalizeText(`${place.area ?? ''} ${place.address ?? ''}`);
 
 const indexCache = new WeakMap<Place, Index>();
 
-const indexOf = (place: Place): Index => {
+export const searchIndexOf = (place: Place): Index => {
   const cached = indexCache.get(place);
   if (cached) return cached;
-  const category = Category.of(place);
-  const info = category === undefined ? undefined : Category.info(category);
   const index: Index = {
     name: normalizeText(place.name),
-    area: normalizeText(`${place.area ?? ''} ${place.address ?? ''}`),
-    // 「上野 無料」「映画 ミライロ」のように、種類や条件の言葉でも探せるようにする
-    extra: normalizeText(
-      [
-        Genre.info(place.genre).label,
-        info?.label ?? '',
-        ...(info?.keywords ?? []),
-        ...Condition.of(place).flatMap((id) => [Condition.info(id).label, ...Condition.info(id).keywords]),
-        ...place.discounts.map((d) => (d.origin === 'osm' ? '' : d.source)),
-      ].join(' '),
-    ),
+    area: areaSearchText(place),
+    extra: kindSearchText(place.genre, Category.of(place), Condition.of(place))
+      + place.discounts.map(discountSearchText).join(''),
   };
   indexCache.set(place, index);
   return index;
@@ -56,9 +83,12 @@ const scoreToken = (index: Index, token: string): number => {
  * 語がその場所にどれだけ当たるか。1 つでも当たらない語があれば 0。
  * 名前に当たるほど高く、地名、種類・条件の順に低くなる
  */
-export const searchScore = (place: Place, tokens: readonly string[]): number => {
+export const searchScore = (place: Place, tokens: readonly string[]): number =>
+  tokens.length === 0 ? 1 : scoreIndex(searchIndexOf(place), tokens);
+
+/** 作っておいた索引に語を当てる。searchScore と同じ点数になる */
+export const scoreIndex = (index: SearchIndex, tokens: readonly string[]): number => {
   if (tokens.length === 0) return 1;
-  const index = indexOf(place);
   let total = 0;
   for (const token of tokens) {
     const s = scoreToken(index, token);
@@ -152,7 +182,7 @@ export const suggest = (
 
   const placeSuggestions: Suggestion[] = places
     .flatMap((p) => {
-      const index = indexOf(p);
+      const index = searchIndexOf(p);
       // 施設の候補は、名前に当たるものだけにする（地名や種類に当たるものは上の候補で足りる）
       return tokens.every((t) => index.name.includes(t)) ? [{ p, score: searchScore(p, tokens) }] : [];
     })
