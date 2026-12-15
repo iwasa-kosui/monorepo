@@ -13,6 +13,7 @@ import {
   llmsTxt,
   robotsTxt,
   sitemapXml,
+  websiteJsonLd,
 } from './site.ts';
 
 const rule = (over: Partial<Rule>): Rule =>
@@ -81,6 +82,18 @@ describe('homeFallbackHtml', () => {
     const html = homeFallbackHtml([rule({})]);
     expect(html).toContain('href="/discounts/"');
     expect(html).toContain('よくある質問');
+  });
+});
+
+describe('websiteJsonLd', () => {
+  it('サイト名を、トップページの URL と一緒に WebSite だけで書く', () => {
+    expect(websiteJsonLd()).toMatchObject({
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: '障害者割引マップ',
+      alternateName: ['割引マップ'],
+      url: 'https://disability.kosui.me/',
+    });
   });
 });
 

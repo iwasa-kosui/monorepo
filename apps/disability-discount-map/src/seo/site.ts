@@ -80,19 +80,30 @@ export const FAQ: readonly Faq[] = [
 
 const ORGANIZATION = { '@type': 'Person', name: 'kosui', url: 'https://kosui.me/' } as const;
 
-/** トップページ（地図）の構造化データ */
+/** 検索結果にドメイン（kosui.me）ではなく出してほしいサイト名の、別の呼び方 */
+export const SITE_ALTERNATE_NAMES = ['割引マップ'] as const;
+
+/**
+ * サイト名の構造化データ。Google の検索結果のサイト名に使われる。
+ * Google の案内（https://developers.google.com/search/docs/appearance/site-names）に合わせ、
+ * トップページに WebSite だけの JSON-LD として置く
+ */
+export const websiteJsonLd = (): unknown => ({
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  '@id': `${absolute('/')}#website`,
+  name: SITE_NAME,
+  alternateName: SITE_ALTERNATE_NAMES,
+  url: absolute('/'),
+  description: SITE_DESCRIPTION,
+  inLanguage: 'ja',
+  publisher: ORGANIZATION,
+});
+
+/** トップページ（地図）の構造化データ。WebSite は websiteJsonLd に分けてある */
 export const homeJsonLd = (rules: readonly Rule[]): unknown => ({
   '@context': 'https://schema.org',
   '@graph': [
-    {
-      '@type': 'WebSite',
-      '@id': `${absolute('/')}#website`,
-      url: absolute('/'),
-      name: SITE_NAME,
-      description: SITE_DESCRIPTION,
-      inLanguage: 'ja',
-      publisher: ORGANIZATION,
-    },
     {
       '@type': 'WebApplication',
       '@id': `${absolute('/')}#app`,
