@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { cycle, detailHeights, settle, snapHeights } from './sheet.ts';
+import { cycle, detailHeights, settle, snapHeights, splitDrag } from './sheet.ts';
 
 const heights = snapHeights(800, 180);
 
@@ -54,5 +54,21 @@ describe('detailHeights', () => {
   });
   it('払って下げれば閉じる位置まで下がる', () => {
     expect(settle(detailHeights(300, 800, 80), 280, -1)).toBe('peek');
+  });
+});
+
+describe('splitDrag', () => {
+  const heights = snapHeights(800, 120);
+
+  it('広げきるまでは、シートの高さだけを変える', () => {
+    expect(splitDrag(heights, 500, 0)).toEqual({ height: 500, scroll: 0 });
+  });
+
+  it('広げきってもまだ引き上げているぶんは、一覧のスクロールに回す', () => {
+    expect(splitDrag(heights, 950, 30)).toEqual({ height: 800, scroll: 180 });
+  });
+
+  it('下げきっても一覧はスクロールさせない', () => {
+    expect(splitDrag(heights, 50, 30)).toEqual({ height: 120, scroll: 30 });
   });
 });

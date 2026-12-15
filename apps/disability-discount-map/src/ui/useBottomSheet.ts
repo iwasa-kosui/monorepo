@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 
-import { settle, type Snap, snapHeights } from './sheet.ts';
+import { settle, type Snap, snapHeights, splitDrag } from './sheet.ts';
 
 /** Tailwind の md（48rem）より狭いとき true */
 export const useIsNarrow = (): boolean => {
@@ -19,6 +19,9 @@ export const useIsNarrow = (): boolean => {
 /** 縦か横か決めるまでに待つ指の移動量（px） */
 const DECIDE = 6;
 
+/** 指を離したあと一覧を惰性で送るとき、1 ミリ秒ごとに残す速さの割合 */
+const FRICTION = 0.997;
+
 type Gesture = {
   x0: number;
   y0: number;
@@ -26,6 +29,10 @@ type Gesture = {
   inScroller: boolean;
   mode: 'undecided' | 'drag' | 'native';
   height: number;
+  /** シートを動かし始めたときの一覧のスクロール量 */
+  scroll0: number;
+  /** 広げきったあと、指で一覧をスクロールさせたか */
+  scrolled: boolean;
   lastY: number;
   lastT: number;
   velocity: number;
@@ -87,8 +94,28 @@ export const useBottomSheet = (enabled: boolean, topInset: number) => {
     const sheet = sheetRef.current;
     if (!enabled || !sheet) return;
     let g: Gesture | undefined;
+    let glide = 0;
+    const stopGlide = () => {
+      cancelAnimationFrame(glide);
+      glide = 0;
+    };
+    // 指を離したあとも、払った勢いで一覧を少し送る（ブラウザのスクロールの惰性の代わり）
+    const startGlide = (scroller: HTMLElement, velocity: number) => {
+      let v = velocity;
+      let last = performance.now();
+      const step = (now: number) => {
+        const dt = now - last;
+        last = now;
+        const before = scroller.scrollTop;
+        scroller.scrollTop = before + v * dt;
+        v *= FRICTION ** dt;
+        glide = Math.abs(v) > 0.02 && scroller.scrollTop !== before ? requestAnimationFrame(step) : 0;
+      };
+      glide = requestAnimationFrame(step);
+    };
 
     const start = (e: TouchEvent) => {
+      stopGlide();
       const t = e.touches[0];
       if (e.touches.length !== 1 || !t) {
         g = undefined;
@@ -103,6 +130,8 @@ export const useBottomSheet = (enabled: boolean, topInset: number) => {
         inScroller: scroller !== null && e.target instanceof Node && scroller.contains(e.target),
         mode: 'undecided',
         height: h[s],
+        scroll0: scroller?.scrollTop ?? 0,
+        scrolled: false,
         lastY: t.clientY,
         lastT: performance.now(),
         velocity: 0,
@@ -121,14 +150,22 @@ export const useBottomSheet = (enabled: boolean, topInset: number) => {
         // 広げきった一覧の中は、先頭で下に引いたときだけシートを動かし、それ以外はふつうにスクロールさせる
         const drag = vertical && (latest.current.snap !== 'full' || !g.inScroller || (atTop && dy > 0));
         g.mode = drag ? 'drag' : 'native';
+        g.scroll0 = scrollerRef.current?.scrollTop ?? 0;
         g.y0 = t.clientY;
         g.lastY = t.clientY;
         g.lastT = performance.now();
       }
       if (g.mode !== 'drag') return;
       if (e.cancelable) e.preventDefault();
-      const { heights: h } = latest.current;
-      g.height = Math.min(Math.max(g.h0 - (t.clientY - g.y0), h.peek), h.full);
+      const { height, scroll } = splitDrag(latest.current.heights, g.h0 - (t.clientY - g.y0), g.scroll0);
+      g.height = height;
+      // 一覧の中から引き上げてシートを広げきったら、そのまま一覧をスクロールさせる。
+      // ここで止めると、指を離すまで一覧もシートも動かなくなる
+      const scroller = scrollerRef.current;
+      if (g.inScroller && scroller) {
+        scroller.scrollTop = scroll;
+        g.scrolled = scroller.scrollTop !== g.scroll0;
+      }
       const dt = performance.now() - g.lastT;
       if (dt > 0) g.velocity = 0.8 * ((g.lastY - t.clientY) / dt) + 0.2 * g.velocity;
       g.lastY = t.clientY;
@@ -138,7 +175,14 @@ export const useBottomSheet = (enabled: boolean, topInset: number) => {
 
     const end = () => {
       if (g?.mode === 'drag') {
-        setSnap(settle(latest.current.heights, g.height, g.velocity));
+        // 一覧をスクロールさせていたら、シートは広げきったまま、払った勢いで一覧を送る
+        const scroller = scrollerRef.current;
+        if (g.scrolled && scroller) {
+          setSnap('full');
+          if (g.velocity > 0) startGlide(scroller, g.velocity);
+        } else {
+          setSnap(settle(latest.current.heights, g.height, g.velocity));
+        }
         setDragHeight(undefined);
       }
       g = undefined;
@@ -149,6 +193,7 @@ export const useBottomSheet = (enabled: boolean, topInset: number) => {
     sheet.addEventListener('touchend', end);
     sheet.addEventListener('touchcancel', end);
     return () => {
+      stopGlide();
       sheet.removeEventListener('touchstart', start);
       sheet.removeEventListener('touchmove', move);
       sheet.removeEventListener('touchend', end);
