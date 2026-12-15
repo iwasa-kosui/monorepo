@@ -60,8 +60,14 @@
 地図は JavaScript で描くので、JS を動かさないクローラーには中身が見えない。そこで `scripts/seo-plugin.ts` がビルド時に次を書き出す（中身は `src/seo/site.ts`）。
 
 - `/discounts/`: 制度（`src/domain/rules.ts`）をジャンルごとに並べた静的な HTML。出典と確認日つき
-- `/llms.txt`・`/llms-full.txt`: AI 向けの案内と、制度をすべて Markdown にしたもの（[llms.txt](https://llmstxt.org/)）
-- `/robots.txt`・`/sitemap.xml`: AI のクローラーも含めて許可する。利用者のコメントの API だけ拾わせない
+- `/prefectures/<ローマ字>/`・`/categories/<種類>/`: 都道府県別・種類別のページ（`src/seo/pages.ts`）。「東京都 障害者手帳 割引」「水族館 障害者割引」のような検索の入口にする
+  - 場所のデータ（API の索引）から作る。場所が 3 件より少ないページは作らない
+  - 先頭に、件数と主な施設を書いた要約を置く（AI が答えに引きやすいように）。施設ごとに本人・介助者の料金、条件、出典、地図のリンク
+  - チェーンの店は 1 店ずつ並べず、制度ごとに店の数をまとめる
+  - 構造化データ（CollectionPage・BreadcrumbList・ItemList・FAQPage）と、同じ内容の Markdown（`index.md`）
+- `Accept` で Markdown を HTML より好むリクエスト（AI のエージェント）には、そのページの Markdown 版を返す（`src/seo/negotiation.ts`。トップは `llms.txt`、`/discounts/` は `llms-full.txt`）
+- `/llms.txt`・`/llms-full.txt`: AI 向けの案内と、制度をすべて Markdown にしたもの（[llms.txt](https://llmstxt.org/)）。llms.txt には都道府県別・種類別のページの Markdown 版も並べる
+- `/robots.txt`・`/sitemap.xml`: AI のクローラーも含めて許可する。利用者のコメントの API と、API が読む索引だけ拾わせない。Content-Signal で検索と AI の回答に使ってよいことを示す（学習は決めずにおく）
 - `index.html` に `<link rel="service-desc">` で OpenAPI の定義を示す
 - `index.html` に構造化データ（WebSite・WebApplication・Dataset・FAQPage）と、JS なしで読める本文（React が描くと置き換わる）
 

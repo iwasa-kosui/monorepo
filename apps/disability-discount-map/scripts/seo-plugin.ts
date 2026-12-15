@@ -2,31 +2,45 @@ import type { Plugin } from 'vite';
 
 import { API_PATHS } from '../src/api/paths.ts';
 import { RULES } from '../src/domain/rules.ts';
+import { buildSeoPages } from '../src/seo/pages.ts';
 import {
   DISCOUNTS_PATH,
   discountsHtml,
   homeFallbackHtml,
   homeJsonLd,
   jsonLdScript,
+  latestCheckedAt,
   llmsFullTxt,
   llmsTxt,
   robotsTxt,
   sitemapXml,
 } from '../src/seo/site.ts';
+import { placeIndex } from './places-source.ts';
+
+let seoPages: ReturnType<typeof buildSeoPages> | undefined;
+/** 都道府県別・種類別のページ（src/seo/pages.ts）。場所のデータから作るので、ビルドの間は使い回す */
+const pages = () => (seoPages ??= buildSeoPages({ index: placeIndex(), lastmod: latestCheckedAt(RULES) }));
 
 /** ビルド時に書き出すファイル（パスは dist からの相対） */
-const files = (): Readonly<Record<string, string>> => ({
-  [`${DISCOUNTS_PATH.slice(1)}index.html`]: discountsHtml(RULES),
-  'llms.txt': llmsTxt(RULES),
-  'llms-full.txt': llmsFullTxt(RULES),
-  'robots.txt': robotsTxt(),
-  'sitemap.xml': sitemapXml(RULES),
-});
+const files = (): Readonly<Record<string, string>> => {
+  const { pages: list, hubs } = pages();
+  return {
+    [`${DISCOUNTS_PATH.slice(1)}index.html`]: discountsHtml(RULES, hubs),
+    ...Object.fromEntries(
+      list.flatMap((p) => [[`${p.path.slice(1)}index.html`, p.html], [`${p.path.slice(1)}index.md`, p.markdown]]),
+    ),
+    'llms.txt': llmsTxt(RULES, hubs),
+    'llms-full.txt': llmsFullTxt(RULES),
+    'robots.txt': robotsTxt(),
+    'sitemap.xml': sitemapXml(RULES, list.map((p) => p.path)),
+  };
+};
 
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
   html: 'text/html; charset=utf-8',
   txt: 'text/plain; charset=utf-8',
   xml: 'application/xml; charset=utf-8',
+  md: 'text/markdown; charset=utf-8',
 };
 
 /**
@@ -44,7 +58,7 @@ export const seoPlugin = (): Plugin => ({
             jsonLdScript(homeJsonLd(RULES))
           }\n  </head>`,
         )
-        .replace('<div id="root"></div>', `<div id="root">${homeFallbackHtml(RULES)}</div>`),
+        .replace('<div id="root"></div>', `<div id="root">${homeFallbackHtml(RULES, pages().hubs)}</div>`),
   },
   generateBundle() {
     for (const [fileName, source] of Object.entries(files())) {
@@ -55,7 +69,7 @@ export const seoPlugin = (): Plugin => ({
   configureServer(server) {
     server.middlewares.use((req, res, next) => {
       const path = (req.url ?? '').split('?')[0] ?? '';
-      const key = path === DISCOUNTS_PATH ? `${DISCOUNTS_PATH.slice(1)}index.html` : path.slice(1);
+      const key = path.endsWith('/') ? `${path.slice(1)}index.html` : path.slice(1);
       const source = files()[key];
       if (source === undefined) return next();
       res.setHeader('content-type', CONTENT_TYPES[key.split('.').pop() ?? ''] ?? 'text/plain');

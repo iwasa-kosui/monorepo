@@ -99,6 +99,16 @@ describe('llms', () => {
     expect(txt).toContain('/llms-full.txt');
   });
 
+  it('llms.txt に都道府県別・種類別のページの Markdown 版を載せる', () => {
+    const txt = llmsTxt([rule({})], {
+      prefectures: [{ path: '/prefectures/tokyo/', label: '東京都', count: 3 }],
+      categories: [],
+    });
+    expect(txt).toContain('## 都道府県別');
+    expect(txt).toContain('- [東京都（3 件）](https://disability.kosui.me/prefectures/tokyo/index.md)');
+    expect(txt).not.toContain('## 施設の種類別');
+  });
+
   it('llms.txt に API と MCP の使い方を載せる', () => {
     const txt = llmsTxt([rule({})]);
     expect(txt).toContain('https://disability.kosui.me/openapi.json');
@@ -119,6 +129,13 @@ describe('robots / sitemap', () => {
   it('sitemap を案内し、コメントの API だけ拾わせない', () => {
     expect(robotsTxt()).toContain('Sitemap: https://disability.kosui.me/sitemap.xml');
     expect(robotsTxt()).toContain('Disallow: /api/comments');
+    expect(robotsTxt()).toContain('Content-Signal: search=yes, ai-input=yes');
+  });
+
+  it('sitemap に都道府県別・種類別のページも載せる', () => {
+    expect(sitemapXml([rule({})], ['/prefectures/tokyo/'])).toContain(
+      '<loc>https://disability.kosui.me/prefectures/tokyo/</loc>',
+    );
   });
 
   it('sitemap にトップと一覧を載せる', () => {

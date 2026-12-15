@@ -2,7 +2,7 @@ import { Category } from '../domain/category.ts';
 import { Condition } from '../domain/condition.ts';
 import type { Discount } from '../domain/discount.ts';
 import { Genre } from '../domain/genre.ts';
-import { PREFECTURES } from '../domain/prefecture.ts';
+import { Prefecture, PREFECTURES } from '../domain/prefecture.ts';
 import { SITE_URL } from '../seo/url.ts';
 import { PlaceIndex, type PlaceIndexRow } from './place-index.ts';
 import type { QueryResult } from './place-query.ts';
@@ -95,6 +95,12 @@ export const vocabulary = (index: PlaceIndex | undefined): ApiFilters => {
   };
 };
 
+/**
+ * 人に見せる場所。住所に都道府県から書いてあれば住所を、そうでなければ座標から求めた地域（都道府県・市区町村・町名）を出す
+ */
+export const locationOf = (p: Pick<ApiPlace, 'address' | 'area' | 'prefecture'>): string | null =>
+  p.address !== null && Prefecture.of(p.address) !== undefined ? p.address : (p.area ?? p.address ?? p.prefecture);
+
 const md = (s: string): string => s.replace(/([\\`*_[\]<>|])/g, '\\$1').replace(/\s+/g, ' ');
 
 const discountLine = (d: ApiDiscount): string =>
@@ -112,9 +118,7 @@ export const placeMarkdown = (p: ApiPlace): string =>
     '',
     `- id: \`${p.id}\``,
     `- 種類: ${p.category_label ?? p.genre_label}${p.chain ? '（チェーン店）' : ''}`,
-    ...(p.area ?? p.address ?? p.prefecture
-      ? [`- 場所: ${md(p.address ?? p.area ?? p.prefecture ?? '')}`]
-      : []),
+    ...(locationOf(p) === null ? [] : [`- 場所: ${md(locationOf(p)!)}`]),
     ...(p.distance_km === undefined ? [] : [`- 距離: ${p.distance_km} km`]),
     ...(p.condition_labels.length > 0 ? [`- 条件: ${p.condition_labels.join('、')}`] : []),
     ...p.discounts.map(discountLine),
