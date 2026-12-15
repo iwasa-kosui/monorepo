@@ -51,7 +51,22 @@
 - `/discounts/`: 制度（`src/domain/rules.ts`）をジャンルごとに並べた静的な HTML。出典と確認日つき
 - `/llms.txt`・`/llms-full.txt`: AI 向けの案内と、制度をすべて Markdown にしたもの（[llms.txt](https://llmstxt.org/)）
 - `/robots.txt`・`/sitemap.xml`: AI のクローラーも含めて許可する。利用者のコメントの API だけ拾わせない
+- `index.html` に `<link rel="service-desc">` で OpenAPI の定義を示す
 - `index.html` に構造化データ（WebSite・WebApplication・Dataset・FAQPage）と、JS なしで読める本文（React が描くと置き換わる）
+
+## LLM 向けの API
+
+LLM やエージェントが、条件に合う場所だけを取れるようにする読み取り専用の API（`worker/llm-api.ts`）。認証は無く、CORS を許可している。
+使い方は `/llms.txt` の「API」と `/openapi.json` に書く。利用者のコメント（未確認）は返さない。
+
+- `GET /api/v1/places`: キーワード（`q`）・位置（`near` か `lat`・`lon`、`radius_km`）・ジャンル・種類・都道府県・条件で探す。`format=markdown` で LLM の文脈に入れやすい短い文章で返す
+- `GET /api/v1/places/{id}`: 1 件の詳細
+- `GET /api/v1/filters`: 絞り込みに使える id と件数
+- `POST /mcp`: MCP サーバー（Streamable HTTP、状態なし）。ツールは `search_places`・`get_place`・`list_filters`
+- 検索の条件は `src/api/place-query.ts` の Zod スキーマ 1 つで、REST・MCP の入力の確かめと、OpenAPI・MCP の入力スキーマを作る。返す形は `src/api/schema.ts`
+- `places.json`（7MB ほど）を Worker で毎回読むと重いので、`scripts/api-plugin.ts` がビルド時に索引（`/data/place-index.json`）を作る。検索に使う名前・地域を正規化し、都道府県・条件を求め、チェーンで同じになる割引をまとめておく。Worker は isolate ごとに一度だけ読む
+  - 索引は `public/places.json`（GitHub Actions がビルドの前に作る）から作る。無ければ予備のスナップショットから作る
+  - キーワードの当て方は画面の検索（`src/domain/search.ts`）と同じ
 
 ## 開発
 

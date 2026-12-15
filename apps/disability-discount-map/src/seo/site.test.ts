@@ -99,6 +99,14 @@ describe('llms', () => {
     expect(txt).toContain('/llms-full.txt');
   });
 
+  it('llms.txt に API と MCP の使い方を載せる', () => {
+    const txt = llmsTxt([rule({})]);
+    expect(txt).toContain('https://disability.kosui.me/openapi.json');
+    expect(txt).toContain('`https://disability.kosui.me/mcp`');
+    expect(txt).toContain('### GET /api/v1/places');
+    expect(txt).toContain('`assistantFree`（介助者も無料）');
+  });
+
   it('llms-full.txt は Markdown を壊す文字を逃がす', () => {
     const txt = llmsFullTxt([rule({ title: '*館*', conditions: '[注意] 1|2' })]);
     expect(txt).toContain('### \\*館\\*');

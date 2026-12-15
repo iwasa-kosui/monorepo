@@ -1,3 +1,6 @@
+import { API_PATHS } from '../api/paths.ts';
+import { Category } from '../domain/category.ts';
+import { Condition } from '../domain/condition.ts';
 import { Genre, type GenreId } from '../domain/genre.ts';
 import type { Rule } from '../domain/rule.ts';
 import { SITE_URL } from './url.ts';
@@ -129,6 +132,17 @@ export const homeJsonLd = (rules: readonly Rule[]): unknown => ({
         { '@type': 'DataDownload', encodingFormat: 'text/markdown', contentUrl: absolute('/llms-full.txt') },
         { '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: absolute('/api/places') },
       ],
+    },
+    {
+      '@type': 'WebAPI',
+      '@id': `${absolute('/')}#api`,
+      name: `${SITE_NAME} API`,
+      description:
+        '障害者手帳で割引・無料になる施設を、キーワード・位置・ジャンル・条件で探す読み取り専用の API と MCP サーバー',
+      url: absolute(API_PATHS.places),
+      documentation: absolute('/llms.txt'),
+      provider: ORGANIZATION,
+      isAccessibleForFree: true,
     },
     {
       '@type': 'FAQPage',
@@ -277,6 +291,57 @@ ${
 `;
 };
 
+/** llms.txt に載せる API の使い方 */
+export const apiGuide = (): string => {
+  const places = absolute(API_PATHS.places);
+  const example = (params: Record<string, string>): string => `${places}?${new URLSearchParams(params).toString()}`;
+  return `読み取り専用で、認証は要りません。どこからでも呼べます（CORS を許可）。施設の一覧を丸ごと読むより、条件で絞って必要な件数だけ取ってください。
+
+- [OpenAPI の定義](${absolute(API_PATHS.openapi)}): 下の REST API の定義
+- MCP サーバー: \`${
+    absolute(API_PATHS.mcp)
+  }\`（Streamable HTTP。認証なし）。ツールは \`search_places\`（探す）・\`get_place\`（1 件の詳細）・\`list_filters\`（絞り込みに使える値）
+
+### GET ${API_PATHS.places}
+
+障害者割引のある場所を探します。キーワードがあれば当たりのよい順、次に中心から近い順に並べます。
+
+- \`q\`: キーワード。空白で区切った語すべてに当たる場所を返す。施設名・地名（「上野」「京都市」）・種類（「水族館」「映画」）・条件（「無料」「ミライロ」）に当たる
+- \`near\`: 「緯度,経度」（または \`lat\` と \`lon\`）。近い順に並べ、結果に \`distance_km\` を付ける
+- \`radius_km\`: \`near\` からこの距離（km）以内だけにする（最大 200）
+- \`genre\`: ジャンル（カンマ区切り。いずれかに当たる）: ${
+    Genre.all().map((g) => `\`${g.id}\`（${g.label}）`).join('、')
+  }
+- \`category\`: 種類（カンマ区切り。いずれかに当たる）: ${
+    Category.all().map((c) => `\`${c.id}\`（${c.label}）`).join('、')
+  }
+- \`prefecture\`: 都道府県（「東京都」「北海道」のように正式な名前）
+- \`conditions\`: 条件（カンマ区切り。すべて満たす）: ${
+    Condition.all().map((c) => `\`${c.id}\`（${c.label}）`).join('、')
+  }
+- \`include_chains\`: \`false\` でチェーンの店（カラオケ・映画館・レンタカーなど）を外す（既定は \`true\`）
+- \`limit\`（既定 10、最大 50）・\`offset\`: 件数と、続きを取るときに飛ばす件数
+- \`format\`: \`json\`（既定）か \`markdown\`（短い文章で返す）
+
+結果の各場所には、本人（\`target: disabled\`）と介助者（\`target: assistant\`）の料金（\`price\`）・無料か（\`free\`）・条件（\`note\`）・住民限定か（\`residents_only\`）・出典の公式ページ（\`source_url\`）と、地図で開く URL（\`map_url\`）が入ります。
+
+例:
+
+- 上野で本人が無料になる博物館・美術館: ${
+    example({ q: '上野', genre: 'museum', conditions: 'free', format: 'markdown' })
+  }
+- 東京駅から 3km 以内: ${example({ near: '35.6812,139.7671', radius_km: '3' })}
+- 北海道で本人が無料になる動物園: ${example({ prefecture: '北海道', category: 'zoo', conditions: 'free' })}
+
+### GET ${API_PATHS.places}/{id}
+
+場所 1 件の詳細。\`id\` は検索結果の \`id\`（例: \`node/123\`）。\`format=markdown\` も使えます。
+
+### GET ${API_PATHS.filters}
+
+ジャンル・種類・条件・都道府県の id と名前、それぞれの件数。`;
+};
+
 /** https://llmstxt.org/ の形式の案内 */
 export const llmsTxt = (rules: readonly Rule[]): string => {
   const groups = groupByGenre(rules);
@@ -293,14 +358,21 @@ export const llmsTxt = (rules: readonly Rule[]): string => {
 - [地図](${absolute('/')}): ジャンル・地名・現在地で割引のある施設を探す（JavaScript が必要）
 - [割引の制度の一覧](${absolute(DISCOUNTS_PATH)}): 公式ページで確かめた制度 ${rules.length} 件の HTML
 - [割引の制度の一覧（Markdown）](${absolute('/llms-full.txt')}): 上と同じ内容の Markdown
+- [API の定義（OpenAPI）](${absolute(API_PATHS.openapi)}): 場所を条件で探す API。使い方は下の「API」に書いています
 
 ## ジャンル
 
 ${groups.map((g) => `- ${g.label}: ${g.rules.length} 件`).join('\n')}
 
+## API（LLM・エージェント向け）
+
+${apiGuide()}
+
 ## データ
 
-- [施設のデータ（JSON）](${absolute('/api/places')}): 制度と施設の台帳に Overture Maps の情報を補って作った施設の一覧
+- [施設のデータ（JSON）](${
+    absolute('/api/places')
+  }): 制度と施設の台帳に Overture Maps の情報を補って作った施設の一覧（7MB ほど。探すときは上の API を使ってください）
 
 ## よくある質問
 
@@ -339,6 +411,7 @@ export const llmsFullTxt = (rules: readonly Rule[]): string => {
 
 地図: ${absolute('/')}
 HTML 版: ${absolute(DISCOUNTS_PATH)}
+場所を条件で探す API: ${absolute(API_PATHS.openapi)}（使い方は ${absolute('/llms.txt')}）
 
 ${body}
 `;

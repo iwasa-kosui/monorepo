@@ -1,5 +1,6 @@
 import type { Plugin } from 'vite';
 
+import { API_PATHS } from '../src/api/paths.ts';
 import { RULES } from '../src/domain/rules.ts';
 import {
   DISCOUNTS_PATH,
@@ -37,7 +38,12 @@ export const seoPlugin = (): Plugin => ({
     order: 'pre',
     handler: (html) =>
       html
-        .replace('</head>', `    ${jsonLdScript(homeJsonLd(RULES))}\n  </head>`)
+        .replace(
+          '</head>',
+          `    <link rel="service-desc" href="${API_PATHS.openapi}" type="application/vnd.oai.openapi+json" />\n    ${
+            jsonLdScript(homeJsonLd(RULES))
+          }\n  </head>`,
+        )
         .replace('<div id="root"></div>', `<div id="root">${homeFallbackHtml(RULES)}</div>`),
   },
   generateBundle() {

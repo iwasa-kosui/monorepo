@@ -1,5 +1,6 @@
 import { redirectToCanonical } from '../src/seo/url.ts';
 import { type CommentsEnv, handleComments } from './comments.ts';
+import { handleLlmApi } from './llm-api.ts';
 import { handlePlaces, type PlacesEnv } from './places.ts';
 
 export { CommentStore } from './comment-store.ts';
@@ -24,6 +25,8 @@ export const handleRequest = async (request: Request, env: Env): Promise<Respons
   if (pathname === '/api/comments' || pathname.startsWith('/api/comments/')) {
     return handleComments(request, env);
   }
+  const llm = await handleLlmApi(request, env);
+  if (llm) return llm;
   if (pathname.startsWith('/api/')) {
     return new Response('Not Found', { status: 404 });
   }
