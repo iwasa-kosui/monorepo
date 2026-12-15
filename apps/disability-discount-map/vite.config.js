@@ -4,6 +4,7 @@ import { defineConfig } from 'vite';
 
 import { apiPlugin } from './scripts/api-plugin.ts';
 import { seoPlugin } from './scripts/seo-plugin.ts';
+import { swPlugin } from './scripts/sw-plugin.ts';
 
 export default defineConfig({
   plugins: [
@@ -11,6 +12,7 @@ export default defineConfig({
     tailwindcss(),
     seoPlugin(),
     apiPlugin(),
+    swPlugin(),
   ],
   build: {
     outDir: 'dist',

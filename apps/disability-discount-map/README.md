@@ -38,6 +38,17 @@
 - 条件は URL に映る（`?q=…&genre=…&category=…&cond=…&pref=…`）ので、絞り込んだ地図をそのまま渡せる
 - 画面では、公式の制度と台帳に移した OSM の料金を区別して見せない。確かめていない利用者のコメントは、割引とは分けて「未確認」と分かるようにする
 
+## PWA
+
+ホーム画面に追加でき（`public/manifest.webmanifest`、案内は `src/ui/InstallBanner.tsx`）、電波の弱い場所でも開ける。
+
+- Service Worker（`src/pwa/sw.ts`）はビルドで `dist/sw.js` に書き出す（`scripts/sw-plugin.ts`）。手元に置くファイルの一覧と版はビルドの出力から埋める
+- 画面の HTML・JS・CSS・アイコンはインストールのときに手元に置く。画面はネットを先に見て、つながらなければ手元のものを出す
+- 場所のデータ（`/api/places`）はつながらないときだけ前に取ったものを出し、画面に「（保存データ）」と出す
+- 見たことのある地図のタイルを 600 枚まで、7 日間残す（OSM のタイルの配信の決まりに合わせ、先回りして取ることはしない）
+- コメントの API は Service Worker を通さない
+- 取り方の決まりは `src/pwa/cache-policy.ts`。`pnpm dev` では登録しない
+
 ## URL
 
 正式な URL は https://disability.kosui.me/ （`wrangler.jsonc` の custom domain）。
