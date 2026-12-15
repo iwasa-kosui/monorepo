@@ -1952,4 +1952,20 @@ export const KANTO_TOKYO_23KU_RULES: unknown[] = [
     match: { names: ['小岩アーバンプラザ'], brands: [], osmFilter: null },
     location: { lat: 35.73585, lon: 139.89194 },
   },
+  {
+    id: 'tokyo23-edogawa-yakatabune-amiben',
+    title: '屋形船 あみ弁',
+    genre: 'leisure',
+    category: 'cruise',
+    disabled: '半額（各コース料金）',
+    assistant: null,
+    conditions:
+      '障害者手帳の提示。予約時に障害の内容・程度を伝え、乗船時に手帳を提示。個人の予約に限り、一団体の中で障害者が多数の場合は対象外。江戸川の乗船場のほか、越中島・勝どき・浅草吾妻橋・両国・浅草桜橋からも乗船できる',
+    evidence:
+      '屋形船あみ弁では、障害者手帳をお持ちのお客様には基本各コース料金の半額をご提案しています。予約時に障害の内容、度合などをお知らせください。★予約時にその旨、申し送ってください。★乗船時に障害者手帳の提示をお願いします。★個人の予約に限ります。',
+    sourceUrl: 'https://amiben.jp/info/013handicappedPerson.html',
+    checkedAt: '2026-12-15',
+    match: { names: ['あみ弁', '屋形船あみ弁', '船宿あみ弁', '東京屋形船あみ弁'], brands: [], osmFilter: null },
+    location: { lat: 35.67861, lon: 139.8848 },
+  },
 ];

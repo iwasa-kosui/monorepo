@@ -7906,6 +7906,7 @@ export const PLACE_AREAS: Readonly<Record<string, string>> = {
   'rule/tokyo23-edogawa-sogo-taiikukan': '東京都江戸川区 松本一丁目',
   'rule/tokyo23-edogawa-sports-center': '東京都江戸川区 西葛西四丁目',
   'rule/tokyo23-edogawa-sports-land': '東京都江戸川区 東篠崎一丁目',
+  'rule/tokyo23-edogawa-yakatabune-amiben': '東京都江戸川区 江戸川四丁目',
   'rule/tokyo23-hasegawa-machiko-museum': '東京都世田谷区 桜新町一丁目',
   'rule/tokyo23-hatoyama-kaikan': '東京都文京区 音羽一丁目',
   'rule/tokyo23-itabashi-akatsuka-taiikukan': '東京都板橋区 赤塚五丁目',
