@@ -129,7 +129,7 @@ describe('robots / sitemap', () => {
   it('sitemap を案内し、コメントの API だけ拾わせない', () => {
     expect(robotsTxt()).toContain('Sitemap: https://disability.kosui.me/sitemap.xml');
     expect(robotsTxt()).toContain('Disallow: /api/comments');
-    expect(robotsTxt()).toContain('Content-Signal: search=yes, ai-input=yes');
+    expect(robotsTxt()).toContain('Content-Signal: search=yes, ai-input=yes, ai-train=no');
   });
 
   it('sitemap に都道府県別・種類別のページも載せる', () => {

@@ -391,11 +391,11 @@ ${body}
 
 /**
  * AI の検索・回答に使うクローラーも含めてすべて許可する。確かめていない利用者のコメントと、API が読む索引だけは拾わせない。
- * Content-Signal（https://contentsignals.org/）で、検索と AI の回答に使ってよいことを示す。学習（ai-train）は決めずにおく
+ * Content-Signal（https://contentsignals.org/）で、検索と AI の回答には使ってよく、AI の学習には使わないでほしいことを示す
  */
 export const robotsTxt = (): string =>
   `User-agent: *
-Content-Signal: search=yes, ai-input=yes
+Content-Signal: search=yes, ai-input=yes, ai-train=no
 Allow: /
 Disallow: /api/comments
 Disallow: /data/
