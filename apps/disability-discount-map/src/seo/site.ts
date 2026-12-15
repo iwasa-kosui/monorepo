@@ -5,6 +5,7 @@ import { Genre, type GenreId } from '../domain/genre.ts';
 import type { Rule } from '../domain/rule.ts';
 import {
   absolute,
+  AI_LINKS_HTML,
   breadcrumbHtml,
   breadcrumbJsonLd,
   escapeHtml,
@@ -182,6 +183,7 @@ export const homeFallbackHtml = (rules: readonly Rule[], hubs: Hubs = NO_HUBS): 
     hubLinksHtml('施設の種類から探す', 'categories', hubs.categories),
     `<h2>よくある質問</h2>`,
     FAQ.map((f) => `<h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p>`).join(''),
+    AI_LINKS_HTML,
     `</main>`,
   ].join('\n');
 };
@@ -262,7 +264,7 @@ ${
         )
         .join('\n')
     }
-<footer><p>このほか、施設の台帳の料金と利用者のコメントは<a href="/">地図</a>で見られます。地図データ © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>、店舗データ © <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></p></footer>`,
+<footer>${AI_LINKS_HTML}<p>このほか、施設の台帳の料金と利用者のコメントは<a href="/">地図</a>で見られます。地図データ © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>、店舗データ © <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></p></footer>`,
   });
 };
 
@@ -416,7 +418,14 @@ Sitemap: ${absolute('/sitemap.xml')}
 
 export const sitemapXml = (rules: readonly Rule[], paths: readonly string[] = []): string => {
   const lastmod = latestCheckedAt(rules);
-  const urls = [absolute('/'), absolute(DISCOUNTS_PATH), ...paths.map(absolute)];
+  // llms.txt・llms-full.txt も載せ、AI のクローラーが見つけやすいようにする。各ページの Markdown 版は HTML と同じ内容なので載せない
+  const urls = [
+    absolute('/'),
+    absolute(DISCOUNTS_PATH),
+    ...paths.map(absolute),
+    absolute('/llms.txt'),
+    absolute('/llms-full.txt'),
+  ];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((u) => `  <url><loc>${u}</loc><lastmod>${lastmod}</lastmod></url>`).join('\n')}

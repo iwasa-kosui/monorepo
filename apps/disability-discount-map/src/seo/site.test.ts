@@ -82,6 +82,8 @@ describe('homeFallbackHtml', () => {
     const html = homeFallbackHtml([rule({})]);
     expect(html).toContain('href="/discounts/"');
     expect(html).toContain('よくある質問');
+    expect(html).toContain('<a href="/llms.txt">llms.txt</a>');
+    expect(html).toContain('<a href="/openapi.json">OpenAPI</a>');
   });
 });
 
@@ -156,5 +158,7 @@ describe('robots / sitemap', () => {
     expect(xml).toContain('<loc>https://disability.kosui.me/</loc>');
     expect(xml).toContain('<loc>https://disability.kosui.me/discounts/</loc>');
     expect(xml).toContain('<lastmod>2026-02-03</lastmod>');
+    expect(xml).toContain('<loc>https://disability.kosui.me/llms.txt</loc>');
+    expect(xml).toContain('<loc>https://disability.kosui.me/llms-full.txt</loc>');
   });
 });
