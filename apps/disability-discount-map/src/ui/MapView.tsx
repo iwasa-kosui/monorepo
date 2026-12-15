@@ -291,6 +291,8 @@ export const MapView = (
     const map = L.map(containerRef.current).fitBounds(TOKYO);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
+      // Service Worker がタイルを手元に残せるよう、CORS で取る（OSM のタイルは CORS を許している）
+      crossOrigin: 'anonymous',
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(map);
     const report = () => {
