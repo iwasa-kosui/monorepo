@@ -1,14 +1,18 @@
 ---
-title: "仕様について考える前に要求分析をしよう"
+title: "仕様について考える前に要求分析をしよう — RDRAとClaude Codeで進める仕様駆動開発（SDD）の前工程"
 date: "2026-03-15T20:00:00+09:00"
-updatedDate: "2026-03-16T09:50:48+09:00"
+updatedDate: "2026-12-16T12:00:00+09:00"
 slug: "posts/2026/03/15/sdd-requirements-analysis"
 ogTitle: "仕様について考える前に\n要求分析をしよう"
-description: "SDDが話題だが、その前工程である要求分析が見落とされがちだ。RDRAの表形式フォーマットがコーディングエージェントと相性が良い理由と、Claude Codeを使った実践ワークフローを紹介する。"
+description: "仕様駆動開発（SDD）が話題だが、その前工程である要求分析が見落とされがちだ。Kiro・OpenSpecが扱う「仕様」の範囲を整理し、RDRAの表形式フォーマットがコーディングエージェントと相性が良い理由と、Claude Codeで要求分析を進める4ステップのワークフローを紹介する。"
 themes: ["team", "architecture"]
+related:
+  - "posts/2024/06/12/130408"
+  - "posts/2026/03/claude-code-postmortem"
+  - "posts/2026/03/03/service-based-architecture"
 ---
 
-## SDDの「仕様」とは何を指しているのか
+## 仕様駆動開発（SDD）の「仕様」とは何を指しているのか
 
 仕様駆動開発が話題です。[Kiro](https://kiro.dev/)、[OpenSpec](https://openspec.dev/)、[Spec Kit](https://github.blog/ai-and-ml/generative-ai/spec-driven-development-with-ai-get-started-with-a-new-open-source-toolkit/)といったツールが登場し、[Martin Fowlerのブログ](https://martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html)でも詳細に分析されています。
 
@@ -72,7 +76,7 @@ openspec/changes/add-dark-mode/
 
 SDDで仕様を丁寧に書いたとしても、その仕様の前提となる業務理解が間違っていれば意味がありません。仕様の前に要求があって、それぞれの要求が満たされることで誰にどんな価値が届くのか考える必要があります。
 
-## なぜRDRAか
+## 要求分析になぜRDRAを使うのか
 
 要求分析のフレームワークはRDRAだけではありません。イベントストーミング、ユーザーストーリーマッピング、ICONIX、匠Methodなど、選択肢は多い。その中でRDRAを選ぶ理由は、コーディングエージェントとの相性にあります。なお、RDRA開発者の神崎善司氏による[RDRA Agent](https://rdra.jp/rdra-agent/)や、[KiroとRDRAを組み合わせた実践例](https://zenn.dev/tan_go238/articles/707dd25d510f80)など、RDRAとAIエージェントを連携させる取り組みはすでに始まっています。本記事では筆者独自のClaude Codeスキルを使ったワークフローを紹介します。
 
@@ -169,7 +173,7 @@ RDRAの特徴は、要求を4つのレイヤー（システム価値/外部環�
 
 インデックスページには先ほどのようなゴール一覧・要求一覧・ユースケース一覧の表を置き、各IDから詳細ページへリンクします。詳細ページにはそのゴールや要求の背景、関連するステークホルダーとの議論の経緯、受け入れ条件などを書く。こうすることで、エージェントにはインデックスページだけを読ませれば依存関係の全体像を把握でき、特定の要求を深掘りしたいときだけ詳細ページを参照させればよくなります。
 
-## Claude CodeとRDRAの実践ワークフロー
+## Claude CodeとRDRAで要求分析を進める実践ワークフロー
 
 ここからが本題です。私が実際に自作の [/rdra スキル](https://github.com/iwasa-kosui/dotfiles/tree/7b88856f93e3be4cde0b569998471839b43f942c/dot_claude/skills/rdra) を使って業務で行っているワークフローを紹介します。
 

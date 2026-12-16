@@ -5,7 +5,10 @@ import { type CollectionEntry, getCollection } from 'astro:content';
 
 type PostEntry = CollectionEntry<'posts'>;
 
-const posts: PostEntry[] = await getCollection('posts');
+// 限定公開と下書きの記事は、検索エンジンにもフィードにも出さないので一覧にも並べない
+const posts: PostEntry[] = (await getCollection('posts')).filter(
+  (post: PostEntry) => !post.data.private && !post.data.draft,
+);
 const sortedPosts: PostEntry[] = posts.sort(
   (a: PostEntry, b: PostEntry) =>
     new Date(b.data.date).getTime() - new Date(a.data.date).getTime(),
@@ -26,6 +29,7 @@ function formatDate(dateStr: string): string {
   title="Posts - kosui"
   ogTitle="Posts"
   ogDescription="岩佐 幸翠（kosui）が書いた技術記事の一覧です。TypeScript、アーキテクチャ設計、SRE、チーム開発について書いています。"
+  noindexFollow={true}
 >
   <h1 class="text-3xl font-bold mb-8">
     <span class="heading-accent">Posts</span>

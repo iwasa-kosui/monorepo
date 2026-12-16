@@ -183,10 +183,9 @@ function formatMonthDay(dateStr: string): string {
 ---
 
 <BaseLayout
-  title="About - kosui"
-  ogTitle="About"
+  ogTitle="About 岩佐 幸翠（kosui）"
   ogDescription="医療SaaSの品質要求に応えるアーキテクチャ設計とプラットフォーム構築を専門とするプリンシパルエンジニア。"
-  jsonLd={[StructuredData.person()]}
+  jsonLd={[StructuredData.profilePage('https://kosui.me/aboutme')]}
 >
   <ShoreTitle slot="eyecatch" title="About" transitionName="about-title">
     <Fragment slot="meta">プリンシパルエンジニア @ 株式会社カケハシ</Fragment>
@@ -408,7 +407,7 @@ function formatMonthDay(dateStr: string): string {
           ))
         }
       </ul>
-      <a href="/posts" class="about-more">すべて見る &rarr;</a>
+      <a href="/" class="about-more">すべて見る &rarr;</a>
     </section>
   </article>
 </BaseLayout>

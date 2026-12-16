@@ -1,3 +1,9 @@
 /about /aboutme 301
 /about/ /aboutme 301
 /about.html /aboutme 301
+/tags / 301
+/tags/ / 301
+/tags/TypeScript /themes/typescript 301
+/tags/%E3%82%A2%E3%83%BC%E3%82%AD%E3%83%86%E3%82%AF%E3%83%81%E3%83%A3 /themes/architecture 301
+/tags/SRE /themes/sre 301
+/tags/%E3%83%81%E3%83%BC%E3%83%A0%E3%83%97%E3%83%A9%E3%82%AF%E3%83%86%E3%82%A3%E3%82%B9 /themes/team 301

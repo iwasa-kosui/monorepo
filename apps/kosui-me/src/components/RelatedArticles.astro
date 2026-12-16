@@ -1,36 +1,23 @@
 ---
 import ThemeBadge from '@/components/ThemeBadge.astro';
+import { selectRelatedPosts } from '@/utils/relatedPosts';
 import { type CollectionEntry, getCollection } from 'astro:content';
 
 interface Props {
   currentSlug: string;
   themes: string[];
+  /** 著者が選んだ関連記事の slug。テーマで選ぶ記事より先に並べる */
+  curated?: string[];
   maxCount?: number;
 }
 
-const { currentSlug, themes, maxCount = 3 } = Astro.props;
+const { currentSlug, themes, curated = [], maxCount = 4 } = Astro.props;
 
 const allPosts: CollectionEntry<'posts'>[] = await getCollection('posts');
-const candidates = allPosts.filter(
-  (post) =>
-    !post.data.private && post.data.slug !== currentSlug && post.data.themes
-    && post.data.themes.length > 0,
-);
-
-const scored = candidates.map((post) => {
-  const overlap = post.data.themes!.filter((t: string) =>
-    themes.includes(t)
-  ).length;
-  return { post, overlap };
-}).filter(({ overlap }) => overlap > 0);
-
-scored.sort((a, b) => {
-  if (b.overlap !== a.overlap) return b.overlap - a.overlap;
-  return new Date(b.post.data.date).getTime()
-    - new Date(a.post.data.date).getTime();
-});
-
-const related = scored.slice(0, maxCount).map(({ post }) => post);
+const related = selectRelatedPosts(
+  allPosts.map((post) => ({ ...post.data, entry: post })),
+  { currentSlug, themes, curated, maxCount },
+).map(({ entry }) => entry);
 
 function formatDate(dateStr: string): string {
   const date = new Date(dateStr);
@@ -46,9 +33,9 @@ function formatDate(dateStr: string): string {
 {
   related.length > 0 && (
     <section class="mt-8 mb-8">
-      <h3 class="text-sm font-semibold text-subtle dark:text-[#9ca3af] uppercase tracking-wider mb-4">
+      <h2 class="text-sm font-semibold text-subtle dark:text-[#9ca3af] uppercase tracking-wider mb-4">
         関連記事
-      </h3>
+      </h2>
       <div class="space-y-3">
         {
           related.map((post) => (
@@ -64,7 +51,9 @@ function formatDate(dateStr: string): string {
                   {formatDate(post.data.date)}
                 </time>
                 {
-                  post.data.themes!.map((theme: string) => (
+                  (post.data.themes ?? []).map((
+            theme: string,
+          ) => (
                     <ThemeBadge theme={theme} linked={false} />
                   ))
                 }
@@ -72,6 +61,13 @@ function formatDate(dateStr: string): string {
               <div class="text-sm font-semibold text-charcoal dark:text-gray-100">
                 {post.data.title}
               </div>
+              {
+                post.data.description && (
+                  <p class="mt-1 text-xs text-subtle dark:text-[#9ca3af] line-clamp-2">
+                    {post.data.description}
+                  </p>
+                )
+              }
             </a>
           ))
         }
