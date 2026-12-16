@@ -11,6 +11,8 @@ const posts = defineCollection({
     slug: z.string(),
     description: z.string().optional(),
     themes: z.array(z.enum(['typescript', 'architecture', 'sre', 'team'])).optional(),
+    // 記事の末尾に、テーマで選ぶ関連記事より先に並べる記事の slug
+    related: z.array(z.string()).optional(),
     image: z.string().optional(),
     private: z.boolean().optional(),
     draft: z.boolean().optional(),

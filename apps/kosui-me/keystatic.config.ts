@@ -44,6 +44,16 @@ const postSchema = {
       itemLabel: (props) => props.value,
     },
   ),
+  related: fields.array(
+    fields.text({
+      label: 'Related',
+      description: '関連記事の slug（例: posts/2026/03/03/service-based-architecture）',
+    }),
+    {
+      label: 'Related posts',
+      itemLabel: (props) => props.value,
+    },
+  ),
   image: fields.text({ label: 'Image' }),
   private: fields.checkbox({ label: 'Private' }),
   content: fields.mdx({ label: 'Content', components: contentComponents }),

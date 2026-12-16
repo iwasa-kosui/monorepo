@@ -17,6 +17,11 @@ interface Props {
   oembedUrl?: string;
   authorUrl?: string;
   noindex?: boolean;
+  /**
+   * 検索結果には出さないが、ページ内のリンクはたどってほしいページに使う（noindex, follow）。
+   * 記事への入口が他のページと重複する一覧ページなど。noindex と両方指定したときは noindex を優先する
+   */
+  noindexFollow?: boolean;
   wide?: boolean;
   publishedTime?: string;
   modifiedTime?: string;
@@ -35,6 +40,7 @@ const {
   oembedUrl,
   authorUrl,
   noindex = false,
+  noindexFollow = false,
   wide = false,
   publishedTime,
   modifiedTime,
@@ -133,6 +139,11 @@ const navItems = [
     <meta name="color-scheme" content="light dark" />
     <title>{displayTitle}</title>
     {noindex && <meta name="robots" content="noindex, nofollow" />}
+    {
+      !noindex && noindexFollow && (
+        <meta name="robots" content="noindex, follow" />
+      )
+    }
     <meta name="description" content={displayOgDescription} />
     <meta property="og:title" content={displayOgTitle} />
     <meta property="og:description" content={displayOgDescription} />

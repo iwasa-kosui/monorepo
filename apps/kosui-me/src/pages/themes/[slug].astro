@@ -2,6 +2,7 @@
 import ThemeBadge from '@/components/ThemeBadge.astro';
 import { getAllThemes, getTheme } from '@/config/themes';
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import { StructuredData } from '@/utils/structuredData';
 import { type CollectionEntry, getCollection } from 'astro:content';
 import externalArticlesData from '../../content/external-articles/data.json';
 import talksData from '../../content/talks/data.json';
@@ -53,6 +54,11 @@ const otherThemes = getAllThemes().filter((t) => t.slug !== slug);
 
 const allPosts: CollectionEntry<'posts'>[] = await getCollection('posts');
 const posts = allPosts.filter((post) => !post.data.private);
+// 冒頭で案内する記事。限定公開と下書きは検索エンジンに渡さないので案内しない
+const featuredPosts = theme.featured.flatMap((featuredSlug) => {
+  const post = posts.find((p) => p.data.slug === featuredSlug && !p.data.draft);
+  return post ? [post] : [];
+});
 const talks = talksData as TalkMeta[];
 const externalArticles = externalArticlesData as ExternalArticleMeta[];
 
@@ -85,6 +91,34 @@ const timeline: TimelineItem[] = [
     })),
 ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
+const pageUrl = `https://kosui.me/themes/${theme.slug}`;
+const jsonLd = [
+  StructuredData.collectionPage({
+    url: pageUrl,
+    name: theme.pageTitle,
+    description: theme.lead,
+    items: timeline.flatMap((item) => {
+      if (item.kind === 'post') {
+        return [{
+          name: item.data.title,
+          url: `https://kosui.me/${item.data.slug}`,
+        }];
+      }
+      if (item.kind === 'talk') {
+        return [{
+          name: item.data.title,
+          url: `https://kosui.me/talks/${item.data.year}/${item.data.name}`,
+        }];
+      }
+      return [];
+    }),
+  }),
+  StructuredData.breadcrumbList([
+    { name: 'kosui', url: 'https://kosui.me/' },
+    { name: theme.name, url: pageUrl },
+  ]),
+];
+
 function formatDate(dateStr: string): string {
   const date = new Date(dateStr);
   return date.toLocaleDateString('ja-JP', {
@@ -115,21 +149,65 @@ const kindConfig = {
 ---
 
 <BaseLayout
-  title={`${theme.name} - kosui`}
-  ogTitle={theme.name}
-  ogDescription={`${theme.name}（${theme.description}）に関する、岩佐 幸翠（kosui）の記事・登壇資料・寄稿の一覧です。`}
+  ogTitle={theme.pageTitle}
+  ogDescription={theme.lead}
+  jsonLd={jsonLd}
 >
   <header class="mb-8">
+    <nav
+      aria-label="パンくずリスト"
+      class="mb-3 text-xs text-subtle dark:text-[#9ca3af]"
+    >
+      <a href="/" class="hover:underline">kosui</a>
+      <span aria-hidden="true">›</span>
+      <span>{theme.name}</span>
+    </nav>
     <h1 class="text-3xl font-bold mb-2">
       <span class="heading-accent">{theme.name}</span>
     </h1>
-    <p class="text-sm text-subtle dark:text-[#9ca3af] leading-relaxed">
-      {theme.description}
+    <p class="text-sm font-semibold text-charcoal dark:text-gray-100 leading-relaxed">
+      {theme.pageTitle}
+    </p>
+    <p class="mt-2 text-sm text-subtle dark:text-[#9ca3af] leading-relaxed">
+      {theme.lead}
     </p>
     <p class="text-xs text-subtle dark:text-[#9ca3af] mt-2">
       {timeline.length} articles
     </p>
   </header>
+
+  {
+    featuredPosts.length > 0 && (
+      <section class="mb-10">
+        <h2 class="text-sm font-semibold text-subtle dark:text-[#9ca3af] uppercase tracking-wider mb-4">
+          まず読んでほしい記事
+        </h2>
+        <ul class="space-y-3">
+          {
+            featuredPosts.map((post) => (
+              <li>
+                <a
+                  href={`/${post.data.slug}`}
+                  class="block p-4 bg-card dark:bg-[#1f2435] rounded-clay shadow-clay dark:shadow-clay-dark hover:shadow-clay-hover dark:hover:shadow-clay-dark-hover transition-shadow"
+                >
+                  <div class="text-sm font-semibold text-charcoal dark:text-gray-100">
+                    {post.data.title}
+                  </div>
+                  {
+                    post.data.description && (
+                      <p class="mt-1 text-xs text-subtle dark:text-[#9ca3af] line-clamp-2">
+                        {post.data.description}
+                      </p>
+                    )
+                  }
+                </a>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+    )
+  }
 
   <nav class="mb-8 flex flex-wrap gap-2">
     <span class="text-xs text-subtle dark:text-[#9ca3af] py-1"
@@ -146,6 +224,9 @@ const kindConfig = {
     }
   </nav>
 
+  <h2 class="text-sm font-semibold text-subtle dark:text-[#9ca3af] uppercase tracking-wider mb-4">
+    すべての記事・登壇資料
+  </h2>
   <ul class="space-y-4">
     {
       timeline.map((item) => {
@@ -167,14 +248,14 @@ const kindConfig = {
                 {label}
               </span>
             </div>
-            <h2
+            <h3
               class="text-lg font-semibold text-charcoal dark:text-gray-100 mt-1"
               transition:name={`post-title-${item.data.slug}`}
             >
               <a href={`/${item.data.slug}`} class="card-link-overlay">
                 {item.data.title}
               </a>
-            </h2>
+            </h3>
             {
               item.data.description && (
                 <p class="mt-1 text-sm text-subtle dark:text-[#9ca3af]">
@@ -218,7 +299,7 @@ const kindConfig = {
                 </p>
               )
             }
-            <h2
+            <h3
               class="text-lg font-semibold text-charcoal dark:text-gray-100 mt-1"
               transition:name={`talk-title-${item.data.year}-${item.data.name}`}
             >
@@ -228,7 +309,7 @@ const kindConfig = {
               >
                 {item.data.title}
               </a>
-            </h2>
+            </h3>
             {
               item.data.description && (
                 <p class="mt-1 text-sm text-subtle dark:text-[#9ca3af]">
@@ -267,7 +348,7 @@ const kindConfig = {
             <p class="text-sm font-semibold text-accent dark:text-accent-light mt-1">
               @ {item.data.publisher}
             </p>
-            <h2 class="text-lg font-semibold text-charcoal dark:text-gray-100 mt-1">
+            <h3 class="text-lg font-semibold text-charcoal dark:text-gray-100 mt-1">
               <a
                 href={item.data.url}
                 target="_blank"
@@ -276,7 +357,7 @@ const kindConfig = {
               >
                 {item.data.title}
               </a>
-            </h2>
+            </h3>
             {
               item.data.description && (
                 <p class="mt-1 text-sm text-subtle dark:text-[#9ca3af]">

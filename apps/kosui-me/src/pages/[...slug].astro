@@ -8,6 +8,7 @@ import RelatedArticles from '@/components/RelatedArticles.astro';
 import ShoreTitle from '@/components/ShoreTitle/ShoreTitle.astro';
 import ShareButtons from '@/components/ShareButtons.astro';
 import ThemeHubLinks from '@/components/ThemeHubLinks.astro';
+import { getTheme } from '@/config/themes';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import { StructuredData } from '@/utils/structuredData';
 import { type CollectionEntry, getCollection, render } from 'astro:content';
@@ -48,6 +49,27 @@ const updatedLabel = updatedDate !== undefined
     && formatDate(updatedDate) !== formatDate(post.data.date)
   ? formatDate(updatedDate)
   : undefined;
+const themes = ((post.data.themes ?? []) as string[]).flatMap(
+  (slug: string) => {
+    const theme = getTheme(slug);
+    return theme ? [theme] : [];
+  },
+);
+// パンくずは最初のテーマを親にする。テーマのない記事はトップページの直下に置く
+const parentTheme = themes[0];
+const breadcrumbs = [
+  { name: 'kosui', url: 'https://kosui.me/' },
+  ...(parentTheme
+    ? [{
+      name: parentTheme.name,
+      url: `https://kosui.me/themes/${parentTheme.slug}`,
+    }]
+    : []),
+  { name: post.data.title, url: pageUrl },
+];
+const curatedRelated = post.data.related ?? [];
+const hasRelated = !isPrivate
+  && ((post.data.themes?.length ?? 0) > 0 || curatedRelated.length > 0);
 const jsonLd = isPrivate || isDraft ? [] : [
   StructuredData.blogPosting({
     url: pageUrl,
@@ -56,7 +78,9 @@ const jsonLd = isPrivate || isDraft ? [] : [
     publishedTime: post.data.date,
     ...(updatedDate ? { modifiedTime: updatedDate } : {}),
     ...(post.data.description ? { description: post.data.description } : {}),
+    sections: themes.map((theme) => theme.name),
   }),
+  StructuredData.breadcrumbList(breadcrumbs),
 ];
 ---
 
@@ -104,6 +128,32 @@ const jsonLd = isPrivate || isDraft ? [] : [
     {...(isPrivate ? { 'data-pagefind-ignore': 'all' } : {})}
   >
     {
+      !isPrivate && (
+        <nav
+          aria-label="パンくずリスト"
+          data-pagefind-ignore
+          class="mb-6 text-xs text-subtle dark:text-[#9ca3af]"
+        >
+          <ol class="flex flex-wrap items-center gap-1">
+            <li><a href="/" class="hover:underline">kosui</a></li>
+            {
+              parentTheme && (
+                <li class="flex items-center gap-1">
+                  <span aria-hidden="true">›</span>
+                  <a
+                    href={`/themes/${parentTheme.slug}`}
+                    class="hover:underline"
+                  >
+                    {parentTheme.name}
+                  </a>
+                </li>
+              )
+            }
+          </ol>
+        </nav>
+      )
+    }
+    {
       isPrivate && (
         <div class="mb-6 px-4 py-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/50 rounded-clay shadow-clay dark:shadow-clay-dark">
           <p class="text-sm text-amber-800 dark:text-amber-200">
@@ -142,9 +192,12 @@ const jsonLd = isPrivate || isDraft ? [] : [
   }
 
   {
-    !isPrivate && post.data.themes && post.data.themes.length > 0
-      && (
-      <RelatedArticles currentSlug={post.data.slug} themes={post.data.themes} />
+    hasRelated && (
+      <RelatedArticles
+        currentSlug={post.data.slug}
+        themes={post.data.themes ?? []}
+        curated={curatedRelated}
+      />
     )
   }
 

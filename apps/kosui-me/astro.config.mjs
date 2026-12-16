@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { remarkMermaid } from './src/plugins/remark-mermaid.mjs';
 import { listNoindexPostPaths } from './src/utils/noindexPostPaths.ts';
 import { listPostLastmods } from './src/utils/postLastmods.ts';
+import { isSitemapPage } from './src/utils/sitemapPolicy.ts';
 
 const postsDir = fileURLToPath(new URL('./src/content/posts', import.meta.url));
 const noindexPostPaths = listNoindexPostPaths(postsDir);
@@ -21,11 +22,8 @@ const integrations = [
   }),
   react(),
   sitemap({
-    // 記事ページに noindex を付ける private と draft は、検索エンジンに URL を渡さない
-    filter: (page) =>
-      !page.includes('/reports')
-      && !page.endsWith('.md')
-      && !noindexPostPaths.has(decodeURI(new URL(page).pathname)),
+    // 検索結果に出したいページだけを載せる。noindex・リダイレクト・クロール禁止のページは載せない（sitemapPolicy.ts）
+    filter: (page) => isSitemapPage(page, { noindexPostPaths }),
     // 記事の URL には公開日時を lastmod として付け、クローラーに鮮度を伝える
     serialize: (item) => {
       const lastmod = postLastmods.get(decodeURI(new URL(item.url).pathname));

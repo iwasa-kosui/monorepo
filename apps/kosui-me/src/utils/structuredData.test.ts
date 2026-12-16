@@ -54,6 +54,75 @@ describe('StructuredData.blogPosting', () => {
   });
 });
 
+describe('StructuredData.blogPosting の articleSection', () => {
+  const article = {
+    url: 'https://kosui.me/posts/2026/01/01/a',
+    title: '記事A',
+    image: 'https://kosui.me/og/posts-2026-01-01-a.png',
+    publishedTime: '2026-01-01T00:30:00+09:00',
+  };
+
+  it('テーマがあれば articleSection に並べ、なければ出さない', () => {
+    expect(StructuredData.blogPosting({ ...article, sections: ['アーキテクチャ', 'SRE・運用'] })).toMatchObject({
+      articleSection: ['アーキテクチャ', 'SRE・運用'],
+    });
+    expect(StructuredData.blogPosting({ ...article, sections: [] })).not.toHaveProperty('articleSection');
+  });
+});
+
+describe('StructuredData.breadcrumbList', () => {
+  it('トップページから順に 1 始まりの position を振る', () => {
+    const jsonLd = StructuredData.breadcrumbList([
+      { name: 'kosui', url: 'https://kosui.me/' },
+      { name: 'アーキテクチャ', url: 'https://kosui.me/themes/architecture' },
+      { name: '記事A', url: 'https://kosui.me/posts/2026/01/01/a' },
+    ]);
+
+    expect(jsonLd).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'kosui', item: 'https://kosui.me/' },
+        { '@type': 'ListItem', position: 2, name: 'アーキテクチャ', item: 'https://kosui.me/themes/architecture' },
+        { '@type': 'ListItem', position: 3, name: '記事A', item: 'https://kosui.me/posts/2026/01/01/a' },
+      ],
+    });
+  });
+});
+
+describe('StructuredData.collectionPage', () => {
+  it('並べた記事を ItemList として順に載せ、著者とサイトを @id で参照する', () => {
+    const jsonLd = StructuredData.collectionPage({
+      url: 'https://kosui.me/themes/sre',
+      name: 'SRE・運用',
+      description: '説明',
+      items: [{ name: '記事A', url: 'https://kosui.me/posts/a' }],
+    });
+
+    expect(jsonLd).toMatchObject({
+      '@type': 'CollectionPage',
+      author: { '@id': StructuredData.person()['@id'] },
+      isPartOf: { '@id': StructuredData.website()['@id'] },
+      mainEntity: {
+        '@type': 'ItemList',
+        itemListElement: [{ '@type': 'ListItem', position: 1, name: '記事A', url: 'https://kosui.me/posts/a' }],
+      },
+    });
+  });
+});
+
+describe('StructuredData.profilePage', () => {
+  it('主題を著者本人の Person にする', () => {
+    const jsonLd = StructuredData.profilePage('https://kosui.me/aboutme');
+
+    expect(jsonLd).toMatchObject({
+      '@type': 'ProfilePage',
+      url: 'https://kosui.me/aboutme',
+      mainEntity: { '@type': 'Person', '@id': StructuredData.person()['@id'] },
+    });
+  });
+});
+
 describe('StructuredData.website / person', () => {
   it('サイトの発行者として著者を同じ @id で参照する', () => {
     const person = StructuredData.person();
