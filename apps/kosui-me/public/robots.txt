@@ -2,9 +2,8 @@
 # Search indexing (including AI search) and user-requested fetching remain allowed
 # through the "*" group below.
 # - meta-externalagent, Amazonbot and CCBot are not training-only, but their crawls can feed model training.
-# - Google-Extended and Applebot-Extended are not crawlers. They control how content crawled by
-#   Googlebot, Applebot, etc. is used, and do not affect Google Search or Apple search results.
-#   Google-Extended also opts out of grounding in Google AI products other than Search (e.g. Gemini Apps).
+# - Applebot-Extended is not a crawler. It controls how content crawled by Applebot is used,
+#   and does not affect Apple search results.
 User-agent: GPTBot
 User-agent: ClaudeBot
 User-agent: meta-externalagent
@@ -14,7 +13,6 @@ User-agent: Amazonbot
 User-agent: MistralAI-Training
 User-agent: cohere-training-data-crawler
 User-agent: AI2Bot
-User-agent: Google-Extended
 User-agent: Applebot-Extended
 Disallow: /
 
@@ -24,6 +22,9 @@ Disallow: /
 User-agent: __usage_ai-training
 Disallow: /
 
+# Google-Extended is allowed on purpose, to stay eligible for grounding in Gemini Apps. This also permits
+# training by Google. It must be named: otherwise Google plans to apply __usage_ai-training to it.
+User-agent: Google-Extended
 User-agent: *
 Allow: /
 Disallow: /reports
