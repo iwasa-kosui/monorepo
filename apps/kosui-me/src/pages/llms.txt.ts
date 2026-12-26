@@ -45,6 +45,7 @@ export const GET: APIRoute = async () => {
     '',
     '> kosuiの活動記録。技術ブログ、登壇資料、外部メディア寄稿などを発信しています。',
     '',
+    `- [プロフィール](${siteUrl}/aboutme): 岩佐 幸翠（kosui）の経歴、学歴、論文、登壇、寄稿`,
     `- [llms-full.txt](${siteUrl}/llms-full.txt): 全投稿の本文を含むフルバージョン`,
     '',
     '## Posts',
