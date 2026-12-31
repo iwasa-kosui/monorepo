@@ -153,6 +153,13 @@ describe('robots / sitemap', () => {
     );
   });
 
+  it('一覧のページは「障害者割引一覧」を題と見出しに入れ、Google が読む 2MB に余裕を持って収める', () => {
+    const html = discountsHtml(RULES);
+    expect(html).toMatch(/<title>障害者割引一覧/);
+    expect(html).toContain('<h1>障害者割引一覧</h1>');
+    expect(new TextEncoder().encode(html).byteLength).toBeLessThan(1_800_000);
+  });
+
   it('sitemap にトップと一覧を載せる', () => {
     const xml = sitemapXml([rule({ checkedAt: '2026-02-03' })]);
     expect(xml).toContain('<loc>https://disability.kosui.me/</loc>');
