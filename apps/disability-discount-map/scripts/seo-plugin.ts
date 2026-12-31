@@ -1,7 +1,10 @@
 import type { Plugin } from 'vite';
 
 import { API_PATHS } from '../src/api/paths.ts';
+import { CHANGELOG } from '../src/data/changelog.ts';
 import { RULES } from '../src/domain/rules.ts';
+import { changelogHtml } from '../src/seo/changelog.ts';
+import { CHANGELOG_PATH } from '../src/seo/layout.ts';
 import { buildSeoPages } from '../src/seo/pages.ts';
 import {
   DISCOUNTS_PATH,
@@ -27,6 +30,7 @@ const files = (): Readonly<Record<string, string>> => {
   const { pages: list, hubs } = pages();
   return {
     [`${DISCOUNTS_PATH.slice(1)}index.html`]: discountsHtml(RULES, hubs),
+    [`${CHANGELOG_PATH.slice(1)}index.html`]: changelogHtml(CHANGELOG),
     ...Object.fromEntries(
       list.flatMap((p) => [[`${p.path.slice(1)}index.html`, p.html], [`${p.path.slice(1)}index.md`, p.markdown]]),
     ),

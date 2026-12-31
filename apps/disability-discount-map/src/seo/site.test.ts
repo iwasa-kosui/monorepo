@@ -160,5 +160,6 @@ describe('robots / sitemap', () => {
     expect(xml).toContain('<lastmod>2026-02-03</lastmod>');
     expect(xml).toContain('<loc>https://disability.kosui.me/llms.txt</loc>');
     expect(xml).toContain('<loc>https://disability.kosui.me/llms-full.txt</loc>');
+    expect(xml).toContain('<loc>https://disability.kosui.me/changelog/</loc>');
   });
 });

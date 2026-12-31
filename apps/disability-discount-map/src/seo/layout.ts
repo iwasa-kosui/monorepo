@@ -7,6 +7,9 @@ import { SITE_URL } from './url.ts';
 
 export const SITE_NAME = '障害者割引マップ';
 
+/** 更新履歴のページ（src/seo/changelog.ts） */
+export const CHANGELOG_PATH = '/changelog/';
+
 export const escapeHtml = (s: string): string =>
   s
     .replaceAll('&', '&amp;')
@@ -122,4 +125,4 @@ export const AI_LINKS_HTML =
   `<p>AI・開発者向けに、<a href="/llms.txt">llms.txt</a>、<a href="/openapi.json">OpenAPI</a>、<a href="/api/v1/places?format=markdown">施設検索 API</a>、MCP サーバー（<code>${SITE_URL}/mcp</code>）を公開しています。</p>`;
 
 export const FOOTER_HTML =
-  `<footer>${AI_LINKS_HTML}<p>料金や制度は変わることがあります。お出かけ前に公式ページで確かめてください。地図データ © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>、店舗データ © <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></p></footer>`;
+  `<footer><p><a href="${CHANGELOG_PATH}">更新履歴</a></p>${AI_LINKS_HTML}<p>料金や制度は変わることがあります。お出かけ前に公式ページで確かめてください。地図データ © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>、店舗データ © <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></p></footer>`;
