@@ -9,8 +9,9 @@ private: false
 
 import ClientCertificateEffect from '../../components/ClientCertificateEffect/ClientCertificateEffect.astro';
 import ContrastTable from '../../components/ContrastTable/ContrastTable.astro';
+import EscalationChart from '../../components/EscalationChart/EscalationChart.astro';
 import ExternalOversight from '../../components/ExternalOversight/ExternalOversight.astro';
-import PeriodChart from '../../components/PeriodChart/PeriodChart.astro';
+import MissingStandard from '../../components/MissingStandard/MissingStandard.astro';
 
 2026 年 11 月 29 日に開催された YAPC::Tokyo 2026 で、Jxck さんの発表「[日本の Web と標準化の距離](https://fortee.jp/yapc-tokyo-2026/proposal/4b4ba620-537c-4748-9512-72bb5aaa86e7)」を聴講した。日本のエンジニアが Web の標準化活動にほとんど参加していない現状を問う内容で、発表の概要には次の一文がある。
 
@@ -62,32 +63,13 @@ ID とパスワードだけで認証するシステムには、それらを盗�
 
 日本の認証局であるセコムトラストシステムズでも、2026 年 11 月と 12 月に、それぞれ別の原因による失効が発生した。
 
-11 月の失効の対象は中間 CA 証明書であり、シリアル番号の乱数が、パブリック CA の遵守すべき基準である Baseline Requirements を満たしていなかった。セコムが[最初に報告した対象は 2 本](https://bugzilla.mozilla.org/show_bug.cgi?id=2087990)であったが、外部の参加者が、クライアント証明書の発行に使われてきた「PUB CA4」と「PUB CA8」の 2 本を追加で指摘した。セコムはこの 2 本を監査の対象に含めていなかった。国立情報学研究所は 11 月 16 日の夜に[緊急の告知](https://certs.nii.ac.jp/news/20261116)を出し、大学などの利用機関に対して、認証システムの中間 CA 証明書を 4 日で置き換えるよう求めた。
+11 月の失効の対象は中間 CA 証明書であり、シリアル番号の乱数が、パブリック CA の遵守すべき基準である Baseline Requirements を満たしていなかった。シリアル番号に予測できない乱数を含めるのは、[攻撃者による証明書の偽造を難しくするため](https://cabforum.org/2016/03/31/ballot-164-certificate-serial-number-entropy/)である。セコムが[最初に報告した対象は 2 本](https://bugzilla.mozilla.org/show_bug.cgi?id=2087990)であったが、外部の参加者が、クライアント証明書の発行に使われてきた「PUB CA4」と「PUB CA8」の 2 本を追加で指摘した。セコムは、この 2 本を TLS サーバー証明書以外の用途で運用しており、TLS サーバー証明書を発行した実績もなかったため、Baseline Requirements の監査の対象に含めていなかった。しかし、用途を技術的に制限していなかったため、実際には 2 本とも Baseline Requirements の適用範囲に入っていた。
 
-12 月の失効の対象は、利用者に発行された TLS サーバー証明書と S/MIME 証明書である。[シリアル番号を予測できる欠陥](https://bugzilla.mozilla.org/show_bug.cgi?id=2096366)の影響は、TLS サーバー証明書だけで 141,218 本に及んだ。セコムは、失効期限を 11 月 7 日から超過していたことを認めている。これはクライアント証明書の失効ではないが、同じ事業者の発行基盤と運営体制に関わる事例なので、ここで取り上げた。
+その後、対象は [43 本](https://bugzilla.mozilla.org/show_bug.cgi?id=2087990#c15)まで増えたが、このうち 38 本は、問題が発覚する前に失効しているか有効期限が切れていた。国立情報学研究所は 11 月 16 日の夜に[緊急の告知](https://certs.nii.ac.jp/news/20261116)を出し、大学などの利用機関に対して、認証システムの中間 CA 証明書を 4 日で置き換えるよう求めた。セコムは、発覚の時点で有効だった 5 本を 11 月 20 日までに失効した。
 
-<PeriodChart
-  title="指摘や通知から失効までの日数"
-  caption="2026 年の経緯。赤い部分は、失効期限を過ぎていた期間を表す。"
-  from="2026-10-26"
-  to="2026-12-26"
-  rows={[
-    {
-      label: '11 月の失効: PUB CA4・PUB CA8',
-      start: { date: '2026-11-03', label: '外部の参加者が指摘' },
-      end: { date: '2026-11-20', label: '失効' },
-      summary: '指摘から 17 日で失効',
-    },
-    {
-      label: '12 月の失効: TLS サーバー証明書など',
-      start: { date: '2026-10-30', label: 'Mozilla が通知' },
-      deadline: { date: '2026-11-07', label: '失効期限' },
-      end: { date: '2026-12-19', label: '一斉失効' },
-      summary: '通知から 50 日で失効',
-      overdue: '失効期限を 42 日超過',
-    },
-  ]}
-/>
+12 月の失効の対象は、利用者に発行された TLS サーバー証明書と S/MIME 証明書である。[シリアル番号を予測できる欠陥](https://bugzilla.mozilla.org/show_bug.cgi?id=2096366)があり、11 月 30 日の時点で有効だった TLS サーバー証明書だけで 141,218 本が該当した。セコムは 10 月 30 日に Mozilla から通知を受けたが、当初は基準の現行の文言上は違反に当たらないと説明し、失効も予定していなかった。しかし、Mozilla の指摘を受けて、TLS サーバー証明書が発行の時点で基準を満たしていなかったことを認め、[失効期限を 11 月 7 日から超過していたこと](https://bugzilla.mozilla.org/show_bug.cgi?id=2104473)も認めた。セコムは 12 月 19 日に一斉失効を実施したが、人命や重要インフラに関わる証明書などの失効を 12 月 26 日まで延期した。延期の対象には、条件に該当するかを判定できなかった証明書も含まれる。これはクライアント証明書の失効ではないが、同じ事業者の発行基盤と運営体制に関わる事例なので、ここで取り上げた。
+
+<EscalationChart />
 
 eMudhra とセコムの問題は、認証局自身や監査人ではなく、外部の第三者とルートプログラムが発見した。セコムの問題には、毎年の監査を受けながら [6 年以上残存していたもの](https://bugzilla.mozilla.org/show_bug.cgi?id=2093291)も含まれる。パブリック CA の品質は、監査に加えて、証明書の公開、第三者による検証、公開の場での説明があったからこそ維持されてきたのだと思う。
 
@@ -156,6 +138,8 @@ Chrome Root Program は、クライアント認証を[ブラウザが Web サイ
 - CA/Browser Forum: [2008 年の投票](https://cabforum.org/2008/06/17/ballot-14-allowed-ekus/)で証明書の用途としてクライアント認証を認めたが、発行と名前の要件を定めなかった
 - 認証局の事業者: クライアント証明書としての販売を続けながら、証明書が保証する範囲を利用者に説明してこなかった
 - Chrome Root Program: 分離後のクライアント認証を担う主体と方法を示さないまま、ルートストアの対象から除外した
+
+<MissingStandard />
 
 Mark Gamache は、`www.microsoft.com` や `citi.com` という名前を含むクライアント証明書を取得できたことを CA/Browser Forum の[公開メーリングリスト](https://groups.google.com/a/groups.cabforum.org/g/public/c/RuuwHsMkeW0)に報告し、要件を議論する作業部会の設置を求めた。同じスレッドで、Mike Shaver は「who would be the Chrome for the client auth ecosystem?」と問いかけている。私が確認した範囲では、この作業部会はまだ設置されていない。
 

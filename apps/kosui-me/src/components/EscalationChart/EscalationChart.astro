@@ -1,0 +1,208 @@
+---
+type Step = Readonly<{ date: string; event: string; value: number }>;
+
+type Section = Readonly<{
+  heading: string;
+  unit: '本' | '日';
+  tone: 'neutral' | 'overdue';
+  steps: readonly Step[];
+}>;
+
+const sections: readonly Section[] = [
+  {
+    heading: '中間 CA 証明書: 対象の本数',
+    unit: '本',
+    tone: 'neutral',
+    steps: [
+      { date: '2026-11-02', event: 'セコムが基準違反を報告', value: 2 },
+      { date: '2026-11-03', event: '外部の参加者が追加で指摘', value: 4 },
+      { date: '2026-11-13', event: 'セコムが再調査', value: 42 },
+      { date: '2026-11-16', event: '別の参加者の指摘を反映', value: 43 },
+    ],
+  },
+  {
+    heading: 'TLS サーバー証明書: 失効期限からの超過日数',
+    unit: '日',
+    tone: 'overdue',
+    steps: [
+      { date: '2026-11-07', event: '失効期限', value: 0 },
+      { date: '2026-11-23', event: 'セコムが欠陥を公開で報告', value: 16 },
+      {
+        date: '2026-12-03',
+        event: 'セコムが文言上は違反に当たらないと説明',
+        value: 26,
+      },
+      {
+        date: '2026-12-11',
+        event: 'セコムが違反を認める',
+        value: 34,
+      },
+      { date: '2026-12-19', event: '一斉失効', value: 42 },
+    ],
+  },
+];
+
+const formatMonthDay = (date: string): string => {
+  const [, month, day] = date.split('-').map(Number);
+  return `${month} 月 ${day} 日`;
+};
+
+const maxOf = (steps: readonly Step[]): number =>
+  Math.max(...steps.map(({ value }) => value));
+---
+
+<figure class="fig">
+  <div class="fig-headline">セコムの問題が拡大した経緯</div>
+  <div class="ec">
+    {
+      sections.map(({ heading, unit, tone, steps }) => (
+        <div class:list={['ec-section', `is-${tone}`]}>
+          <p class="ec-heading">{heading}</p>
+          <ul class="ec-rows" role="list">
+            {
+              steps.map(({ date, event, value }, index) => (
+                <li
+                  class:list={[
+                    'ec-row',
+                    { 'is-last': index === steps.length - 1 },
+                  ]}
+                >
+                  <time class="ec-date" datetime={date}>
+                    {formatMonthDay(date)}
+                  </time>
+                  <span class="ec-event">{event}</span>
+                  <span class="ec-track" aria-hidden="true">
+                    <span
+                      class:list={['ec-bar', { 'is-zero': value === 0 }]}
+                      style={value > 0
+                      ? `width: ${(value / maxOf(steps)) * 100}%`
+                      : undefined}
+                    />
+                  </span>
+                  <span class="ec-value">{`${value} ${unit}`}</span>
+                </li>
+              ))
+            }
+          </ul>
+        </div>
+      ))
+    }
+  </div>
+  <figcaption>
+    2026 年の経緯。日付は Bugzilla の記録に基づく協定世界時。
+  </figcaption>
+</figure>
+
+<style>
+.fig-headline {
+  word-break: auto-phrase;
+}
+
+.ec {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  color: var(--fig-ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  overflow-wrap: normal;
+}
+
+.ec-section {
+  padding: 0.75rem 0.875rem 0.25rem;
+  border-radius: 12px;
+  background: var(--fig-soft);
+}
+
+.ec-heading {
+  margin: 0 0 0.5rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.5;
+  word-break: auto-phrase;
+}
+
+.ec-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ec-row {
+  display: grid;
+  grid-template-areas: "date event track value";
+  grid-template-columns: 5rem 12.5rem minmax(0, 1fr) 4rem;
+  align-items: center;
+  column-gap: 0.5rem;
+  margin: 0;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--fig-rule);
+}
+
+.ec-date {
+  grid-area: date;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ec-event {
+  grid-area: event;
+  font-size: 0.8125rem;
+  word-break: auto-phrase;
+}
+
+.ec-track {
+  grid-area: track;
+  display: flex;
+  align-items: center;
+  height: 1.25rem;
+}
+
+.ec-bar {
+  height: 0.875rem;
+  background: var(--fig-line);
+}
+
+.is-overdue .ec-bar {
+  background: var(--fig-human);
+}
+
+.ec-bar.is-zero,
+.is-overdue .ec-bar.is-zero {
+  width: 2px;
+  height: 100%;
+  background: var(--fig-ink);
+}
+
+.ec-value {
+  grid-area: value;
+  font-size: 0.8125rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.ec-row.is-last .ec-value {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .ec-section {
+    padding: 0.75rem 0.625rem 0.25rem;
+  }
+
+  .ec-row {
+    grid-template-areas:
+      "date event event"
+      "track track value";
+    grid-template-columns: 5rem minmax(0, 1fr) 4rem;
+    row-gap: 0.25rem;
+  }
+
+  .ec-date,
+  .ec-event {
+    align-self: start;
+  }
+}
+</style>
