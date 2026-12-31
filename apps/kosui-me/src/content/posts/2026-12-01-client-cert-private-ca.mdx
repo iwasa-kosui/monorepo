@@ -12,6 +12,7 @@ import ContrastTable from '../../components/ContrastTable/ContrastTable.astro';
 import EscalationChart from '../../components/EscalationChart/EscalationChart.astro';
 import ExternalOversight from '../../components/ExternalOversight/ExternalOversight.astro';
 import MissingStandard from '../../components/MissingStandard/MissingStandard.astro';
+import StakeholderMap from '../../components/StakeholderMap/StakeholderMap.astro';
 
 2026 年 11 月 29 日に開催された YAPC::Tokyo 2026 で、Jxck さんの発表「[日本の Web と標準化の距離](https://fortee.jp/yapc-tokyo-2026/proposal/4b4ba620-537c-4748-9512-72bb5aaa86e7)」を聴講した。日本のエンジニアが Web の標準化活動にほとんど参加していない現状を問う内容で、発表の概要には次の一文がある。
 
@@ -19,7 +20,7 @@ import MissingStandard from '../../components/MissingStandard/MissingStandard.as
 
 特に印象に残ったのは、標準化活動への参加を「ビジネスメリットがない」と一蹴することに対する疑問である。発表の様子は、[小泉岳人さんの記事](https://note.com/rich_hyssop406/n/n29a1aad222a6)と [nikkie さんの記事](https://nikkie-ftnext.hatenablog.com/entry/yapc-tokyo-2026-awesome-talks-thank-you-fobulous-conference)にも記録されている。
 
-私はこの発表を機に、クライアント証明書の問題を改めて考えた。Web の中心的な領域ではないものの私にとっては身近な問題であり、かつては「直接はビジネスに貢献しない」と考えていた問題でもある。この記事では、クライアント証明書をめぐる現状と課題を整理し、利用者が取りうる行動を検討する。記載した事実は、2026 年 12 月 19 日の時点で確認したものである。
+私はこの発表を機に、クライアント証明書の問題を改めて考えた。Web の中心的な領域ではないものの私にとっては身近な問題であり、かつては「直接はビジネスに貢献しない」と考えていた問題でもある。この記事では、クライアント証明書をめぐる現状と課題を整理し、利用者が取りうる行動を検討する。記載した事実は、2026 年 12 月 31 日までに確認したものである。
 
 ## クライアント証明書の役割
 
@@ -119,11 +120,11 @@ eMudhra とセコムの問題は、認証局自身や監査人ではなく、外
 
 ## 原因
 
-私は、Chrome Root Program がクライアント認証をルートストアの対象から除外した一方で、除外した後の基準を誰も策定しなかったことが原因だと考えている。
+私は、クライアント認証が Chrome のルートストアの対象から外れる一方で、外れた後に適用される公開の基準がまだ整っていないことが原因だと考えている。
 
 もともと、クライアント認証だけを対象とした公開の基準は存在しなかった。それでも、パブリック CA の階層にあり、用途を技術的に制限していない中間 CA には、TLS サーバー証明書の基準である Baseline Requirements と、それを守らせるルートプログラムの監視が及んでいた。セコムの PUB CA4 と PUB CA8 が失効されたのも、この基準に違反していたからだ。
 
-しかし、クライアント認証がプライベート CA に移ると、この基準と監視は及ばなくなる。代わりとなる公開の基準も、それを守らせる主体も用意されていないため、クライアント認証には空白が生まれる。
+しかし、クライアント認証がプライベート CA に移ると、この基準と監視は及ばなくなる。代わりとなる公開の基準も、それを守らせる主体もまだ決まっていないため、クライアント認証には空白が生まれる。
 
 <MissingStandard />
 
@@ -137,29 +138,34 @@ Chrome Root Program は、クライアント認証を[ブラウザが Web サイ
 
 また、分離が妥当だからといって、公開の基準まで不要になるわけではない。S/MIME 証明書については、CA/Browser Forum が [2023 年 9 月に専用の基準を発効させた](https://cabforum.org/2023/01/01/ballot-smc01-adopt-s/mime-baseline-requirements-v1.0.0/)が、クライアント認証には同様の基準が存在しない。
 
-### 基準の不在に対する責任
+### ステークホルダーの利害
 
-基準が存在しないことについて、私は次の 3 者にそれぞれ責任があると考えている。
+この空白が埋まりにくい背景には、ステークホルダーごとに異なる利害があると考えている。
 
-- CA/Browser Forum: [2008 年の投票](https://cabforum.org/2008/06/17/ballot-14-allowed-ekus/)で証明書の用途としてクライアント認証を認めたが、発行と名前の要件を定めなかった
-- 認証局の事業者: クライアント証明書としての販売を続けながら、証明書が保証する範囲を利用者に説明してこなかった
-- Chrome Root Program: 分離後のクライアント認証を担う主体と方法を示さないまま、ルートストアの対象から除外した
+- Chrome Root Program: Web サイトの認証を[安全かつ単純に保つこと](https://googlechrome.github.io/chromerootprogram/crp/moving-forward-together)を重視している。ブラウザが Web サイトの認証に使わない用途を対象から外すことは、この目的に沿っている。一方で、クライアント認証の作業部会を[支持するとも発言している](https://cabforum.org/2025/10/15/2025-10-15-minutes-of-the-forum-f2f66/)
+- 認証局の事業者: ルートストアに載り続けるには、ルートプログラムの要件に従う必要がある。同時に、クライアント認証を使い続けたい顧客の要望にも応えなければならない
+- 利用者: 既存の接続や業務を止めないことを優先する。しかし、証明書を使うだけの立場では、基準を決める投票に参加できない
+- CA/Browser Forum: 基準を決めるには、認証局と、ブラウザなど証明書を検証する側の[双方の賛成](https://cabforum.org/about/bylaws/)が必要になる
 
-Mark Gamache は、`www.microsoft.com` や `citi.com` という名前を含むクライアント証明書を取得できたことを CA/Browser Forum の[公開メーリングリスト](https://groups.google.com/a/groups.cabforum.org/g/public/c/RuuwHsMkeW0)に報告し、要件を議論する作業部会の設置を求めた。同じスレッドで、Mike Shaver は「who would be the Chrome for the client auth ecosystem?」と問いかけている。私が確認した範囲では、この作業部会はまだ設置されていない。
+<StakeholderMap />
 
-検証の基準が存在しないという問題は解決されないまま、移行の負担だけが利用者に移っている。3 者の進め方が利用者に対して誠実なものか、私は疑問に思う。
+それぞれの判断は、その立場から見れば合理的だ。しかし、基準を守らせる力を持つブラウザは Web サイトの認証にクライアント認証を必要とせず、クライアント認証を必要とする利用者は基準を決める投票に参加できない。必要とする者と決める者が一致していないことが、この問題の構造的な難しさだと考えている。
+
+CA/Browser Forum の[公開メーリングリスト](https://groups.google.com/a/groups.cabforum.org/g/public/c/RuuwHsMkeW0)でも、この難しさは議論されている。2026 年 3 月に、Mark Gamache は、`www.microsoft.com` や `citi.com` という名前を含むクライアント証明書を取得できたことを報告し、要件を議論する作業部会の設置を求めた。同じスレッドで、Mike Shaver は「who would be the Chrome for the client auth ecosystem?」と問いかけている。Web における Chrome のように、基準を守らせる役割を誰が担うのかという問いである。
+
+そして 12 月には、ブラウザ以外で使うクライアント認証などの基準を策定する[作業部会の設置案](https://github.com/cabforum/forum/pull/77)が、DigiCert の参加者から提出された。この案でも、他者が決めた信頼の方針に従って証明書を受け入れるだけの組織は、投票権を持つ会員になれない。12 月 31 日の時点では、投票の結果を確認できていない。
 
 ## 解決の方向性
 
-最終的にどう解決するべきか、私はまだ結論を出せていない。現時点では、次の 3 つの方向性があると考えている。
+最終的にどう解決するべきか、私はまだ結論を出せていない。しかし、誰に働きかけるかによって、利用者が取れる行動は変わる。ここでは、業界団体、認証局の事業者、CA/Browser Forum の 3 つの相手に分けて考える。
 
-### 業界ごとの監査の枠組み
+### 業界団体への働きかけ
 
-まず、業界が独自に監査の枠組みを整備する方法がある。医療分野では、医師や薬剤師の資格を証明する HPKI について、厚生労働省が[監査の報告書の様式](https://www.mhlw.go.jp/content/10808000/001000586.pdf)を定めている。米国の金融業界では、[X9 PKI](https://www.digicert.com/blog/how-the-clientauth-crackdown-is-pushing-finance-toward-x9-pki) の整備が進められている。
+まず、業界団体や監督官庁に働きかけ、業界が独自に監査の枠組みを整備する方法がある。医療分野では、医師や薬剤師の資格を証明する HPKI について、厚生労働省が[監査の報告書の様式](https://www.mhlw.go.jp/content/10808000/001000586.pdf)を定めている。米国の金融業界では、[X9 PKI](https://www.digicert.com/blog/how-the-clientauth-crackdown-is-pushing-finance-toward-x9-pki) の整備が進められている。
 
 ただし、枠組みを整備しても普及するとは限らない。日本医師会の[発表](https://www.med.or.jp/dl-med/teireikaiken/20250122_4.pdf)によれば、HPKI を使用する医師資格証の保有者は、2025 年 1 月の時点で全医師の 29.1% にとどまる。
 
-### 事業者への開示要求
+### 認証局の事業者への開示要求
 
 パブリック CA では外部から確認できた情報の開示を、利用者が事業者に求める方法もある。これは、利用者が今すぐに実行できる。確認すべき項目は次のとおりである。
 
@@ -172,8 +178,8 @@ Mark Gamache は、`www.microsoft.com` や `citi.com` という名前を含む�
 
 プライベート CA への移行を検討している開発者には、事業者を選定する前にこれらの項目を確認してほしい。事業者が回答しない項目は、移行した後に利用者が外部から確認することもできないからだ。
 
-### 基準策定の議論への参加
+### CA/Browser Forum の議論への参加
 
-さらに、利用者が基準策定の議論に参加する方法もある。CA/Browser Forum の公開メーリングリストは[誰でも閲覧でき](https://cabforum.org/about/email-lists)、合意書に署名して [Interested Party](https://cabforum.org/about/membership/interested-parties/) になれば個人でも投稿できる。利用者が参加しなければ、次の基準もブラウザベンダーと認証局だけで決まってしまうだろう。
+さらに、利用者が基準策定の議論に参加する方法もある。CA/Browser Forum の公開メーリングリストは[誰でも閲覧でき](https://cabforum.org/about/email-lists)、合意書に署名して [Interested Party](https://cabforum.org/about/membership/interested-parties/) になれば個人でも投稿できる。投票権はないが、作業部会の議論にも参加できる。どのような場面でクライアント認証を使い、何が止まると困るのかを、利用者の立場から具体的に伝えることができる。利用者が参加しなければ、次の基準もブラウザベンダーと認証局だけで決まってしまうだろう。
 
-基準策定への参加を「ビジネスメリットがない」と判断するのは簡単だ。しかし、クライアント証明書の品質が損なわれたときに影響を受けるのは、クライアント証明書に依存してサービスを提供している私たち自身である。私はまず、クライアント認証の作業部会をめぐる議論を追い続けるつもりだ。
+基準策定への参加を「ビジネスメリットがない」と判断するのは簡単だ。しかし、クライアント証明書の品質が損なわれたときに影響を受けるのは、クライアント証明書に依存してサービスを提供している私たち自身である。私はまず、クライアント認証の作業部会をめぐる議論を追い続けるつもりだ。この記事が、自分の立場から誰に何を働きかけられるかを考えるきっかけになればうれしい。

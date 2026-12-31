@@ -1,0 +1,429 @@
+<figure class="fig">
+  <div class="fig-headline">クライアント認証をめぐるステークホルダーの関係</div>
+  <div class="sm">
+    <span class="fig-sr-only"
+    >Chrome Root Program は、Web
+      サイトの認証を安全かつ単純に保つことを重視し、認証局の事業者にルートストアへの掲載の条件を示す。認証局の事業者は、掲載を保ちながら顧客の要望に応えるために、利用者に証明書を提供する。利用者は、既存の接続と業務を止めないことを重視し、認証局の事業者に要望を伝える。CA/Browser
+      Forum は、認証局とブラウザなどの合意で基準を決める。Chrome Root Program
+      と認証局の事業者は投票できるが、利用者が出せるのは意見だけである。</span>
+    <div class="sm-diagram" aria-hidden="true">
+      <div class="sm-box is-program">
+        <span class="sm-name">Chrome Root Program</span>
+        <span class="sm-detail"
+        >Web サイトの認証を<span class="sm-phrase"
+          >安全かつ</span>単純に保つ</span>
+      </div>
+      <span class="sm-wire is-require">
+        <span class="sm-label">掲載の条件</span>
+      </span>
+      <div class="sm-box is-operator">
+        <span class="sm-name">認証局の事業者</span>
+        <span class="sm-detail"
+        >ルートストアへの掲載を保ち、顧客の要望に応える</span>
+      </div>
+      <span class="sm-wire is-provide">
+        <span class="sm-label">証明書</span>
+      </span>
+      <span class="sm-wire is-request">
+        <span class="sm-label">要望</span>
+      </span>
+      <div class="sm-box is-user">
+        <span class="sm-name">
+          <svg class="sm-icon" viewBox="0 0 24 24">
+            <circle cx="12" cy="7.500" r="4" />
+            <path d="M4.500 21a7.500 7.500 0 0 1 15 0" />
+          </svg>
+          利用者
+        </span>
+        <span class="sm-detail">既存の接続と業務を止めない</span>
+      </div>
+      <span class="sm-wire is-vote from-program">
+        <span class="sm-label">投票</span>
+      </span>
+      <span class="sm-wire is-vote from-operator">
+        <span class="sm-label">投票</span>
+      </span>
+      <span class="sm-wire is-opinion">
+        <span class="sm-label">意見のみ</span>
+      </span>
+      <div class="sm-box is-forum">
+        <span class="sm-name">CA/Browser Forum</span>
+        <span class="sm-detail">認証局とブラウザなどの合意で基準を決める</span>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<style>
+.fig-headline {
+  word-break: auto-phrase;
+}
+
+.sm {
+  position: relative;
+  padding: 0.75rem;
+  border-radius: 12px;
+  background: var(--fig-soft);
+  color: var(--fig-ink);
+  line-height: 1.5;
+  overflow-wrap: normal;
+}
+
+.sm-diagram {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1fr) 4.75rem minmax(0, 1fr) 4.75rem minmax(0, 1fr);
+  grid-template-rows: auto 3.25rem auto;
+}
+
+.sm-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 3.5rem;
+  padding: 0.5rem 0.375rem;
+  border: 1px solid var(--fig-line);
+  border-radius: 8px;
+  background: var(--fig-surface);
+  text-align: center;
+  word-break: auto-phrase;
+}
+
+.sm-box.is-user {
+  border: 1.5px solid var(--fig-agent);
+  background: var(--fig-agent-soft);
+}
+
+.sm-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.sm-detail {
+  font-size: 0.75rem;
+  text-wrap: balance;
+}
+
+.sm-phrase {
+  white-space: nowrap;
+}
+
+.sm-icon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  color: var(--fig-agent);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.is-program {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.is-operator {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.is-user {
+  grid-column: 5;
+  grid-row: 1;
+}
+
+.is-forum {
+  grid-column: 1 / -1;
+  grid-row: 3;
+}
+
+.sm-wire {
+  position: relative;
+  color: var(--fig-line);
+}
+
+.sm-wire.is-request,
+.sm-wire.is-opinion {
+  color: var(--fig-agent);
+}
+
+.sm-wire::before {
+  content: "";
+  position: absolute;
+}
+
+.sm-wire::after {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  width: 0.5rem;
+  height: 0.5rem;
+  border: 0 solid currentColor;
+  border-width: 0 2px 2px 0;
+}
+
+.sm-label {
+  position: absolute;
+  color: var(--fig-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.is-request .sm-label,
+.is-opinion .sm-label {
+  color: var(--fig-agent);
+}
+
+.is-require {
+  --line: 50%;
+
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.is-provide {
+  --line: calc(50% - 0.625rem);
+
+  grid-column: 4;
+  grid-row: 1;
+}
+
+.is-request {
+  --line: calc(50% + 0.625rem);
+
+  grid-column: 4;
+  grid-row: 1;
+}
+
+.is-require::before,
+.is-provide::before,
+.is-request::before {
+  top: calc(var(--line) - 1px);
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: currentColor;
+}
+
+.is-require::after,
+.is-provide::after {
+  top: var(--line);
+  right: 2px;
+  transform: translateY(-50%) rotate(-45deg);
+}
+
+.is-request::after {
+  top: var(--line);
+  left: 2px;
+  transform: translateY(-50%) rotate(135deg);
+}
+
+.is-require .sm-label,
+.is-provide .sm-label,
+.is-request .sm-label {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.is-require .sm-label,
+.is-provide .sm-label {
+  bottom: calc(100% - var(--line) + 0.25rem);
+}
+
+.is-request .sm-label {
+  top: calc(var(--line) + 0.25rem);
+}
+
+.is-vote.from-program {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.is-vote.from-operator {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+.is-opinion {
+  grid-column: 5;
+  grid-row: 2;
+}
+
+.is-vote::before,
+.is-opinion::before {
+  top: 0;
+  bottom: 2px;
+  left: calc(50% - 1px);
+  border-left: 2px solid currentColor;
+}
+
+.is-opinion::before {
+  border-left-style: dashed;
+}
+
+.is-vote::after,
+.is-opinion::after {
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.is-vote .sm-label,
+.is-opinion .sm-label {
+  top: 50%;
+  left: calc(50% + 0.5rem);
+  transform: translateY(-50%);
+}
+
+@media (max-width: 640px) {
+  .sm {
+    padding: 0.75rem 0.5rem;
+  }
+
+  .sm-diagram {
+    grid-template-columns: minmax(0, 1fr) 3.5rem repeat(3, 1rem);
+    grid-template-rows: auto 2.75rem auto 2.75rem auto 2rem auto;
+  }
+
+  .is-program,
+  .is-operator,
+  .is-user {
+    grid-column: 1;
+  }
+
+  .is-operator {
+    grid-row: 3;
+  }
+
+  .is-user {
+    grid-row: 5;
+  }
+
+  .is-forum {
+    grid-row: 7;
+  }
+
+  .is-require,
+  .is-provide,
+  .is-request {
+    grid-column: 1;
+  }
+
+  .is-require {
+    grid-row: 2;
+  }
+
+  .is-provide,
+  .is-request {
+    grid-row: 4;
+  }
+
+  .is-provide {
+    --line: calc(50% - 1rem);
+  }
+
+  .is-request {
+    --line: calc(50% + 1rem);
+  }
+
+  .is-require::before,
+  .is-provide::before,
+  .is-request::before {
+    top: 0;
+    right: auto;
+    bottom: 0;
+    left: calc(var(--line) - 1px);
+    width: 2px;
+    height: auto;
+  }
+
+  .is-require::after,
+  .is-provide::after {
+    top: auto;
+    right: auto;
+    bottom: 2px;
+    left: var(--line);
+    transform: translateX(-50%) rotate(45deg);
+  }
+
+  .is-request::after {
+    top: 2px;
+    left: var(--line);
+    transform: translateX(-50%) rotate(225deg);
+  }
+
+  .is-require .sm-label,
+  .is-provide .sm-label,
+  .is-request .sm-label {
+    top: 50%;
+    bottom: auto;
+    transform: translateY(-50%);
+  }
+
+  .is-require .sm-label,
+  .is-request .sm-label {
+    left: calc(var(--line) + 0.5rem);
+  }
+
+  .is-provide .sm-label {
+    right: calc(100% - var(--line) + 0.5rem);
+    left: auto;
+  }
+
+  .is-vote.from-program {
+    grid-column: 2 / 6;
+    grid-row: 1 / 7;
+  }
+
+  .is-vote.from-operator {
+    grid-column: 2 / 5;
+    grid-row: 3 / 7;
+  }
+
+  .is-opinion {
+    grid-column: 2 / 4;
+    grid-row: 5 / 7;
+  }
+
+  .is-vote::before,
+  .is-opinion::before {
+    top: calc(1.75rem - 1px);
+    right: calc(0.5rem - 1px);
+    bottom: 2px;
+    left: 0;
+    border-top: 2px solid currentColor;
+    border-right: 2px solid currentColor;
+    border-left: 0;
+    border-top-right-radius: 8px;
+  }
+
+  .is-opinion::before {
+    border-style: dashed;
+    border-width: 2px 2px 0 0;
+  }
+
+  .is-vote::after,
+  .is-opinion::after {
+    right: 0.5rem;
+    left: auto;
+    transform: translateX(50%) rotate(45deg);
+  }
+
+  .is-vote .sm-label,
+  .is-opinion .sm-label {
+    top: calc(1.75rem - 1.25rem);
+    left: 0.25rem;
+    transform: none;
+  }
+}
+</style>
