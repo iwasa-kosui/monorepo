@@ -39,6 +39,6 @@ pnpm --filter kosui-me-cms run dev
 
 ## 配備
 
-main に入ると `deploy-kosui-me-cms.yml` が配備する。GitHub の environment `production` に、シークレット `KOSUI_ME_CMS_CLOUDFLARE_DEPLOY_API_TOKEN`（Workers の編集権限と、kosui.me の Workers Routes の編集権限）が要る。登録するまで、配備は行わずに終わる。
+main に入ると `deploy-kosui-me-cms.yml` が配備する。Cloudflare のトークンは、必要な権限が同じ disability-discount-map の `DISABILITY_DISCOUNT_MAP_CLOUDFLARE_DEPLOY_API_TOKEN` を使う（権限は `apps/disability-discount-map/README.md`）。このトークンを作り直すと、両方の配備に影響する。
 
 手元から配備するときは `pnpm --filter kosui-me-cms run deploy` を使う。
