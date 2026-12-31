@@ -82,8 +82,8 @@ ID とパスワードだけで認証するシステムには、それらを盗�
 
 <EscalationChart />
 
-<details>
-<summary>コラム: セコムの 2 件の失効と、問題に気付けた機会の詳細</summary>
+<details class="column">
+<summary><span class="column-label">コラム</span><span class="column-title">セコムの 2 件の失効と、問題に気付けた機会の詳細</span></summary>
 
 **11 月の失効: 中間 CA 証明書**
 
@@ -175,9 +175,9 @@ Chrome Root Program は、クライアント認証を[ブラウザが Web サイ
 
 プライベート CA のサービスを移行先に挙げている DigiCert 自身も、[2025 年 9 月の記事](https://www.digicert.com/blog/do-you-use-public-tls-certificates-for-mtls)で、クライアント認証を使用するアプリケーションの多くは組織内の PKI で運用する方が適切であるとしたうえで、次のように述べている。
 
-> Some applications—such as mTLS—do require client authentication across the internet. And an internal PKI won't solve the problem.
+> But some applications—such as mTLS—do require client authentication across the internet. And an internal PKI won't solve the problem.
 >
-> （mTLS のように、インターネット越しのクライアント認証を実際に必要とするアプリケーションもある。そして、組織内の PKI ではその問題を解決できない。）
+> （しかし、mTLS のように、インターネット越しのクライアント認証を実際に必要とするアプリケーションもある。そして、組織内の PKI ではその問題を解決できない。）
 
 組織内の PKI で解決できないのは、接続する相手の組織が、そのルート証明書を信頼する根拠を持たないためであると考えられる。DigiCert は[別の記事](https://www.digicert.com/blog/external-internal-or-federated-pki)でも、組織が自ら運用するプライベート CA は独立した統治も外部の監査も受けていないため、外部の組織が信頼の根拠にすることは難しいと説明している。複数の組織が同じルート証明書を信頼するには、そのルート証明書がどのような基準で運用され、誰が監督しているのかを、どの組織からも確認できる必要がある。
 
