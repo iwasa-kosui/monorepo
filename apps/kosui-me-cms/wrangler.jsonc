@@ -1,0 +1,30 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "kosui-me-cms",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "routes": [{ "pattern": "cms.kosui.me", "custom_domain": true }],
+  // ログインの戻り先とクッキーを cms.kosui.me に固定するため、ほかの URL では配らない
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/auth/*", "/setup", "/setup/*"],
+  },
+  "observability": { "enabled": true },
+  "vars": {
+    "ORIGIN": "https://cms.kosui.me",
+    "SITE_ORIGIN": "https://kosui.me",
+    "GITHUB_API_URL": "https://api.github.com",
+    "GITHUB_WEB_URL": "https://github.com",
+    "GITHUB_REPOSITORY": "iwasa-kosui/monorepo",
+    // ログインできる GitHub アカウントの数値 ID。ログイン名は変更できるので ID で判定する
+    "OWNER_GITHUB_ID": "24590869",
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "CMS", "class_name": "CmsObject" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["CmsObject"] }],
+}

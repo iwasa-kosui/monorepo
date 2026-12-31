@@ -1,0 +1,11 @@
+{
+  "name": "kosui.me CMS",
+  "short_name": "CMS",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f3e4da",
+  "theme_color": "#f3e4da",
+  "icons": [
+    { "src": "/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

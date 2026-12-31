@@ -1,0 +1,68 @@
+name: Deploy kosui-me-cms
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/kosui-me-cms/**"
+      # 波打ち際の描画を共有している
+      - "apps/kosui-me/src/components/ShoreHero/**"
+      - ".github/workflows/deploy-kosui-me-cms.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-kosui-me-cms
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Cloudflare のトークンは、この environment のシークレットに置く
+    environment: production
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.KOSUI_ME_CMS_CLOUDFLARE_DEPLOY_API_TOKEN }}
+    steps:
+      # トークンを登録するまでは、配備せずに終わる（apps/kosui-me-cms/README.md）
+      - name: Check the deploy token
+        id: token
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::warning::KOSUI_ME_CMS_CLOUDFLARE_DEPLOY_API_TOKEN がないため、配備しません"
+          else
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.token.outputs.exists == 'true'
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        if: steps.token.outputs.exists == 'true'
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        if: steps.token.outputs.exists == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.12.0"
+          cache: "pnpm"
+
+      - name: Install, check and deploy
+        if: steps.token.outputs.exists == 'true'
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter kosui-me-cms run typecheck
+          pnpm --filter kosui-me-cms run test:ci
+          pnpm --filter kosui-me-cms run deploy
+
+      - name: Check the site
+        if: steps.token.outputs.exists == 'true'
+        run: curl -fsS -o /dev/null --max-time 60 --retry 5 --retry-delay 15 --retry-all-errors https://cms.kosui.me/api/session
