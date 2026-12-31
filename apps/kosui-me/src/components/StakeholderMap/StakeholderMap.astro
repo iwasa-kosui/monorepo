@@ -1,16 +1,23 @@
 <figure class="fig">
-  <div class="fig-headline">クライアント認証をめぐるステークホルダーの関係</div>
+  <div class="fig-headline">ステークホルダーの行動が、利用者にもたらす問題</div>
   <div class="sm">
     <span class="fig-sr-only"
     >Chrome Root Program は、Web
       サイトの認証を安全かつ単純に保つことを重視し、認証局の事業者にルートストアへの掲載の条件を示す。認証局の事業者は、掲載を維持しながら顧客の要望に対応するために、利用者に証明書を提供する。利用者は、既存の接続と業務の継続を重視し、認証局の事業者に要望を伝える。CA/Browser
       Forum は、認証局とブラウザなどの合意で基準を決定する。Chrome Root Program
-      と認証局の事業者は投票できるが、利用者が提出できるのは意見のみである。</span>
+      と認証局の事業者は投票できるが、利用者が提出できるのは意見のみである。Chrome
+      Root Program
+      の方針により、該当のクライアント証明書は監督の対象から外れる。認証局の事業者が利用者に案内するプライベート
+      CA
+      には、監督がない。移行した利用者は、証明書に欠陥があっても気付きにくい。CA/Browser
+      Forum では利用者が投票できないため、代わりの基準が決まりにくい。</span>
     <div class="sm-diagram" aria-hidden="true">
       <div class="sm-box is-program">
         <span class="sm-name">Chrome Root Program</span>
         <span class="sm-detail">Web サイトの認証の安全性と単純さ</span>
       </div>
+      <span class="sm-callout of-program"
+      >該当のクライアント証明書が、監督の対象から外れる</span>
       <span class="sm-wire is-require">
         <span class="sm-label">掲載の条件</span>
       </span>
@@ -19,6 +26,8 @@
         <span class="sm-detail"
         >ルートストアへの掲載の維持と、顧客の要望への対応</span>
       </div>
+      <span class="sm-callout of-operator"
+      >利用者に案内される移行先には、監督がない</span>
       <span class="sm-wire is-provide">
         <span class="sm-label">証明書</span>
       </span>
@@ -35,6 +44,8 @@
         </span>
         <span class="sm-detail">既存の接続と業務の継続</span>
       </div>
+      <span class="sm-callout of-user"
+      >該当の証明書に欠陥があっても、利用者は気付きにくい</span>
       <span class="sm-wire is-vote from-program">
         <span class="sm-label">投票</span>
       </span>
@@ -48,6 +59,8 @@
         <span class="sm-name">CA/Browser Forum</span>
         <span class="sm-detail">認証局とブラウザなどの合意で基準を決定</span>
       </div>
+      <span class="sm-callout of-forum"
+      >利用者は投票できず、代わりの基準が決まりにくい</span>
     </div>
   </div>
 </figure>
@@ -71,7 +84,7 @@
   display: grid;
   grid-template-columns:
     minmax(0, 1fr) 4.75rem minmax(0, 1fr) 4.75rem minmax(0, 1fr);
-  grid-template-rows: auto 3.25rem auto;
+  grid-template-rows: auto auto 3.25rem auto auto;
 }
 
 .sm-box {
@@ -122,22 +135,78 @@
 
 .is-program {
   grid-column: 1;
-  grid-row: 1;
+  grid-row: 2;
 }
 
 .is-operator {
   grid-column: 3;
-  grid-row: 1;
+  grid-row: 2;
 }
 
 .is-user {
   grid-column: 5;
-  grid-row: 1;
+  grid-row: 2;
 }
 
 .is-forum {
   grid-column: 1 / -1;
-  grid-row: 3;
+  grid-row: 4;
+}
+
+.sm-callout {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.625rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: 12px;
+  background: var(--fig-human-strong);
+  color: var(--fig-on-human);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  text-align: center;
+  text-wrap: balance;
+  word-break: auto-phrase;
+}
+
+.sm-callout::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: calc(50% - 0.5rem);
+  border: 0.5rem solid transparent;
+  border-top-color: var(--fig-human-strong);
+  border-bottom-width: 0;
+}
+
+.of-program {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.of-operator {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.of-user {
+  grid-column: 5;
+  grid-row: 1;
+}
+
+.of-forum {
+  grid-column: 1 / -1;
+  grid-row: 5;
+  justify-self: center;
+  margin: 0.625rem 0 0;
+}
+
+.of-forum::after {
+  top: auto;
+  bottom: 100%;
+  border-width: 0 0.5rem 0.5rem;
+  border-bottom-color: var(--fig-human-strong);
 }
 
 .sm-wire {
@@ -182,21 +251,21 @@
   --line: 50%;
 
   grid-column: 2;
-  grid-row: 1;
+  grid-row: 2;
 }
 
 .is-provide {
   --line: calc(50% - 0.625rem);
 
   grid-column: 4;
-  grid-row: 1;
+  grid-row: 2;
 }
 
 .is-request {
   --line: calc(50% + 0.625rem);
 
   grid-column: 4;
-  grid-row: 1;
+  grid-row: 2;
 }
 
 .is-require::before,
@@ -240,17 +309,17 @@
 
 .is-vote.from-program {
   grid-column: 1;
-  grid-row: 2;
+  grid-row: 3;
 }
 
 .is-vote.from-operator {
   grid-column: 3;
-  grid-row: 2;
+  grid-row: 3;
 }
 
 .is-opinion {
   grid-column: 5;
-  grid-row: 2;
+  grid-row: 3;
 }
 
 .is-vote::before,
@@ -286,7 +355,8 @@
 
   .sm-diagram {
     grid-template-columns: minmax(0, 1fr) 3.5rem repeat(3, 1rem);
-    grid-template-rows: auto 2.75rem auto 2.75rem auto 2rem auto;
+    grid-template-rows:
+      auto auto 2.75rem auto auto 2.75rem auto auto 1.5rem auto auto;
   }
 
   .is-program,
@@ -295,16 +365,49 @@
     grid-column: 1;
   }
 
+  .is-program {
+    grid-row: 1;
+  }
+
   .is-operator {
-    grid-row: 3;
+    grid-row: 4;
   }
 
   .is-user {
-    grid-row: 5;
+    grid-row: 7;
   }
 
   .is-forum {
-    grid-row: 7;
+    grid-row: 10;
+  }
+
+  .sm-callout {
+    grid-column: 1;
+    margin: 0.5rem 0 0;
+  }
+
+  .sm-callout::after {
+    top: auto;
+    bottom: 100%;
+    border-width: 0 0.5rem 0.5rem;
+    border-bottom-color: var(--fig-human-strong);
+  }
+
+  .of-program {
+    grid-row: 2;
+  }
+
+  .of-operator {
+    grid-row: 5;
+  }
+
+  .of-user {
+    grid-row: 8;
+  }
+
+  .of-forum {
+    grid-column: 1 / -1;
+    grid-row: 11;
   }
 
   .is-require,
@@ -314,12 +417,12 @@
   }
 
   .is-require {
-    grid-row: 2;
+    grid-row: 3;
   }
 
   .is-provide,
   .is-request {
-    grid-row: 4;
+    grid-row: 6;
   }
 
   .is-provide {
@@ -376,17 +479,17 @@
 
   .is-vote.from-program {
     grid-column: 2 / 6;
-    grid-row: 1 / 7;
+    grid-row: 1 / 10;
   }
 
   .is-vote.from-operator {
     grid-column: 2 / 5;
-    grid-row: 3 / 7;
+    grid-row: 4 / 10;
   }
 
   .is-opinion {
     grid-column: 2 / 4;
-    grid-row: 5 / 7;
+    grid-row: 7 / 10;
   }
 
   .is-vote::before,

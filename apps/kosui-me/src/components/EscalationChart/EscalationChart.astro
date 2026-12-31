@@ -1,95 +1,387 @@
 ---
-type Step = Readonly<{ date: string; event: string; value: number }>;
-
-type Section = Readonly<{
-  heading: string;
-  unit: '本' | '日';
-  tone: 'neutral' | 'overdue';
-  steps: readonly Step[];
+type Bar = Readonly<{
+  from: string;
+  to: string;
+  tone: 'before' | 'after';
+  label?: string;
 }>;
 
-const sections: readonly Section[] = [
+type Mark = Readonly<{ date: string; label: string; lane: number }>;
+
+type Row = Readonly<{
+  title: string;
+  bars: readonly Bar[];
+  marks: readonly Mark[];
+}>;
+
+type Panel = Readonly<{
+  heading: string;
+  from: string;
+  to: string;
+  ticks: readonly Readonly<{ date: string; label: string }>[];
+  deadline?: Readonly<{ date: string; label: string; firstRow: number }>;
+  rows: readonly Row[];
+}>;
+
+const panels: readonly Panel[] = [
   {
-    heading: '中間 CA 証明書: 対象の本数',
-    unit: '本',
-    tone: 'neutral',
-    steps: [
-      { date: '2026-11-02', event: 'セコムが基準違反を報告', value: 2 },
-      { date: '2026-11-03', event: '外部の参加者が追加で指摘', value: 4 },
-      { date: '2026-11-13', event: 'セコムが再調査', value: 42 },
-      { date: '2026-11-16', event: '別の参加者の指摘を反映', value: 43 },
+    heading: '問題に気付ける機会の後も、違反は 6 年以上続いた',
+    from: '2016-10-01',
+    to: '2027-01-15',
+    ticks: Array.from({ length: 10 }, (_, index) => ({
+      date: `${2017 + index}-01-01`,
+      label: `${2017 + index} 年`,
+    })),
+    rows: [
+      {
+        title: '乱数が足りない中間 CA 証明書（43 本）',
+        bars: [
+          { from: '2016-12-15', to: '2020-07-10', tone: 'before' },
+          {
+            from: '2020-07-10',
+            to: '2026-11-20',
+            tone: 'after',
+            label: '発行済みの証明書に対応しないまま 6 年 4 か月',
+          },
+        ],
+        marks: [
+          { date: '2016-12-15', label: '2016/12 発行を開始', lane: 0 },
+          {
+            date: '2019-09-27',
+            label: '2019/9 サイバートラスト向けに発行',
+            lane: 1,
+          },
+          {
+            date: '2020-07-10',
+            label: '2020/7 以後の発行だけ 64 ビット以上に変更',
+            lane: 0,
+          },
+          { date: '2026-10-30', label: '2026/10 第三者が指摘', lane: 0 },
+        ],
+      },
+      {
+        title: 'シリアル番号を予測できる TLS サーバー証明書',
+        bars: [
+          { from: '2018-03-16', to: '2019-05-13', tone: 'before' },
+          {
+            from: '2019-05-13',
+            to: '2026-12-26',
+            tone: 'after',
+            label: '乱数の生成方法を確認しないまま 7 年 7 か月',
+          },
+        ],
+        marks: [
+          { date: '2018-03-16', label: '2018/3 発行を開始', lane: 1 },
+          {
+            date: '2019-05-13',
+            label: '2019/5 乱数不足の報告を受け、長さだけを修正',
+            lane: 0,
+          },
+          { date: '2026-10-30', label: '2026/10 Mozilla が通知', lane: 0 },
+        ],
+      },
+      {
+        title: 'OCSP の署名の基準違反',
+        bars: [
+          {
+            from: '2020-08-20',
+            to: '2026-11-16',
+            tone: 'after',
+            label: '新しい要件と照合しないまま 6 年 2 か月',
+          },
+        ],
+        marks: [
+          { date: '2020-08-20', label: '2020/8 基準の改定', lane: 0 },
+          { date: '2026-11-13', label: '2026/11 第三者が指摘', lane: 0 },
+        ],
+      },
     ],
   },
   {
-    heading: 'TLS サーバー証明書: 失効期限からの超過日数',
-    unit: '日',
-    tone: 'overdue',
-    steps: [
-      { date: '2026-11-07', event: '失効期限', value: 0 },
-      { date: '2026-11-23', event: 'セコムが欠陥を公開で報告', value: 16 },
+    heading: '指摘を受けた後も、報告の訂正と失効の遅れが続いた',
+    from: '2026-10-29',
+    to: '2026-12-29',
+    ticks: [
+      { date: '2026-11-01', label: '11/1' },
+      { date: '2026-11-08', label: '11/8' },
+      { date: '2026-11-15', label: '11/15' },
+      { date: '2026-11-22', label: '11/22' },
+      { date: '2026-11-29', label: '11/29' },
+      { date: '2026-12-06', label: '12/6' },
+      { date: '2026-12-13', label: '12/13' },
+      { date: '2026-12-20', label: '12/20' },
+      { date: '2026-12-27', label: '12/27' },
+    ],
+    deadline: {
+      date: '2026-11-07',
+      label: '11/7 TLS サーバー証明書の失効期限',
+      firstRow: 1,
+    },
+    rows: [
       {
-        date: '2026-12-03',
-        event: 'セコムが文言上は違反に当たらないと説明',
-        value: 26,
+        title: '中間 CA 証明書: 対象が 2 本から 43 本に増えた期間',
+        bars: [{ from: '2026-10-30', to: '2026-11-20', tone: 'before' }],
+        marks: [
+          { date: '2026-10-30', label: '10/30 第三者が指摘', lane: 2 },
+          { date: '2026-11-02', label: '11/2 対象は 2 本と報告', lane: 1 },
+          { date: '2026-11-03', label: '11/3 外部が別の 2 本を指摘', lane: 0 },
+          {
+            date: '2026-11-13',
+            label: '11/13 42 本と報告、外部が漏れを指摘',
+            lane: 2,
+          },
+          { date: '2026-11-16', label: '11/16 43 本に訂正', lane: 1 },
+          { date: '2026-11-20', label: '11/20 失効が完了', lane: 0 },
+        ],
       },
       {
-        date: '2026-12-11',
-        event: 'セコムが違反を認める',
-        value: 34,
+        title: 'TLS サーバー証明書: 欠陥を公開していない期間',
+        bars: [
+          { from: '2026-10-30', to: '2026-11-07', tone: 'before' },
+          {
+            from: '2026-11-07',
+            to: '2026-11-23',
+            tone: 'after',
+            label: '失効期限の 16 日後まで非公開',
+          },
+        ],
+        marks: [
+          { date: '2026-10-30', label: '10/30 Mozilla が通知', lane: 1 },
+          { date: '2026-11-02', label: '11/2 原因を特定', lane: 0 },
+          { date: '2026-11-23', label: '11/23 公開で報告', lane: 0 },
+        ],
       },
-      { date: '2026-12-19', event: '一斉失効', value: 42 },
+      {
+        title: 'TLS サーバー証明書: 違反と認めていない期間',
+        bars: [
+          { from: '2026-11-02', to: '2026-11-07', tone: 'before' },
+          {
+            from: '2026-11-07',
+            to: '2026-12-11',
+            tone: 'after',
+            label: '失効期限の 34 日後まで違反と認めず',
+          },
+        ],
+        marks: [
+          {
+            date: '2026-12-03',
+            label: '12/3 違反に当たらず、失効もしないと説明',
+            lane: 2,
+          },
+          { date: '2026-12-10', label: '12/10 Mozilla が違反と指摘', lane: 1 },
+          { date: '2026-12-11', label: '12/11 違反を認める', lane: 0 },
+        ],
+      },
+      {
+        title: 'TLS サーバー証明書: 失効が完了していない期間',
+        bars: [
+          { from: '2026-10-30', to: '2026-11-07', tone: 'before' },
+          {
+            from: '2026-11-07',
+            to: '2026-12-26',
+            tone: 'after',
+            label: '失効期限を最長 49 日超過',
+          },
+        ],
+        marks: [
+          {
+            date: '2026-12-19',
+            label: '12/19 一斉失効、15,110 本は延期',
+            lane: 0,
+          },
+          { date: '2026-12-26', label: '12/26 全ての失効が完了', lane: 1 },
+        ],
+      },
     ],
   },
 ];
 
-const formatMonthDay = (date: string): string => {
-  const [, month, day] = date.split('-').map(Number);
-  return `${month} 月 ${day} 日`;
+const width = 1120;
+const axisHeight = 28;
+const deadlineHeight = 28;
+const titleHeight = 24;
+const barHeight = 26;
+const laneHeight = 20;
+const rowGap = 22;
+
+const layout = (panel: Panel) => {
+  const start = Date.parse(panel.from);
+  const span = Date.parse(panel.to) - start;
+  const x = (date: string): number =>
+    ((Date.parse(date) - start) / span) * width;
+
+  let y = axisHeight + 12;
+  const rows = panel.rows.map((row, index) => {
+    if (index === panel.deadline?.firstRow) y += deadlineHeight;
+    const top = y;
+    const lanes = Math.max(...row.marks.map(({ lane }) => lane)) + 1;
+    y += titleHeight + barHeight + lanes * laneHeight + rowGap;
+    return { ...row, top, barTop: top + titleHeight };
+  });
+  return { ...panel, x, rows, height: y - rowGap + 12 };
 };
 
-const maxOf = (steps: readonly Step[]): number =>
-  Math.max(...steps.map(({ value }) => value));
+// 右端に近い目印のラベルは、図からはみ出さないように左へ伸ばす
+const isNearEnd = (position: number): boolean => position > width - 190;
 ---
 
 <figure class="fig">
-  <div class="fig-headline">セコムの問題が拡大した経緯</div>
+  <div class="fig-headline">
+    セコムの違反が見過ごされ、失効が遅れた経緯
+  </div>
   <div class="ec">
     {
-      sections.map(({ heading, unit, tone, steps }) => (
-        <div class:list={['ec-section', `is-${tone}`]}>
+      panels.map(layout).map(
+        ({ heading, x, ticks, deadline, rows, height }) => (
+        <div class="ec-panel">
           <p class="ec-heading">{heading}</p>
-          <ul class="ec-rows" role="list">
-            {
-              steps.map(({ date, event, value }, index) => (
-                <li
-                  class:list={[
-                    'ec-row',
-                    { 'is-last': index === steps.length - 1 },
-                  ]}
-                >
-                  <time class="ec-date" datetime={date}>
-                    {formatMonthDay(date)}
-                  </time>
-                  <span class="ec-event">{event}</span>
-                  <span class="ec-track" aria-hidden="true">
-                    <span
-                      class:list={['ec-bar', { 'is-zero': value === 0 }]}
-                      style={value > 0
-                      ? `width: ${(value / maxOf(steps)) * 100}%`
-                      : undefined}
+          <div
+            class="ec-scroll"
+            role="region"
+            aria-label={`${heading}（横にスクロールできる図）`}
+            tabindex="0"
+          >
+            <svg
+              width={width}
+              height={height}
+              viewBox={`0 0 ${width} ${height}`}
+              style={`width: ${width}px; height: ${height}px`}
+              aria-hidden="true"
+            >
+              {
+                ticks.map(({ date, label }) => (
+                  <g>
+                    <line
+                      class="ec-grid"
+                      x1={x(date)}
+                      x2={x(date)}
+                      y1={axisHeight}
+                      y2={height}
                     />
-                  </span>
-                  <span class="ec-value">{`${value} ${unit}`}</span>
-                </li>
-              ))
-            }
-          </ul>
+                    <text
+                      class="ec-tick"
+                      x={x(date)}
+                      y={18}
+                      text-anchor="middle"
+                    >
+                      {label}
+                    </text>
+                  </g>
+                ))
+              }
+              {
+                deadline && (
+                  <g>
+                    <line
+                      class="ec-deadline"
+                      x1={x(deadline.date)}
+                      x2={x(deadline.date)}
+                      y1={rows[deadline.firstRow].top - deadlineHeight}
+                      y2={height}
+                    />
+                    <text
+                      class="ec-deadline-label"
+                      x={x(deadline.date) + 6}
+                      y={rows[deadline.firstRow].top - deadlineHeight + 12}
+                    >
+                      {deadline.label}
+                    </text>
+                  </g>
+                )
+              }
+              {
+                rows.map((
+              { title, bars, marks, top, barTop },
+            ) => (
+                  <g>
+                    <text class="ec-title" x={x(bars[0].from)} y={top + 15}>
+                      {title}
+                    </text>
+                    {
+                      bars.map((
+                { from, to, tone, label },
+              ) => (
+                        <g>
+                          <rect
+                            class={`ec-bar is-${tone}`}
+                            x={x(from)}
+                            y={barTop}
+                            width={x(to) - x(from)}
+                            height={barHeight}
+                          />
+                          {
+                            label && (
+                              <text
+                                class="ec-bar-label"
+                                x={x(from) + 10}
+                                y={barTop + 18}
+                              >
+                                {label}
+                              </text>
+                            )
+                          }
+                        </g>
+                      ))
+                    }
+                    {
+                      marks.map(({ date, label, lane }) => {
+                const position = x(date);
+                const nearEnd = isNearEnd(position);
+                const baseline = barTop + barHeight
+                  + (lane + 1) * laneHeight - 4;
+                return (
+                        <g>
+                          <line
+                            class="ec-lead"
+                            x1={position}
+                            x2={position}
+                            y1={barTop}
+                            y2={baseline}
+                          />
+                          <text
+                            class="ec-mark"
+                            x={position + (nearEnd ? -5 : 5)}
+                            y={baseline}
+                            text-anchor={nearEnd ? 'end' : 'start'}
+                          >
+                            {label}
+                          </text>
+                        </g>
+                      );
+              })
+                    }
+                  </g>
+                ))
+              }
+            </svg>
+            <ul class="fig-sr-only">
+              {
+                rows.map(({ title, bars, marks }) => (
+                  <li>
+                    {
+                      [
+                title,
+                ...bars.flatMap(({ label }) => label ?? []),
+                ...marks
+                  .toSorted((a, b) =>
+                    a.date.localeCompare(b.date)
+                  )
+                  .map(({ label }) => label),
+              ].join('。')
+                    }
+                  </li>
+                ))
+              }
+            </ul>
+          </div>
         </div>
-      ))
+      ),
+      )
     }
   </div>
   <figcaption>
-    2026 年の経緯。日付は Bugzilla の記録に基づく協定世界時。
+    赤い帯は、上の図では問題に気付ける機会があった後、下の図では失効期限を過ぎた後の期間を示す。日付は
+    Bugzilla の記録に基づく協定世界時。図は横にスクロールできる。
   </figcaption>
 </figure>
 
@@ -103,106 +395,88 @@ const maxOf = (steps: readonly Step[]): number =>
   flex-direction: column;
   gap: 0.75rem;
   color: var(--fig-ink);
-  font-variant-numeric: tabular-nums;
   line-height: 1.5;
-  overflow-wrap: normal;
 }
 
-.ec-section {
-  padding: 0.75rem 0.875rem 0.25rem;
+.ec-panel {
+  padding: 0.75rem 0;
   border-radius: 12px;
   background: var(--fig-soft);
 }
 
 .ec-heading {
   margin: 0 0 0.5rem;
+  padding: 0 0.875rem;
   font-size: 0.9375rem;
   font-weight: 700;
-  line-height: 1.5;
   word-break: auto-phrase;
 }
 
-.ec-rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.ec-scroll {
+  position: relative;
+  overflow-x: auto;
+  padding: 0 0.875rem 0.5rem;
 }
 
-.ec-row {
-  display: grid;
-  grid-template-areas: "date event track value";
-  grid-template-columns: 5rem 12.5rem minmax(0, 1fr) 4rem;
-  align-items: center;
-  column-gap: 0.5rem;
-  margin: 0;
-  padding: 0.5rem 0;
-  border-top: 1px solid var(--fig-rule);
+.ec-scroll:focus-visible {
+  outline: 2px solid var(--fig-agent);
+  outline-offset: -2px;
 }
 
-.ec-date {
-  grid-area: date;
-  font-size: 0.8125rem;
-  font-weight: 700;
-  white-space: nowrap;
+.ec svg {
+  display: block;
+  max-width: none;
+  font-variant-numeric: tabular-nums;
 }
 
-.ec-event {
-  grid-area: event;
-  font-size: 0.8125rem;
-  word-break: auto-phrase;
+.ec text {
+  fill: var(--fig-ink);
+  font-size: 13px;
+  paint-order: stroke;
+  stroke: var(--fig-soft);
+  stroke-width: 4px;
+  stroke-linejoin: round;
 }
 
-.ec-track {
-  grid-area: track;
-  display: flex;
-  align-items: center;
-  height: 1.25rem;
+.ec .ec-tick {
+  fill: var(--fig-muted);
+  font-size: 12px;
 }
 
-.ec-bar {
-  height: 0.875rem;
-  background: var(--fig-line);
-}
-
-.is-overdue .ec-bar {
-  background: var(--fig-human);
-}
-
-.ec-bar.is-zero,
-.is-overdue .ec-bar.is-zero {
-  width: 2px;
-  height: 100%;
-  background: var(--fig-ink);
-}
-
-.ec-value {
-  grid-area: value;
-  font-size: 0.8125rem;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.ec-row.is-last .ec-value {
-  font-size: 1.25rem;
+.ec .ec-title,
+.ec .ec-deadline-label {
   font-weight: 700;
 }
 
-@media (max-width: 640px) {
-  .ec-section {
-    padding: 0.75rem 0.625rem 0.25rem;
-  }
+.ec .ec-title {
+  font-size: 14px;
+}
 
-  .ec-row {
-    grid-template-areas:
-      "date event event"
-      "track track value";
-    grid-template-columns: 5rem minmax(0, 1fr) 4rem;
-    row-gap: 0.25rem;
-  }
+.ec .ec-bar-label {
+  fill: var(--fig-on-human);
+  stroke: none;
+  font-weight: 700;
+}
 
-  .ec-date,
-  .ec-event {
-    align-self: start;
-  }
+.ec-grid {
+  stroke: var(--fig-rule);
+}
+
+.ec-lead {
+  stroke: var(--fig-ink);
+}
+
+.ec-deadline {
+  stroke: var(--fig-ink);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.ec-bar.is-before {
+  fill: var(--fig-line);
+}
+
+.ec-bar.is-after {
+  fill: var(--fig-human-strong);
 }
 </style>
