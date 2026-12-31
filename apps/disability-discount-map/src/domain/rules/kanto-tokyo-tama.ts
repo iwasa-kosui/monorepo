@@ -582,7 +582,7 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     title: '西東京市スポーツセンター',
     genre: 'sports',
     category: 'gym',
-    disabled: '無料（西東京・小平・東村山・東久留米・清瀬の市民以外は半額）',
+    disabled: '半額（西東京・小平・東村山・東久留米・清瀬の市民は無料）',
     assistant: null,
     conditions:
       '利用時に1階受付で手帳等を提示。西東京市民（小平市・東村山市・東久留米市・清瀬市民、在勤・在学を含む）は全額免除、それ以外の方は半額。個人開放・トレーニング室・温水プール',
@@ -598,7 +598,7 @@ export const KANTO_TOKYO_TAMA_RULES: unknown[] = [
     title: 'きらっと（西東京市南町スポーツ・文化交流センター）',
     genre: 'sports',
     category: 'gym',
-    disabled: '無料（西東京・小平・東村山・東久留米・清瀬の市民以外は半額）',
+    disabled: '半額（西東京・小平・東村山・東久留米・清瀬の市民は無料）',
     assistant: null,
     conditions:
       '障がいのある方の個人利用料金を免除。西東京市・小平市・東村山市・東久留米市・清瀬市の市民でない方は半額',

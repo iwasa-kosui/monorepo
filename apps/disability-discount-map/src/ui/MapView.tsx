@@ -93,6 +93,14 @@ const dotStyle = ({ genre }: MarkerKind): L.CircleMarkerOptions => ({
   fillColor: GENRE_COLORS[genre],
 });
 
+// バスの路線の線。選んだ路線は太くして黒で縁取る（点のマーカーと同じく、色だけに頼らない）
+const lineStyle = ({ genre }: MarkerKind, selected: boolean): L.PolylineOptions => ({
+  color: GENRE_COLORS[genre],
+  weight: selected ? 6 : 4,
+  opacity: selected ? 1 : 0.7,
+});
+const LINE_CASING: L.PolylineOptions = { color: '#000000', weight: 10, opacity: 1, interactive: false };
+
 const toKind = (place: Place): MarkerKind => {
   const badge = priceBadge(place);
   return {
@@ -108,11 +116,13 @@ const toKind = (place: Place): MarkerKind => {
  * 何千もの場所をすべて DOM のマーカーにすると、地図を動かすたびにすべての位置を計算し直して重くなる。
  * そこで、どの場所も小さな点を 1 枚の canvas に描き（dot）、アイコンと値札を出す場所（tier が full）のうち
  * 画面の近くにあるものだけを DOM のマーカー（marker）にする。
+ * バスの路線は点の代わりに線を描き、マーカーは出さない。
  */
 type Entry = {
   place: Place;
   kind: MarkerKind;
-  dot: L.CircleMarker;
+  /** 点。路線なら線 */
+  dot: L.CircleMarker | L.Polyline;
   marker: L.Marker | undefined;
   /** marker に今出しているのが選んだときのアイコンか */
   markerSelected: boolean;
@@ -149,6 +159,8 @@ export const MapView = (
   /** 大きく出す場所を決めるときの優先の順 */
   const priorityRef = useRef<readonly string[]>([]);
   const userMarkerRef = useRef<L.CircleMarker | null>(null);
+  /** 選んだ路線の縁取り */
+  const casingRef = useRef<L.Polyline | null>(null);
   const onSelectRef = useRef(onSelect);
   const onBoundsChangeRef = useRef(onBoundsChange);
   const popupActionsRef = useRef(popupActions);
@@ -236,8 +248,8 @@ export const MapView = (
     const selected = prevSelectedRef.current;
     for (const [id, entry] of entriesRef.current) {
       const isSelected = id === selected;
-      const wanted = isSelected
-        || (tierRef.current.get(id) === 'full' && area.contains([entry.place.lat, entry.place.lon]));
+      const wanted = entry.place.route === undefined && (isSelected
+        || (tierRef.current.get(id) === 'full' && area.contains([entry.place.lat, entry.place.lon])));
       if (!wanted) {
         if (entry.marker && layer.hasLayer(entry.marker)) layer.removeLayer(entry.marker);
         continue;
@@ -277,12 +289,31 @@ export const MapView = (
       : priorityRef.current;
     const points = ids.flatMap((id) => {
       const entry = entriesRef.current.get(id);
-      if (!entry) return [];
+      if (!entry || entry.place.route !== undefined) return [];
       const p = map.project([entry.place.lat, entry.place.lon], zoom);
       return [{ id, x: p.x, y: p.y }];
     });
     tierRef.current = declutter(points, zoom >= SHOW_ALL_ZOOM ? 0 : MARKER_SPACING);
   };
+  // 選んだ路線を目立たせ、前に選んでいた路線は元に戻す
+  const highlightRoute = () => {
+    casingRef.current?.remove();
+    casingRef.current = null;
+    const selected = prevSelectedRef.current;
+    for (const [id, { place, kind, dot }] of entriesRef.current) {
+      if (place.route === undefined || id === selected) continue;
+      dot.setStyle(lineStyle(kind, false));
+      dot.bringToBack();
+    }
+    const entry = selected === undefined ? undefined : entriesRef.current.get(selected);
+    const layer = dotLayerRef.current;
+    const renderer = rendererRef.current;
+    if (!entry?.place.route || !layer || !renderer) return;
+    casingRef.current = L.polyline(entry.place.route, { ...LINE_CASING, renderer }).addTo(layer);
+    entry.dot.setStyle(lineStyle(entry.kind, true));
+    entry.dot.bringToFront();
+  };
+
   const retierRef = useRef(retier);
   retierRef.current = retier;
 
@@ -346,8 +377,11 @@ export const MapView = (
     const added = places.filter((p) => !entriesRef.current.has(p.id)).sort((a, b) => b.lat - a.lat || a.lon - b.lon);
     for (const place of added) {
       const kind = toKind(place);
-      const dot = L.circleMarker([place.lat, place.lon], { ...dotStyle(kind), renderer });
-      dot.bindTooltip(place.name, { direction: 'top', offset: [0, -4] });
+      const dot = place.route
+        ? L.polyline(place.route, { ...lineStyle(kind, false), renderer })
+        : L.circleMarker([place.lat, place.lon], { ...dotStyle(kind), renderer });
+      // 線は長いので、名前はカーソルの所に出す
+      dot.bindTooltip(place.name, { direction: 'top', offset: [0, -4], sticky: place.route !== undefined });
       dot.on('click', (e) => {
         L.DomEvent.stopPropagation(e);
         onMarkerClick(place.id);
@@ -365,12 +399,14 @@ export const MapView = (
       .map((p) => p.id);
     retier();
     syncMarkers();
+    highlightRoute();
   }, [places]);
 
   useEffect(() => {
     prevSelectedRef.current = selectedId;
     retier();
     syncMarkers();
+    highlightRoute();
     if (!selectedId) {
       mapRef.current?.closePopup();
       return;
@@ -380,7 +416,14 @@ export const MapView = (
     if (!place || !map) return;
     const at = L.latLng(place.lat, place.lon);
     if (!isUncovered(map, at) || map.getZoom() < 12) {
-      centerOn(map, at, Math.max(map.getZoom(), 14));
+      // 路線は全体が収まるように、ほかの場所は真ん中に来るように動かす
+      if (place.route) {
+        map.fitBounds(L.latLngBounds(place.route.flat()), {
+          paddingTopLeft: [32, 32 + coveredTopRef.current],
+          paddingBottomRight: [32, 32 + coveredRef.current],
+          animate: false,
+        });
+      } else centerOn(map, at, Math.max(map.getZoom(), 14));
     }
     map.closePopup();
     openPopup(selectedId);

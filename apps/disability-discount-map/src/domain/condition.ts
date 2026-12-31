@@ -47,10 +47,20 @@ const text = (place: Place): string => place.discounts.map((d) => `${d.label} ${
 const CERTIFICATE = /受給者証|難病|特定疾患/;
 const CERTIFICATE_DENIED = /(?:受給者証|難病|特定疾患)[^。、・]{0,12}(?:対象外|不可|除く|使えません|利用できません)/;
 
+// 「ミライロIDは不可」も同じく数えない。「被爆者健康手帳はミライロIDの対象外」は手帳のほうの話なので、打ち消しとはみなさない
+const MIRAIRO = /ミライロ/;
+const MIRAIRO_DENIED =
+  /ミライロ(?:ID)?(?:アプリ)?(?:の(?:提示|利用|使用))?[はも]?(?:不可|対象外|非対応|使えない|使えません|利用できない|利用できません)/;
+
 const TESTS: Readonly<Record<ConditionId, (place: Place) => boolean>> = {
   free: (p) => p.discounts.some((d) => d.target === 'disabled' && d.free),
   assistantFree: (p) => p.discounts.some((d) => d.target === 'assistant' && d.free),
-  mirairo: (p) => /ミライロ/.test(text(p)),
+  // 制度が複数あるときは、どれか 1 つで使えればよいので、割引ごとに見る
+  mirairo: (p) =>
+    p.discounts.some((d) => {
+      const t = `${d.label} ${d.note ?? ''}`;
+      return MIRAIRO.test(t) && !MIRAIRO_DENIED.test(t);
+    }),
   certificate: (p) => {
     const t = text(p);
     return CERTIFICATE.test(t) && !CERTIFICATE_DENIED.test(t);

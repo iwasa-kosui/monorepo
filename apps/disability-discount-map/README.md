@@ -15,6 +15,7 @@
 - Cloudflare Workers の `/api/places` は `/places.json` を返す。無ければリポジトリに置いた予備の `public/places.snapshot.json` を返す
 - API が使えないときは、画面も `public/places.snapshot.json` を読む
 - 地図は Leaflet と OSM のタイル
+- バスの路線は、点ではなく線で描く。形は OSM のリレーションから取って `src/data/place-routes.ts` に置く（`pnpm routes`）
 
 ## 情報の出どころ
 
@@ -95,6 +96,7 @@ pnpm build:places --overture <out.json>  # 台帳と Overture から場所のデ
 pnpm snapshot     # 作ったデータを予備のスナップショットに写す
 pnpm areas        # 新しい場所の市区町村を国土地理院の逆ジオコーダで求める
 pnpm photos       # 台帳の施設の写真を Wikimedia Commons から集める（Wikidata の項目の画像）
+pnpm routes       # 台帳のバスの路線の形を OpenStreetMap から取る（地図に線で描くため）
 pnpm deploy       # wrangler deploy
 ```
 

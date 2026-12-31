@@ -118,11 +118,13 @@ const boundsOf = (places: readonly Place[]): Bounds => {
   let west = 180;
   let north = -90;
   let east = -180;
-  for (const p of places) {
-    south = Math.min(south, p.lat);
-    north = Math.max(north, p.lat);
-    west = Math.min(west, p.lon);
-    east = Math.max(east, p.lon);
+  // バスの路線は、線の全体を含める
+  const points = places.flatMap((p) => [[p.lat, p.lon] as const, ...(p.route ?? []).flat()]);
+  for (const [lat, lon] of points) {
+    south = Math.min(south, lat);
+    north = Math.max(north, lat);
+    west = Math.min(west, lon);
+    east = Math.max(east, lon);
   }
   return { south, west, north, east };
 };

@@ -227,12 +227,7 @@ export const App = () => {
 
   const fitToMatches = () => {
     if (mapPlaces.length === 0) return;
-    const lats = mapPlaces.map((p) => p.lat);
-    const lons = mapPlaces.map((p) => p.lon);
-    setFit((prev) => ({
-      bounds: { south: Math.min(...lats), west: Math.min(...lons), north: Math.max(...lats), east: Math.max(...lons) },
-      seq: (prev?.seq ?? 0) + 1,
-    }));
+    setFit((prev) => ({ bounds: placesBounds(mapPlaces), seq: (prev?.seq ?? 0) + 1 }));
   };
 
   const clearFilters = () => {
@@ -640,9 +635,9 @@ export const App = () => {
                     条件をすべて外す
                   </button>
                 )}
-                {narrow && <li>{footer}</li>}
               </li>
             )}
+            {narrow && <li>{footer}</li>}
           </ul>
 
           {/* PC では一覧の下に固定する。スマホは一覧の高さを取らないよう、一覧の最後に置いてスクロールさせる */}

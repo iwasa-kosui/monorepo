@@ -150,6 +150,7 @@ export const TOKYO_MUNICIPAL_RULES: unknown[] = [
     disabled: '港区在住は無料',
     assistant: '1名無料',
     conditions: '港区在住の障害者が対象。証明できるものを持参。特別展・企画展は別料金',
+    eligibility: 'residents',
     sourceUrl: 'https://www.minato-rekishi.com/access/index.html',
     checkedAt: '2026-12-06',
     match: { names: ['港区立郷土歴史館', '港区郷土歴史館'], brands: [], osmFilter: null },
@@ -163,6 +164,7 @@ export const TOKYO_MUNICIPAL_RULES: unknown[] = [
     assistant: null,
     conditions:
       '区内在住で身体障害者手帳・愛の手帳・精神障害者保健福祉手帳・特定医療費（指定難病）受給者証等をお持ちの方',
+    eligibility: 'residents',
     sourceUrl: 'https://www.city.minato.tokyo.jp/kenko/fukushi/shogaisha/shakaisanka/kuritsushisetsu-menjo.html',
     checkedAt: '2026-12-06',
     match: { names: ['港区スポーツセンター'], brands: [], osmFilter: null },
