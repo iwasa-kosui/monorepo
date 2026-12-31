@@ -1,4 +1,5 @@
 import { API_PATHS } from '../api/paths.ts';
+import { CHANGELOG } from '../data/changelog.ts';
 import { Category } from '../domain/category.ts';
 import { Condition } from '../domain/condition.ts';
 import { Genre, type GenreId } from '../domain/genre.ts';
@@ -8,6 +9,7 @@ import {
   AI_LINKS_HTML,
   breadcrumbHtml,
   breadcrumbJsonLd,
+  CHANGELOG_PATH,
   escapeHtml,
   escapeMarkdown,
   jsonLdScript,
@@ -183,6 +185,7 @@ export const homeFallbackHtml = (rules: readonly Rule[], hubs: Hubs = NO_HUBS): 
     hubLinksHtml('施設の種類から探す', 'categories', hubs.categories),
     `<h2>よくある質問</h2>`,
     FAQ.map((f) => `<h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p>`).join(''),
+    `<p><a href="${CHANGELOG_PATH}">更新履歴</a></p>`,
     AI_LINKS_HTML,
     `</main>`,
   ].join('\n');
@@ -264,7 +267,7 @@ ${
         )
         .join('\n')
     }
-<footer>${AI_LINKS_HTML}<p>このほか、施設の台帳の料金と利用者のコメントは<a href="/">地図</a>で見られます。地図データ © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>、店舗データ © <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></p></footer>`,
+<footer><p><a href="${CHANGELOG_PATH}">更新履歴</a></p>${AI_LINKS_HTML}<p>このほか、施設の台帳の料金と利用者のコメントは<a href="/">地図</a>で見られます。地図データ © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>、店舗データ © <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></p></footer>`,
   });
 };
 
@@ -425,10 +428,12 @@ export const sitemapXml = (rules: readonly Rule[], paths: readonly string[] = []
     ...paths.map(absolute),
     absolute('/llms.txt'),
     absolute('/llms-full.txt'),
-  ];
+  ].map((loc) => ({ loc, lastmod }));
+  // 更新履歴は、制度の確認日ではなく最後に書いた日を載せる
+  urls.push({ loc: absolute(CHANGELOG_PATH), lastmod: CHANGELOG[0]?.date ?? lastmod });
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((u) => `  <url><loc>${u}</loc><lastmod>${lastmod}</lastmod></url>`).join('\n')}
+${urls.map((u) => `  <url><loc>${u.loc}</loc><lastmod>${u.lastmod}</lastmod></url>`).join('\n')}
 </urlset>
 `;
 };

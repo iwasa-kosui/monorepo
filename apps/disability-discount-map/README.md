@@ -15,6 +15,7 @@
 - Cloudflare Workers の `/api/places` は `/places.json` を返す。無ければリポジトリに置いた予備の `public/places.snapshot.json` を返す
 - API が使えないときは、画面も `public/places.snapshot.json` を読む
 - 地図は Leaflet と OSM のタイル
+- バスの路線は、点ではなく線で描く。形は OSM のリレーションから取って `src/data/place-routes.ts` に置く（`pnpm routes`）
 
 ## 情報の出どころ
 
@@ -66,6 +67,7 @@
   - チェーンの店は 1 店ずつ並べず、制度ごとに店の数をまとめる
   - 構造化データ（CollectionPage・BreadcrumbList・ItemList・FAQPage）と、同じ内容の Markdown（`index.md`）
 - `Accept` で Markdown を HTML より好むリクエスト（AI のエージェント）には、そのページの Markdown 版を返す（`src/seo/negotiation.ts`。トップは `llms.txt`、`/discounts/` は `llms-full.txt`）
+- `/changelog/`: 更新履歴。利用者に分かる変化があったら `src/data/changelog.ts` の先頭に書く
 - `/llms.txt`・`/llms-full.txt`: AI 向けの案内と、制度をすべて Markdown にしたもの（[llms.txt](https://llmstxt.org/)）。llms.txt には都道府県別・種類別のページの Markdown 版も並べる
 - `/robots.txt`・`/sitemap.xml`: AI のクローラーも含めて許可する。利用者のコメントの API と、API が読む索引だけ拾わせない。Content-Signal で、検索と AI の回答には使ってよく、AI の学習には使わないでほしいことを示す（`ai-train=no`）
 - `index.html` に `<link rel="service-desc">` で OpenAPI の定義を示す
@@ -95,6 +97,7 @@ pnpm build:places --overture <out.json>  # 台帳と Overture から場所のデ
 pnpm snapshot     # 作ったデータを予備のスナップショットに写す
 pnpm areas        # 新しい場所の市区町村を国土地理院の逆ジオコーダで求める
 pnpm photos       # 台帳の施設の写真を Wikimedia Commons から集める（Wikidata の項目の画像）
+pnpm routes       # 台帳のバスの路線の形を OpenStreetMap から取る（地図に線で描くため）
 pnpm deploy       # wrangler deploy
 ```
 

@@ -60,4 +60,12 @@ describe('RULES と台帳', () => {
     const orphans = RULES.filter((r) => !Rule.isChain(r) && r.location === undefined && !used.has(r.id));
     expect(orphans.map((r) => r.id)).toEqual([]);
   });
+  it('住民以外は無料でない割引を、「無料」で始めない（地図の札が「無料」になるため）', () => {
+    const wrong = RULES.filter((r) => /^無料.*以外は/.test(r.disabled));
+    expect(wrong.map((r) => r.id)).toEqual([]);
+  });
+  it('住民の料金しか書いていないルールは、住民限定にする', () => {
+    const wrong = RULES.filter((r) => /^[^（]*在住は無料$/.test(r.disabled) && r.eligibility !== 'residents');
+    expect(wrong.map((r) => r.id)).toEqual([]);
+  });
 });

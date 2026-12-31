@@ -48,6 +48,7 @@
     "dev:worker": "vite build && wrangler dev",
     "areas": "node scripts/fetch-areas.ts",
     "photos": "node scripts/fetch-photos.ts",
+    "routes": "node scripts/fetch-routes.ts",
     "build:places": "node scripts/build-places.ts",
     "overture": "node scripts/fetch-overture.ts"
   }

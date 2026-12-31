@@ -118,6 +118,15 @@ describe('Condition', () => {
     expect(Condition.matches(ok, 'certificate')).toBe(true);
     expect(Condition.matches(ng, 'certificate')).toBe(false);
   });
+  it.each([
+    ['障害者手帳の提示（ミライロID可、コピー不可）', true],
+    ['障害者手帳・被爆者健康手帳の提示（ミライロID可。被爆者健康手帳はミライロIDの対象外）', true],
+    ['障害者手帳の提示（ミライロIDは不可）', false],
+    ['障害者手帳の原本を提示。ミライロIDは使えません', false],
+    ['障害者手帳の提示', false],
+  ])('ミライロIDが使えるかを、打ち消しも見て決める: %s', (conditions, expected) => {
+    expect(Condition.matches(place('m', 'M館', '東京都港区', rule({ conditions })), 'mirairo')).toBe(expected);
+  });
 });
 
 describe('sortPlaces', () => {

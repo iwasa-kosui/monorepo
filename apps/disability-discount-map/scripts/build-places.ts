@@ -8,6 +8,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { FACILITIES } from '../src/data/facilities.ts';
 import { PLACE_AREAS } from '../src/data/place-areas.ts';
 import { PLACE_PHOTOS } from '../src/data/place-photos.ts';
+import { PLACE_ROUTES } from '../src/data/place-routes.ts';
 import { Facility } from '../src/domain/facility.ts';
 import { Overture, type OverturePlace } from '../src/domain/overture.ts';
 import { Place, PLACES_ATTRIBUTION, type PlacesResponse } from '../src/domain/place.ts';
@@ -40,9 +41,12 @@ console.log(`Overture の場所 ${overture.length} 件`);
 
 const registered = Facility.toPlaces(FACILITIES, RULES);
 const base = [...registered, ...Place.fromRuleLocations(RULES, registered)];
-const places = Place.withPhotos(
-  Place.withAreas(Overture.supplement(base, overture, RULES), PLACE_AREAS, RULES),
-  PLACE_PHOTOS,
+const places = Place.withRoutes(
+  Place.withPhotos(
+    Place.withAreas(Overture.supplement(base, overture, RULES), PLACE_AREAS, RULES),
+    PLACE_PHOTOS,
+  ),
+  PLACE_ROUTES,
 );
 console.log(`場所 ${places.length} 件（台帳の施設 ${registered.length} 件）`);
 if (places.length < min) {

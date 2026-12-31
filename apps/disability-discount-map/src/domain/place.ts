@@ -6,6 +6,7 @@ import { Genre } from './genre.ts';
 import { distanceKm } from './geo.ts';
 import { Photo } from './photo.ts';
 import { Prefecture } from './prefecture.ts';
+import { Route } from './route.ts';
 import { Rule, RULE_LOCATION_RADIUS_KM } from './rule.ts';
 
 const PlaceIdSym = Symbol('PlaceId');
@@ -41,6 +42,8 @@ export const PlaceSchema = z.object({
   area: z.string().optional(),
   /** Wikimedia Commons の写真（src/data/place-photos.ts） */
   photo: Photo.schema.optional(),
+  /** バスの路線の形（src/data/place-routes.ts）。あれば、地図に点ではなく線で描く */
+  route: Route.schema.optional(),
 });
 export type Place = z.infer<typeof PlaceSchema>;
 
@@ -101,6 +104,14 @@ export const Place = {
     places.map((p) => {
       const photo = photos[p.id];
       return photo === undefined ? p : { ...p, photo };
+    }),
+  /** あらかじめ集めた路線の形（src/data/place-routes.ts）を付け、位置を路線の上に移す */
+  withRoutes: (places: readonly Place[], routes: Readonly<Record<string, Route>>): Place[] =>
+    places.map((p) => {
+      const route = routes[p.id];
+      if (route === undefined) return p;
+      const [lat, lon] = Route.nearest(route, p);
+      return { ...p, lat, lon, route };
     }),
   /** 都道府県。地域も住所も分からなければ undefined */
   prefecture: (place: Place): Prefecture | undefined => Prefecture.of(place.area) ?? Prefecture.of(place.address),
