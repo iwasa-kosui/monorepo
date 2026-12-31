@@ -25,7 +25,7 @@ const dateLabel = (date: string): string => {
 export const changelogHtml = (entries: readonly ChangelogEntry[]): string => {
   const url = absolute(CHANGELOG_PATH);
   const title = `更新履歴 | ${SITE_NAME}`;
-  const description = `${SITE_NAME}に足した割引の情報、新しい機能、直した間違いを、日付ごとにまとめています。`;
+  const description = `${SITE_NAME}に追加した割引の情報、新しい機能、修正した内容を、日付ごとにまとめています。`;
   const crumbs = [{ name: '更新履歴', path: CHANGELOG_PATH }];
   return pageHtml({
     path: CHANGELOG_PATH,
