@@ -121,6 +121,12 @@ eMudhra とセコムの問題は、認証局自身や監査人ではなく、外
 
 私は、Chrome Root Program がクライアント認証をルートストアの対象から除外した一方で、除外した後の基準を誰も策定しなかったことが原因だと考えている。
 
+もともと、クライアント認証だけを対象とした公開の基準は存在しなかった。それでも、パブリック CA の階層にあり、用途を技術的に制限していない中間 CA には、TLS サーバー証明書の基準である Baseline Requirements と、それを守らせるルートプログラムの監視が及んでいた。セコムの PUB CA4 と PUB CA8 が失効されたのも、この基準に違反していたからだ。
+
+しかし、クライアント認証がプライベート CA に移ると、この基準と監視は及ばなくなる。代わりとなる公開の基準も、それを守らせる主体も用意されていないため、クライアント認証には空白が生まれる。
+
+<MissingStandard />
+
 ### クライアント認証を分離する方針の妥当性
 
 Chrome Root Program は、クライアント認証を[ブラウザが Web サイトの認証に使用しない、私的な PKI の用途](https://googlechrome.github.io/chromerootprogram/crp/moving-forward-together)と位置づけている。
@@ -138,8 +144,6 @@ Chrome Root Program は、クライアント認証を[ブラウザが Web サイ
 - CA/Browser Forum: [2008 年の投票](https://cabforum.org/2008/06/17/ballot-14-allowed-ekus/)で証明書の用途としてクライアント認証を認めたが、発行と名前の要件を定めなかった
 - 認証局の事業者: クライアント証明書としての販売を続けながら、証明書が保証する範囲を利用者に説明してこなかった
 - Chrome Root Program: 分離後のクライアント認証を担う主体と方法を示さないまま、ルートストアの対象から除外した
-
-<MissingStandard />
 
 Mark Gamache は、`www.microsoft.com` や `citi.com` という名前を含むクライアント証明書を取得できたことを CA/Browser Forum の[公開メーリングリスト](https://groups.google.com/a/groups.cabforum.org/g/public/c/RuuwHsMkeW0)に報告し、要件を議論する作業部会の設置を求めた。同じスレッドで、Mike Shaver は「who would be the Chrome for the client auth ecosystem?」と問いかけている。私が確認した範囲では、この作業部会はまだ設置されていない。
 

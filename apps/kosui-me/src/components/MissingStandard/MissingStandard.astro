@@ -1,52 +1,59 @@
 <figure class="fig">
-  <div class="fig-headline">クライアント認証の基準が不在となった構造</div>
+  <div class="fig-headline">クライアント認証に及ぶ基準と監視の変化</div>
   <div class="ms">
     <span class="fig-sr-only"
-    >CA/Browser Forum
-      は証明書の用途としてクライアント認証を認めたが、要件を定めなかった。認証局の事業者は販売を続けたが、証明書が保証する範囲を説明しなかった。Chrome
-      Root Program
-      はクライアント認証をルートストアの対象から除外したが、その後を担う主体を示さなかった。その結果、クライアント認証には基準を策定する主体も守らせる主体もおらず、移行の負担は利用者が負う。</span>
-    <div class="ms-diagram" aria-hidden="true">
-      <div class="ms-causes">
-        <div class="ms-cause">
-          <div class="ms-box">
-            <span class="ms-name">CA/Browser Forum</span>
-            <span class="ms-detail">用途として認めた</span>
-            <span class="ms-missing">要件を定めなかった</span>
-          </div>
-          <span class="ms-wire"></span>
+    >これまで、パブリック CA では、ルートプログラムが TLS
+      サーバー証明書の基準である Baseline Requirements
+      を守らせており、その基準はサーバー認証とクライアント認証の両方に及んでいた。クライアント認証がプライベート
+      CA へ移ると、ルートプログラムと Baseline Requirements
+      はサーバー認証だけに残る。クライアント認証には、公開の基準も、基準を守らせる主体もなくなる。</span>
+    <div class="ms-panels" aria-hidden="true">
+      <div class="ms-panel">
+        <div class="ms-title">これまで: パブリック CA</div>
+        <div class="ms-box is-wide is-enforcer">
+          <span class="ms-name">ルートプログラム</span>
+          <span class="ms-detail">基準を守らせる</span>
         </div>
-        <div class="ms-cause">
-          <div class="ms-box">
-            <span class="ms-name">認証局の事業者</span>
-            <span class="ms-detail">販売を続けた</span>
-            <span class="ms-missing">保証する範囲を説明しなかった</span>
-          </div>
-          <span class="ms-wire"></span>
+        <span class="ms-wire is-wide is-upper"></span>
+        <div class="ms-box is-wide is-standard">
+          <span class="ms-name">Baseline Requirements</span>
+          <span class="ms-detail">TLS サーバー証明書の基準</span>
         </div>
-        <div class="ms-cause">
-          <div class="ms-box">
-            <span class="ms-name">Chrome Root Program</span>
-            <span class="ms-detail">対象から除外した</span>
-            <span class="ms-missing">担う主体を示さなかった</span>
-          </div>
-          <span class="ms-wire"></span>
+        <span class="ms-wire is-left is-lower"></span>
+        <span class="ms-wire is-right is-lower"></span>
+        <div class="ms-box is-left is-usage">
+          <span class="ms-name">サーバー認証</span>
+        </div>
+        <div class="ms-box is-right is-usage is-client">
+          <span class="ms-name">クライアント認証</span>
         </div>
       </div>
-      <div class="ms-box is-gap">
-        <span class="ms-name">クライアント認証の基準の不在</span>
-        <span class="ms-detail">策定する主体も、守らせる主体もいない</span>
-      </div>
-      <span class="ms-wire"></span>
-      <div class="ms-box is-user">
-        <span class="ms-name">
-          <svg class="ms-icon" viewBox="0 0 24 24">
-            <circle cx="12" cy="7.500" r="4" />
-            <path d="M4 21c0-4.500 3.500-7 8-7s8 2.500 8 7" />
-          </svg>
-          利用者
-        </span>
-        <span class="ms-detail">移行の負担を負う</span>
+      <div class="ms-panel">
+        <div class="ms-title">移行後: プライベート CA</div>
+        <span class="ms-column is-left is-kept">パブリック CA に残る</span>
+        <span class="ms-column is-right">プライベート CA へ移る</span>
+        <div class="ms-box is-left is-enforcer is-kept">
+          <span class="ms-name">ルートプログラム</span>
+        </div>
+        <div class="ms-box is-right is-enforcer is-gap">
+          <span class="ms-name">守らせる主体なし</span>
+        </div>
+        <span class="ms-wire is-left is-upper is-kept"></span>
+        <span class="ms-wire is-right is-upper is-broken"></span>
+        <div class="ms-box is-left is-standard is-kept">
+          <span class="ms-name">Baseline Requirements</span>
+        </div>
+        <div class="ms-box is-right is-standard is-gap">
+          <span class="ms-name">公開の基準なし</span>
+        </div>
+        <span class="ms-wire is-left is-lower is-kept"></span>
+        <span class="ms-wire is-right is-lower is-broken"></span>
+        <div class="ms-box is-left is-usage is-kept">
+          <span class="ms-name">サーバー認証</span>
+        </div>
+        <div class="ms-box is-right is-usage is-client">
+          <span class="ms-name">クライアント認証</span>
+        </div>
       </div>
     </div>
   </div>
@@ -59,29 +66,48 @@
 
 .ms {
   position: relative;
-  padding: 0.75rem 0.875rem;
-  border-radius: 12px;
-  background: var(--fig-soft);
   color: var(--fig-ink);
   line-height: 1.5;
   overflow-wrap: normal;
 }
 
-.ms-diagram {
-  display: flex;
-  flex-direction: column;
-}
-
-.ms-causes {
+.ms-panels {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.5rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto auto auto 1.75rem auto 1.75rem auto;
+  column-gap: 0.75rem;
 }
 
-.ms-cause {
-  position: relative;
-  display: flex;
-  flex-direction: column;
+.ms-panel {
+  display: grid;
+  grid-row: span 7;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: subgrid;
+  column-gap: 0.5rem;
+  padding: 0.75rem 0.625rem;
+  border-radius: 12px;
+  background: var(--fig-soft);
+}
+
+.ms-title {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  margin-bottom: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-align: center;
+  word-break: auto-phrase;
+}
+
+.ms-column {
+  grid-row: 2;
+  align-self: end;
+  margin-bottom: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+  text-wrap: balance;
+  word-break: auto-phrase;
 }
 
 .ms-box {
@@ -89,7 +115,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 0.5rem 0.25rem;
+  min-height: 3.5rem;
+  padding: 0.375rem 0.25rem;
   border: 1px solid var(--fig-line);
   border-radius: 8px;
   background: var(--fig-surface);
@@ -97,70 +124,71 @@
   word-break: auto-phrase;
 }
 
-.ms-cause .ms-box {
-  flex: 1;
-}
-
-.ms-box.is-gap {
-  padding: 0.875rem 0.5rem;
-  border: 2px dashed var(--fig-human-strong);
-  background: var(--fig-human-soft);
-}
-
-.ms-box.is-user {
-  align-self: center;
-  min-width: 12rem;
-}
-
 .ms-name {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.25rem;
   font-size: 0.8125rem;
   font-weight: 700;
-}
-
-.ms-detail,
-.ms-missing {
-  font-size: 0.75rem;
   text-wrap: balance;
 }
 
 .ms-detail {
   color: var(--fig-muted);
-}
-
-.ms-missing {
-  color: var(--fig-human-strong);
-  font-weight: 700;
-}
-
-.is-gap .ms-name {
-  font-size: 1rem;
+  font-size: 0.75rem;
   text-wrap: balance;
 }
 
-.is-gap .ms-detail {
-  color: var(--fig-ink);
-  font-size: 0.8125rem;
+.ms-box.is-client {
+  border: 1.5px solid var(--fig-agent);
+  background: var(--fig-agent-soft);
 }
 
-.ms-icon {
-  flex: none;
-  width: 1rem;
-  height: 1rem;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.75;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.ms-box.is-kept {
+  border-color: var(--fig-rule);
+  color: var(--fig-muted);
+}
+
+.ms-column.is-kept {
+  color: var(--fig-muted);
+}
+
+.ms-box.is-gap {
+  border: 2px dashed var(--fig-human-strong);
+  background: var(--fig-human-soft);
+}
+
+.is-wide {
+  grid-column: 1 / -1;
+}
+
+.is-left {
+  grid-column: 1;
+}
+
+.is-right {
+  grid-column: 2;
+}
+
+.is-enforcer {
+  grid-row: 3;
+}
+
+.ms-wire.is-upper {
+  grid-row: 4;
+}
+
+.is-standard {
+  grid-row: 5;
+}
+
+.ms-wire.is-lower {
+  grid-row: 6;
+}
+
+.is-usage {
+  grid-row: 7;
 }
 
 .ms-wire {
   position: relative;
-  flex: none;
-  height: 1.75rem;
   color: var(--fig-line);
 }
 
@@ -187,59 +215,34 @@
   transform: translateX(-50%) rotate(45deg);
 }
 
+.ms-wire.is-kept {
+  opacity: 0.6;
+}
+
+.ms-wire.is-broken {
+  opacity: 0.6;
+}
+
+.ms-wire.is-broken::before {
+  width: 0;
+  border-left: 2px dashed currentColor;
+  background: none;
+}
+
+.ms-wire.is-broken::after {
+  content: none;
+}
+
 @media (max-width: 640px) {
-  .ms {
-    padding: 0.75rem 0.625rem;
-  }
-
-  .ms-causes {
+  .ms-panels {
     grid-template-columns: minmax(0, 1fr);
-    padding: 0 0 1.5rem 2rem;
+    grid-template-rows: none;
+    row-gap: 0.75rem;
   }
 
-  .ms-cause::before {
-    content: "";
-    position: absolute;
-    top: -0.5rem;
-    bottom: 0;
-    left: calc(-1rem - 1px);
-    width: 2px;
-    background: var(--fig-line);
-  }
-
-  .ms-cause:first-child::before {
-    top: calc(50% - 1px);
-  }
-
-  .ms-cause:last-child::before {
-    bottom: -1.5rem;
-  }
-
-  .ms-cause:last-child::after {
-    content: "";
-    position: absolute;
-    bottom: calc(2px - 1.5rem);
-    left: -1rem;
-    box-sizing: border-box;
-    width: 0.5rem;
-    height: 0.5rem;
-    border-right: 2px solid var(--fig-line);
-    border-bottom: 2px solid var(--fig-line);
-    transform: translateX(-50%) rotate(45deg);
-  }
-
-  .ms-cause .ms-wire {
-    position: absolute;
-    top: calc(50% - 1px);
-    right: 100%;
-    width: 1rem;
-    height: 2px;
-    background: currentColor;
-  }
-
-  .ms-cause .ms-wire::before,
-  .ms-cause .ms-wire::after {
-    content: none;
+  .ms-panel {
+    grid-row: auto;
+    grid-template-rows: auto auto auto 1.75rem auto 1.75rem auto;
   }
 }
 </style>
