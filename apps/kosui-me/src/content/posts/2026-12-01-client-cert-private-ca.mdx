@@ -58,7 +58,9 @@ ID とパスワードだけで認証するシステムには、それらを盗�
 
 ## パブリック CA に対する外部からの監視
 
-パブリック CA は、次の 3 つの仕組みによって外部から監視されている。
+パブリック CA が遵守すべき基準に、CA/Browser Forum の定める [Baseline Requirements](https://cabforum.org/working-groups/server/baseline-requirements/requirements/) がある。TLS サーバー証明書の発行と管理に関する要件をまとめた文書で、ブラウザや OS のベンダーは、自社製品で信頼する認証局にこの基準の遵守を求めている。
+
+この基準が守られているかは、次の 3 つの仕組みによって外部から監視されている。
 
 - 外部監査: ルートプログラムは、認証局に[年 1 回以上の監査](https://www.mozilla.org/en-US/about/governance/policies/security-group/certs/policy/)を義務づけている
 - 公開の報告: 認証局は、問題を認識してから [72 時間以内に Mozilla の Bugzilla へ報告する](https://www.ccadb.org/cas/incident-report)義務を負い、その記録は一般に公開される
