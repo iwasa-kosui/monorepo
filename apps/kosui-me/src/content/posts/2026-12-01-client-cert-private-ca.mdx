@@ -7,7 +7,7 @@ description: "Chromeのルートストアからクライアント認証の用途
 private: false
 ---
 
-import CertificateRoles from '../../components/CertificateRoles/CertificateRoles.astro';
+import ClientCertificateEffect from '../../components/ClientCertificateEffect/ClientCertificateEffect.astro';
 import ContrastTable from '../../components/ContrastTable/ContrastTable.astro';
 import PeriodChart from '../../components/PeriodChart/PeriodChart.astro';
 
@@ -23,7 +23,9 @@ import PeriodChart from '../../components/PeriodChart/PeriodChart.astro';
 
 ブラウザが Web サイトに TLS で接続するとき、通常はサーバーだけが証明書を提示し、ブラウザがそれを検証して接続先の真正性を確認する。クライアント証明書を使う場合は、接続元の端末や利用者、システムも証明書を提示し、サーバーがそれを検証して接続元を認証する。
 
-<CertificateRoles />
+ID とパスワードだけで認証するサーバーには、それらを盗んだ攻撃者も接続できる。クライアント証明書を併用すれば、証明書と対応する秘密鍵を持たない端末からの接続を拒否できる。
+
+<ClientCertificateEffect />
 
 クライアント証明書は医療、金融、製造、IoT などの分野で使われており、認証できなくなると業務の停止につながる。例えば医療機関と薬局は、オンライン資格確認等システムに接続する端末ごとに[機関認証に用いる電子証明書](https://www.mhlw.go.jp/content/10200000/000575785.pdf)を設定しており、[有効期限が切れると、再設定するまで同システムとオンライン請求システムを利用できない](https://business.ntt-east.co.jp/support/online-shikakukakunin/download/onshikaku-help_03.pdf)。
 
