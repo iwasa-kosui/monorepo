@@ -15,6 +15,7 @@ import {
   pageHtml,
   SITE_NAME,
 } from './layout.ts';
+import { LIST_SEARCH_HTML, LIST_SEARCH_SCRIPT } from './list-search.ts';
 import { DISCOUNTS_LABEL, DISCOUNTS_PATH, type HubLink, hubLinksHtml, type Hubs } from './site.ts';
 
 /**
@@ -203,6 +204,8 @@ const renderPage = (spec: PageSpec): SeoPage => {
   const url = absolute(spec.path);
   const all = spec.sections.flatMap((s) => s.places);
   const markdownPath = `${spec.path}index.md`;
+  // 短い一覧は見渡せるので、検索欄を出さない
+  const searchable = spec.sections.reduce((n, x) => n + x.places.length, 0) + spec.chains.length >= 20;
   const html = pageHtml({
     path: spec.path,
     title: spec.title,
@@ -232,8 +235,9 @@ const renderPage = (spec: PageSpec): SeoPage => {
         spec.fetchedAt.slice(0, 10)
       }</p>`,
       `<p><a class="cta" href="/">地図で近くの割引を探す</a></p>`,
+      searchable ? LIST_SEARCH_HTML : '',
       spec.sections.length > 1
-        ? `<nav aria-labelledby="toc"><h2 id="toc">目次</h2><ul class="links">${
+        ? `<nav aria-labelledby="toc" data-hide-on-search><h2 id="toc">目次</h2><ul class="links">${
           spec.sections.map((s) => `<li><a href="#${s.id}">${escapeHtml(s.heading)}（${s.places.length}）</a></li>`)
             .join('')
         }${spec.chains.length > 0 ? '<li><a href="#chains">チェーン店</a></li>' : ''}</ul></nav>`
@@ -256,6 +260,7 @@ const renderPage = (spec: PageSpec): SeoPage => {
       ...spec.related.map((r) => hubLinksHtml(r.heading, r.id, r.links)),
       `<p><a href="${DISCOUNTS_PATH}">${DISCOUNTS_LABEL}（公式ページで確認した全国の制度）</a></p>`,
       FOOTER_HTML,
+      searchable ? LIST_SEARCH_SCRIPT : '',
     ].filter((s) => s !== '').join('\n'),
   });
   const markdown = [

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import { PLACE_AREAS } from '../data/place-areas.ts';
 import { Rule } from '../domain/rule.ts';
 import { RULES } from '../domain/rules.ts';
+import { ruleAreas } from './rule-areas.ts';
 import {
   discountsHtml,
   groupByGenre,
@@ -154,10 +156,17 @@ describe('robots / sitemap', () => {
   });
 
   it('一覧のページは「障害者割引一覧」を題と見出しに入れ、Google が読む 2MB に余裕を持って収める', () => {
-    const html = discountsHtml(RULES);
+    const html = discountsHtml(RULES, undefined, ruleAreas({ places: [], discounts: [] }, RULES, PLACE_AREAS));
     expect(html).toMatch(/<title>障害者割引一覧/);
     expect(html).toContain('<h1>障害者割引一覧</h1>');
-    expect(new TextEncoder().encode(html).byteLength).toBeLessThan(1_800_000);
+    expect(new TextEncoder().encode(html).byteLength).toBeLessThan(1_900_000);
+  });
+
+  it('種類と地域を出し、検索欄は JS が動くまで隠しておく', () => {
+    const r = rule({ title: 'すみだ水族館', category: 'aquarium' });
+    const html = discountsHtml([r], undefined, new Map([['すみだ水族館', '東京都墨田区']]));
+    expect(html).toContain('<p class="meta">水族館・東京都墨田区</p>');
+    expect(html).toContain('<form id="list-search" role="search" hidden>');
   });
 
   it('sitemap にトップと一覧を載せる', () => {

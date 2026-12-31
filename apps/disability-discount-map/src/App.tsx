@@ -30,6 +30,7 @@ import { SearchBar } from './ui/SearchBar.tsx';
 import { searchFromUrl, syncSearchUrl } from './ui/searchUrl.ts';
 import { placeIdFromUrl, syncPlaceUrl } from './ui/share.ts';
 import { cycle } from './ui/sheet.ts';
+import { SiteLinks } from './ui/SiteLinks.tsx';
 import { useBottomSheet, useIsNarrow, useOverlayBottom } from './ui/useBottomSheet.ts';
 import { usePlaces } from './ui/useData.ts';
 import { useInstallPrompt } from './ui/useInstallPrompt.ts';
@@ -362,6 +363,7 @@ export const App = () => {
           </p>
         </div>
       </details>
+      <SiteLinks />
       <a className={link} href='/discounts/'>障害者割引一覧</a>
       <a className={link} href='/changelog/'>更新履歴</a>
       {/* AI・開発者向けの入口。本文だけを読む AI にも見つけられるよう、普通のリンクで置く */}

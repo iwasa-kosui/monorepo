@@ -2,10 +2,12 @@ import type { Plugin } from 'vite';
 
 import { API_PATHS } from '../src/api/paths.ts';
 import { CHANGELOG } from '../src/data/changelog.ts';
+import { PLACE_AREAS } from '../src/data/place-areas.ts';
 import { RULES } from '../src/domain/rules.ts';
 import { changelogHtml } from '../src/seo/changelog.ts';
 import { CHANGELOG_PATH } from '../src/seo/layout.ts';
 import { buildSeoPages } from '../src/seo/pages.ts';
+import { ruleAreas } from '../src/seo/rule-areas.ts';
 import {
   DISCOUNTS_PATH,
   discountsHtml,
@@ -29,7 +31,7 @@ const pages = () => (seoPages ??= buildSeoPages({ index: placeIndex(), lastmod: 
 const files = (): Readonly<Record<string, string>> => {
   const { pages: list, hubs } = pages();
   return {
-    [`${DISCOUNTS_PATH.slice(1)}index.html`]: discountsHtml(RULES, hubs),
+    [`${DISCOUNTS_PATH.slice(1)}index.html`]: discountsHtml(RULES, hubs, ruleAreas(placeIndex(), RULES, PLACE_AREAS)),
     [`${CHANGELOG_PATH.slice(1)}index.html`]: changelogHtml(CHANGELOG),
     ...Object.fromEntries(
       list.flatMap((p) => [[`${p.path.slice(1)}index.html`, p.html], [`${p.path.slice(1)}index.md`, p.markdown]]),
@@ -40,6 +42,8 @@ const files = (): Readonly<Record<string, string>> => {
     'sitemap.xml': sitemapXml(RULES, list.map((p) => p.path)),
   };
 };
+
+const HUBS_MODULE = 'virtual:hubs';
 
 const CONTENT_TYPES: Readonly<Record<string, string>> = {
   html: 'text/html; charset=utf-8',
@@ -53,6 +57,9 @@ const CONTENT_TYPES: Readonly<Record<string, string>> = {
  */
 export const seoPlugin = (): Plugin => ({
   name: 'disability-discount-map-seo',
+  // 作ったページへのリンクを、地図の画面にも渡す
+  resolveId: (id) => (id === HUBS_MODULE ? `\0${HUBS_MODULE}` : undefined),
+  load: (id) => (id === `\0${HUBS_MODULE}` ? `export const HUBS = ${JSON.stringify(pages().hubs)};` : undefined),
   transformIndexHtml: {
     order: 'pre',
     handler: (html) =>
