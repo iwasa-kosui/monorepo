@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createFakeGitHub } from '../dev/fake-github.ts';
 import type { ErrorCode } from '../shared/api.ts';
-import { listArticles, openArticle, previewStatus, publishDraft, pushDraft } from './articles.ts';
+import { autoPush, autoPushAt, listArticles, openArticle, previewStatus, publishDraft, pushDraft, refreshDraft } from './articles.ts';
 import { CmsError } from './errors.ts';
 import { createGitHub } from './github.ts';
 import { createStore, type Sql, type StoredDraft } from './store.ts';
@@ -43,13 +43,15 @@ const setup = () => {
       source: article('new'),
       rev: 1,
       pushedRev: null,
-      updatedAt: '',
+      created: draft.path === undefined || draft.path === null,
+      pushError: null,
+      updatedAt: '2026-01-01T00:00:00.000Z',
       ...draft,
     };
     store.saveDraft(saved);
     return saved;
   };
-  return { fake, store, save, github, deps: { github, store, now: () => new Date(), wait: async () => {} } };
+  return { fake, store, save, github, deps: { github, store, now: () => new Date(0), wait: async () => {} } };
 };
 
 const code = async (promise: Promise<unknown>): Promise<ErrorCode | undefined> => {
@@ -135,6 +137,123 @@ describe('pushDraft', () => {
     expect(second.draft.branch).toBe('cms/2026-01-01-new-abcdef-2');
     expect(second.pull.number).not.toBe(first.pull.number);
   });
+});
+
+describe('公開していない記事の URL を変える', () => {
+  it('同じ PR の中で、前のファイルを消して移す', async () => {
+    const first = await pushDraft(t.deps, { draft: t.save({}), overwrite: false });
+    const second = await pushDraft(t.deps, {
+      draft: t.save({ ...first.draft, source: article('renamed'), rev: 2 }),
+      overwrite: false,
+    });
+    const branch = first.draft.branch ?? '';
+    expect(second.draft).toMatchObject({ path: `${dir}/2026-01-01-renamed.mdx`, branch, created: true });
+    expect(t.fake.read(`${dir}/2026-01-01-renamed.mdx`, branch)).toBe(article('renamed'));
+    expect(t.fake.read(`${dir}/2026-01-01-new.mdx`, branch)).toBeUndefined();
+    expect(t.fake.read(existing, branch)).toBeDefined();
+  });
+
+  it('移す先に記事があれば止める', async () => {
+    const { draft } = await pushDraft(t.deps, { draft: t.save({}), overwrite: false });
+    const next = t.save({ ...draft, source: article('old'), rev: 2 });
+    expect(await code(pushDraft(t.deps, { draft: next, overwrite: false }))).toBe('conflict');
+    expect(t.fake.read(existing, draft.branch ?? '')).toBe(article('old'));
+  });
+
+  it('main に入ったあとは変えられない', async () => {
+    const { draft, pull } = await pushDraft(t.deps, { draft: t.save({}), overwrite: false });
+    await t.github.mergePull(pull.number, { sha: pull.headSha, method: 'squash' });
+    const next = t.save({ ...draft, source: article('renamed'), rev: 2 });
+    expect(await code(pushDraft(t.deps, { draft: next, overwrite: false }))).toBe('invalid');
+  });
+});
+
+describe('自動 push', () => {
+  const edited = async () => {
+    const { draft } = await pushDraft(t.deps, { draft: t.save({}), overwrite: false });
+    return t.save({ ...draft, source: article('new', '続き'), rev: 2 });
+  };
+
+  it('push 先が決まっていて、push していない変更があるときだけ行う', async () => {
+    const at = Date.parse('2026-01-01T00:00:00.000Z') + 30_000;
+    expect(autoPushAt(t.save({}), 30_000)).toBeNull();
+    const draft = await edited();
+    expect(autoPushAt(draft, 30_000)).toBe(at);
+    await autoPush(t.deps, draft);
+    expect(t.fake.read(draft.path ?? '', draft.branch ?? '')).toContain('続き');
+    expect(t.store.draft(draft.id)).toMatchObject({ pushedRev: 2, pushError: null });
+    expect(autoPushAt(t.store.draft(draft.id) ?? draft, 30_000)).toBeNull();
+  });
+
+  it('ほかの場所での変更を上書きせず、次に編集するまで試さない', async () => {
+    const draft = await edited();
+    t.fake.commit(draft.branch ?? '', draft.path ?? '', article('new', 'ほかの場所'));
+    await autoPush(t.deps, draft);
+    const failed = t.store.draft(draft.id) ?? draft;
+    expect(failed).toMatchObject({ pushedRev: 1, pushError: { code: 'conflict', retryAt: null } });
+    expect(t.fake.read(draft.path ?? '', draft.branch ?? '')).toContain('ほかの場所');
+    expect(autoPushAt(failed, 30_000)).toBeNull();
+    expect(autoPushAt({ ...failed, rev: 3 }, 30_000)).not.toBeNull();
+  });
+
+  it('PR が閉じていれば、勝手に新しい PR を作らない', async () => {
+    const draft = await edited();
+    const pull = t.fake.pulls[0];
+    if (pull) pull.state = 'closed';
+    await autoPush(t.deps, draft);
+    expect(t.store.draft(draft.id)?.pushError?.code).toBe('conflict');
+    expect(t.fake.pulls).toHaveLength(1);
+  });
+
+  it('通信の失敗は、間隔を空けて数回だけ試す', async () => {
+    let draft = await edited();
+    const deps = { ...t.deps, github: { ...t.github, head: async () => Promise.reject(new TypeError('network')) } };
+    const times: (number | null | undefined)[] = [];
+    for (let i = 0; i < 6; i++) {
+      await autoPush(deps, draft);
+      draft = t.store.draft(draft.id) ?? draft;
+      times.push(draft.pushError?.retryAt);
+    }
+    expect(times).toEqual([30_000, 60_000, 120_000, 240_000, 480_000, null]);
+  });
+
+  it('push している間に削除された下書きを作り直さない', async () => {
+    const draft = await edited();
+    const deps = {
+      ...t.deps,
+      github: {
+        ...t.github,
+        commit: async (...args: Parameters<typeof t.github.commit>) => {
+          t.store.deleteDraft(draft.id);
+          return t.github.commit(...args);
+        },
+      },
+    };
+    await autoPush(deps, draft);
+    expect(t.store.draft(draft.id)).toBeNull();
+  });
+});
+
+describe('refreshDraft', () => {
+  it('push 済みの下書きだけに、ブランチの変更を取り込む', async () => {
+    const { draft } = await pushDraft(t.deps, { draft: t.save({}), overwrite: false });
+    expect(await refreshDraft(t.deps, draft)).toEqual(draft);
+    t.fake.commit(draft.branch ?? '', draft.path ?? '', article('new', 'ほかの場所'));
+    const next = await refreshDraft(t.deps, draft);
+    expect(next).toMatchObject({ source: article('new', 'ほかの場所'), rev: 2, pushedRev: 2 });
+    const mine = t.save({ ...next, source: article('new', '自分'), rev: 3 });
+    t.fake.commit(draft.branch ?? '', draft.path ?? '', article('new', 'さらに'));
+    expect((await refreshDraft(t.deps, mine)).source).toBe(article('new', '自分'));
+  });
+});
+
+it('前の版で作られた表に、足りない列を加える', () => {
+  const sql = memorySql();
+  sql.exec(`CREATE TABLE drafts (id TEXT PRIMARY KEY, collection TEXT NOT NULL, path TEXT, branch TEXT, base_sha TEXT,
+    source TEXT NOT NULL, rev INTEGER NOT NULL, pushed_rev INTEGER, updated_at TEXT NOT NULL)`);
+  sql.exec("INSERT INTO drafts VALUES ('a', 'posts', NULL, NULL, NULL, '', 1, NULL, '')");
+  createStore(sql);
+  expect(createStore(sql).draft('a')).toMatchObject({ id: 'a', created: false, pushError: null });
 });
 
 describe('publishDraft', () => {

@@ -1,7 +1,7 @@
 import { BookOpenText, ChevronDown, FileText, IdCard, type LucideIcon, PenLine } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 
-import type { ArticleSummary, DraftSummary, PullRequest } from '../../shared/api.ts';
+import { type ArticleSummary, type DraftSummary, type PullRequest, pushErrorOf } from '../../shared/api.ts';
 import { type Collection, collectionOf, type Meta, readMeta, toJst } from '../../shared/content.ts';
 import { api, messageOf } from '../api.ts';
 import { editUrl, navigate, useUrl } from './router.ts';
@@ -48,7 +48,13 @@ const Go = (props: Readonly<{ href: string; className: string; children: ReactNo
 
 const draftNote = (draft: DraftSummary): string => {
   const at = datePartsOf(draft.updatedAt);
-  const state = draft.pushedRev === null ? '' : draft.pushedRev === draft.rev ? '、push 済み' : '、push のあとに変更あり';
+  const state = draft.branch === null
+    ? ''
+    : draft.pushedRev === draft.rev
+    ? '、push 済み'
+    : pushErrorOf(draft) === null
+    ? '、push 待ち'
+    : '、push 失敗';
   return `${at ? `${at.day} ${at.time}` : ''}${state}`;
 };
 

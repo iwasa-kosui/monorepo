@@ -1,7 +1,7 @@
 import { ExternalLink } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
-import type { DeployStatus, Draft, PreviewStatus, PublishResult, RunState } from '../../shared/api.ts';
+import { type DeployStatus, type Draft, type PreviewStatus, type PublishResult, pushErrorOf, type RunState } from '../../shared/api.ts';
 import { type Collection, type Meta, sitePath, toJst, validateMeta } from '../../shared/content.ts';
 import { api, ApiError, messageOf } from '../api.ts';
 import { navigate } from './router.ts';
@@ -89,6 +89,7 @@ export const PublishSheet = (props: Readonly<{
   const problems = validateMeta(collection, meta);
   const branch = draft?.branch ?? (props.start.kind === 'draft' ? null : props.start.branch);
   const pushed = draft !== null && draft.pushedRev !== null;
+  const pushError = draft === null ? null : pushErrorOf(draft);
   const dirty = draft !== null && draft.pushedRev !== draft.rev;
 
   const status = usePoll<PreviewStatus>(
@@ -151,6 +152,12 @@ export const PublishSheet = (props: Readonly<{
         </div>
       )}
 
+      {error === null && pushError !== null && problems.length === 0 && (
+        <div className="notice" role="alert">
+          <p>自動で push できませんでした。{pushError.message}</p>
+        </div>
+      )}
+
       <div className="destination">
         <p>{meta.title || '無題'}</p>
         <small>kosui.me{path}</small>
@@ -179,16 +186,17 @@ export const PublishSheet = (props: Readonly<{
           disabled={busy !== null || problems.length > 0}
           onClick={() => void run('push', false)}
         >
-          {busy === 'push' ? 'push しています' : pushed ? '変更を push する' : 'push してプレビューを作る'}
+          {busy === 'push' ? 'push しています' : branch === null ? 'push してプレビューを作る' : '今すぐ push する'}
         </button>
       )}
       <p className="hint">
         {branch === null
-          ? 'ブランチに push して PR を作ります。リポジトリは公開されているので、push した内容は誰でも見られます。'
+          ? 'ブランチに push して PR を作ります。リポジトリは公開されているので、push した内容は誰でも見られます。そのあとの変更は、自動で同じブランチに push します。'
           : (
             <>
               <code>{branch}</code>
               {pull !== null && <>（<a href={pull.url} target="_blank" rel="noreferrer">PR #{pull.number}</a>）</>}
+              {' '}書く手が止まると、変更を自動で push します。
             </>
           )}
       </p>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { Draft } from '../../shared/api.ts';
+import { type Draft, pushErrorOf } from '../../shared/api.ts';
 import type { Collection } from '../../shared/content.ts';
 import { api, ApiError, messageOf } from '../api.ts';
 
@@ -97,6 +97,12 @@ const createSaver = (start: Start, onChange: (state: SaveState, draft: Draft | n
       draft = next;
       onChange({ kind: pull === null ? 'saved' : 'dirty' }, draft);
     },
+    /** 自動 push の結果を反映する。編集中の内容と rev は変えない */
+    pushed: ({ path, branch, pushedRev, created, pushError }: Draft): void => {
+      if (draft === null || running !== null) return;
+      draft = { ...draft, path, branch, pushedRev, created, pushError };
+      onChange({ kind: pull === null ? 'saved' : 'dirty' }, draft);
+    },
     pending: (): boolean => pull !== null || running !== null,
     stop: (): void => {
       pull = null;
@@ -134,6 +140,19 @@ export const useDraft = (start: Start) => {
       window.removeEventListener('beforeunload', onUnload);
     };
   }, [saver]);
+
+  // push はサーバーが行うので、終わるまで結果を取りに行く
+  const error = draft === null ? null : pushErrorOf(draft);
+  const waiting = draft !== null && draft.branch !== null && draft.pushedRev !== draft.rev && state.kind === 'saved'
+    && (error === null || error.retryAt !== null);
+  const draftId = draft?.id;
+  useEffect(() => {
+    if (!waiting || draftId === undefined) return undefined;
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') api.draftState(draftId).then(saver.pushed, () => {});
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [waiting, draftId, saver]);
 
   const discard = useCallback(async () => {
     saver.stop();

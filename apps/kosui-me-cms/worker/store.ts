@@ -1,4 +1,4 @@
-import type { Draft, DraftSummary } from '../shared/api.ts';
+import type { Draft, DraftSummary, PushError } from '../shared/api.ts';
 import type { Collection } from '../shared/content.ts';
 import { splitSource } from '../shared/content.ts';
 
@@ -25,6 +25,8 @@ const toDraft = (row: Record<string, unknown>): StoredDraft => ({
   source: row.source as string,
   rev: row.rev as number,
   pushedRev: row.pushed_rev as number | null,
+  created: row.created === 1,
+  pushError: row.push_error === null ? null : JSON.parse(row.push_error as string) as PushError,
   updatedAt: row.updated_at as string,
 });
 
@@ -45,6 +47,10 @@ export const createStore = (sql: Sql) => {
       'CREATE TABLE IF NOT EXISTS frontmatters (oid TEXT PRIMARY KEY, frontmatter TEXT NOT NULL)',
     ]
   ) sql.exec(statement);
+  // 先に作られた表には、あとから増えた列がない
+  const columns = new Set(sql.exec('PRAGMA table_info(drafts)').toArray().map((row) => row.name));
+  if (!columns.has('created')) sql.exec('ALTER TABLE drafts ADD COLUMN created INTEGER NOT NULL DEFAULT 0');
+  if (!columns.has('push_error')) sql.exec('ALTER TABLE drafts ADD COLUMN push_error TEXT');
 
   const one = (query: string, ...bindings: (string | number | null)[]) => sql.exec(query, ...bindings).toArray()[0];
 
@@ -62,6 +68,11 @@ export const createStore = (sql: Sql) => {
     session: (idHash: string, now: number): StoredSession | null => {
       const row = one('SELECT data FROM sessions WHERE id_hash = ? AND expires_at > ?', idHash, now);
       return row ? JSON.parse(row.data as string) as StoredSession : null;
+    },
+    /** 画面を閉じたあとの push に使う、いちばん新しいログイン */
+    latestSession: (now: number): Readonly<{ idHash: string; session: StoredSession }> | null => {
+      const row = one('SELECT id_hash, data FROM sessions WHERE expires_at > ? ORDER BY expires_at DESC LIMIT 1', now);
+      return row ? { idHash: row.id_hash as string, session: JSON.parse(row.data as string) as StoredSession } : null;
     },
     saveSession: (idHash: string, session: StoredSession): void => {
       sql.exec(
@@ -87,8 +98,8 @@ export const createStore = (sql: Sql) => {
     },
     saveDraft: (draft: StoredDraft): void => {
       sql.exec(
-        `INSERT OR REPLACE INTO drafts (id, collection, path, branch, base_sha, source, rev, pushed_rev, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT OR REPLACE INTO drafts (id, collection, path, branch, base_sha, source, rev, pushed_rev, updated_at, created, push_error)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         draft.id,
         draft.collection,
         draft.path,
@@ -98,6 +109,8 @@ export const createStore = (sql: Sql) => {
         draft.rev,
         draft.pushedRev,
         draft.updatedAt,
+        draft.created ? 1 : 0,
+        draft.pushError === null ? null : JSON.stringify(draft.pushError),
       );
     },
     deleteDraft: (id: string): void => void sql.exec('DELETE FROM drafts WHERE id = ?', id),

@@ -1,4 +1,4 @@
-import type { ArticleSummary, DeployStatus, Opened, PreviewStatus, PublishResult } from '../shared/api.ts';
+import { type ArticleSummary, type DeployStatus, type Opened, type PreviewStatus, type PublishResult, pushErrorOf } from '../shared/api.ts';
 import {
   collectionOf,
   CONTENT_ROOT,
@@ -11,7 +11,7 @@ import {
 } from '../shared/content.ts';
 import { parseMdx } from '../src/markdown/parse.ts';
 import { CmsError } from './errors.ts';
-import { type GitHub, GitHubError, type PullDetail, type TreeFile } from './github.ts';
+import { type GitHub, GitHubError, type PullDetail, toCmsError, type TreeFile } from './github.ts';
 import type { Store, StoredDraft } from './store.ts';
 
 type Deps = Readonly<{ github: GitHub; store: Store; now: () => Date; wait: (ms: number) => Promise<void> }>;
@@ -69,7 +69,8 @@ const validate = (draft: StoredDraft): Readonly<{ path: string; slug: string }> 
     throw new CmsError('invalid', `本文を MDX として読めません: ${error instanceof Error ? error.message : ''}`);
   }
   const slug = meta.slug ?? draft.collection;
-  return { path: draft.path ?? pathForSlug(draft.collection, slug), slug };
+  const path = draft.path !== null && !draft.created ? draft.path : pathForSlug(draft.collection, slug);
+  return { path, slug };
 };
 
 const usedImages = (draft: StoredDraft, store: Store): TreeFile[] =>
@@ -95,20 +96,31 @@ const liveHead = async (github: GitHub, draft: StoredDraft): Promise<string | nu
 
 export const pushDraft = async (
   { github, store }: Deps,
-  input: Readonly<{ draft: StoredDraft; overwrite: boolean }>,
+  input: Readonly<{ draft: StoredDraft; overwrite: boolean; auto?: boolean }>,
 ): Promise<Readonly<{ draft: StoredDraft; pull: PullDetail }>> => {
   const { path, slug } = validate(input.draft);
   let draft = input.draft;
 
   const live = await liveHead(github, draft);
+  if (input.auto && (live === null || (await github.findPull(draft.branch ?? '')) === null)) {
+    throw new CmsError('conflict', 'push 先の PR が閉じています。「公開」から push すると、PR を作り直します');
+  }
   const parent = live ?? await github.head('main');
   if (parent === null) throw new CmsError('github', 'main ブランチが見つかりません');
 
   const current = await github.file(path, parent);
-  if (!input.overwrite && (current?.sha ?? null) !== draft.baseSha) {
+  // まだ公開していない記事の URL を変えたら、前のファイルを消して移す
+  const from = draft.path !== null && draft.path !== path ? draft.path : null;
+  const old = from === null ? null : await github.file(from, parent);
+  if (from !== null && (await github.file(from, 'main')) !== null) {
+    throw new CmsError('invalid', '公開済みの記事の URL は変えられません');
+  }
+  const baseSha = from === null ? draft.baseSha : null;
+  const moved = old !== null && old.sha !== draft.baseSha;
+  if (!input.overwrite && (moved || (current?.sha ?? null) !== baseSha)) {
     throw new CmsError(
       'conflict',
-      draft.baseSha === null
+      baseSha === null && !moved
         ? '同じ URL の記事がすでにあります'
         : '開いたあとに、この記事が別の場所で変更されています',
     );
@@ -116,9 +128,9 @@ export const pushDraft = async (
   if (live === null && current?.source === draft.source) {
     throw new CmsError('invalid', '公開中の記事から変更がありません');
   }
-  if (draft.path === null) {
+  if (draft.path === null || from !== null) {
     const others = await listArticles({ github, store }, live === null ? null : draft.branch);
-    if (others.some((article) => article.path !== path && readMeta(article.frontmatter).slug === slug)) {
+    if (others.some((article) => article.path !== path && article.path !== from && readMeta(article.frontmatter).slug === slug)) {
       throw new CmsError('conflict', '同じ URL の記事がすでにあります');
     }
   }
@@ -130,20 +142,28 @@ export const pushDraft = async (
       branch,
       create: live === null,
       parent,
-      message: `content(kosui-me): ${current === null ? '記事を追加する' : '記事を更新する'}（${slug}）`,
-      files: [{ path, content: draft.source }, ...usedImages(draft, store)],
+      message: `content(kosui-me): ${current === null && old === null ? '記事を追加する' : '記事を更新する'}（${slug}）`,
+      files: [
+        { path, content: draft.source },
+        ...(from !== null && old !== null ? [{ path: from, deleted: true } as const] : []),
+        ...usedImages(draft, store),
+      ],
     });
   }
   const pushed = await github.file(path, headSha ?? branch);
   // push している間に保存された編集を消さないよう、読み直してから更新する
+  const latest = store.draft(draft.id);
   draft = {
-    ...(store.draft(draft.id) ?? draft),
+    ...(latest ?? draft),
     path,
     branch,
     baseSha: pushed?.sha ?? null,
     pushedRev: draft.rev,
+    created: draft.created || draft.path === null,
+    pushError: null,
   };
-  store.saveDraft(draft);
+  // push している間に削除された下書きは、作り直さない
+  if (latest !== null) store.saveDraft(draft);
 
   const pull = await github.findPull(branch) ?? await github.createPull({
     branch,
@@ -151,6 +171,64 @@ export const pushDraft = async (
     body: `CMS から作成しました。\n\n- ファイル: \`${path}\`\n- URL: \`${sitePath(draft.collection, slug)}\``,
   });
   return { draft, pull: { ...pull, headSha: headSha ?? pull.headSha } };
+};
+
+/** push 済みの下書きのあとに、ブランチの記事がほかの場所で変わっていれば、それを取り込む */
+export const refreshDraft = async (
+  { github, store }: Pick<Deps, 'github' | 'store'>,
+  draft: StoredDraft,
+): Promise<StoredDraft> => {
+  if (draft.branch === null || draft.path === null || draft.pushedRev !== draft.rev) return draft;
+  const file = await github.file(draft.path, draft.branch);
+  const latest = store.draft(draft.id) ?? draft;
+  if (file === null || file.sha === latest.baseSha || latest.rev !== draft.rev) return latest;
+  const next = { ...latest, source: file.source, baseSha: file.sha, rev: latest.rev + 1, pushedRev: latest.rev + 1 };
+  store.saveDraft(next);
+  return next;
+};
+
+/** 自動で push する時刻。push 先が決まっていないか、push するものがなければ null */
+export const autoPushAt = (
+  draft: Pick<StoredDraft, 'branch' | 'rev' | 'pushedRev' | 'pushError' | 'updatedAt'>,
+  delayMs: number,
+): number | null => {
+  if (draft.branch === null || draft.pushedRev === draft.rev) return null;
+  const error = pushErrorOf(draft);
+  return error === null ? Date.parse(draft.updatedAt) + delayMs : error.retryAt;
+};
+
+const MAX_TRIES = 6;
+/** 時間を置けば直ることのある失敗 */
+const isTransient = (error: unknown): boolean =>
+  error instanceof GitHubError
+    ? error.status >= 500 || [409, 422, 429].includes(error.status)
+    : !(error instanceof CmsError);
+
+export const recordPushError = ({ store, now }: Pick<Deps, 'store' | 'now'>, draft: StoredDraft, error: unknown): void => {
+  const latest = store.draft(draft.id);
+  if (latest === null) return;
+  const known = toCmsError(error);
+  if (known === undefined) console.error(error);
+  const tries = (draft.pushError?.rev === draft.rev ? draft.pushError.tries : 0) + 1;
+  store.saveDraft({
+    ...latest,
+    pushError: {
+      rev: draft.rev,
+      code: known?.code ?? 'github',
+      message: known?.message ?? 'GitHub に接続できませんでした',
+      tries,
+      retryAt: isTransient(error) && tries < MAX_TRIES ? now().getTime() + 30_000 * 2 ** (tries - 1) : null,
+    },
+  });
+};
+
+/** 編集が落ち着いた下書きを push する。失敗は下書きに残し、画面に出す */
+export const autoPush = async (deps: Deps, draft: StoredDraft): Promise<void> => {
+  try {
+    await pushDraft(deps, { draft, overwrite: false, auto: true });
+  } catch (error) {
+    recordPushError(deps, draft, error);
+  }
 };
 
 const freeBranch = async (github: GitHub, base: string): Promise<string> => {
@@ -183,7 +261,9 @@ export const publishDraft = async (
   }
   if (own) await github.deleteBranch(pull.branch).catch(() => null);
   // 公開している間に編集されていれば、続きの下書きとして残す
-  if (store.draft(draft.id)?.rev === input.draft.rev) store.deleteDraft(draft.id);
+  const rest = store.draft(draft.id);
+  if (rest?.rev === input.draft.rev) store.deleteDraft(draft.id);
+  else if (rest !== null) store.saveDraft({ ...rest, created: false });
   return { sha, pull: toPullRequest(pull) };
 };
 

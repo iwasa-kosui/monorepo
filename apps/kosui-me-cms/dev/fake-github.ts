@@ -89,7 +89,10 @@ export const createFakeGitHub = (
     if (method === 'POST' && path === '/git/trees') {
       const { base_tree: base, tree } = await body();
       const files = new Map(trees.get(base));
-      for (const entry of tree) files.set(entry.path, blobs.get(entry.sha) ?? Buffer.alloc(0));
+      for (const entry of tree) {
+        if (entry.sha === null) files.delete(entry.path);
+        else files.set(entry.path, blobs.get(entry.sha) ?? Buffer.alloc(0));
+      }
       return json({ sha: addTree(files) }, 201);
     }
     if (method === 'POST' && path === '/git/commits') {

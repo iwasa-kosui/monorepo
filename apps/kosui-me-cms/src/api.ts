@@ -58,6 +58,7 @@ export const api = {
     request<{ draft: Draft } | { opened: Opened }>('GET', `/api/article?${query({ path, branch })}`),
   drafts: () => request<DraftSummary[]>('GET', '/api/drafts'),
   draft: (id: string) => request<Draft>('GET', `/api/drafts/${id}`),
+  draftState: (id: string) => request<Draft>('GET', `/api/drafts/${id}/state`),
   createDraft: (input: CreateDraft) => request<Draft>('POST', '/api/drafts', input),
   saveDraft: (id: string, input: Readonly<{ source: string; rev: number }>) =>
     request<Draft>('PUT', `/api/drafts/${id}`, input),

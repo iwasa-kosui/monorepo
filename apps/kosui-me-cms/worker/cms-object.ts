@@ -6,12 +6,16 @@ import { z } from 'zod';
 import { BranchSchema, CreateDraftSchema, type Draft, type ErrorBody, PushSchema, SaveDraftSchema, type Session } from '../shared/api.ts';
 import { ContentPathSchema } from '../shared/content.ts';
 import {
+  autoPush,
+  autoPushAt,
   deployStatus,
   listArticles,
   openArticle,
   previewStatus,
   publishDraft,
   pushDraft,
+  recordPushError,
+  refreshDraft,
   UPLOAD_PATH,
 } from './articles.ts';
 import {
@@ -26,7 +30,7 @@ import {
 } from './auth.ts';
 import type { Env } from './env.ts';
 import { CmsError } from './errors.ts';
-import { createGitHub, type GitHub, GitHubError } from './github.ts';
+import { createGitHub, type GitHub, toCmsError } from './github.ts';
 import { imageType } from './image.ts';
 import { messagePage, setupPage } from './pages.ts';
 import { createStore, type Store, type StoredDraft, type StoredSession } from './store.ts';
@@ -55,7 +59,8 @@ export class CmsObject extends DurableObject<Env> {
   readonly #store: Store;
   readonly #app: Hono<App>;
   readonly #refreshing = new Map<string, Promise<StoredSession>>();
-  readonly #writing = new Map<string, Promise<unknown>>();
+  readonly #writing = new Set<string>();
+  readonly #autoPushing = new Map<string, Promise<void>>();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -83,13 +88,66 @@ export class CmsObject extends DurableObject<Env> {
     return promise;
   }
 
+  /** 期限が近ければ更新したうえで、その人のトークンで GitHub を呼ぶ */
+  async #signIn({ idHash, session }: Readonly<{ idHash: string; session: StoredSession }>) {
+    const current = needsRefresh(session) ? await this.#refreshSession(idHash, session) : session;
+    const github = createGitHub({
+      apiUrl: this.env.GITHUB_API_URL,
+      repository: this.env.GITHUB_REPOSITORY,
+      token: current.accessToken,
+      fetch: (...args) => fetch(...args),
+    });
+    return { session: current, github };
+  }
+
+  get #delayMs(): number {
+    return Number(this.env.AUTO_PUSH_SECONDS) * 1000;
+  }
+
+  async #wake(at: number): Promise<void> {
+    const current = await this.ctx.storage.getAlarm();
+    if (current === null || current > at) await this.ctx.storage.setAlarm(at);
+  }
+
+  /** 書く手が止まった下書きを push する。画面を閉じていても進む */
+  override async alarm(): Promise<void> {
+    const store = this.#store;
+    const now = Date.now();
+    const due = store.drafts().filter((draft) => (autoPushAt(draft, this.#delayMs) ?? Infinity) <= now);
+    let github: GitHub | null = null;
+    let failure: unknown = new CmsError('unauthorized', 'ログインが切れています。ログインし直すと push します');
+    const latest = store.latestSession(now);
+    if (due.length > 0 && latest !== null) {
+      try {
+        ({ github } = await this.#signIn(latest));
+      } catch (error) {
+        failure = error;
+      }
+    }
+    for (const { id } of due) {
+      const draft = store.draft(id);
+      if (draft === null || this.#writing.has(id)) continue;
+      const deps = { store, now: () => new Date(), wait };
+      if (github === null) {
+        recordPushError(deps, draft, failure);
+        continue;
+      }
+      const promise = autoPush({ ...deps, github }, draft).finally(() => this.#autoPushing.delete(id));
+      this.#autoPushing.set(id, promise);
+      await promise;
+    }
+    const next = Math.min(...store.drafts().map((draft) => autoPushAt(draft, this.#delayMs) ?? Infinity));
+    // 手動の push と重なって見送ったものは、すぐには試さない
+    if (next !== Infinity) await this.#wake(Math.max(next, Date.now() + 5000));
+  }
+
   /** 二重に押しても push や公開が並んで走らないよう、下書きごとに 1 つずつ行う */
   async #exclusive<T>(id: string, run: () => Promise<T>): Promise<T> {
     if (this.#writing.has(id)) throw new CmsError('conflict', '前の処理が終わっていません。少し待ってください');
-    const promise = run();
-    this.#writing.set(id, promise);
+    this.#writing.add(id);
     try {
-      return await promise;
+      await this.#autoPushing.get(id);
+      return await run();
     } finally {
       this.#writing.delete(id);
     }
@@ -106,16 +164,7 @@ export class CmsObject extends DurableObject<Env> {
     };
 
     app.onError((error, c) => {
-      const known = error instanceof CmsError
-        ? error
-        : error instanceof GitHubError
-        ? new CmsError(
-          'github',
-          error.status === 403 || error.status === 404
-            ? `GitHub に拒否されました。GitHub App がリポジトリにインストールされているか確かめてください（${error.message}）`
-            : `GitHub でエラーが起きました（${error.message}）`,
-        )
-        : undefined;
+      const known = toCmsError(error);
       if (known === undefined) console.error(error);
       const message = known?.message ?? 'サーバーでエラーが起きました';
       if (!c.req.path.startsWith('/api/')) return messagePage(c, message, known?.status ?? 500);
@@ -181,6 +230,12 @@ export class CmsObject extends DurableObject<Env> {
       const id = randomToken();
       store.deleteExpiredSessions(Date.now());
       store.saveSession(await hashToken(id), session);
+      // ログインが切れて止まっていた push を再開する
+      for (const { id: draftId } of store.drafts()) {
+        const draft = store.draft(draftId);
+        if (draft?.pushError?.code === 'unauthorized') store.saveDraft({ ...draft, pushError: null });
+      }
+      await this.#wake(Date.now());
       setCookie(c, SESSION, id, {
         path: '/',
         secure: true,
@@ -213,23 +268,17 @@ export class CmsObject extends DurableObject<Env> {
     app.use('/api/*', async (c, next) => {
       const current = await sessionOf(c);
       if (current === null) throw new CmsError('unauthorized', 'ログインしてください');
-      const session = needsRefresh(current.session)
-        ? await this.#refreshSession(current.idHash, current.session)
-        : current.session;
+      const { session, github } = await this.#signIn(current);
       c.set('session', session);
-      c.set(
-        'github',
-        createGitHub({
-          apiUrl: c.env.GITHUB_API_URL,
-          repository: c.env.GITHUB_REPOSITORY,
-          token: session.accessToken,
-          fetch: (...args) => fetch(...args),
-        }),
-      );
+      c.set('github', github);
       await next();
     });
 
     const deps = (c: Context<App>) => ({ github: c.get('github'), store, now: () => new Date(), wait });
+
+    /** ブランチの変更を取り込む。GitHub につながらなくても、下書きは開けるようにする */
+    const latestOf = (c: Context<App>, draft: StoredDraft): Promise<StoredDraft> =>
+      refreshDraft(deps(c), draft).catch(() => store.draft(draft.id) ?? draft);
 
     app.get('/api/pulls', async (c) =>
       c.json((await c.get('github').openPulls()).map(({ number, title, branch, url }) => ({ number, title, branch, url }))));
@@ -238,7 +287,7 @@ export class CmsObject extends DurableObject<Env> {
       const path = parseWith(ContentPathSchema, c.req.query('path'));
       const branch = branchParam(c.req.query('branch'));
       const draft = store.draftFor(path, branch);
-      return c.json(draft ? { draft: toDraft(draft) } : { opened: await openArticle(deps(c), path, branch) });
+      return c.json(draft ? { draft: toDraft(await latestOf(c, draft)) } : { opened: await openArticle(deps(c), path, branch) });
     });
 
     app.get('/api/drafts', (c) => c.json(store.drafts()));
@@ -253,12 +302,17 @@ export class CmsObject extends DurableObject<Env> {
         id: crypto.randomUUID(),
         rev: 1,
         pushedRev: null,
+        created: input.path === null,
+        pushError: null,
         updatedAt: new Date().toISOString(),
       };
       store.saveDraft(draft);
+      if (draft.branch !== null) await this.#wake(Date.now() + this.#delayMs);
       return c.json(toDraft(draft), 201);
     });
-    app.get('/api/drafts/:id', (c) => c.json(toDraft(draftOf(c))));
+    app.get('/api/drafts/:id', async (c) => c.json(toDraft(await latestOf(c, draftOf(c)))));
+    // 編集中に自動 push の結果を確かめる。本文は取り込まない
+    app.get('/api/drafts/:id/state', (c) => c.json(toDraft(draftOf(c))));
     app.put('/api/drafts/:id', async (c) => {
       const { source, rev } = parseWith(SaveDraftSchema, await c.req.json());
       const draft = draftOf(c);
@@ -267,6 +321,7 @@ export class CmsObject extends DurableObject<Env> {
       }
       const next = { ...draft, source, rev: rev + 1, updatedAt: new Date().toISOString() };
       store.saveDraft(next);
+      if (next.branch !== null) await this.#wake(Date.now() + this.#delayMs);
       return c.json(toDraft(next));
     });
     app.delete('/api/drafts/:id', (c) => {
@@ -284,14 +339,12 @@ export class CmsObject extends DurableObject<Env> {
       return { draft, overwrite };
     };
     app.post('/api/drafts/:id/push', async (c) => {
-      const input = await currentDraft(c);
-      const { draft, pull } = await this.#exclusive(input.draft.id, () => pushDraft(deps(c), input));
+      const { draft, pull } = await this.#exclusive(draftOf(c).id, async () => pushDraft(deps(c), await currentDraft(c)));
       const { headSha: _, state: __, ...rest } = pull;
       return c.json({ draft: toDraft(draft), pull: rest });
     });
     app.post('/api/drafts/:id/publish', async (c) => {
-      const input = await currentDraft(c);
-      return c.json(await this.#exclusive(input.draft.id, () => publishDraft(deps(c), input)));
+      return c.json(await this.#exclusive(draftOf(c).id, async () => publishDraft(deps(c), await currentDraft(c))));
     });
 
     app.get('/api/preview', async (c) => {

@@ -20,7 +20,22 @@ type Pull = Readonly<{
 
 export type PullDetail = PullRequest & Readonly<{ state: 'open' | 'closed' | 'merged'; headSha: string }>;
 
-export type TreeFile = Readonly<{ path: string; content: string }> | Readonly<{ path: string; bytes: Uint8Array }>;
+export type TreeFile =
+  | Readonly<{ path: string; content: string }>
+  | Readonly<{ path: string; bytes: Uint8Array }>
+  | Readonly<{ path: string; deleted: true }>;
+
+/** 画面に出せるエラーにする。想定していないものは undefined */
+export const toCmsError = (error: unknown): CmsError | undefined => {
+  if (error instanceof CmsError) return error;
+  if (!(error instanceof GitHubError)) return undefined;
+  return new CmsError(
+    'github',
+    error.status === 403 || error.status === 404
+      ? `GitHub に拒否されました。GitHub App がリポジトリにインストールされているか確かめてください（${error.message}）`
+      : `GitHub でエラーが起きました（${error.message}）`,
+  );
+};
 
 const toBase64 = (bytes: Uint8Array): string => {
   let binary = '';
@@ -158,6 +173,10 @@ export const createGitHub = (
       const parent = await repo<{ tree: { sha: string } }>('GET', `/git/commits/${input.parent}`);
       const entries = [];
       for (const file of input.files) {
+        if ('deleted' in file) {
+          entries.push({ path: file.path, mode: '100644', type: 'blob', sha: null });
+          continue;
+        }
         const blob = await repo<{ sha: string }>(
           'POST',
           '/git/blobs',

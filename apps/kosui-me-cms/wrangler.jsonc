@@ -22,6 +22,8 @@
     "GITHUB_REPOSITORY": "iwasa-kosui/monorepo",
     // ログインできる GitHub アカウントの数値 ID。ログイン名は変更できるので ID で判定する
     "OWNER_GITHUB_ID": "24590869",
+    // 書く手が止まってから、自動で push するまでの秒数
+    "AUTO_PUSH_SECONDS": "30",
   },
   "durable_objects": {
     "bindings": [{ "name": "CMS", "class_name": "CmsObject" }],

@@ -17,7 +17,7 @@ const orUndefined = (value: string): string | undefined => value === '' ? undefi
 export const MetaSheet = (props: Readonly<{
   collection: Collection;
   meta: Meta;
-  /** まだ push していない記事。URL と日付を変えられる */
+  /** まだ公開していない記事。URL と日付を変えられる */
   isNew: boolean;
   onChange: (changes: Changes) => void;
   onClose: () => void;

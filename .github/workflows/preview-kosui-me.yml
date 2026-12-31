@@ -12,6 +12,11 @@ permissions:
   contents: read
   pull-requests: write
 
+# 続けて push されたら、古い内容のビルドは止める
+concurrency:
+  group: preview-kosui-me-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   preview-deploy:
     runs-on: ubuntu-24.04

@@ -16,6 +16,20 @@ export type PullRequest = Readonly<{
   url: string;
 }>;
 
+export type PushError = Readonly<{
+  /** 失敗したときの rev。そのあとに編集すれば、また push を試す */
+  rev: number;
+  code: ErrorCode;
+  message: string;
+  tries: number;
+  /** 次に試す時刻。null なら、編集か手動の push を待つ */
+  retryAt: number | null;
+}>;
+
+/** 今の内容の push が失敗したままなら、その理由 */
+export const pushErrorOf = (draft: Pick<Draft, 'rev' | 'pushedRev' | 'pushError'>): PushError | null =>
+  draft.pushedRev !== draft.rev && draft.pushError?.rev === draft.rev ? draft.pushError : null;
+
 export type Draft = Readonly<{
   id: string;
   collection: z.infer<typeof CollectionSchema>;
@@ -27,6 +41,10 @@ export type Draft = Readonly<{
   rev: number;
   /** 最後に push したときの rev。rev と違えば push していない変更がある */
   pushedRev: number | null;
+  /** この下書きで追加した記事。main に入るまでは URL を変えられる */
+  created: boolean;
+  /** 最後の自動 push の失敗 */
+  pushError: PushError | null;
   updatedAt: string;
 }>;
 

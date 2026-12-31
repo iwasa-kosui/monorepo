@@ -7,4 +7,5 @@ export type Env = Readonly<{
   GITHUB_WEB_URL: string;
   GITHUB_REPOSITORY: string;
   OWNER_GITHUB_ID: string;
+  AUTO_PUSH_SECONDS: string;
 }>;

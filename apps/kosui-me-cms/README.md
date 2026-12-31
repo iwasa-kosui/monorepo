@@ -5,10 +5,12 @@ kosui.me の記事を、スマホや PC のブラウザで書いて公開する 
 ## 仕組み
 
 - 記事の正本は、これまでと同じ `apps/kosui-me/src/content/` の MDX。CMS は GitHub の API でそれを読み書きする
-- 書きかけの記事は、Durable Object に非公開で保存する。リポジトリは公開なので、push するまで Git には置かない
+- 書きかけの記事は、Durable Object に非公開で保存する。リポジトリは公開なので、最初に push するまで Git には置かない
 - 「push してプレビューを作る」は、`cms/` で始まるブランチに push して PR を作る。`preview-kosui-me.yml` が確認用の URL に配備する
 - 「kosui.me に公開する」は、その PR を main に merge する。`deploy-kosui-me.yml` がサイトを更新する
 - 一覧でブランチを選ぶと、開いている PR の記事を編集して、同じブランチに push できる
+- push 先のブランチが決まっている記事（ブランチを選んで開いた記事と、一度 push した記事）は、書く手が止まって 30 秒たつと自動で push する。Durable Object のアラームで行うので、画面を閉じても進む。失敗は編集画面と一覧に出す
+- push 済みの記事を開くと、ブランチにあるほかの場所での変更を取り込む
 
 ## MDX の扱い
 

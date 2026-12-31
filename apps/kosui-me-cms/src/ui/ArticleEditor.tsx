@@ -4,6 +4,7 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import { ChevronLeft, CodeXml, SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { type Draft, pushErrorOf } from '../../shared/api.ts';
 import { joinSource, type Meta, readMeta, sitePath, splitSource, toJst, updateFrontmatter } from '../../shared/content.ts';
 import { api, messageOf } from '../api.ts';
 import { prepareImage } from '../image.ts';
@@ -47,6 +48,14 @@ const SAVE_LABEL: Readonly<Record<SaveState['kind'], string>> = {
   dirty: '編集中',
   saving: '保存しています',
   error: '保存できません',
+};
+
+const statusOf = (state: SaveState, draft: Draft | null): string => {
+  if (state.kind !== 'saved') return SAVE_LABEL[state.kind];
+  if (draft === null) return '';
+  if (draft.branch === null) return SAVE_LABEL.saved;
+  if (draft.pushedRev === draft.rev) return 'push 済み';
+  return pushErrorOf(draft) === null ? '保存済み・push 待ち' : '保存済み・push 失敗';
 };
 
 const RichEditor = (props: Readonly<{
@@ -160,6 +169,7 @@ export const ArticleEditor = (props: Readonly<{ start: Start; onReload: () => vo
     }
   }, [frontmatter]);
 
+  const pushError = draft === null ? null : pushErrorOf(draft);
   const date = new Date(meta.date ?? '');
   const publishedOn = Number.isNaN(date.getTime()) ? '' : toJst(date).slice(0, 10).replaceAll('-', '/');
 
@@ -247,7 +257,7 @@ export const ArticleEditor = (props: Readonly<{ start: Start; onReload: () => vo
           <ChevronLeft />
         </button>
         <span className="save-state" data-kind={state.kind} role="status">
-          {draft === null && state.kind === 'saved' ? '' : SAVE_LABEL[state.kind]}
+          {statusOf(state, draft)}
         </span>
         <button
           type="button"
@@ -286,6 +296,12 @@ export const ArticleEditor = (props: Readonly<{ start: Start; onReload: () => vo
             {state.stale
               ? <button type="button" onClick={() => window.confirm('この画面での変更を捨てて、最新の下書きを開きますか？') && (saver.stop(), clearBackup(start), props.onReload())}>最新の下書きを開く</button>
               : <button type="button" onClick={() => void saver.flush().catch(() => {})}>もう一度保存する</button>}
+          </div>
+        )}
+        {pushError !== null && pushError.code !== 'invalid' && state.kind === 'saved' && (
+          <div className="notice" role="alert">
+            <p>自動で push できませんでした。{pushError.message}</p>
+            <button type="button" onClick={() => setSheet('publish')}>push の状態を開く</button>
           </div>
         )}
         {error !== null && (
@@ -341,7 +357,7 @@ export const ArticleEditor = (props: Readonly<{ start: Start; onReload: () => vo
         <MetaSheet
           collection={collection}
           meta={meta}
-          isNew={draft?.path === null || (draft === null && start.kind === 'new')}
+          isNew={draft === null ? start.kind === 'new' : draft.created || draft.path === null}
           onChange={setMeta}
           onClose={() => setSheet(null)}
           onDiscard={draft === null ? undefined : async () => {
