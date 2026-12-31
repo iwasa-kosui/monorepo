@@ -1,0 +1,1122 @@
+@import "tailwindcss";
+
+/* 海と砂の配色は apps/kosui-me/src/styles/global.css と同じ値。海を押すと、波の描画が <html> で上書きする */
+:root {
+  --color-bg: #f3e4da;
+  --shore-sand: var(--color-bg);
+  --shore-sea-shallow: #f0998d;
+  --shore-sea-deep: #b3324b;
+  --shore-foam: #fffdfb;
+  --shore-light: #ffffff;
+  --shore-shell: #ee7b6f;
+  --shore-eye: #3750b1;
+  --shore-wet-tint: #dbc7c4;
+  --shore-shadow-tint: #8c7385;
+  --shore-gain: 1;
+  --shore-grain: 1;
+  --shore-sheen: 1;
+  --shore-froth: 1;
+
+  --paper: #ffffff;
+  --ink: #1f2740;
+  --on-ink: #fffaf8;
+  --muted: #4b526d;
+  --line: rgb(31 39 64 / 0.16);
+  --wash: rgb(31 39 64 / 0.06);
+  --accent: #b5433a;
+  --glass: rgb(255 255 255 / 0.94);
+  --glass-line: rgb(255 255 255 / 0.7);
+  --glass-shadow:
+    0 0 0 1px rgb(60 50 45 / 0.05), 0 1px 2px rgb(60 50 45 / 0.06), 0 8px 24px
+    rgb(60 50 45 / 0.14);
+  --code-bg: #24292e;
+  --code-ink: #e1e4e8;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --keyboard: 0px;
+  --below: max(var(--keyboard), env(safe-area-inset-bottom));
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #2b3147;
+    --shore-sea-shallow: #3b6c98;
+    --shore-sea-deep: #050d1c;
+    --shore-foam: #dbe7f8;
+    --shore-light: #a9c9f7;
+    --shore-shell: #e6786c;
+    --shore-eye: #8aa0f5;
+    --shore-wet-tint: #a8aecb;
+    --shore-shadow-tint: #2e2e44;
+    --shore-gain: 0.8;
+    --shore-grain: 2.2;
+    --shore-sheen: 2;
+    --shore-froth: 0.65;
+
+    --paper: #1f2435;
+    --ink: #f3f1ee;
+    --on-ink: #181d2c;
+    --muted: #b3bacb;
+    --line: rgb(243 241 238 / 0.18);
+    --wash: rgb(243 241 238 / 0.08);
+    --accent: #f0887e;
+    --glass: rgb(31 36 53 / 0.94);
+    --glass-line: rgb(255 255 255 / 0.1);
+    --glass-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.35);
+    --code-bg: #161a28;
+  }
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--ink);
+  font-family: system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-feature-settings: "palt";
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  transition: background-color 0.9s ease;
+}
+
+/* 16px より小さい入力欄では、iOS がタップしたときに画面を拡大する */
+input, textarea, select {
+  font-size: 1rem;
+}
+textarea,
+input[type="text"],
+input[type="search"],
+input[type="datetime-local"] {
+  width: 100%;
+}
+button, a, select {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+button, select {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+:focus-visible {
+  outline: 2px solid var(--shore-eye);
+  outline-offset: 3px;
+}
+a {
+  color: var(--accent);
+  text-underline-offset: 0.2em;
+}
+svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  stroke-width: 1.75;
+}
+small {
+  font-size: 0.8125rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.quiet-note {
+  padding: 2rem 1.1rem;
+  color: var(--muted);
+}
+.hint {
+  font-size: 0.8125rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.primary, .secondary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  min-height: 3.75rem;
+  padding: 0.5rem 1.5rem;
+  border-radius: 1.25rem;
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  transition: transform 0.4s var(--ease);
+}
+.primary {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.secondary {
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--ink);
+}
+.primary:active, .secondary:active {
+  transform: scale(0.98);
+}
+.quiet {
+  justify-self: start;
+  min-height: 2.75rem;
+  color: var(--muted);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 0.3em;
+}
+
+.notice {
+  padding: 0.25rem 0 0.25rem 1rem;
+  border-left: 3px solid var(--accent);
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+.notice button {
+  min-height: 2.5rem;
+  margin-right: 1.25rem;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+/* 波打ち際 */
+.shore {
+  position: absolute;
+  inset: 0 0 auto;
+  overflow: hidden;
+  pointer-events: none;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 9rem), transparent);
+}
+.shore canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 1.6s ease;
+}
+.shore.is-live canvas {
+  opacity: 1;
+}
+.shore-slot {
+  position: absolute;
+  top: 0;
+  right: 0;
+  aspect-ratio: 1;
+}
+.shore[data-variant="home"] {
+  height: min(40rem, 90dvh);
+}
+.shore[data-variant="home"] .shore-slot {
+  width: clamp(8.5rem, 38vw, 15rem);
+  transform: translate(-14%, 28%);
+}
+.shore[data-variant="article"] {
+  height: 32rem;
+}
+.shore[data-variant="article"] .shore-slot {
+  width: clamp(5rem, 22vw, 6.5rem);
+  transform: translate(-4%, 75%);
+}
+.shore-shrimp {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+}
+.shore[data-variant="article"] .shore-shrimp {
+  inset: 22%;
+}
+.shore.is-live .shore-shrimp svg {
+  visibility: hidden;
+}
+.shrimp {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.shrimp-shell {
+  fill: var(--shore-shell);
+}
+.shrimp-eye {
+  fill: var(--shore-eye);
+}
+
+/* 入口 */
+.entrance {
+  position: relative;
+  min-height: 100dvh;
+  display: grid;
+  align-items: end;
+  padding: 1.1rem 1.1rem calc(3rem + env(safe-area-inset-bottom));
+}
+.entrance-copy {
+  position: relative;
+  width: min(100%, 24rem);
+  display: grid;
+  gap: 1.25rem;
+}
+.entrance h1 {
+  font-size: clamp(2.75rem, 13vw, 4rem);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+/* 一覧。砂の上に、目次をじかに置く */
+.home {
+  position: relative;
+  min-height: 100dvh;
+  padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+}
+.home-top {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  padding: calc(1rem + env(safe-area-inset-top)) 1.1rem 0;
+  font-size: 0.875rem;
+  pointer-events: none;
+}
+.home-top > * {
+  pointer-events: auto;
+}
+.home-top span {
+  font-weight: 600;
+}
+.home-top button {
+  min-height: 2.75rem;
+  margin: -0.65rem 0;
+}
+.home-main {
+  position: relative;
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: 0 1.1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  pointer-events: none;
+}
+.home-main > * {
+  pointer-events: auto;
+}
+.desk {
+  padding: clamp(10rem, 48vw, 13rem) 0 3.25rem;
+  pointer-events: none;
+}
+.desk a {
+  pointer-events: auto;
+}
+.desk-label {
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.desk h1 {
+  margin-top: 0.35rem;
+  max-width: 17em;
+  font-size: clamp(2rem, 1.3rem + 3.6vw, 3.25rem);
+  font-weight: 500;
+  line-height: 1.35;
+  word-break: auto-phrase;
+  overflow-wrap: anywhere;
+}
+.desk-title {
+  color: inherit;
+  text-decoration: none;
+}
+.desk-note {
+  margin-top: 0.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.desk-others {
+  margin-top: 1.5rem;
+}
+.desk-other {
+  display: grid;
+  padding: 0.5rem 0;
+  color: inherit;
+  text-decoration: none;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.desk-other small {
+  color: var(--muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.finder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.finder > * {
+  min-height: 3.25rem;
+  border-bottom: 1px solid var(--line);
+}
+.finder select {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  appearance: none;
+  background: transparent;
+  text-overflow: ellipsis;
+  outline: none;
+}
+.finder option {
+  background: var(--paper);
+  color: var(--ink);
+}
+.finder input {
+  background: transparent;
+  outline: none;
+}
+.finder input::placeholder {
+  color: var(--muted);
+}
+.finder > :is(:focus, :focus-within) {
+  border-color: var(--ink);
+}
+.branch {
+  display: flex;
+  align-items: center;
+}
+.home-main > .notice {
+  margin-bottom: 1.5rem;
+}
+.changed {
+  margin-top: 2.25rem;
+  padding-left: 1rem;
+  border-left: 3px solid var(--accent);
+}
+.changed .year {
+  margin-top: 0.5rem;
+}
+.year {
+  margin-top: 2.5rem;
+}
+.year h2 {
+  margin-bottom: 0.35rem;
+  font-size: 1.75rem;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.entry {
+  display: grid;
+  grid-template-columns: 3.4rem minmax(0, 1fr);
+  padding: 0.7rem 0;
+  color: inherit;
+  text-decoration: none;
+  font-weight: 500;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  word-break: auto-phrase;
+}
+.entry time {
+  color: var(--accent);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.83;
+  font-variant-numeric: tabular-nums;
+}
+.entry small {
+  margin-left: 0.6em;
+  color: var(--muted);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.entry:active, .desk a:active {
+  opacity: 0.55;
+}
+@media (hover: hover) {
+  .entry:hover span, .desk a:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.25em;
+  }
+}
+@media (min-width: 48rem) {
+  .finder {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 2rem;
+  }
+  .year {
+    display: grid;
+    grid-template-columns: 9rem minmax(0, 1fr);
+  }
+  .year h2 {
+    padding-top: 0.45rem;
+  }
+  .year > ul:only-child {
+    grid-column: 2;
+  }
+}
+
+/* サイトと同じ、浮かぶナビ */
+.floating {
+  position: fixed;
+  inset: auto 0 calc(0.75rem + env(safe-area-inset-bottom));
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+.floating-surface {
+  display: flex;
+  gap: 0.125rem;
+  padding: 0.25rem;
+  border: 1px solid var(--glass-line);
+  border-radius: 999px;
+  background: var(--glass);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(16px) saturate(1.6);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  color: var(--muted);
+  pointer-events: auto;
+}
+.floating-surface button {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 0.15rem;
+  width: 4.5rem;
+  height: 3rem;
+  border-radius: 999px;
+  font-size: 0.625rem;
+  font-weight: 500;
+  line-height: 1;
+}
+.floating-surface button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  font-weight: 700;
+}
+.floating-new {
+  place-content: center;
+  align-items: center;
+  width: 3.6rem;
+  height: 3.6rem;
+  background: var(--ink);
+  color: var(--on-ink);
+  border-color: transparent;
+}
+
+/* 編集。記事のページと同じ組み方にする */
+.editor-page {
+  position: relative;
+  min-height: 100dvh;
+}
+.editor-top {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  padding: calc(0.5rem + env(safe-area-inset-top)) 0.75rem 0.5rem 0.25rem;
+}
+.editor-top::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-bg);
+  box-shadow: 0 1px 0 var(--line);
+  opacity: 0;
+  transition: opacity 0.25s, background-color 0.9s ease;
+  pointer-events: none;
+}
+.editor-top[data-scrolled="true"]::before {
+  opacity: 1;
+}
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+}
+.icon-button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--on-ink);
+}
+.save-state {
+  flex: 1;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.save-state[data-kind="error"] {
+  font-weight: 700;
+}
+.publish {
+  min-height: 2.6rem;
+  margin-left: 0.35rem;
+  padding: 0 1.15rem;
+  border-radius: 1rem;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-weight: 500;
+}
+.column {
+  position: relative;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 4.25rem 1rem calc(5.5rem + var(--below));
+  pointer-events: none;
+}
+.column > * {
+  pointer-events: auto;
+}
+.column > .notice {
+  margin-bottom: 1.25rem;
+  padding: 0.75rem 1rem;
+  background: var(--paper);
+}
+.byline {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.75rem;
+  min-height: 2.25rem;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.title {
+  display: block;
+  field-sizing: content;
+  resize: none;
+  margin-bottom: 1.5rem;
+  background: none;
+  font-size: clamp(1.75rem, 1.2rem + 2.2vw, 2.5rem);
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+  word-break: auto-phrase;
+  outline: none;
+}
+.title::placeholder {
+  color: var(--muted);
+  opacity: 0.6;
+}
+.paper {
+  min-height: 60dvh;
+  padding: 1.5rem 1.25rem;
+  border-radius: 12px;
+  background: var(--paper);
+  box-shadow: 0 2px 8px rgb(60 50 45 / 0.04), 0 4px 16px rgb(60 50 45 / 0.06);
+}
+.source {
+  display: block;
+  min-height: 60dvh;
+  field-sizing: content;
+  background: none;
+  font-family: ui-monospace, monospace;
+  outline: none;
+}
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(4.75rem + var(--below));
+  translate: -50%;
+  z-index: 11;
+  padding: 0.5rem 1.1rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+@media (min-width: 40rem) {
+  .paper {
+    padding: 2rem 2.5rem;
+    border-radius: 16px;
+  }
+}
+/* 広い画面では、サイトと同じく、紙の右の余白に海を留める */
+@media (min-width: 68rem) {
+  .shore[data-variant="article"] {
+    position: fixed;
+    bottom: 0;
+    left: calc(50% + 19rem);
+    height: auto;
+    mask-image: linear-gradient(to right, transparent, #000 3.5rem);
+  }
+  .shore[data-variant="article"] .shore-slot {
+    width: clamp(7.5rem, 40%, 15rem);
+  }
+}
+
+.toolbar {
+  position: fixed;
+  inset: auto 0 calc(0.6rem + var(--below));
+  z-index: 10;
+  width: fit-content;
+  max-width: calc(100% - 1rem);
+  margin: 0 auto;
+  border: 1px solid var(--glass-line);
+  border-radius: 1.6rem;
+  background: var(--glass);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(16px) saturate(1.6);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  overflow: hidden;
+}
+.toolbar-row {
+  display: flex;
+  padding: 0.2rem 0.4rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.toolbar-row + .toolbar-row {
+  border-top: 1px solid var(--line);
+}
+.toolbar-row button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+}
+.toolbar-row button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+.toolbar-row .text-button {
+  padding: 0 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+/* 本文。サイトの .prose と同じ値にする */
+.article {
+  min-height: 50dvh;
+  outline: none;
+  overflow-wrap: anywhere;
+}
+.article > :first-child, .article :is(li, blockquote, th, td) > :first-child {
+  margin-top: 0;
+}
+.article :is(li, blockquote, th, td) > :last-child {
+  margin-bottom: 0;
+}
+.article p {
+  margin-block: 1rem;
+  line-height: 2;
+}
+.article h1 {
+  margin-bottom: 1.5rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+.article h2 {
+  margin: 3rem 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--line);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.article h3 {
+  margin: 2rem 0 0.75rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.article :is(h4, h5, h6) {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+.article ul {
+  margin-block: 1rem;
+  padding-left: 1.5rem;
+  list-style: disc;
+}
+.article ol {
+  margin-block: 1rem;
+  padding-left: 1.5rem;
+  list-style: decimal;
+}
+.article li {
+  margin-block: 0.25rem;
+}
+.article li p {
+  margin-block: 0.25rem;
+  line-height: 1.75;
+}
+.article li > :is(ul, ol) {
+  margin-block: 0.25rem;
+}
+.article ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0;
+}
+.article ul[data-type="taskList"] li {
+  display: flex;
+  gap: 0.65rem;
+}
+.article ul[data-type="taskList"] li > div {
+  flex: 1;
+  min-width: 0;
+}
+.article ul[data-type="taskList"] input {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.25rem;
+  accent-color: var(--accent);
+}
+.article blockquote {
+  margin-block: 1rem;
+  padding-left: 1rem;
+  border-left: 4px solid var(--line);
+  color: var(--muted);
+  font-style: italic;
+}
+.article hr {
+  margin-block: 2rem;
+  border-color: var(--line);
+}
+.article a {
+  text-decoration: underline;
+}
+.article :not(pre) > code {
+  padding: 0.125rem 0.375rem;
+  border-radius: 4px;
+  background: var(--wash);
+  font-family: ui-monospace, monospace;
+  font-size: 0.875rem;
+}
+.article .tableWrapper {
+  margin-block: 1rem;
+  overflow-x: auto;
+}
+.article table {
+  border-collapse: collapse;
+  min-width: 100%;
+}
+.article :is(th, td) {
+  min-width: 7rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  vertical-align: top;
+}
+.article th {
+  font-weight: 600;
+  text-align: left;
+}
+.article .selectedCell {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.article .is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--muted);
+  opacity: 0.6;
+  pointer-events: none;
+}
+.article .ProseMirror-selectednode, .article [data-selected="true"] {
+  outline: 2px solid var(--shore-eye);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+.article [data-raw-inline] {
+  color: var(--muted);
+  font-family: ui-monospace, monospace;
+  font-size: 0.85em;
+}
+.image-node {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: top;
+}
+.image-node img {
+  max-width: 100%;
+  min-width: 2rem;
+  min-height: 2rem;
+  border-radius: 8px;
+  background: var(--wash);
+}
+.code-block {
+  margin-block: 1rem;
+  border-radius: 1rem;
+  background: var(--code-bg);
+  color: var(--code-ink);
+  overflow: hidden;
+}
+.code-block input {
+  display: block;
+  width: 100%;
+  padding: 0.7rem 1.25rem 0;
+  background: none;
+  color: inherit;
+  opacity: 0.6;
+  font-family: ui-monospace, monospace;
+  outline: none;
+}
+.code-block input:focus {
+  opacity: 1;
+}
+.code-block pre {
+  padding: 0.5rem 1.25rem 1.25rem;
+  overflow-x: auto;
+  font: 0.875rem/1.65 ui-monospace, monospace;
+  overflow-wrap: normal;
+}
+.code-block pre code {
+  white-space: pre !important;
+}
+.raw-block {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  min-height: 3.25rem;
+  margin-block: 1rem;
+  padding: 0.6rem 0;
+  border-block: 1px dashed var(--line);
+  text-align: left;
+  font-size: 0.9375rem;
+  user-select: none;
+}
+.raw-block span {
+  flex: none;
+  font-weight: 600;
+}
+.raw-block code {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, monospace;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+/* 下から出す画面 */
+.sheet {
+  width: 100%;
+  max-width: 34rem;
+  max-height: calc(100dvh - 3rem - env(safe-area-inset-top));
+  margin: auto auto 0;
+  border-radius: 1.25rem 1.25rem 0 0;
+  background: var(--paper);
+  color: var(--ink);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sheet::backdrop {
+  background: rgb(31 39 64 / 0.4);
+}
+.sheet-body, .sheet-body form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+.sheet-body {
+  padding: 0 1.25rem calc(1.5rem + var(--below));
+}
+.sheet-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -0.65rem -0.75rem 0;
+  padding-top: 0.75rem;
+  background: var(--paper);
+}
+.sheet-header h2 {
+  font-size: 1.5rem;
+  font-weight: 500;
+}
+.sheet-image {
+  max-height: 40dvh;
+  margin: 0 auto;
+  border-radius: 8px;
+}
+@media (min-width: 40rem) {
+  .sheet {
+    margin: auto;
+    border-radius: 1.25rem;
+  }
+}
+.field {
+  display: grid;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+.field legend {
+  padding: 0;
+}
+.field :is(input, textarea) {
+  padding: 0.4rem 0 0.6rem;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  line-height: 1.7;
+  min-width: 0;
+  outline: none;
+  resize: none;
+  field-sizing: content;
+}
+.field :is(input, textarea):focus {
+  border-color: var(--ink);
+}
+.field .hint {
+  margin-top: 0.4rem;
+}
+.field-error {
+  color: var(--accent);
+  font-size: 0.875rem;
+}
+.field .code-input {
+  min-height: 7rem;
+  font-family: ui-monospace, monospace;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1.25rem;
+}
+.chips button {
+  min-height: 2.75rem;
+  color: var(--ink);
+  font-size: 1rem;
+  background: linear-gradient(var(--accent), var(--accent)) 0
+    calc(100% - 0.4rem) / 0 3px no-repeat;
+  transition: background-size 0.3s var(--ease);
+}
+.chips button[aria-pressed="true"] {
+  background-size: 100% 3px;
+  font-weight: 700;
+}
+.switch {
+  display: flex;
+  gap: 0.75rem;
+}
+.switch input {
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  margin-top: 0.2rem;
+  accent-color: var(--ink);
+}
+.switch small {
+  display: block;
+  color: var(--muted);
+}
+.destination {
+  overflow-wrap: anywhere;
+}
+.destination p {
+  font-weight: 700;
+  line-height: 1.5;
+}
+.destination small {
+  color: var(--muted);
+}
+.departure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  margin-top: 0.5rem;
+}
+
+/* 配備の進み具合 */
+.tide {
+  display: grid;
+  gap: 0.6rem;
+}
+.tide-water {
+  position: relative;
+  height: 4rem;
+  margin-inline: -1.25rem;
+  overflow: hidden;
+  background: var(--color-bg);
+}
+.tide-water > svg {
+  position: absolute;
+  inset: auto 0 0;
+  width: 200%;
+  height: 1.75rem;
+  fill: var(--shore-sea-shallow);
+  stroke: var(--shore-foam);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.tide-shrimp {
+  position: absolute;
+  bottom: 0.7rem;
+  left: 4%;
+  width: 2.5rem;
+  height: 2.5rem;
+}
+.tide[data-state="success"] .tide-shrimp {
+  left: calc(96% - 2.5rem);
+}
+.tide[data-state="failure"] .tide-shrimp {
+  left: 45%;
+  rotate: 180deg;
+  opacity: 0.6;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheet {
+    animation: rise 0.45s var(--ease);
+  }
+  @keyframes rise {
+    from {
+      translate: 0 4rem;
+      opacity: 0;
+    }
+  }
+  .tide:not([data-state="failure"]) .tide-water > svg {
+    animation: swell 5s linear infinite;
+  }
+  .tide:is([data-state="waiting"], [data-state="running"]) .tide-shrimp {
+    animation:
+      drift 300s cubic-bezier(0.1, 0.6, 0.4, 1) forwards,
+      bob 1.9s ease-in-out infinite alternate;
+  }
+  .tide[data-state="success"] .tide-shrimp {
+    animation: hop 0.7s var(--ease);
+  }
+  @keyframes swell {
+    to {
+      translate: -50%;
+    }
+  }
+  @keyframes drift {
+    to {
+      left: 78%;
+    }
+  }
+  @keyframes bob {
+    from {
+      rotate: -6deg;
+    }
+    to {
+      translate: 0 0.3rem;
+      rotate: 5deg;
+    }
+  }
+  @keyframes hop {
+    40% {
+      translate: 0 -1rem;
+      rotate: -20deg;
+    }
+  }
+}

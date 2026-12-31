@@ -20,6 +20,7 @@ jobs:
       kaisha-slot: ${{ steps.filter.outputs.kaisha-slot }}
       disability-discount-map: ${{ steps.filter.outputs.disability-discount-map }}
       kosui-me: ${{ steps.filter.outputs.kosui-me }}
+      kosui-me-cms: ${{ steps.filter.outputs.kosui-me-cms }}
       es: ${{ steps.filter.outputs.es }}
     steps:
       - name: Checkout repository
@@ -48,17 +49,18 @@ jobs:
             files=""
             all=true
           fi
-          result=$all nen=$all kosui=$all es=$all ddmap=$all slot=$all
+          result=$all nen=$all kosui=$all es=$all ddmap=$all slot=$all cms=$all
           while IFS= read -r file; do
             case "$file" in
               package.json|pnpm-lock.yaml|pnpm-workspace.yaml|.npmrc|dprint.json|.github/workflows/ci.yml)
-                result=true nen=true kosui=true es=true ddmap=true slot=true ;;
+                result=true nen=true kosui=true es=true ddmap=true slot=true cms=true ;;
             esac
             case "$file" in packages/result/*) result=true ;; esac
             case "$file" in apps/nen-diagnosis/*) nen=true ;; esac
             case "$file" in apps/kaisha-slot/*) slot=true ;; esac
             case "$file" in apps/disability-discount-map/*) ddmap=true ;; esac
             case "$file" in apps/kosui-me/*|talks/*) kosui=true ;; esac
+            case "$file" in apps/kosui-me-cms/*|apps/kosui-me/src/components/ShoreHero/*) cms=true ;; esac
             case "$file" in apps/es/*) es=true ;; esac
           done <<< "$files"
           {
@@ -67,6 +69,7 @@ jobs:
             echo "kaisha-slot=$slot"
             echo "disability-discount-map=$ddmap"
             echo "kosui-me=$kosui"
+            echo "kosui-me-cms=$cms"
             echo "es=$es"
           } | tee -a "$GITHUB_OUTPUT"
   result:
@@ -176,6 +179,42 @@ jobs:
 
       - name: Test
         run: pnpm --filter kaisha-slot run test:ci
+
+  kosui-me-cms:
+    name: "apps/kosui-me-cms"
+    needs: changes
+    if: needs.changes.outputs.kosui-me-cms == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24.12.0"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm --filter kosui-me-cms run lint
+
+      - name: Format check
+        run: pnpm --filter kosui-me-cms run format:check
+
+      - name: Type check
+        run: pnpm --filter kosui-me-cms run typecheck
+
+      - name: Build
+        run: pnpm --filter kosui-me-cms run build
+
+      - name: Test
+        run: pnpm --filter kosui-me-cms run test:ci
 
   disability-discount-map:
     name: "apps/disability-discount-map"
