@@ -1,0 +1,186 @@
+---
+type Cell = Readonly<{
+  state: 'required' | 'optional' | 'none';
+  value: string;
+  detail: string;
+}>;
+
+type Props = {
+  title: string;
+  caption?: string;
+  columns: readonly [string, string];
+  rows: readonly Readonly<{ label: string; cells: readonly [Cell, Cell] }>[];
+};
+
+const { title, caption, columns, rows } = Astro.props;
+---
+
+{
+  /* display を変えると表の意味が失われるブラウザーがあるので、role を明示する */
+}
+<figure class="fig">
+  <table class="ct" role="table">
+    <caption class="fig-headline ct-title">{title}</caption>
+    <thead class="ct-head" role="rowgroup">
+      <tr class="ct-row" role="row">
+        <th class="ct-corner" scope="col" role="columnheader">
+          <span class="fig-sr-only">項目</span>
+        </th>
+        {
+          columns.map((column) => (
+            <th class="ct-column" scope="col" role="columnheader">{column}</th>
+          ))
+        }
+      </tr>
+    </thead>
+    <tbody class="ct-body" role="rowgroup">
+      {
+        rows.map((row) => (
+          <tr class="ct-row" role="row">
+            <th class="ct-label" scope="row" role="rowheader">{row.label}</th>
+            {
+              row.cells.map((cell) => (
+                <td class:list={['ct-cell', `is-${cell.state}`]} role="cell">
+                  <span class="ct-value">
+                    <span class="ct-mark" aria-hidden="true" /> {cell.value}
+                  </span>
+                  <span class="ct-detail">{cell.detail}</span>
+                </td>
+              ))
+            }
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+.ct {
+  display: block;
+  width: 100%;
+  margin: 0;
+  color: var(--fig-ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: normal;
+}
+
+.ct-title {
+  display: block;
+}
+
+.ct-head,
+.ct-body {
+  display: block;
+  position: relative;
+  padding: 0 0.875rem;
+  background: var(--fig-soft);
+}
+
+.ct-head {
+  border-radius: 12px 12px 0 0;
+}
+
+.ct-body {
+  border-radius: 0 0 12px 12px;
+}
+
+.ct-row {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 0.75rem;
+}
+
+.ct-body .ct-row {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--fig-rule);
+}
+
+.ct-row > .ct-corner,
+.ct-row > .ct-column,
+.ct-row > .ct-label,
+.ct-row > .ct-cell {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.ct-row > .ct-column {
+  padding: 0.625rem 0;
+  color: var(--fig-muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.ct-row > .ct-label {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.ct-value {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.ct-cell.is-optional .ct-value,
+.ct-cell.is-none .ct-value {
+  color: var(--fig-human-strong);
+}
+
+.ct-mark {
+  flex: none;
+  box-sizing: border-box;
+  width: 0.6875rem;
+  height: 0.6875rem;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+}
+
+.is-required .ct-mark {
+  background: currentColor;
+}
+
+.is-none .ct-mark {
+  height: 2px;
+  border-radius: 0;
+  background: currentColor;
+}
+
+.ct-detail {
+  display: block;
+  margin-top: 0.125rem;
+  color: var(--fig-muted);
+  font-size: 0.75rem;
+  line-height: 1.6;
+  word-break: auto-phrase;
+}
+
+@media (max-width: 640px) {
+  .ct-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .ct-row > .ct-corner {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .ct-row > .ct-label {
+    grid-column: 1 / -1;
+    margin-bottom: 0.375rem;
+  }
+}
+</style>
