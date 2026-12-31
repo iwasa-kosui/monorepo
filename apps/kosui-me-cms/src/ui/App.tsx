@@ -11,9 +11,9 @@ const loadEditor = () => import('./EditorPage.tsx');
 const EditorPage = lazy(async () => ({ default: (await loadEditor()).EditorPage }));
 
 const Entrance = (props: Readonly<{ children: React.ReactNode }>) => (
-  <main className="entrance">
-    <Shore variant="home" />
-    <div className="entrance-copy">{props.children}</div>
+  <main className='entrance'>
+    <Shore variant='home' />
+    <div className='entrance-copy'>{props.children}</div>
   </main>
 );
 
@@ -45,11 +45,11 @@ export const App = () => {
       <Entrance>
         <h1>開けませんでした</h1>
         <p>{error}</p>
-        <button type="button" className="primary" onClick={load}>もう一度開く</button>
+        <button type='button' className='primary' onClick={load}>もう一度開く</button>
       </Entrance>
     );
   }
-  if (session === null) return <p className="quiet-note">読み込んでいます</p>;
+  if (session === null) return <p className='quiet-note'>読み込んでいます</p>;
   if (session.login === null) {
     return (
       <Entrance>
@@ -58,13 +58,13 @@ export const App = () => {
           ? (
             <>
               <p>記事を書いて、kosui.me に公開します。</p>
-              <a className="primary" href="/auth/login">GitHub でログイン</a>
+              <a className='primary' href='/auth/login'>GitHub でログイン</a>
             </>
           )
           : (
             <>
               <p>まだ GitHub とつながっていません。</p>
-              <a className="primary" href="/setup">設定を始める</a>
+              <a className='primary' href='/setup'>設定を始める</a>
             </>
           )}
       </Entrance>
@@ -78,7 +78,7 @@ export const App = () => {
   };
   // 下書きができて URL が変わっても、同じ編集画面を使い続ける
   return (
-    <Suspense fallback={<p className="quiet-note">読み込んでいます</p>}>
+    <Suspense fallback={<p className='quiet-note'>読み込んでいます</p>}>
       {url.pathname === '/' ? <ListPage login={session.login} onLogout={logout} /> : <EditorPage />}
     </Suspense>
   );

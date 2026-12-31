@@ -68,19 +68,49 @@ export const Toolbar = (
         { label: '字下げする', icon: IndentIncrease, run: (e: Editor) => e.chain().focus().sinkListItem(item).run() },
       ]
       : []),
-    { label: '大見出し', icon: Heading2, run: (e) => e.chain().focus().toggleHeading({ level: 2 }).run(), active: state.h2 },
-    { label: '小見出し', icon: Heading3, run: (e) => e.chain().focus().toggleHeading({ level: 3 }).run(), active: state.h3 },
+    {
+      label: '大見出し',
+      icon: Heading2,
+      run: (e) => e.chain().focus().toggleHeading({ level: 2 }).run(),
+      active: state.h2,
+    },
+    {
+      label: '小見出し',
+      icon: Heading3,
+      run: (e) => e.chain().focus().toggleHeading({ level: 3 }).run(),
+      active: state.h3,
+    },
     { label: '太字', icon: Bold, run: (e) => e.chain().focus().toggleBold().run(), active: state.bold },
     { label: 'リンク', icon: Link, run: props.onLink, active: state.link },
     { label: '箇条書き', icon: List, run: (e) => e.chain().focus().toggleBulletList().run(), active: state.bullet },
-    { label: '番号付きの箇条書き', icon: ListOrdered, run: (e) => e.chain().focus().toggleOrderedList().run(), active: state.ordered },
+    {
+      label: '番号付きの箇条書き',
+      icon: ListOrdered,
+      run: (e) => e.chain().focus().toggleOrderedList().run(),
+      active: state.ordered,
+    },
     { label: '画像', icon: ImagePlus, run: props.onImage },
     { label: 'コード', icon: Code, run: (e) => e.chain().focus().toggleCode().run(), active: state.code },
-    { label: 'コードブロック', icon: CodeXml, run: (e) => e.chain().focus().toggleCodeBlock().run(), active: state.codeBlock },
+    {
+      label: 'コードブロック',
+      icon: CodeXml,
+      run: (e) => e.chain().focus().toggleCodeBlock().run(),
+      active: state.codeBlock,
+    },
     { label: '引用', icon: Quote, run: (e) => e.chain().focus().toggleBlockquote().run(), active: state.quote },
-    { label: 'チェックリスト', icon: ListChecks, run: (e) => e.chain().focus().toggleTaskList().run(), active: state.task },
+    {
+      label: 'チェックリスト',
+      icon: ListChecks,
+      run: (e) => e.chain().focus().toggleTaskList().run(),
+      active: state.task,
+    },
     { label: '斜体', icon: Italic, run: (e) => e.chain().focus().toggleItalic().run(), active: state.italic },
-    { label: '打ち消し線', icon: Strikethrough, run: (e) => e.chain().focus().toggleStrike().run(), active: state.strike },
+    {
+      label: '打ち消し線',
+      icon: Strikethrough,
+      run: (e) => e.chain().focus().toggleStrike().run(),
+      active: state.strike,
+    },
     {
       label: '表',
       icon: Table,
@@ -101,17 +131,19 @@ export const Toolbar = (
 
   return (
     // 押したときに本文のフォーカスを奪うと、キーボードが閉じてしまう
-    <div className="toolbar" role="toolbar" aria-label="書式" onMouseDown={(event) => event.preventDefault()}>
+    <div className='toolbar' role='toolbar' aria-label='書式' onMouseDown={(event) => event.preventDefault()}>
       {state.table && (
-        <div className="toolbar-row">
-          {tableActions.map(({ label, run }) => <button key={label} type="button" className="text-button" onClick={run}>{label}</button>)}
+        <div className='toolbar-row'>
+          {tableActions.map(({ label, run }) => (
+            <button key={label} type='button' className='text-button' onClick={run}>{label}</button>
+          ))}
         </div>
       )}
-      <div className="toolbar-row">
+      <div className='toolbar-row'>
         {actions.map(({ label, icon: Icon, run, active, disabled }) => (
           <button
             key={label}
-            type="button"
+            type='button'
             aria-label={label}
             title={label}
             aria-pressed={active}

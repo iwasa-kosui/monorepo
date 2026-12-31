@@ -31,7 +31,7 @@ const RawBlockView = ({ node, getPos, selected }: ReactNodeViewProps) => {
   const { label, detail } = describeRaw(node.attrs.source as string);
   return (
     <NodeViewWrapper>
-      <button type="button" className="raw-block" data-selected={selected} onClick={() => edit('raw', getPos)}>
+      <button type='button' className='raw-block' data-selected={selected} onClick={() => edit('raw', getPos)}>
         {label === '図' ? <ChartNoAxesColumn aria-hidden /> : <Blocks aria-hidden />}
         <span>{label}</span>
         <code>{detail}</code>
@@ -41,12 +41,13 @@ const RawBlockView = ({ node, getPos, selected }: ReactNodeViewProps) => {
 };
 
 const ImageView = ({ node, getPos, selected }: ReactNodeViewProps) => (
-  <NodeViewWrapper as="span" className="image-node" data-selected={selected}>
+  <NodeViewWrapper as='span' className='image-node' data-selected={selected}>
     <img
       src={displayUrl(node.attrs.src as string)}
       alt={(node.attrs.alt as string | null) ?? ''}
-      referrerPolicy="no-referrer"
-      onClick={() => edit('image', getPos)}
+      referrerPolicy='no-referrer'
+      onClick={() =>
+        edit('image', getPos)}
     />
   </NodeViewWrapper>
 );
@@ -54,13 +55,13 @@ const ImageView = ({ node, getPos, selected }: ReactNodeViewProps) => (
 const CodeBlockView = ({ node, updateAttributes }: ReactNodeViewProps) => {
   const info = [node.attrs.language, node.attrs.meta].filter(Boolean).join(' ');
   return (
-    <NodeViewWrapper className="code-block">
+    <NodeViewWrapper className='code-block'>
       <input
         contentEditable={false}
-        aria-label="言語"
-        placeholder="言語（ts、bash、mermaid など）"
-        autoCapitalize="off"
-        autoCorrect="off"
+        aria-label='言語'
+        placeholder='言語（ts、bash、mermaid など）'
+        autoCapitalize='off'
+        autoCorrect='off'
         spellCheck={false}
         defaultValue={info}
         key={info}

@@ -10,7 +10,9 @@ const contentDir = join(import.meta.dirname, '../../../kosui-me/src/content');
 const articles = ['posts', 'reports', 'resume'].flatMap((collection) =>
   readdirSync(join(contentDir, collection))
     .filter((file) => file.endsWith('.mdx'))
-    .map((file) => [`${collection}/${file}`, splitSource(readFileSync(join(contentDir, collection, file), 'utf-8')).body] as const)
+    .map((file) =>
+      [`${collection}/${file}`, splitSource(readFileSync(join(contentDir, collection, file), 'utf-8')).body] as const
+    )
 );
 
 describe('公開済みのすべての記事', () => {
@@ -29,7 +31,11 @@ describe('公開済みのすべての記事', () => {
 
 const roundTrip = (source: string): string => (openBody(source).doc.content ?? []).map(stringifyBlock).join('\n\n');
 const paragraph = (...content: object[]) => normalize({ type: 'paragraph', content });
-const text = (value: string, ...marks: string[]) => ({ type: 'text', text: value, marks: marks.map((type) => ({ type })) });
+const text = (value: string, ...marks: string[]) => ({
+  type: 'text',
+  text: value,
+  marks: marks.map((type) => ({ type })),
+});
 
 describe('stringifyBlock', () => {
   it('括弧に接する太字は、太字と認識されるようタグで書く', () => {
@@ -100,7 +106,10 @@ describe('saveBody', () => {
 
   it('隣り合う同じ種類の箇条書きを 1 つにまとめる', () => {
     const { original } = openBody('');
-    const item = (value: string) => ({ type: 'bulletList', content: [{ type: 'listItem', content: [paragraph(text(value))] }] });
+    const item = (value: string) => ({
+      type: 'bulletList',
+      content: [{ type: 'listItem', content: [paragraph(text(value))] }],
+    });
     expect(saveBody({ type: 'doc', content: [item('a'), item('b')] }, original)).toBe('\n- a\n- b\n');
   });
 });

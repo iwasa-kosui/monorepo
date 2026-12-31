@@ -3,7 +3,16 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createFakeGitHub } from '../dev/fake-github.ts';
 import type { ErrorCode } from '../shared/api.ts';
-import { autoPush, autoPushAt, listArticles, openArticle, previewStatus, publishDraft, pushDraft, refreshDraft } from './articles.ts';
+import {
+  autoPush,
+  autoPushAt,
+  listArticles,
+  openArticle,
+  previewStatus,
+  publishDraft,
+  pushDraft,
+  refreshDraft,
+} from './articles.ts';
 import { CmsError } from './errors.ts';
 import { createGitHub } from './github.ts';
 import { createStore, type Sql, type StoredDraft } from './store.ts';
@@ -70,7 +79,11 @@ beforeEach(() => void (t = setup()));
 describe('pushDraft', () => {
   it('新しい記事を cms/ のブランチへ push して PR を作り、main は変えない', async () => {
     const { draft, pull } = await pushDraft(t.deps, { draft: t.save({}), overwrite: false });
-    expect(draft).toMatchObject({ path: `${dir}/2026-01-01-new.mdx`, branch: 'cms/2026-01-01-new-abcdef', pushedRev: 1 });
+    expect(draft).toMatchObject({
+      path: `${dir}/2026-01-01-new.mdx`,
+      branch: 'cms/2026-01-01-new-abcdef',
+      pushedRev: 1,
+    });
     expect(t.fake.read(draft.path ?? '', draft.branch ?? '')).toBe(article('new'));
     expect(t.fake.read(draft.path ?? '')).toBeUndefined();
     expect(pull).toMatchObject({ number: 1200, branch: draft.branch });
@@ -89,7 +102,12 @@ describe('pushDraft', () => {
     t.fake.commit('claude/article', existing, article('old', 'ブランチの本文'));
     t.fake.openPull('claude/article', 'PR');
     const opened = await openArticle(t.deps, existing, 'claude/article');
-    const draft = t.save({ path: existing, branch: 'claude/article', baseSha: opened.sha, source: article('old', '直した') });
+    const draft = t.save({
+      path: existing,
+      branch: 'claude/article',
+      baseSha: opened.sha,
+      source: article('old', '直した'),
+    });
     const { pull } = await pushDraft(t.deps, { draft, overwrite: false });
     expect(pull.branch).toBe('claude/article');
     expect(t.fake.read(existing, 'claude/article')).toContain('直した');
@@ -251,7 +269,7 @@ it('前の版で作られた表に、足りない列を加える', () => {
   const sql = memorySql();
   sql.exec(`CREATE TABLE drafts (id TEXT PRIMARY KEY, collection TEXT NOT NULL, path TEXT, branch TEXT, base_sha TEXT,
     source TEXT NOT NULL, rev INTEGER NOT NULL, pushed_rev INTEGER, updated_at TEXT NOT NULL)`);
-  sql.exec("INSERT INTO drafts VALUES ('a', 'posts', NULL, NULL, NULL, '', 1, NULL, '')");
+  sql.exec('INSERT INTO drafts VALUES (\'a\', \'posts\', NULL, NULL, NULL, \'\', 1, NULL, \'\')');
   createStore(sql);
   expect(createStore(sql).draft('a')).toMatchObject({ id: 'a', created: false, pushError: null });
 });
@@ -277,14 +295,20 @@ describe('publishDraft', () => {
 
   it('公開している間に保存された編集を消さない', async () => {
     const draft = t.save({});
-    const deps = { ...t.deps, wait: async () => void t.save({ ...t.store.draft(draft.id), source: article('new', '続き'), rev: 2 }) };
+    const deps = {
+      ...t.deps,
+      wait: async () => void t.save({ ...t.store.draft(draft.id), source: article('new', '続き'), rev: 2 }),
+    };
     t.fake.failMerges(1);
     await publishDraft(deps, { draft, overwrite: false });
     expect(t.store.draft(draft.id)).toMatchObject({ source: article('new', '続き'), rev: 2, pushedRev: 1 });
   });
 
   it('コミットと PR に、メンションになる文字列を書かない', async () => {
-    await publishDraft(t.deps, { draft: t.save({ source: article('new', '@someone').replace('"題"', '"@someone"') }), overwrite: false });
+    await publishDraft(t.deps, {
+      draft: t.save({ source: article('new', '@someone').replace('"題"', '"@someone"') }),
+      overwrite: false,
+    });
     expect([...t.fake.messages(), ...t.fake.pulls.flatMap((p) => [p.title, p.body])].join()).not.toContain('@');
   });
 });

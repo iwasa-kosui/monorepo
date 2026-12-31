@@ -5,7 +5,15 @@ import { ChevronLeft, CodeXml, SlidersHorizontal } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { type Draft, pushErrorOf } from '../../shared/api.ts';
-import { joinSource, type Meta, readMeta, sitePath, splitSource, toJst, updateFrontmatter } from '../../shared/content.ts';
+import {
+  joinSource,
+  type Meta,
+  readMeta,
+  sitePath,
+  splitSource,
+  toJst,
+  updateFrontmatter,
+} from '../../shared/content.ts';
 import { api, messageOf } from '../api.ts';
 import { prepareImage } from '../image.ts';
 import { openBody, type Original, saveBody } from '../markdown/document.ts';
@@ -58,12 +66,14 @@ const statusOf = (state: SaveState, draft: Draft | null): string => {
   return pushErrorOf(draft) === null ? '保存済み・push 待ち' : '保存済み・push 失敗';
 };
 
-const RichEditor = (props: Readonly<{
-  doc: JSONContent;
-  onReady: (editor: Editor) => void;
-  onChange: () => void;
-  onError: (message: string) => void;
-}>) => {
+const RichEditor = (
+  props: Readonly<{
+    doc: JSONContent;
+    onReady: (editor: Editor) => void;
+    onChange: () => void;
+    onError: (message: string) => void;
+  }>,
+) => {
   const { onError } = props;
   const [target, setTarget] = useState<EditSheetTarget | null>(null);
   const [uploading, setUploading] = useState(0);
@@ -123,7 +133,7 @@ const RichEditor = (props: Readonly<{
   return (
     <>
       <EditorContent editor={editor} />
-      {uploading > 0 && <p className="toast" role="status">画像を追加しています</p>}
+      {uploading > 0 && <p className='toast' role='status'>画像を追加しています</p>}
       <Toolbar
         editor={editor}
         onLink={() => setTarget({ kind: 'link' })}
@@ -132,8 +142,8 @@ const RichEditor = (props: Readonly<{
       />
       <input
         ref={fileInput}
-        type="file"
-        accept="image/*"
+        type='file'
+        accept='image/*'
         multiple
         hidden
         onChange={(event) => {
@@ -174,7 +184,8 @@ export const ArticleEditor = (props: Readonly<{ start: Start; onReload: () => vo
   const publishedOn = Number.isNaN(date.getTime()) ? '' : toJst(date).slice(0, 10).replaceAll('-', '/');
 
   const currentBody = useCallback(
-    (): string => mode.kind === 'rich' && editorRef.current ? saveBody(editorRef.current.getJSON(), mode.original) : body,
+    (): string =>
+      mode.kind === 'rich' && editorRef.current ? saveBody(editorRef.current.getJSON(), mode.original) : body,
     [mode, body],
   );
   const changed = useCallback(
@@ -250,37 +261,37 @@ export const ArticleEditor = (props: Readonly<{ start: Start; onReload: () => vo
   };
 
   return (
-    <div className="editor-page">
-      <Shore variant="article" />
-      <header className="editor-top" data-scrolled={scrolled}>
-        <button type="button" className="icon-button" aria-label="一覧に戻る" onClick={() => void leave()}>
+    <div className='editor-page'>
+      <Shore variant='article' />
+      <header className='editor-top' data-scrolled={scrolled}>
+        <button type='button' className='icon-button' aria-label='一覧に戻る' onClick={() => void leave()}>
           <ChevronLeft />
         </button>
-        <span className="save-state" data-kind={state.kind} role="status">
+        <span className='save-state' data-kind={state.kind} role='status'>
           {statusOf(state, draft)}
         </span>
         <button
-          type="button"
-          className="icon-button"
-          aria-label="ソースを編集"
+          type='button'
+          className='icon-button'
+          aria-label='ソースを編集'
           aria-pressed={mode.kind === 'source'}
           onClick={toggleSource}
         >
           <CodeXml />
         </button>
-        <button type="button" className="icon-button" aria-label="記事の設定" onClick={() => setSheet('meta')}>
+        <button type='button' className='icon-button' aria-label='記事の設定' onClick={() => setSheet('meta')}>
           <SlidersHorizontal />
         </button>
-        <button type="button" className="publish" onClick={() => setSheet('publish')}>公開</button>
+        <button type='button' className='publish' onClick={() => setSheet('publish')}>公開</button>
       </header>
 
-      <main className="column">
+      <main className='column'>
         {backup !== null && (
-          <div className="notice">
+          <div className='notice'>
             <p>前回、サーバーに保存できなかった変更がこの端末に残っています。</p>
-            <button type="button" onClick={() => restore(backup)}>変更を戻す</button>
+            <button type='button' onClick={() => restore(backup)}>変更を戻す</button>
             <button
-              type="button"
+              type='button'
               onClick={() => {
                 clearBackup(start);
                 setBackup(null);
@@ -291,65 +302,84 @@ export const ArticleEditor = (props: Readonly<{ start: Start; onReload: () => vo
           </div>
         )}
         {state.kind === 'error' && (
-          <div className="notice" role="alert">
+          <div className='notice' role='alert'>
             <p>{state.message}</p>
             {state.stale
-              ? <button type="button" onClick={() => window.confirm('この画面での変更を捨てて、最新の下書きを開きますか？') && (saver.stop(), clearBackup(start), props.onReload())}>最新の下書きを開く</button>
-              : <button type="button" onClick={() => void saver.flush().catch(() => {})}>もう一度保存する</button>}
+              ? (
+                <button
+                  type='button'
+                  onClick={() =>
+                    window.confirm('この画面での変更を捨てて、最新の下書きを開きますか？')
+                    && (saver.stop(), clearBackup(start), props.onReload())}
+                >
+                  最新の下書きを開く
+                </button>
+              )
+              : <button type='button' onClick={() => void saver.flush().catch(() => {})}>もう一度保存する</button>}
           </div>
         )}
         {pushError !== null && pushError.code !== 'invalid' && state.kind === 'saved' && (
-          <div className="notice" role="alert">
+          <div className='notice' role='alert'>
             <p>自動で push できませんでした。{pushError.message}</p>
-            <button type="button" onClick={() => setSheet('publish')}>push の状態を開く</button>
+            <button
+              type='button'
+              onClick={() =>
+                setSheet('publish')}
+            >
+              push の状態を開く
+            </button>
           </div>
         )}
         {error !== null && (
-          <div className="notice" role="alert">
+          <div className='notice' role='alert'>
             <p>{error}</p>
-            <button type="button" onClick={() => setError(null)}>閉じる</button>
+            <button type='button' onClick={() => setError(null)}>閉じる</button>
           </div>
         )}
-        <button type="button" className="byline" onClick={() => setSheet('meta')}>
+        <button type='button' className='byline' onClick={() => setSheet('meta')}>
           {publishedOn !== '' && <time>{publishedOn}</time>}
           <span>{sitePath(collection, meta.slug ?? '')}</span>
         </button>
         <textarea
-          className="title"
-          aria-label="タイトル"
-          placeholder="タイトル"
+          className='title'
+          aria-label='タイトル'
+          placeholder='タイトル'
           rows={1}
           value={meta.title ?? ''}
           onChange={(event) => setMeta({ title: event.target.value.replaceAll('\n', '') })}
         />
-        <div className="paper">
-        {mode.kind === 'rich'
-          ? (
-            <RichEditor
-              key={mode.key}
-              doc={mode.doc}
-              onReady={(editor) => void (editorRef.current = editor)}
-              onChange={changed}
-              onError={setError}
-            />
-          )
-          : (
-            <>
-              {mode.error !== null && <div className="notice" role="alert"><p>{mode.error}</p></div>}
-              <textarea
-                className="source"
-                aria-label="本文のソース"
-                spellCheck={false}
-                autoCapitalize="off"
-                value={body}
-                onChange={(event) => {
-                  const next = event.target.value;
-                  setBody(next);
-                  saver.change(() => joinSource({ frontmatter: frontmatterRef.current, body: next }));
-                }}
+        <div className='paper'>
+          {mode.kind === 'rich'
+            ? (
+              <RichEditor
+                key={mode.key}
+                doc={mode.doc}
+                onReady={(editor) => void (editorRef.current = editor)}
+                onChange={changed}
+                onError={setError}
               />
-            </>
-          )}
+            )
+            : (
+              <>
+                {mode.error !== null && (
+                  <div className='notice' role='alert'>
+                    <p>{mode.error}</p>
+                  </div>
+                )}
+                <textarea
+                  className='source'
+                  aria-label='本文のソース'
+                  spellCheck={false}
+                  autoCapitalize='off'
+                  value={body}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    setBody(next);
+                    saver.change(() => joinSource({ frontmatter: frontmatterRef.current, body: next }));
+                  }}
+                />
+              </>
+            )}
         </div>
       </main>
 

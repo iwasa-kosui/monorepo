@@ -3,7 +3,14 @@ import type { Collection } from '../shared/content.ts';
 import { splitSource } from '../shared/content.ts';
 
 /** Durable Object の SQLite のうち、使う部分だけの型。テストでは node:sqlite で置き換える */
-export type Sql = Readonly<{ exec: (query: string, ...bindings: (string | number | null | ArrayBuffer)[]) => { toArray: () => Record<string, unknown>[] } }>;
+export type Sql = Readonly<
+  {
+    exec: (
+      query: string,
+      ...bindings: (string | number | null | ArrayBuffer)[]
+    ) => { toArray: () => Record<string, unknown>[] };
+  }
+>;
 
 export type StoredDraft = Draft & Readonly<{ baseSha: string | null }>;
 export type AppCredentials = Readonly<{ slug: string; clientId: string; clientSecret: string }>;

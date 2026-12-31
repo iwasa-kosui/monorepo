@@ -2,7 +2,14 @@ import { createHash, randomBytes } from 'node:crypto';
 
 type Files = ReadonlyMap<string, Buffer>;
 type Commit = Readonly<{ sha: string; tree: string; parents: readonly string[]; message: string }>;
-type Pull = { number: number; title: string; body: string; branch: string; state: 'open' | 'closed'; mergedAt: string | null };
+type Pull = {
+  number: number;
+  title: string;
+  body: string;
+  branch: string;
+  state: 'open' | 'closed';
+  mergedAt: string | null;
+};
 
 const blobSha = (content: Buffer): string =>
   createHash('sha1').update(`blob ${content.length}\0`).update(content).digest('hex');
@@ -50,7 +57,12 @@ export const createFakeGitHub = (
   const json = (body: unknown, status = 200): Response => Response.json(body, { status });
   const notFound = (): Response => json({ message: 'Not Found' }, 404);
 
-  const repoRoute = async (method: string, path: string, query: URLSearchParams, request: Request): Promise<Response> => {
+  const repoRoute = async (
+    method: string,
+    path: string,
+    query: URLSearchParams,
+    request: Request,
+  ): Promise<Response> => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const body = async (): Promise<any> => await request.json();
     let match: RegExpExecArray | null;
@@ -115,7 +127,14 @@ export const createFakeGitHub = (
     }
     if (method === 'POST' && path === '/pulls') {
       const { title, head, body: text } = await body();
-      const pull: Pull = { number: 1200 + pulls.length, title, body: text, branch: head, state: 'open', mergedAt: null };
+      const pull: Pull = {
+        number: 1200 + pulls.length,
+        title,
+        body: text,
+        branch: head,
+        state: 'open',
+        mergedAt: null,
+      };
       pulls.push(pull);
       return json(pullJson(pull), 201);
     }
@@ -125,7 +144,9 @@ export const createFakeGitHub = (
       if (match[2] === '/files') {
         const main = filesAt('main');
         return json(
-          [...filesAt(pull.branch) ?? []].filter(([p, c]) => !main?.get(p)?.equals(c)).map(([filename]) => ({ filename })),
+          [...filesAt(pull.branch) ?? []].filter(([p, c]) => !main?.get(p)?.equals(c)).map(([filename]) => ({
+            filename,
+          })),
         );
       }
       if (match[2] === '/comments') {
@@ -191,7 +212,10 @@ export const createFakeGitHub = (
     calls.push(`${request.method} ${url.pathname}`);
     if (url.pathname === '/settings/apps/new') {
       const manifest = JSON.parse(String((await request.formData()).get('manifest')));
-      return Response.redirect(`${manifest.redirect_url}?code=manifest-code&state=${url.searchParams.get('state')}`, 302);
+      return Response.redirect(
+        `${manifest.redirect_url}?code=manifest-code&state=${url.searchParams.get('state')}`,
+        302,
+      );
     }
     if (url.pathname.startsWith('/apps/')) return Response.redirect(`${process.env.CMS_ORIGIN}/auth/login`, 302);
     if (url.pathname === '/login/oauth/authorize') {
@@ -203,7 +227,10 @@ export const createFakeGitHub = (
     }
     const path = url.pathname.replace(/^\/api/, '');
     if (path.startsWith('/app-manifests/')) {
-      return json({ slug: 'kosui-me-cms', client_id: 'id', client_secret: 'secret', owner: { id: options.ownerId } }, 201);
+      return json(
+        { slug: 'kosui-me-cms', client_id: 'id', client_secret: 'secret', owner: { id: options.ownerId } },
+        201,
+      );
     }
     if (request.headers.get('authorization') !== 'Bearer token') return json({ message: 'Bad credentials' }, 401);
     if (path === '/user') return json({ id: options.ownerId, login: options.repository.split('/')[0] });

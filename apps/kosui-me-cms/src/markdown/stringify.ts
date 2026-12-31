@@ -36,12 +36,17 @@ const attention = (marker: string, tag: string): Handle => {
 
 /** 端末の等幅フォントでの幅。表の桁を揃えるのに使う */
 const displayWidth = (value: string): number =>
-  [...value].reduce((sum, char) => sum + (/[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]|[\u{1f300}-\u{1faff}]/u.test(char) ? 2 : 1), 0);
+  [...value].reduce(
+    (sum, char) => sum + (/[ᄀ-ᅟ⺀-꓏가-힣豈-﫿︰-﹏＀-｠￠-￦]|[\u{1f300}-\u{1faff}]/u.test(char) ? 2 : 1),
+    0,
+  );
 
 const link: Handle = (node, _parent, state, info) => {
   const only = node.children.length === 1 ? node.children[0] : undefined;
-  const bare = only?.type === 'text' && only.value === node.url && !node.title && /^https?:\/\/[\x21-\x7e]+$/.test(node.url)
-    && !/[*_~<>{}()[\]\\&.,:;!?'"]$/.test(node.url) && /^\s?$/.test(info.before.slice(-1)) && /^\s?$/.test(info.after.slice(0, 1));
+  const bare = only?.type === 'text' && only.value === node.url && !node.title
+    && /^https?:\/\/[\x21-\x7e]+$/.test(node.url)
+    && !/[*_~<>{}()[\]\\&.,:;!?'"]$/.test(node.url) && /^\s?$/.test(info.before.slice(-1))
+    && /^\s?$/.test(info.after.slice(0, 1));
   if (bare) return node.url as string;
   // ラベルの中の「]」をエスケープさせる
   const exitLink = state.enter('link');
@@ -96,7 +101,12 @@ const leafOf = (node: JSONContent): Leaf => {
         : { node: { type: 'text', value: node.text ?? '' }, marks };
     case 'image':
       return {
-        node: { type: 'image', url: String(attrs.src ?? ''), alt: String(attrs.alt ?? ''), title: attrs.title as string | null },
+        node: {
+          type: 'image',
+          url: String(attrs.src ?? ''),
+          alt: String(attrs.alt ?? ''),
+          title: attrs.title as string | null,
+        },
         marks,
       };
     case 'hardBreak':
@@ -114,7 +124,12 @@ const sameMark = (a: Leaf, b: Leaf, mark: MarkType): boolean =>
 const wrap = (mark: MarkType, attrs: Record<string, unknown>, children: PhrasingContent[]): PhrasingContent => {
   switch (mark) {
     case 'link':
-      return { type: 'link', url: String(attrs.href ?? ''), title: (attrs.title as string | null) ?? null, children: children as never };
+      return {
+        type: 'link',
+        url: String(attrs.href ?? ''),
+        title: (attrs.title as string | null) ?? null,
+        children: children as never,
+      };
     case 'bold':
       return { type: 'strong', children };
     case 'italic':
@@ -163,11 +178,13 @@ const nest = (leaves: readonly Leaf[]): PhrasingContent[] => {
       continue;
     }
     const { mark, length } = best;
-    const inner = nest(leaves.slice(i, i + length).map(({ node, marks }) => {
-      const rest = new Map(marks);
-      rest.delete(mark);
-      return { node, marks: rest };
-    }));
+    const inner = nest(
+      leaves.slice(i, i + length).map(({ node, marks }) => {
+        const rest = new Map(marks);
+        rest.delete(mark);
+        return { node, marks: rest };
+      }),
+    );
     const [before, children, after] = mark === 'link' ? ['', inner, ''] as const : hoistSpaces(inner);
     if (before !== '') result.push({ type: 'text', value: before });
     if (children.length > 0) result.push(wrap(mark, leaf.marks.get(mark) ?? {}, [...children]));

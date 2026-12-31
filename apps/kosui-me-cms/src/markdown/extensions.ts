@@ -55,8 +55,14 @@ export const CodeBlockNode = CodeBlock.extend({
 export const createExtensions = (
   replace: Readonly<Partial<Record<'rawBlock' | 'image' | 'codeBlock', Extensions[number]>>> = {},
 ): Extensions => [
-  StarterKit.configure({ underline: false, code: false, codeBlock: false, bulletList: false, orderedList: false,
-    link: { openOnClick: false, defaultProtocol: 'https' } }),
+  StarterKit.configure({
+    underline: false,
+    code: false,
+    codeBlock: false,
+    bulletList: false,
+    orderedList: false,
+    link: { openOnClick: false, defaultProtocol: 'https' },
+  }),
   BulletList.extend({
     addAttributes() {
       return { ...this.parent?.(), ...spread };
@@ -93,4 +99,3 @@ export const createExtensions = (
   replace.rawBlock ?? RawBlock,
   RawInline,
 ];
-

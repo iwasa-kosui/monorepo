@@ -1,6 +1,13 @@
 import { useEffect, useState } from 'react';
 
-import { type Collection, collectionOf, CollectionSchema, slugFor, toJst, updateFrontmatter } from '../../shared/content.ts';
+import {
+  type Collection,
+  collectionOf,
+  CollectionSchema,
+  slugFor,
+  toJst,
+  updateFrontmatter,
+} from '../../shared/content.ts';
 import { api, messageOf } from '../api.ts';
 import { ArticleEditor } from './ArticleEditor.tsx';
 import { navigate } from './router.ts';
@@ -47,17 +54,17 @@ export const EditorPage = () => {
 
   if (error !== null) {
     return (
-      <main className="entrance">
-        <Shore variant="home" />
-        <div className="entrance-copy">
+      <main className='entrance'>
+        <Shore variant='home' />
+        <div className='entrance-copy'>
           <h1>開けませんでした</h1>
           <p>{error}</p>
-          <button type="button" className="primary" onClick={() => navigate('/')}>一覧に戻る</button>
+          <button type='button' className='primary' onClick={() => navigate('/')}>一覧に戻る</button>
         </div>
       </main>
     );
   }
-  if (start === null) return <p className="quiet-note">読み込んでいます</p>;
+  if (start === null) return <p className='quiet-note'>読み込んでいます</p>;
   return (
     <ArticleEditor
       key={attempt}

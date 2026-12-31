@@ -24,26 +24,28 @@ const LinkSheet = ({ editor, onClose }: Props) => {
     onClose();
   };
   return (
-    <Sheet title="リンク" onClose={onClose}>
+    <Sheet title='リンク' onClose={onClose}>
       <form
         onSubmit={(event) => {
           event.preventDefault();
           apply();
         }}
       >
-        <label className="field">
+        <label className='field'>
           URL
           <input
-            type="text"
-            inputMode="url"
-            autoCapitalize="off"
-            autoCorrect="off"
-            placeholder="https://"
+            type='text'
+            inputMode='url'
+            autoCapitalize='off'
+            autoCorrect='off'
+            placeholder='https://'
             value={href}
             onChange={(event) => setHref(event.target.value)}
           />
         </label>
-        <button type="submit" className="primary">{current !== '' && href.trim() === '' ? 'リンクを外す' : 'リンクを付ける'}</button>
+        <button type='submit' className='primary'>
+          {current !== '' && href.trim() === '' ? 'リンクを外す' : 'リンクを付ける'}
+        </button>
       </form>
     </Sheet>
   );
@@ -54,15 +56,20 @@ const ImageSheet = ({ editor, onClose, pos }: Props & Readonly<{ pos: number }>)
   const [alt, setAlt] = useState((node?.attrs.alt as string | null) ?? '');
   if (node?.type.name !== 'image') return null;
   return (
-    <Sheet title="画像" onClose={onClose}>
-      <img className="sheet-image" src={displayUrl(node.attrs.src as string)} alt="" referrerPolicy="no-referrer" />
-      <label className="field">
+    <Sheet title='画像' onClose={onClose}>
+      <img className='sheet-image' src={displayUrl(node.attrs.src as string)} alt='' referrerPolicy='no-referrer' />
+      <label className='field'>
         代替テキスト
-        <input type="text" placeholder="画像が見えない人に伝える内容" value={alt} onChange={(event) => setAlt(event.target.value)} />
+        <input
+          type='text'
+          placeholder='画像が見えない人に伝える内容'
+          value={alt}
+          onChange={(event) => setAlt(event.target.value)}
+        />
       </label>
       <button
-        type="button"
-        className="primary"
+        type='button'
+        className='primary'
         onClick={() => {
           editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, alt }));
           onClose();
@@ -71,8 +78,8 @@ const ImageSheet = ({ editor, onClose, pos }: Props & Readonly<{ pos: number }>)
         代替テキストを保存
       </button>
       <button
-        type="button"
-        className="quiet"
+        type='button'
+        className='quiet'
         onClick={() => {
           editor.commands.deleteRange({ from: pos, to: pos + node.nodeSize });
           onClose();
@@ -86,7 +93,9 @@ const ImageSheet = ({ editor, onClose, pos }: Props & Readonly<{ pos: number }>)
 
 const RawSheet = ({ editor, onClose, pos }: Props & Readonly<{ pos: number | null }>) => {
   const node = pos === null ? null : editor.state.doc.nodeAt(pos);
-  const [source, setSource] = useState(node?.type.name === 'rawBlock' ? node.attrs.source as string : '<Figure name="" />');
+  const [source, setSource] = useState(
+    node?.type.name === 'rawBlock' ? node.attrs.source as string : '<Figure name="" />',
+  );
   const [error, setError] = useState<string | null>(null);
   const apply = () => {
     try {
@@ -100,25 +109,25 @@ const RawSheet = ({ editor, onClose, pos }: Props & Readonly<{ pos: number | nul
   };
   return (
     <Sheet title={pos === null ? '図・コンポーネントを追加' : '図・コンポーネント'} onClose={onClose}>
-      <label className="field">
+      <label className='field'>
         MDX
         <textarea
-          className="code-input"
+          className='code-input'
           rows={5}
           spellCheck={false}
-          autoCapitalize="off"
-          autoCorrect="off"
+          autoCapitalize='off'
+          autoCorrect='off'
           value={source}
           onChange={(event) => setSource(event.target.value)}
         />
       </label>
-      <p className="hint">図は name に、src/figures/ のファイル名を拡張子なしで書きます。</p>
-      {error !== null && <p className="field-error" role="alert">{error}</p>}
-      <button type="button" className="primary" onClick={apply}>{pos === null ? '追加する' : '変更する'}</button>
+      <p className='hint'>図は name に、src/figures/ のファイル名を拡張子なしで書きます。</p>
+      {error !== null && <p className='field-error' role='alert'>{error}</p>}
+      <button type='button' className='primary' onClick={apply}>{pos === null ? '追加する' : '変更する'}</button>
       {pos !== null && node && (
         <button
-          type="button"
-          className="quiet"
+          type='button'
+          className='quiet'
           onClick={() => {
             editor.commands.deleteRange({ from: pos, to: pos + node.nodeSize });
             onClose();

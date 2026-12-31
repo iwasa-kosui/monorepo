@@ -1,7 +1,14 @@
 import { ExternalLink } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
-import { type DeployStatus, type Draft, type PreviewStatus, type PublishResult, pushErrorOf, type RunState } from '../../shared/api.ts';
+import {
+  type DeployStatus,
+  type Draft,
+  type PreviewStatus,
+  type PublishResult,
+  pushErrorOf,
+  type RunState,
+} from '../../shared/api.ts';
 import { type Collection, type Meta, sitePath, toJst, validateMeta } from '../../shared/content.ts';
 import { api, ApiError, messageOf } from '../api.ts';
 import { navigate } from './router.ts';
@@ -36,7 +43,6 @@ const usePoll = <T,>(key: string | null, load: () => Promise<T>, isDone: (value:
       active = false;
       clearTimeout(timer);
     };
-     
   }, [key]);
   return result !== null && result.key === key ? result.value : null;
 };
@@ -58,33 +64,37 @@ const Published = (props: Readonly<{ result: PublishResult; path: string }>) => 
           ? 'サイトへの反映に失敗しました。公開中のサイトは前のままです'
           : 'サイトに反映しています。数分かかります'}
       />
-      <a className="primary" href={`https://kosui.me${props.path}`} target="_blank" rel="noreferrer">
+      <a className='primary' href={`https://kosui.me${props.path}`} target='_blank' rel='noreferrer'>
         記事を開く <ExternalLink aria-hidden />
       </a>
-      <p className="hint">
-        <a href={pull.url} target="_blank" rel="noreferrer">PR #{pull.number}</a> を merge しました。閉じても反映は続きます。
+      <p className='hint'>
+        <a href={pull.url} target='_blank' rel='noreferrer'>PR #{pull.number}</a>{' '}
+        を merge しました。閉じても反映は続きます。
       </p>
     </>
   );
 };
 
-export const PublishSheet = (props: Readonly<{
-  collection: Collection;
-  start: Start;
-  meta: Meta;
-  draft: Draft | null;
-  saver: ReturnType<typeof useDraft>['saver'];
-  onMeta: (changes: Partial<Meta>) => void;
-  onEditMeta: () => void;
-  onClose: () => void;
-}>) => {
+export const PublishSheet = (
+  props: Readonly<{
+    collection: Collection;
+    start: Start;
+    meta: Meta;
+    draft: Draft | null;
+    saver: ReturnType<typeof useDraft>['saver'];
+    onMeta: (changes: Partial<Meta>) => void;
+    onEditMeta: () => void;
+    onClose: () => void;
+  }>,
+) => {
   const { meta, draft, saver, collection } = props;
   const [busy, setBusy] = useState<Action | null>(null);
   const [error, setError] = useState<Readonly<{ action: Action; message: string; conflict: boolean }> | null>(null);
   const [published, setPublished] = useState<PublishResult | null>(null);
   const [revised, setRevised] = useState(false);
 
-  const isExisting = props.start.kind === 'article' || (props.start.kind === 'draft' && props.start.draft.path !== null);
+  const isExisting = props.start.kind === 'article'
+    || (props.start.kind === 'draft' && props.start.draft.path !== null);
   const path = sitePath(collection, meta.slug ?? '');
   const problems = validateMeta(collection, meta);
   const branch = draft?.branch ?? (props.start.kind === 'draft' ? null : props.start.branch);
@@ -123,28 +133,29 @@ export const PublishSheet = (props: Readonly<{
 
   if (published !== null) {
     return (
-      <Sheet title="公開しました" onClose={() => navigate('/')}>
+      <Sheet title='公開しました' onClose={() => navigate('/')}>
         <Published result={published} path={path} />
-        <button type="button" className="quiet" onClick={() => navigate('/')}>一覧に戻る</button>
+        <button type='button' className='quiet' onClick={() => navigate('/')}>一覧に戻る</button>
       </Sheet>
     );
   }
 
   return (
-    <Sheet title="公開" onClose={props.onClose}>
+    <Sheet title='公開' onClose={props.onClose}>
       {problems.length > 0 && (
-        <div className="notice">
+        <div className='notice'>
           {problems.map((problem) => <p key={problem}>{problem}</p>)}
-          <button type="button" onClick={props.onEditMeta}>記事の設定を開く</button>
+          <button type='button' onClick={props.onEditMeta}>記事の設定を開く</button>
         </div>
       )}
       {error !== null && (
-        <div className="notice" role="alert">
+        <div className='notice' role='alert'>
           <p>{error.message}</p>
           {error.conflict && draft !== null && draft.path !== null && (
             <button
-              type="button"
-              onClick={() => window.confirm('別の場所での変更を、この下書きで上書きしますか？') && void run(error.action, true)}
+              type='button'
+              onClick={() =>
+                window.confirm('別の場所での変更を、この下書きで上書きしますか？') && void run(error.action, true)}
             >
               この下書きで上書きする
             </button>
@@ -153,12 +164,12 @@ export const PublishSheet = (props: Readonly<{
       )}
 
       {error === null && pushError !== null && problems.length === 0 && (
-        <div className="notice" role="alert">
+        <div className='notice' role='alert'>
           <p>自動で push できませんでした。{pushError.message}</p>
         </div>
       )}
 
-      <div className="destination">
+      <div className='destination'>
         <p>{meta.title || '無題'}</p>
         <small>kosui.me{path}</small>
       </div>
@@ -175,48 +186,51 @@ export const PublishSheet = (props: Readonly<{
         />
       )}
       {preview !== null && preview.url !== null && preview.state === 'success' && (
-        <a className="secondary" href={`${preview.url}${path}`} target="_blank" rel="noreferrer">
+        <a className='secondary' href={`${preview.url}${path}`} target='_blank' rel='noreferrer'>
           プレビューを開く <ExternalLink aria-hidden />
         </a>
       )}
       {!(pushed && !dirty) && (
         <button
-          type="button"
-          className="secondary"
+          type='button'
+          className='secondary'
           disabled={busy !== null || problems.length > 0}
           onClick={() => void run('push', false)}
         >
           {busy === 'push' ? 'push しています' : branch === null ? 'push してプレビューを作る' : '今すぐ push する'}
         </button>
       )}
-      <p className="hint">
+      <p className='hint'>
         {branch === null
           ? 'ブランチに push して PR を作ります。リポジトリは公開されているので、push した内容は誰でも見られます。そのあとの変更は、自動で同じブランチに push します。'
           : (
             <>
               <code>{branch}</code>
-              {pull !== null && <>（<a href={pull.url} target="_blank" rel="noreferrer">PR #{pull.number}</a>）</>}
-              {' '}書く手が止まると、変更を自動で push します。
+              {pull !== null && (
+                <>
+                  （<a href={pull.url} target='_blank' rel='noreferrer'>PR #{pull.number}</a>）
+                </>
+              )} 書く手が止まると、変更を自動で push します。
             </>
           )}
       </p>
 
-      <div className="departure">
+      <div className='departure'>
         {!ownBranch && (
-          <p className="notice">
+          <p className='notice'>
             {pull !== null ? `PR #${pull.number}「${pull.title}」` : `ブランチ ${branch}`}
             を main に merge します。この記事のほかに変更があれば、それも一緒に入ります。
           </p>
         )}
         {isExisting && collection !== 'resume' && (
-          <label className="switch">
-            <input type="checkbox" checked={revised} onChange={(event) => setRevised(event.target.checked)} />
+          <label className='switch'>
+            <input type='checkbox' checked={revised} onChange={(event) => setRevised(event.target.checked)} />
             <span>記事に更新日を付ける</span>
           </label>
         )}
         <button
-          type="button"
-          className="primary"
+          type='button'
+          className='primary'
           disabled={busy !== null || problems.length > 0}
           onClick={() => void run('publish', false)}
         >

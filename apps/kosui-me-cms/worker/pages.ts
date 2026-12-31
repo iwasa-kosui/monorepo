@@ -47,7 +47,9 @@ export const setupPage = (c: C, action: string, manifest: string) => {
 };
 
 export const messagePage = (c: C, message: string, status: number) => {
-  withPolicy(c, "'none'");
+  withPolicy(c, '\'none\'');
   c.status(status as 400);
-  return c.html(layout('エラー', html`<h1>続けられませんでした</h1><p>${message}</p><a class="button" href="/">CMS に戻る</a>`));
+  return c.html(
+    layout('エラー', html`<h1>続けられませんでした</h1><p>${message}</p><a class="button" href="/">CMS に戻る</a>`),
+  );
 };

@@ -3,7 +3,15 @@ import { type Context, Hono } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { z } from 'zod';
 
-import { BranchSchema, CreateDraftSchema, type Draft, type ErrorBody, PushSchema, SaveDraftSchema, type Session } from '../shared/api.ts';
+import {
+  BranchSchema,
+  CreateDraftSchema,
+  type Draft,
+  type ErrorBody,
+  PushSchema,
+  SaveDraftSchema,
+  type Session,
+} from '../shared/api.ts';
 import { ContentPathSchema } from '../shared/content.ts';
 import {
   autoPush,
@@ -280,14 +288,21 @@ export class CmsObject extends DurableObject<Env> {
     const latestOf = (c: Context<App>, draft: StoredDraft): Promise<StoredDraft> =>
       refreshDraft(deps(c), draft).catch(() => store.draft(draft.id) ?? draft);
 
-    app.get('/api/pulls', async (c) =>
-      c.json((await c.get('github').openPulls()).map(({ number, title, branch, url }) => ({ number, title, branch, url }))));
+    app.get(
+      '/api/pulls',
+      async (c) =>
+        c.json(
+          (await c.get('github').openPulls()).map(({ number, title, branch, url }) => ({ number, title, branch, url })),
+        ),
+    );
     app.get('/api/articles', async (c) => c.json(await listArticles(deps(c), branchParam(c.req.query('branch')))));
     app.get('/api/article', async (c) => {
       const path = parseWith(ContentPathSchema, c.req.query('path'));
       const branch = branchParam(c.req.query('branch'));
       const draft = store.draftFor(path, branch);
-      return c.json(draft ? { draft: toDraft(await latestOf(c, draft)) } : { opened: await openArticle(deps(c), path, branch) });
+      return c.json(
+        draft ? { draft: toDraft(await latestOf(c, draft)) } : { opened: await openArticle(deps(c), path, branch) },
+      );
     });
 
     app.get('/api/drafts', (c) => c.json(store.drafts()));
@@ -339,7 +354,10 @@ export class CmsObject extends DurableObject<Env> {
       return { draft, overwrite };
     };
     app.post('/api/drafts/:id/push', async (c) => {
-      const { draft, pull } = await this.#exclusive(draftOf(c).id, async () => pushDraft(deps(c), await currentDraft(c)));
+      const { draft, pull } = await this.#exclusive(
+        draftOf(c).id,
+        async () => pushDraft(deps(c), await currentDraft(c)),
+      );
       const { headSha: _, state: __, ...rest } = pull;
       return c.json({ draft: toDraft(draft), pull: rest });
     });
@@ -351,8 +369,11 @@ export class CmsObject extends DurableObject<Env> {
       const branch = branchParam(c.req.query('branch'));
       return c.json(branch === null ? { pull: null, preview: null } : await previewStatus(deps(c), branch));
     });
-    app.get('/api/deploy', async (c) =>
-      c.json(await deployStatus(deps(c), parseWith(z.string().regex(/^[0-9a-f]{40}$/), c.req.query('sha')))));
+    app.get(
+      '/api/deploy',
+      async (c) =>
+        c.json(await deployStatus(deps(c), parseWith(z.string().regex(/^[0-9a-f]{40}$/), c.req.query('sha')))),
+    );
 
     app.post('/api/images', async (c) => {
       const bytes = new Uint8Array(await c.req.arrayBuffer());

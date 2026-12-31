@@ -66,7 +66,14 @@ export type PublishResult = Readonly<{ sha: string; pull: PullRequest }>;
 
 export type Session = Readonly<{ configured: boolean; login: string | null }>;
 
-export type ErrorCode = 'unauthorized' | 'invalid' | 'conflict' | 'not_found' | 'github' | 'stale_draft' | 'not_mergeable';
+export type ErrorCode =
+  | 'unauthorized'
+  | 'invalid'
+  | 'conflict'
+  | 'not_found'
+  | 'github'
+  | 'stale_draft'
+  | 'not_mergeable';
 export type ErrorBody = Readonly<{ code: ErrorCode; message: string }>;
 
 /** 接続先に main を選んだときは null にする。main へ直接 push する経路は作らない */

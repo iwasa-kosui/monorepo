@@ -1,4 +1,11 @@
-import { type ArticleSummary, type DeployStatus, type Opened, type PreviewStatus, type PublishResult, pushErrorOf } from '../shared/api.ts';
+import {
+  type ArticleSummary,
+  type DeployStatus,
+  type Opened,
+  type PreviewStatus,
+  type PublishResult,
+  pushErrorOf,
+} from '../shared/api.ts';
 import {
   collectionOf,
   CONTENT_ROOT,
@@ -130,19 +137,27 @@ export const pushDraft = async (
   }
   if (draft.path === null || from !== null) {
     const others = await listArticles({ github, store }, live === null ? null : draft.branch);
-    if (others.some((article) => article.path !== path && article.path !== from && readMeta(article.frontmatter).slug === slug)) {
+    if (
+      others.some((article) =>
+        article.path !== path && article.path !== from && readMeta(article.frontmatter).slug === slug
+      )
+    ) {
       throw new CmsError('conflict', '同じ URL の記事がすでにあります');
     }
   }
 
-  const branch = live !== null && draft.branch !== null ? draft.branch : await freeBranch(github, branchFor(draft, path));
+  const branch = live !== null && draft.branch !== null
+    ? draft.branch
+    : await freeBranch(github, branchFor(draft, path));
   let headSha = live;
   if (current?.source !== draft.source) {
     headSha = await github.commit({
       branch,
       create: live === null,
       parent,
-      message: `content(kosui-me): ${current === null && old === null ? '記事を追加する' : '記事を更新する'}（${slug}）`,
+      message: `content(kosui-me): ${
+        current === null && old === null ? '記事を追加する' : '記事を更新する'
+      }（${slug}）`,
       files: [
         { path, content: draft.source },
         ...(from !== null && old !== null ? [{ path: from, deleted: true } as const] : []),
@@ -204,7 +219,11 @@ const isTransient = (error: unknown): boolean =>
     ? error.status >= 500 || [409, 422, 429].includes(error.status)
     : !(error instanceof CmsError);
 
-export const recordPushError = ({ store, now }: Pick<Deps, 'store' | 'now'>, draft: StoredDraft, error: unknown): void => {
+export const recordPushError = (
+  { store, now }: Pick<Deps, 'store' | 'now'>,
+  draft: StoredDraft,
+  error: unknown,
+): void => {
   const latest = store.draft(draft.id);
   if (latest === null) return;
   const known = toCmsError(error);

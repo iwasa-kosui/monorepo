@@ -74,7 +74,9 @@ export const createGitHub = (
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
-    if (response.status === 401) throw new CmsError('unauthorized', 'GitHub のログインが切れました。もう一度ログインしてください');
+    if (response.status === 401) {
+      throw new CmsError('unauthorized', 'GitHub のログインが切れました。もう一度ログインしてください');
+    }
     if (!response.ok) {
       const detail = await response.json<{ message?: string }>().catch(() => ({ message: undefined }));
       throw new GitHubError(response.status, detail.message ?? response.statusText);
@@ -125,11 +127,15 @@ export const createGitHub = (
   return {
     /** ブランチの先頭のコミット。ブランチがなければ null */
     head: async (branch: string): Promise<string | null> =>
-      (await orNull(repo<{ object: { sha: string } }>('GET', `/git/ref/heads/${encodeRef(branch)}`)))?.object.sha ?? null,
+      (await orNull(repo<{ object: { sha: string } }>('GET', `/git/ref/heads/${encodeRef(branch)}`)))?.object.sha
+        ?? null,
 
     file: async (path: string, ref: string): Promise<{ sha: string; source: string } | null> => {
       const file = await orNull(
-        repo<{ sha: string; content: string; encoding: string }>('GET', `/contents/${path}?ref=${encodeURIComponent(ref)}`),
+        repo<{ sha: string; content: string; encoding: string }>(
+          'GET',
+          `/contents/${path}?ref=${encodeURIComponent(ref)}`,
+        ),
       );
       if (file === null) return null;
       if (file.encoding !== 'base64') throw new CmsError('invalid', 'ファイルが大きすぎて開けません');
@@ -137,7 +143,9 @@ export const createGitHub = (
     },
 
     listFiles: async (ref: string, dirs: readonly string[]): Promise<{ path: string; oid: string }[]> => {
-      const fields = dirs.map((_, i) => `d${i}: object(expression: $e${i}) { ... on Tree { entries { name oid type } } }`);
+      const fields = dirs.map((_, i) =>
+        `d${i}: object(expression: $e${i}) { ... on Tree { entries { name oid type } } }`
+      );
       const { repository } = await graphql<
         { repository: Record<string, { entries?: { name: string; oid: string; type: string }[] } | null> }
       >(
@@ -219,7 +227,9 @@ export const createGitHub = (
     },
 
     createPull: async (input: Readonly<{ branch: string; title: string; body: string }>): Promise<PullDetail> =>
-      toPull(await repo<Pull>('POST', '/pulls', { base: 'main', head: input.branch, title: input.title, body: input.body })),
+      toPull(
+        await repo<Pull>('POST', '/pulls', { base: 'main', head: input.branch, title: input.title, body: input.body }),
+      ),
 
     changedFiles: async (number: number): Promise<string[]> =>
       (await repo<{ filename: string }[]>('GET', `/pulls/${number}/files?per_page=100`)).map((file) => file.filename),

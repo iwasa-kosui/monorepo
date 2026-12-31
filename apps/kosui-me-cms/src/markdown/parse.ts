@@ -69,7 +69,9 @@ const inline = (nodes: readonly PhrasingContent[], body: string, marks: readonly
           addMark(marks, { type: 'link', attrs: { href: node.url, title: node.title ?? null } }),
         );
       case 'image':
-        return [withMarks({ type: 'image', attrs: { src: node.url, alt: node.alt ?? '', title: node.title ?? null } }, marks)];
+        return [
+          withMarks({ type: 'image', attrs: { src: node.url, alt: node.alt ?? '', title: node.title ?? null } }, marks),
+        ];
       case 'break':
         return [withMarks({ type: 'hardBreak' }, marks)];
       default: {

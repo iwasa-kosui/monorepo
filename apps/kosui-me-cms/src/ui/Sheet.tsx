@@ -12,7 +12,7 @@ export const Sheet = (props: Readonly<{ title: string; onClose: () => void; chil
   return (
     <dialog
       ref={ref}
-      className="sheet"
+      className='sheet'
       aria-label={props.title}
       onCancel={(event) => {
         event.preventDefault();
@@ -22,10 +22,10 @@ export const Sheet = (props: Readonly<{ title: string; onClose: () => void; chil
         if (event.target === ref.current) props.onClose();
       }}
     >
-      <div className="sheet-body">
-        <header className="sheet-header">
+      <div className='sheet-body'>
+        <header className='sheet-header'>
           <h2>{props.title}</h2>
-          <button type="button" className="icon-button" aria-label="閉じる" onClick={props.onClose}>
+          <button type='button' className='icon-button' aria-label='閉じる' onClick={props.onClose}>
             <X />
           </button>
         </header>

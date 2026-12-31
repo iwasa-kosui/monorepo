@@ -18,7 +18,9 @@ import {
 const contentDir = join(import.meta.dirname, '../../kosui-me/src/content');
 const files = (['posts', 'reports', 'resume'] as const).flatMap((collection) =>
   readdirSync(join(contentDir, collection)).filter((f) => f.endsWith('.mdx'))
-    .map((f): readonly [Collection, string, string] => [collection, f, readFileSync(join(contentDir, collection, f), 'utf-8')])
+    .map((
+      f,
+    ): readonly [Collection, string, string] => [collection, f, readFileSync(join(contentDir, collection, f), 'utf-8')])
 );
 
 describe('公開済みの記事の frontmatter', () => {
@@ -40,7 +42,15 @@ describe('公開済みの記事の frontmatter', () => {
 
 describe('updateFrontmatter', () => {
   it('空の frontmatter に、既存の記事と同じ書き方で書く', () => {
-    expect(updateFrontmatter('', { title: 'A', ogTitle: 'A\nB', themes: ['typescript', 'sre'], related: ['x'], private: true }))
+    expect(
+      updateFrontmatter('', {
+        title: 'A',
+        ogTitle: 'A\nB',
+        themes: ['typescript', 'sre'],
+        related: ['x'],
+        private: true,
+      }),
+    )
       .toBe('title: "A"\nogTitle: "A\\nB"\nthemes: ["typescript", "sre"]\nrelated:\n  - "x"\nprivate: true\n');
   });
 
@@ -60,7 +70,13 @@ describe('slug とファイル名', () => {
   });
 
   it('記事以外のファイルを受け付けない', () => {
-    for (const path of ['package.json', 'apps/kosui-me/src/content/posts/../../../a.mdx', 'apps/kosui-me/src/content/posts/a.ts']) {
+    for (
+      const path of [
+        'package.json',
+        'apps/kosui-me/src/content/posts/../../../a.mdx',
+        'apps/kosui-me/src/content/posts/a.ts',
+      ]
+    ) {
       expect(ContentPathSchema.safeParse(path).success).toBe(false);
     }
   });

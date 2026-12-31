@@ -7,7 +7,9 @@ import { api, ApiError, messageOf } from '../api.ts';
 /** 編集を始めたときの状態。下書きは、最初に変更したときに作る */
 export type Start =
   | Readonly<{ kind: 'draft'; draft: Draft }>
-  | Readonly<{ kind: 'article'; collection: Collection; path: string; branch: string | null; sha: string; source: string }>
+  | Readonly<
+    { kind: 'article'; collection: Collection; path: string; branch: string | null; sha: string; source: string }
+  >
   | Readonly<{ kind: 'new'; collection: Collection; branch: string | null; source: string }>;
 
 export type SaveState =
@@ -15,7 +17,13 @@ export type SaveState =
   | Readonly<{ kind: 'error'; message: string; stale: boolean }>;
 
 const backupKey = (start: Start): string =>
-  `cms:backup:${start.kind === 'draft' ? start.draft.id : start.kind === 'article' ? `${start.path}@${start.branch ?? ''}` : `new:${start.collection}`}`;
+  `cms:backup:${
+    start.kind === 'draft'
+      ? start.draft.id
+      : start.kind === 'article'
+      ? `${start.path}@${start.branch ?? ''}`
+      : `new:${start.collection}`
+  }`;
 
 export const sourceOf = (start: Start): string => start.kind === 'draft' ? start.draft.source : start.source;
 
@@ -89,8 +97,7 @@ const createSaver = (start: Start, onChange: (state: SaveState, draft: Draft | n
     },
     flush: async (): Promise<Draft | null> => {
       // 保存している間に変更されていれば、もう一度保存する
-      do await flush();
-      while (pull !== null);
+      do await flush(); while (pull !== null);
       return draft;
     },
     replaceDraft: (next: Draft): void => {

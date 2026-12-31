@@ -64,12 +64,12 @@ type Article = ArticleSummary & Readonly<{ meta: Meta }>;
 const Index = (props: Readonly<{ articles: readonly Article[]; branch: string | null }>) => {
   const years = Map.groupBy(props.articles, ({ meta }) => datePartsOf(meta.date)?.year ?? '');
   return [...years].map(([year, articles]) => (
-    <section key={year} className="year">
+    <section key={year} className='year'>
       {year !== '' && <h2>{year}</h2>}
       <ul>
         {articles.map(({ path, meta }) => (
           <li key={path}>
-            <Go className="entry" href={editUrl(path, props.branch)}>
+            <Go className='entry' href={editUrl(path, props.branch)}>
               <time>{datePartsOf(meta.date)?.day}</time>
               <span>
                 {meta.title || '無題'}
@@ -91,7 +91,9 @@ export const ListPage = (props: Readonly<{ login: string; onLogout: () => void }
   const [search, setSearch] = useState('');
   const [drafts, setDrafts] = useState<readonly DraftSummary[]>([]);
   const [pulls, setPulls] = useState<readonly PullRequest[]>([]);
-  const [loaded, setLoaded] = useState<Readonly<{ branch: string | null; articles: readonly ArticleSummary[] }> | null>(null);
+  const [loaded, setLoaded] = useState<Readonly<{ branch: string | null; articles: readonly ArticleSummary[] }> | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -132,27 +134,31 @@ export const ListPage = (props: Readonly<{ login: string; onLogout: () => void }
   }`;
 
   return (
-    <div className="home">
-      <Shore variant="home" />
-      <header className="home-top">
+    <div className='home'>
+      <Shore variant='home' />
+      <header className='home-top'>
         <span>kosui.me</span>
-        <button type="button" aria-label={`${props.login} をログアウト`} onClick={props.onLogout}>ログアウト</button>
+        <button type='button' aria-label={`${props.login} をログアウト`} onClick={props.onLogout}>ログアウト</button>
       </header>
 
-      <main className="home-main">
-        <section className="desk">
-          <p className="desk-label">{latest ? '書きかけ' : '書きかけの記事はありません'}</p>
+      <main className='home-main'>
+        <section className='desk'>
+          <p className='desk-label'>{latest ? '書きかけ' : '書きかけの記事はありません'}</p>
           <h1>
             {latest
-              ? <Go className="desk-title" href={`/drafts/${latest.id}`}>{metaOf(latest.frontmatter).title || '無題'}</Go>
-              : <Go className="desk-title" href={newUrl}>新しく書く</Go>}
+              ? (
+                <Go className='desk-title' href={`/drafts/${latest.id}`}>
+                  {metaOf(latest.frontmatter).title || '無題'}
+                </Go>
+              )
+              : <Go className='desk-title' href={newUrl}>新しく書く</Go>}
           </h1>
-          {latest && <p className="desk-note">{draftNote(latest)}</p>}
+          {latest && <p className='desk-note'>{draftNote(latest)}</p>}
           {olderDrafts.length > 0 && (
-            <ul className="desk-others">
+            <ul className='desk-others'>
               {olderDrafts.map((draft) => (
                 <li key={draft.id}>
-                  <Go className="desk-other" href={`/drafts/${draft.id}`}>
+                  <Go className='desk-other' href={`/drafts/${draft.id}`}>
                     <span>{metaOf(draft.frontmatter).title || '無題'}</span>
                     <small>{draftNote(draft)}</small>
                   </Go>
@@ -163,10 +169,10 @@ export const ListPage = (props: Readonly<{ login: string; onLogout: () => void }
         </section>
 
         {error !== null && (
-          <div className="notice" role="alert">
+          <div className='notice' role='alert'>
             <p>{error}</p>
             <button
-              type="button"
+              type='button'
               onClick={() => {
                 setError(null);
                 setAttempt((n) => n + 1);
@@ -177,9 +183,9 @@ export const ListPage = (props: Readonly<{ login: string; onLogout: () => void }
           </div>
         )}
 
-        <div className="finder">
-          <label className="branch">
-            <span className="sr-only">ブランチ</span>
+        <div className='finder'>
+          <label className='branch'>
+            <span className='sr-only'>ブランチ</span>
             <select
               value={branch ?? ''}
               onChange={(event) => {
@@ -187,41 +193,43 @@ export const ListPage = (props: Readonly<{ login: string; onLogout: () => void }
                 navigate(value === '' ? '/' : `/?${new URLSearchParams({ branch: value }).toString()}`);
               }}
             >
-              <option value="">公開中（main）</option>
-              {branch !== null && !pulls.some((pull) => pull.branch === branch) && <option value={branch}>{branch}</option>}
+              <option value=''>公開中（main）</option>
+              {branch !== null && !pulls.some((pull) => pull.branch === branch) && (
+                <option value={branch}>{branch}</option>
+              )}
               {pulls.map((pull) => <option key={pull.number} value={pull.branch}>#{pull.number} {pull.title}</option>)}
             </select>
             <ChevronDown aria-hidden />
           </label>
           <input
-            type="search"
-            aria-label="検索"
-            placeholder="題名と説明で探す"
+            type='search'
+            aria-label='検索'
+            placeholder='題名と説明で探す'
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
         </div>
 
-        {!ready ? error === null && <p className="quiet-note">読み込んでいます</p> : (
+        {!ready ? error === null && <p className='quiet-note'>読み込んでいます</p> : (
           <>
             {changed.length > 0 && (
-              <div className="changed">
-                <p className="desk-label">このブランチで変更した記事</p>
+              <div className='changed'>
+                <p className='desk-label'>このブランチで変更した記事</p>
                 <Index articles={changed} branch={branch} />
               </div>
             )}
             <Index articles={others} branch={branch} />
-            {articles.length === 0 && <p className="quiet-note">見つかりません</p>}
+            {articles.length === 0 && <p className='quiet-note'>見つかりません</p>}
           </>
         )}
       </main>
 
-      <nav className="floating" aria-label="種類">
-        <div className="floating-surface">
+      <nav className='floating' aria-label='種類'>
+        <div className='floating-surface'>
           {COLLECTIONS.map(({ value, label, icon: Icon }) => (
             <button
               key={value}
-              type="button"
+              type='button'
               aria-pressed={collection === value && search.trim() === ''}
               onClick={() => {
                 setCollection(value);
@@ -233,7 +241,11 @@ export const ListPage = (props: Readonly<{ login: string; onLogout: () => void }
             </button>
           ))}
         </div>
-        <Go className="floating-surface floating-new" href={newUrl} label={collection === 'reports' ? 'レポートを書く' : '記事を書く'}>
+        <Go
+          className='floating-surface floating-new'
+          href={newUrl}
+          label={collection === 'reports' ? 'レポートを書く' : '記事を書く'}
+        >
           <PenLine aria-hidden />
         </Go>
       </nav>

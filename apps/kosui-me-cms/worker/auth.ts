@@ -70,7 +70,9 @@ const requestTokens = async (env: Env, app: AppCredentials, params: Record<strin
   if (response.status >= 500) throw new CmsError('github', 'GitHub に接続できません。少し待ってからやり直してください');
   const result = await response.json<{ access_token?: string; expires_in?: number; refresh_token?: string }>();
   // 失敗しても 200 が返り、本文にエラーが入る
-  if (!result.access_token) throw new CmsError('unauthorized', 'GitHub のログインが切れました。もう一度ログインしてください');
+  if (!result.access_token) {
+    throw new CmsError('unauthorized', 'GitHub のログインが切れました。もう一度ログインしてください');
+  }
   return {
     accessToken: result.access_token,
     accessExpiresAt: result.expires_in ? Date.now() + result.expires_in * 1000 : null,
