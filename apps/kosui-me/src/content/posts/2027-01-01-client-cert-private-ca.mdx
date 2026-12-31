@@ -11,6 +11,7 @@ import ClientCertificateEffect from '../../components/ClientCertificateEffect/Cl
 import ContrastTable from '../../components/ContrastTable/ContrastTable.astro';
 import EscalationChart from '../../components/EscalationChart/EscalationChart.astro';
 import ExternalOversight from '../../components/ExternalOversight/ExternalOversight.astro';
+import ImpactScope from '../../components/ImpactScope/ImpactScope.astro';
 import MissingStandard from '../../components/MissingStandard/MissingStandard.astro';
 import StakeholderMap from '../../components/StakeholderMap/StakeholderMap.astro';
 
@@ -154,6 +155,8 @@ eMudhra やセコムのように、秘密鍵やシリアル番号に必要な乱
 組織が自ら認証局を運用する場合、この反論は妥当である。VPN や無線 LAN のように、1 つの組織が発行と検証の両方を管理する用途では、プライベート CA は妥当な移行先である。
 
 しかし、事業者が提供するプライベート CA のサービスを利用する場合、この反論は当てはまらない。鍵の生成と証明書の発行を担う基盤は事業者の管理下にあり、多数の顧客が同じ基盤に依存するため、基盤に欠陥があれば影響は複数の顧客に及ぶと考えられる。これは私の予測であり、証明できるものではない。しかし、プライベート CA に欠陥があっても第三者が外部から発見できなくなることは事実である。
+
+<ImpactScope />
 
 ## 原因
 
