@@ -25,13 +25,21 @@ const TOOLS = [
   ['list_filters', '絞り込みに使えるジャンル・種類・条件と件数を見る'],
 ] as const;
 
+/** Muse Code の設定の例。項目の名前は https://dev.meta.ai/docs/muse-code/extending に合わせる */
+const museCodeConfig = (mcp: string): string =>
+  JSON.stringify(
+    { mcp_servers: { 'disability-discount-map': { transport: 'streamable_http', url: mcp, mode: 'optional' } } },
+    null,
+    2,
+  );
+
 /** AI から使う方法のページ（/ai/）。MCP サーバーのつなぎ方と API の入口を、人が読む形で案内する */
 export const aiHtml = (): string => {
   const url = absolute(AI_PATH);
   const mcp = absolute(API_PATHS.mcp);
   const title = `AIから使う（MCP・API） | ${SITE_NAME}`;
   const description =
-    `Claude などの AI アシスタントに${SITE_NAME}をつなぎ、障害者手帳で割引・無料になる施設を会話で探す方法です。無料で、登録は要りません。`;
+    `Claude や Muse などの AI アシスタントに${SITE_NAME}をつなぎ、障害者手帳で割引・無料になる施設を会話で探す方法です。無料で、登録は要りません。`;
   const crumbs = [{ name: 'AIから使う', path: AI_PATH }];
   return pageHtml({
     path: AI_PATH,
@@ -62,6 +70,16 @@ export const aiHtml = (): string => {
 <ol><li>設定の「コネクタ」を開く</li><li>「カスタムコネクタを追加」を選ぶ</li><li>名前に「${SITE_NAME}」、URL に上の URL を入れて追加する</li></ol>
 <h3>Claude Code</h3>
 <p><code>claude mcp add --transport http disability-discount-map ${mcp}</code></p>
+<h3>Muse（Meta）</h3>
+<p>Muse では、チャットで頼んでカスタムコネクタを作ります。次の文を送り、Muse の案内に従ってください。</p>
+<p class="summary">次の MCP サーバーにつなぐカスタムコネクタを作ってください。認証は不要です。名前は「${SITE_NAME}」にしてください。<br /><code>${mcp}</code></p>
+<p>うまくつながらないときは、MCP の代わりに API の定義（<code>${
+      absolute(API_PATHS.openapi)
+    }</code>）を渡して、同じように頼んでください。カスタムコネクタは Meta の審査を受けていません。詳しくは <a href="https://www.meta.com/help/artificial-intelligence/1687253048996149/">Meta のヘルプ（英語）</a>を確認してください。</p>
+<h3>Muse Code</h3>
+<p>設定ファイル（<code>~/.config/muse/settings.json</code>）に次の内容を足し、Muse Code を起動し直します。<code>/mcp</code> で接続を確認できます。</p>
+<pre class="summary"><code>${escapeHtml(museCodeConfig(mcp))}</code></pre>
+<p>設定の書き方は版によって変わることがあります。<a href="https://dev.meta.ai/docs/muse-code/extending">Muse Code の公式ドキュメント（英語）</a>も確認してください。</p>
 <h3>そのほかのアプリ</h3>
 <p>MCP サーバーやカスタムコネクタを追加する設定に、上の URL を入れます。対応しているかと手順は、各アプリの案内を確認してください。</p>
 <h2 id="examples">質問の例</h2>

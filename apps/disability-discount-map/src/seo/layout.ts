@@ -65,6 +65,8 @@ dd{margin:0;overflow-wrap:anywhere}
 #list-search input:focus-visible{outline:4px solid #000;outline-offset:2px;box-shadow:0 0 0 2px #ffd43d}
 #list-search p{margin:.25rem 0 0}
 .summary{padding:1rem;border-radius:8px;background:#f1f1f4}
+.summary code{overflow-wrap:anywhere}
+pre{overflow-x:auto}
 .cta{display:inline-block;margin:.5rem 0;padding:.75rem 1rem;border-radius:8px;background:#0017c1;color:#fff;font-weight:700}`;
 
 export type PageInput = Readonly<{
