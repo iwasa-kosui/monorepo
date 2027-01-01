@@ -1,43 +1,29 @@
-import { CommentInputSchema } from '../src/domain/comment.ts';
+import { Comment, CommentInputSchema } from '../src/domain/comment.ts';
 import { Place } from '../src/domain/place.ts';
+import { hashIp, isSameOrigin, json, type RateLimit } from './http.ts';
+import { commentMail, notify, type NotifyEnv } from './notify.ts';
 
 type Fetcher = Readonly<{ fetch: (request: Request) => Promise<Response> }>;
 
-export type CommentsEnv = Readonly<{
-  COMMENTS?: Readonly<{
-    idFromName: (name: string) => unknown;
-    get: (id: never) => Fetcher;
+export type CommentsEnv =
+  & NotifyEnv
+  & Readonly<{
+    COMMENTS?: Readonly<{
+      idFromName: (name: string) => unknown;
+      get: (id: never) => Fetcher;
+    }>;
+    COMMENT_RATE_LIMIT?: RateLimit;
+    /** 管理者がコメントを消すためのトークン（wrangler secret put ADMIN_TOKEN） */
+    ADMIN_TOKEN?: string;
   }>;
-  COMMENT_RATE_LIMIT?: Readonly<{ limit: (opts: { key: string }) => Promise<{ success: boolean }> }>;
-  /** 管理者がコメントを消すためのトークン（wrangler secret put ADMIN_TOKEN） */
-  ADMIN_TOKEN?: string;
-}>;
-
-const json = (body: unknown, status = 200, headers: Record<string, string> = {}): Response =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers },
-  });
 
 const MAX_BODY_BYTES = 4096;
-
-/** IP をそのまま残さないよう、ハッシュにしてから DO に渡す */
-const hashIp = async (request: Request): Promise<string> => {
-  const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`disability-discount-map:${ip}`));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
-};
 
 const timingSafeEqual = (a: string, b: string): boolean => {
   if (a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return diff === 0;
-};
-
-const isSameOrigin = (request: Request): boolean => {
-  const origin = request.headers.get('origin');
-  return origin === null || origin === new URL(request.url).origin;
 };
 
 /**
@@ -47,7 +33,12 @@ const isSameOrigin = (request: Request): boolean => {
  * - POST /api/comments/:id/report: 通報する
  * - DELETE /api/comments/:id: 管理者が消す（Authorization: Bearer <ADMIN_TOKEN>）
  */
-export const handleComments = async (request: Request, env: CommentsEnv): Promise<Response> => {
+export const handleComments = async (
+  request: Request,
+  env: CommentsEnv,
+  /** 応答を返したあとに続ける処理を渡す（ctx.waitUntil） */
+  waitUntil: (task: Promise<unknown>) => void = () => {},
+): Promise<Response> => {
   const ns = env.COMMENTS;
   if (!ns) return json({ error: 'コメント機能は準備中です' }, 503);
   const store = ns.get(ns.idFromName('global') as never);
@@ -87,7 +78,11 @@ export const handleComments = async (request: Request, env: CommentsEnv): Promis
         return json({ error: parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join(', ') }, 400);
       }
       const res = await internal('/create', { method: 'POST', body: JSON.stringify(parsed.data), ipHash });
-      return json(await res.json(), res.status);
+      const result = await res.json();
+      // 通知を待たせず、通知に失敗してもコメントは成功とする
+      const created = Comment.schema.safeParse((result as { comment?: unknown }).comment);
+      if (res.status === 201 && created.success) waitUntil(notify(env, commentMail(created.data)));
+      return json(result, res.status);
     }
     return json({ error: 'method not allowed' }, 405, { allow: 'GET, POST' });
   }

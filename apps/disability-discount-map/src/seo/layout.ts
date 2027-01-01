@@ -9,6 +9,9 @@ export const SITE_NAME = '障害者割引マップ';
 
 /** 更新履歴のページ（src/seo/changelog.ts） */
 export const CHANGELOG_PATH = '/changelog/';
+/** プライバシーポリシー（src/seo/privacy.ts）とお問い合わせ（src/seo/contact.ts） */
+export const PRIVACY_PATH = '/privacy/';
+export const CONTACT_PATH = '/contact/';
 
 export const escapeHtml = (s: string): string =>
   s
@@ -62,6 +65,12 @@ dd{margin:0;overflow-wrap:anywhere}
 #list-search input{box-sizing:border-box;width:100%;padding:.75rem 1rem;border:1px solid #626264;border-radius:8px;font:inherit}
 #list-search input:focus-visible{outline:4px solid #000;outline-offset:2px;box-shadow:0 0 0 2px #ffd43d}
 #list-search p{margin:.25rem 0 0}
+.form label{display:block;font-weight:700}
+.form input,.form select,.form textarea{box-sizing:border-box;width:100%;padding:.75rem 1rem;border:1px solid #626264;border-radius:8px;background:#fff;font:inherit}
+.form :is(input,select,textarea,button):focus-visible{outline:4px solid #000;outline-offset:2px;box-shadow:0 0 0 2px #ffd43d}
+.form button{border:0;font:inherit;font-weight:700;cursor:pointer}
+.form button:disabled{background:#767676}
+.trap{position:absolute;left:-9999px}
 .summary{padding:1rem;border-radius:8px;background:#f1f1f4}
 .cta{display:inline-block;margin:.5rem 0;padding:.75rem 1rem;border-radius:8px;background:#0017c1;color:#fff;font-weight:700}`;
 
@@ -131,5 +140,9 @@ export const breadcrumbHtml = (crumbs: readonly Crumb[]): string =>
 export const AI_LINKS_HTML =
   `<p>AI・開発者向けに、<a href="/llms.txt">llms.txt</a>、<a href="/openapi.json">OpenAPI</a>、<a href="/api/v1/places?format=markdown">施設検索 API</a>、MCP サーバー（<code>${SITE_URL}/mcp</code>）を公開しています。</p>`;
 
+/** どのページの下にも置く、サイトについてのページへのリンク */
+export const SITE_LINKS_HTML =
+  `<ul class="links"><li><a href="${CHANGELOG_PATH}">更新履歴</a></li><li><a href="${CONTACT_PATH}">お問い合わせ</a></li><li><a href="${PRIVACY_PATH}">プライバシーポリシー</a></li></ul>`;
+
 export const FOOTER_HTML =
-  `<footer><p><a href="${CHANGELOG_PATH}">更新履歴</a></p>${AI_LINKS_HTML}<p>料金や制度は変わることがあります。お出かけ前に公式ページで確かめてください。地図データ © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>、店舗データ © <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></p></footer>`;
+  `<footer>${SITE_LINKS_HTML}${AI_LINKS_HTML}<p>料金や制度は変わることがあります。お出かけ前に公式ページで確かめてください。地図データ © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>、店舗データ © <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></p></footer>`;
