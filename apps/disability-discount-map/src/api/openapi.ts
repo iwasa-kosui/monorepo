@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { SITE_DESCRIPTION, SITE_NAME } from '../seo/site.ts';
 import { SITE_URL } from '../seo/url.ts';
-import { API_PATHS } from './paths.ts';
+import { API_PATHS, EXAMPLE_PLACE_ID } from './paths.ts';
 import { PlaceQuerySchema } from './place-query.ts';
 import { ApiErrorSchema, ApiFiltersSchema, ApiPlaceSchema, ApiSearchResponseSchema } from './schema.ts';
 
@@ -57,7 +57,7 @@ export const openApiDocument = (): unknown => ({
         operationId: 'searchPlaces',
         summary: '障害者割引のある場所を探す',
         description:
-          'キーワード（施設名・地名・種類・条件）、緯度経度と半径、ジャンル・種類・都道府県・条件で絞り込む。キーワードがあれば当たりのよい順、次に中心から近い順に並ぶ。',
+          'キーワード（施設名・地名・種類・条件）、緯度経度と半径、ジャンル・種類・都道府県・条件で絞り込む。緯度経度があれば近い順、無ければキーワードに当たりのよい順に並ぶ。',
         parameters: [
           ...queryParameters(),
           {
@@ -85,7 +85,7 @@ export const openApiDocument = (): unknown => ({
             name: 'id',
             in: 'path',
             required: true,
-            description: '場所の id（例: rule/ueno-zoo、node/123）。/ を含むので、そのまま書くか %2F にする',
+            description: `場所の id（例: ${EXAMPLE_PLACE_ID}）。/ を含むので、そのまま書くか %2F にする`,
             schema: { type: 'string' },
           },
           FORMAT_PARAMETER,

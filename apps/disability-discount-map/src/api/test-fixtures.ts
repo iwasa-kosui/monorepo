@@ -16,7 +16,7 @@ const rule = (over: Record<string, unknown>) =>
     ...over,
   });
 
-const place = (
+export const place = (
   id: string,
   name: string,
   area: string,

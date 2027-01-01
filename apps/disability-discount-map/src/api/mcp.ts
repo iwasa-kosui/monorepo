@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { SITE_NAME } from '../seo/site.ts';
 import { placeMarkdown, searchMarkdown, toApiPlace, toApiSearchResponse, vocabulary } from './format.ts';
+import { EXAMPLE_PLACE_ID } from './paths.ts';
 import type { PlaceIndex } from './place-index.ts';
 import { findPlace, PlaceQuerySchema, searchPlaces } from './place-query.ts';
 import { ApiFiltersSchema, type ApiPlace, ApiPlaceSchema, ApiSearchResponseSchema } from './schema.ts';
@@ -20,12 +21,13 @@ const SERVER_INFO = { name: 'disability-discount-map', title: SITE_NAME, version
 const INSTRUCTIONS = [
   '日本国内で、障害者手帳の提示により入場料・利用料が割引・無料になる施設を探すためのツールです。',
   'search_places で地名・施設名・種類や現在地から探し、get_place で 1 件の詳細を取ります。',
+  '駅や現在地の周辺は、q ではなく lat・lon と radius_km で探してください。q に駅名を入れると、名前や地名にその語を含む場所しか返りません。',
   'ジャンル・種類・条件の id は list_filters で分かります。',
   '料金や制度は変わることがあるため、答えるときは source_url の公式ページで確かめるよう利用者に伝えてください。',
 ].join('\n');
 
 const GetPlaceSchema = z.object({
-  id: z.string().min(1).describe('場所の id（search_places の結果の id。例: rule/ueno-zoo、node/123）'),
+  id: z.string().min(1).describe(`場所の id（search_places の結果の id。例: ${EXAMPLE_PLACE_ID}）`),
 });
 
 const jsonSchema = (schema: z.ZodType, io: 'input' | 'output' = 'input'): Record<string, unknown> => {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { PlaceIndex } from './place-index.ts';
 import { findPlace, type PlaceQuery, PlaceQuerySchema, rawQueryFromSearchParams, searchPlaces } from './place-query.ts';
-import { RESPONSE } from './test-fixtures.ts';
+import { place, RESPONSE } from './test-fixtures.ts';
 
 const index = PlaceIndex.build(RESPONSE);
 const query = (raw: Record<string, unknown>): PlaceQuery => PlaceQuerySchema.parse(raw);
@@ -77,6 +77,47 @@ describe('searchPlaces', () => {
     expect(result.hits.map((h) => h.row.id)).toEqual(['rule/karaoke', 'rule/ueno', 'rule/cinema']);
     expect(result.hits[0]?.distanceKm).toBeGreaterThan(3);
     expect(result.hits[0]?.distanceKm).toBeLessThan(4);
+  });
+
+  it('位置とキーワードを一緒に指定しても、名前の当たり方より距離を優先する', () => {
+    const kunitachi = PlaceIndex.build({
+      ...RESPONSE,
+      places: [
+        place('art', '国立新美術館', '東京都港区 六本木七丁目', {}, 35.6653, 139.7263),
+        place('far', '国立の博物館', '東京都国立市 谷保', {}, 35.685, 139.446),
+        place('near', '駅前の店', '東京都国立市 東一丁目', {}, 35.6985, 139.4478),
+      ],
+    });
+    const raw = { q: '国立', prefecture: '東京都', lat: 35.699, lon: 139.4463 };
+    const { hits } = searchPlaces(kunitachi, query(raw));
+    expect(hits.map((h) => h.row.id)).toEqual(['rule/near', 'rule/far', 'rule/art']);
+    const distances = hits.map((h) => h.distanceKm ?? NaN);
+    expect(distances).toEqual(distances.toSorted((a, b) => a - b));
+    // 位置が無ければ、名前に当たるほうを先に出す
+    expect(ids({ q: '上野' })[0]).toBe('rule/ueno');
+  });
+
+  it('同じ距離なら、キーワードに当たりのよい順に並べる', () => {
+    const same = PlaceIndex.build({
+      ...RESPONSE,
+      places: [
+        place('area', '美術館', '東京都台東区 上野公園', {}, 35.71, 139.77),
+        place('name', '上野の館', '東京都台東区 上野公園', {}, 35.71, 139.77),
+      ],
+    });
+    const { hits } = searchPlaces(same, query({ q: '上野', lat: 35.7, lon: 139.7 }));
+    expect(hits.map((h) => h.row.id)).toEqual(['rule/name', 'rule/area']);
+  });
+
+  it('上野で探すと、台東区の上野公園の施設が、世田谷区の上野毛の施設より先に出る', () => {
+    const ueno = PlaceIndex.build({
+      ...RESPONSE,
+      places: [
+        place('gotoh', '五島美術館', '東京都世田谷区 上野毛三丁目', {}, 35.6125, 139.6355),
+        place('western', '国立西洋美術館', '東京都台東区 上野公園', {}, 35.7154, 139.7758),
+      ],
+    });
+    expect(searchPlaces(ueno, query({ q: '上野' })).hits.map((h) => h.row.id)).toEqual(['rule/western', 'rule/gotoh']);
   });
 
   it('全体の件数を返し、offset と limit で切り出す', () => {

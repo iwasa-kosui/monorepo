@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { FACILITIES } from '../data/facilities.ts';
+import { Facility } from '../domain/facility.ts';
+import { RULES } from '../domain/rules.ts';
 import { handleMcpMessage, MCP_PROTOCOL_VERSIONS, MCP_TOOLS } from './mcp.ts';
+import { EXAMPLE_PLACE_ID } from './paths.ts';
 import { PlaceIndex } from './place-index.ts';
 import { ApiFiltersSchema, ApiPlaceSchema, ApiSearchResponseSchema } from './schema.ts';
 import { RESPONSE } from './test-fixtures.ts';
@@ -71,6 +75,27 @@ describe('handleMcpMessage', () => {
       '立川シネマ',
     );
     expect((await tool('get_place', { id: 'rule/none' })).isError).toBe(true);
+  });
+
+  it('get_place の説明に書いた id の例は、台帳から作る索引にある', async () => {
+    const getPlace = MCP_TOOLS.find((t) => t.name === 'get_place');
+    expect(JSON.stringify(getPlace?.inputSchema)).toContain(EXAMPLE_PLACE_ID);
+    const index = PlaceIndex.build({ ...RESPONSE, places: Facility.toPlaces(FACILITIES, RULES) });
+    const res = await handleMcpMessage(
+      {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'tools/call',
+        params: { name: 'get_place', arguments: { id: EXAMPLE_PLACE_ID } },
+      },
+      { loadIndex: async () => index },
+    );
+    expect(res).toMatchObject({ result: { structuredContent: { id: EXAMPLE_PLACE_ID } } });
+  });
+
+  it('駅や現在地の周辺は、q ではなく位置で探すよう案内する', async () => {
+    const res = (await call('initialize')) as { result: { instructions: string } };
+    expect(res.result.instructions).toContain('駅や現在地の周辺は、q ではなく lat・lon と radius_km');
   });
 
   it('list_filters は絞り込みに使える値と件数を返す', async () => {
