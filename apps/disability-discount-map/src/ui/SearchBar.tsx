@@ -19,6 +19,8 @@ type Props = Readonly<{
   /** スマホ向けの見た目（地図の上に浮かぶ検索バー）にする */
   narrow: boolean;
   onFocus: () => void;
+  /** スマホで、ほかのページへのメニューを開く */
+  onMenu: () => void;
   /** スマホで一覧を広げているときだけ渡す。検索バーの左端が「地図に戻る」になる */
   onBack: (() => void) | undefined;
   ref?: Ref<HTMLFormElement>;
@@ -87,7 +89,7 @@ const SuggestionRow = ({ suggestion: s }: Readonly<{ suggestion: Suggestion }>) 
  * - PC: 左のパネルの先頭に、見出し付きの入力欄を置く
  */
 export const SearchBar = (
-  { id, keyword, onKeyword, suggestions, onPick, onSearch, narrow, onFocus, onBack, ref }: Props,
+  { id, keyword, onKeyword, suggestions, onPick, onSearch, narrow, onFocus, onMenu, onBack, ref }: Props,
 ) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const listId = useId();
@@ -253,11 +255,22 @@ export const SearchBar = (
             type='button'
             onClick={clear}
             aria-label='入力を消す'
-            className='mr-1 grid size-11 shrink-0 place-items-center rounded-full text-solid-gray-700 focus-visible:bg-yellow-300'
+            className='grid size-11 shrink-0 place-items-center rounded-full text-solid-gray-700 focus-visible:bg-yellow-300'
           >
             <ClearIcon />
           </button>
         )}
+        <button
+          type='button'
+          onClick={onMenu}
+          aria-label='メニュー'
+          aria-haspopup='dialog'
+          className='mr-1 grid size-11 shrink-0 place-items-center rounded-full text-solid-gray-800 focus-visible:bg-yellow-300'
+        >
+          <svg aria-hidden='true' viewBox='0 0 24 24' className='size-6 fill-current'>
+            <path d='M3 18h18v-2H3zm0-5h18v-2H3zm0-7v2h18V6z' />
+          </svg>
+        </button>
       </div>
       {listbox}
     </form>

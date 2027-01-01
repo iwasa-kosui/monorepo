@@ -17,6 +17,17 @@ const Links = ({ heading, links }: Readonly<{ heading: string; links: readonly H
   </section>
 );
 
+export const FaqList = () => (
+  <>
+    {FAQ.map((f) => (
+      <section key={f.question}>
+        <h2 className='text-std-16B-170'>{f.question}</h2>
+        <p>{f.answer}</p>
+      </section>
+    ))}
+  </>
+);
+
 const details = 'open:basis-full';
 const summary = `cursor-pointer ${link}`;
 // PC ではフッターが一覧の下に固定されるので、開いても一覧が隠れきらない高さにして中で送る
@@ -35,12 +46,7 @@ export const SiteLinks = () => (
     <details className={details}>
       <summary className={summary}>よくある質問</summary>
       <div className={body}>
-        {FAQ.map((f) => (
-          <section key={f.question}>
-            <h2 className='text-std-16B-170'>{f.question}</h2>
-            <p>{f.answer}</p>
-          </section>
-        ))}
+        <FaqList />
       </div>
     </details>
   </>
