@@ -4377,15 +4377,6 @@ export const PLACE_PHOTOS: Readonly<Record<string, Photo>> = {
     "author": "Wiiii",
     "license": "CC BY-SA 3.0"
   },
-  "way/161274269": {
-    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Pond_-_Institute_for_Nature_Study%2C_Tokyo_-_DSC02096.JPG/960px-Pond_-_Institute_for_Nature_Study%2C_Tokyo_-_DSC02096.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Pond_-_Institute_for_Nature_Study%2C_Tokyo_-_DSC02096.JPG/250px-Pond_-_Institute_for_Nature_Study%2C_Tokyo_-_DSC02096.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "width": 640,
-    "height": 427,
-    "page": "https://commons.wikimedia.org/wiki/File:Pond_-_Institute_for_Nature_Study,_Tokyo_-_DSC02096.JPG",
-    "author": "Daderot",
-    "license": "CC0"
-  },
   "way/161326474": {
     "url": "https://upload.wikimedia.org/wikipedia/commons/f/f4/Machida_City_Museum_of_Graphic_Arts.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
     "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Machida_City_Museum_of_Graphic_Arts.jpg/250px-Machida_City_Museum_of_Graphic_Arts.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",

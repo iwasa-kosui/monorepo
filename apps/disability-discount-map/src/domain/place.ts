@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { completeAddress } from './address.ts';
 import { Category } from './category.ts';
 import { DiscountSchema } from './discount.ts';
 import { Genre } from './genre.ts';
@@ -99,6 +100,11 @@ export const Place = {
       return area === undefined ? p : { ...p, area };
     });
   },
+  /** 都道府県や市区町村の抜けた住所に、地域の分を足す */
+  withFullAddresses: (places: readonly Place[]): Place[] =>
+    places.map((p) =>
+      p.address === undefined || p.area === undefined ? p : { ...p, address: completeAddress(p.address, p.area) }
+    ),
   /** あらかじめ集めた写真（src/data/place-photos.ts）を付ける */
   withPhotos: (places: readonly Place[], photos: Readonly<Record<string, Photo>>): Place[] =>
     places.map((p) => {

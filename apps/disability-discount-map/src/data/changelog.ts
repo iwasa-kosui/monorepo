@@ -14,6 +14,12 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
   {
     date: '2027-01-01',
     changes: [
+      {
+        kind: 'data',
+        text:
+          '住所に市区町村の名前が無いチェーンの店に、位置から求めた市区町村を補い、地名や都道府県で検索できるようにしました。',
+      },
+      { kind: 'data', text: '3 件に分かれて表示されていた国立科学博物館附属自然教育園を、1 件に統合しました。' },
       { kind: 'feature', text: 'バスの路線を、点ではなく線で地図に表示するようにしました（47 路線）。' },
       { kind: 'feature', text: 'AIアシスタントから施設を検索する方法（MCP・API）の案内ページを追加しました。' },
       { kind: 'feature', text: 'この更新履歴のページを追加しました。' },

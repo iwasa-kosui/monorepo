@@ -13,6 +13,7 @@ import { Facility } from '../src/domain/facility.ts';
 import { Overture, type OverturePlace } from '../src/domain/overture.ts';
 import { Place, PLACES_ATTRIBUTION, type PlacesResponse } from '../src/domain/place.ts';
 import { RULES } from '../src/domain/rules.ts';
+import { reverseGeocode } from './reverse-geocoder.ts';
 
 const args = process.argv.slice(2);
 const option = (name: string): string | undefined => {
@@ -39,15 +40,30 @@ const readOverture = (path: string): OverturePlace[] => {
 const overture = readOverture(overtureIn);
 console.log(`Overture の場所 ${overture.length} 件`);
 
+/**
+ * 地域が無い場所（pnpm areas のあとに Overture に増えた店など）の地域を、座標から求める。
+ * 地域が無いと、市区町村の名前や都道府県で探せない。求められなくても、ほかの場所は配れるので止めない
+ */
+const fillMissingAreas = async (list: readonly Place[]): Promise<Place[]> => {
+  const missing = list.filter((p) => p.area === undefined);
+  console.log(`地域の無い場所 ${missing.length} 件の地域を座標から求める`);
+  const areas = await reverseGeocode(missing).catch((e: unknown): Record<string, string> => {
+    console.error(`地域を求められなかった: ${e instanceof Error ? e.message : String(e)}`);
+    return {};
+  });
+  const rest = missing.filter((p) => areas[p.id] === undefined);
+  if (rest.length > 0) {
+    console.log(`地域が無いままの場所 ${rest.length} 件: ${rest.slice(0, 20).map((p) => p.id).join(' ')}`);
+  }
+  return Place.withAreas(list, areas);
+};
+
 const registered = Facility.toPlaces(FACILITIES, RULES);
 const base = [...registered, ...Place.fromRuleLocations(RULES, registered)];
-const places = Place.withRoutes(
-  Place.withPhotos(
-    Place.withAreas(Overture.supplement(base, overture, RULES), PLACE_AREAS, RULES),
-    PLACE_PHOTOS,
-  ),
-  PLACE_ROUTES,
+const located = await fillMissingAreas(
+  Place.withAreas(Overture.supplement(base, overture, RULES), PLACE_AREAS, RULES),
 );
+const places = Place.withRoutes(Place.withPhotos(Place.withFullAddresses(located), PLACE_PHOTOS), PLACE_ROUTES);
 console.log(`場所 ${places.length} 件（台帳の施設 ${registered.length} 件）`);
 if (places.length < min) {
   console.error(`場所が ${places.length} 件しかない（${min} 件以上のはず）。取り出しに失敗した疑いがあるので書かない`);

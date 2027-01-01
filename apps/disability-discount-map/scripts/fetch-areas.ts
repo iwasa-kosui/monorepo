@@ -9,11 +9,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { PLACE_AREAS } from '../src/data/place-areas.ts';
 import { RULES } from '../src/domain/rules.ts';
 import { SITE_URL } from '../src/seo/url.ts';
-
-const REVERSE_URL = 'https://mreversegeocoder.gsi.go.jp/reverse-geocoder/LonLatToAddress';
-const MUNI_URL = 'https://maps.gsi.go.jp/js/muni.js';
-/** 国土地理院のサーバーに負担をかけないよう、1 件ずつ間をあける */
-const INTERVAL_MS = 200;
+import { reverseGeocode } from './reverse-geocoder.ts';
 
 const snapshotPath = new URL('../public/places.snapshot.json', import.meta.url);
 const areasPath = new URL('../src/data/place-areas.ts', import.meta.url);
@@ -25,15 +21,6 @@ const builtPath = new URL('../public/places.json', import.meta.url);
 const built: SnapshotPlace[] = existsSync(builtPath)
   ? (JSON.parse(readFileSync(builtPath, 'utf8')) as { places: SnapshotPlace[] }).places
   : [];
-
-// muni.js の行: GSI.MUNI_ARRAY["13202"] = '13,東京都,13202,立川市';
-const muniText = await (await fetch(MUNI_URL)).text();
-const municipalities = new Map<string, string>();
-for (const m of muniText.matchAll(/MUNI_ARRAY\["(\d+)"\]\s*=\s*'\d+,([^,]+),\d+,([^']+)'/g)) {
-  const [, code, pref, city] = m as unknown as [string, string, string, string];
-  municipalities.set(code, `${pref}${city.replace(/\s+/g, '')}`);
-}
-if (municipalities.size < 1000) throw new Error(`muni.js の読み込みに失敗した（${municipalities.size} 件）`);
 
 // ルールの位置。その施設が OSM の要素に当たっても、Place.withAreas がこの地域を使う
 const ruleLocations: SnapshotPlace[] = RULES.flatMap((r) =>
@@ -61,23 +48,7 @@ const areas: Record<string, string> = { ...PLACE_AREAS };
 const missing = targets.filter((p) => areas[p.id] === undefined);
 console.log(`${targets.length} 件中 ${missing.length} 件を問い合わせる`);
 
-for (const [i, p] of missing.entries()) {
-  try {
-    const res = await fetch(`${REVERSE_URL}?lat=${p.lat}&lon=${p.lon}`, { signal: AbortSignal.timeout(20_000) });
-    const json = (await res.json()) as { results?: { muniCd?: string; lv01Nm?: string } };
-    const code = json.results?.muniCd?.replace(/^0+/, '');
-    const muni = code === undefined ? undefined : municipalities.get(code);
-    // 海外や海上の点は結果が無い
-    if (muni !== undefined) {
-      const town = json.results?.lv01Nm;
-      areas[p.id] = town && town !== '－' ? `${muni} ${town}` : muni;
-    }
-  } catch (e) {
-    console.error(`${p.id}: ${e instanceof Error ? e.message : String(e)}`);
-  }
-  if ((i + 1) % 50 === 0) console.log(`${i + 1} / ${missing.length}`);
-  await new Promise((r) => setTimeout(r, INTERVAL_MS));
-}
+Object.assign(areas, await reverseGeocode(missing));
 
 // 今のスナップショットにもルールにも無い場所は消す（ファイルが大きくなり続けないように）
 const ids = new Set(targets.map((p) => p.id));

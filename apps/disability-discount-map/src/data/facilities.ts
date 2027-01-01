@@ -5361,18 +5361,6 @@ export const FACILITIES: readonly Facility[] = [
     ],
   },
   {
-    id: 'node/3822459246',
-    name: '独立行政法人国立科学博物館附属自然教育園',
-    lat: 35.636007,
-    lon: 139.721312,
-    genre: 'leisure',
-    category: 'zoo',
-    rules: [
-      'national-museum-of-nature-and-science',
-    ],
-    wheelchair: 'yes',
-  },
-  {
     id: 'node/3824263259',
     name: 'トヨタレンタカー',
     lat: 35.6902156,
@@ -12189,18 +12177,6 @@ export const FACILITIES: readonly Facility[] = [
     website: 'http://www.teien-art-museum.ne.jp/index.html',
     wheelchair: 'limited',
     wikidata: 'Q743773',
-  },
-  {
-    id: 'way/161274269',
-    name: '国立科学博物館 自然教育園',
-    lat: 35.6361161,
-    lon: 139.7214585,
-    genre: 'museum',
-    category: 'science',
-    rules: [
-      'national-museum-of-nature-and-science',
-    ],
-    wikidata: 'Q5557026',
   },
   {
     id: 'way/161326474',
@@ -19480,6 +19456,7 @@ export const FACILITIES: readonly Facility[] = [
     rules: [
       'national-museum-of-nature-and-science',
     ],
+    wheelchair: 'yes',
     wikidata: 'Q5557026',
   },
   {
