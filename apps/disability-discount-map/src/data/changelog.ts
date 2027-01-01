@@ -15,6 +15,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     date: '2027-01-01',
     changes: [
       { kind: 'feature', text: 'バスの路線を、点ではなく線で地図に表示するようにしました（47 路線）。' },
+      { kind: 'feature', text: 'AIアシスタントから施設を検索する方法（MCP・API）の案内ページを追加しました。' },
       { kind: 'feature', text: 'この更新履歴のページを追加しました。' },
       { kind: 'feature', text: '障害者割引一覧と、都道府県別・種類別のページで、施設を検索できるようにしました。' },
       {

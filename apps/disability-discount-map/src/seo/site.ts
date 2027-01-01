@@ -4,11 +4,13 @@ import { Category } from '../domain/category.ts';
 import { Condition } from '../domain/condition.ts';
 import { Genre, type GenreId } from '../domain/genre.ts';
 import type { Rule } from '../domain/rule.ts';
+import { AI_UPDATED_AT } from './ai.ts';
 import { FAQ, type Faq } from './faq.ts';
 import type { HubLink, Hubs } from './hubs.ts';
 import {
   absolute,
   AI_LINKS_HTML,
+  AI_PATH,
   breadcrumbHtml,
   breadcrumbJsonLd,
   CHANGELOG_PATH,
@@ -337,6 +339,7 @@ export const llmsTxt = (rules: readonly Rule[], hubs: Hubs = NO_HUBS): string =>
 - [地図](${absolute('/')}): ジャンル・地名・現在地で割引のある施設を探す（JavaScript が必要）
 - [${DISCOUNTS_LABEL}](${absolute(DISCOUNTS_PATH)}): 公式ページで確かめた制度 ${rules.length} 件の HTML
 - [${DISCOUNTS_LABEL}（Markdown）](${absolute('/llms-full.txt')}): 上と同じ内容の Markdown
+- [AIから使う（MCP・API）](${absolute(AI_PATH)}): MCP サーバーのつなぎ方
 - [API の定義（OpenAPI）](${absolute(API_PATHS.openapi)}): 場所を条件で探す API。使い方は下の「API」に書いています
 
 ## ジャンル
@@ -420,6 +423,7 @@ export const sitemapXml = (rules: readonly Rule[], paths: readonly string[] = []
     absolute('/llms.txt'),
     absolute('/llms-full.txt'),
   ].map((loc) => ({ loc, lastmod }));
+  urls.push({ loc: absolute(AI_PATH), lastmod: AI_UPDATED_AT });
   // 更新履歴は、制度の確認日ではなく最後に書いた日を載せる
   urls.push({ loc: absolute(CHANGELOG_PATH), lastmod: CHANGELOG[0]?.date ?? lastmod });
   return `<?xml version="1.0" encoding="UTF-8"?>

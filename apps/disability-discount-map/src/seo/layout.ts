@@ -7,6 +7,8 @@ import { SITE_URL } from './url.ts';
 
 export const SITE_NAME = '障害者割引マップ';
 
+/** AI から使う方法のページ（src/seo/ai.ts） */
+export const AI_PATH = '/ai/';
 /** 更新履歴のページ（src/seo/changelog.ts） */
 export const CHANGELOG_PATH = '/changelog/';
 
@@ -63,6 +65,8 @@ dd{margin:0;overflow-wrap:anywhere}
 #list-search input:focus-visible{outline:4px solid #000;outline-offset:2px;box-shadow:0 0 0 2px #ffd43d}
 #list-search p{margin:.25rem 0 0}
 .summary{padding:1rem;border-radius:8px;background:#f1f1f4}
+.summary code{overflow-wrap:anywhere}
+pre{overflow-x:auto}
 .cta{display:inline-block;margin:.5rem 0;padding:.75rem 1rem;border-radius:8px;background:#0017c1;color:#fff;font-weight:700}`;
 
 export type PageInput = Readonly<{
@@ -129,7 +133,7 @@ export const breadcrumbHtml = (crumbs: readonly Crumb[]): string =>
  * AI・開発者向けの入口。<head> の link や構造化データは、本文だけを取り出す AI には見えないので、本文にも普通のリンクで置く
  */
 export const AI_LINKS_HTML =
-  `<p>AI・開発者向けに、<a href="/llms.txt">llms.txt</a>、<a href="/openapi.json">OpenAPI</a>、<a href="/api/v1/places?format=markdown">施設検索 API</a>、MCP サーバー（<code>${SITE_URL}/mcp</code>）を公開しています。</p>`;
+  `<p><a href="${AI_PATH}">AIから使う（MCP・API）</a></p><p>AI・開発者向けに、<a href="/llms.txt">llms.txt</a>、<a href="/openapi.json">OpenAPI</a>、<a href="/api/v1/places?format=markdown">施設検索 API</a>、MCP サーバー（<code>${SITE_URL}/mcp</code>）を公開しています。</p>`;
 
 export const FOOTER_HTML =
   `<footer><p><a href="${CHANGELOG_PATH}">更新履歴</a></p>${AI_LINKS_HTML}<p>料金や制度は変わることがあります。お出かけ前に公式ページで確かめてください。地図データ © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>、店舗データ © <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></p></footer>`;

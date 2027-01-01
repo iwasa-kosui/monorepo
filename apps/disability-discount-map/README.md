@@ -67,6 +67,7 @@
   - チェーンの店は 1 店ずつ並べず、制度ごとに店の数をまとめる
   - 構造化データ（CollectionPage・BreadcrumbList・ItemList・FAQPage）と、同じ内容の Markdown（`index.md`）
 - `Accept` で Markdown を HTML より好むリクエスト（AI のエージェント）には、そのページの Markdown 版を返す（`src/seo/negotiation.ts`。トップは `llms.txt`、`/discounts/` は `llms-full.txt`）
+- `/ai/`: AI から使う方法。MCP サーバーのつなぎ方と API の入口を、人が読む形で案内する（`src/seo/ai.ts`）
 - `/changelog/`: 更新履歴。利用者に分かる変化があったら `src/data/changelog.ts` の先頭に書く
 - `/llms.txt`・`/llms-full.txt`: AI 向けの案内と、制度をすべて Markdown にしたもの（[llms.txt](https://llmstxt.org/)）。llms.txt には都道府県別・種類別のページの Markdown 版も並べる
 - `/robots.txt`・`/sitemap.xml`: AI のクローラーも含めて許可する。利用者のコメントの API と、API が読む索引だけ拾わせない。Content-Signal で、検索と AI の回答には使ってよく、AI の学習には使わないでほしいことを示す（`ai-train=no`）

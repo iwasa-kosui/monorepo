@@ -26,7 +26,7 @@ export const prefersMarkdown = (accept: string | null): boolean => {
 
 /** そのパスの Markdown 版。無ければ undefined */
 export const markdownPathFor = (pathname: string): string | undefined => {
-  if (pathname === '/') return '/llms.txt';
+  if (pathname === '/' || pathname === '/ai/') return '/llms.txt';
   if (pathname === '/discounts/') return '/llms-full.txt';
   if (/^\/(?:prefectures|categories)\/[a-z-]+\/$/.test(pathname)) return `${pathname}index.md`;
   return undefined;

@@ -4,8 +4,9 @@ import { API_PATHS } from '../src/api/paths.ts';
 import { CHANGELOG } from '../src/data/changelog.ts';
 import { PLACE_AREAS } from '../src/data/place-areas.ts';
 import { RULES } from '../src/domain/rules.ts';
+import { aiHtml } from '../src/seo/ai.ts';
 import { changelogHtml } from '../src/seo/changelog.ts';
-import { CHANGELOG_PATH } from '../src/seo/layout.ts';
+import { AI_PATH, CHANGELOG_PATH } from '../src/seo/layout.ts';
 import { buildSeoPages } from '../src/seo/pages.ts';
 import { ruleAreas } from '../src/seo/rule-areas.ts';
 import {
@@ -32,6 +33,7 @@ const files = (): Readonly<Record<string, string>> => {
   const { pages: list, hubs } = pages();
   return {
     [`${DISCOUNTS_PATH.slice(1)}index.html`]: discountsHtml(RULES, hubs, ruleAreas(placeIndex(), RULES, PLACE_AREAS)),
+    [`${AI_PATH.slice(1)}index.html`]: aiHtml(),
     [`${CHANGELOG_PATH.slice(1)}index.html`]: changelogHtml(CHANGELOG),
     ...Object.fromEntries(
       list.flatMap((p) => [[`${p.path.slice(1)}index.html`, p.html], [`${p.path.slice(1)}index.md`, p.markdown]]),

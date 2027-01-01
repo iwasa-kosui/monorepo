@@ -7,6 +7,7 @@ const LINKS = [
   { href: '/discounts/', label: '障害者割引一覧' },
   { href: '/discounts/#prefectures', label: '都道府県から探す' },
   { href: '/discounts/#categories', label: '施設の種類から探す' },
+  { href: '/ai/', label: 'AIから使う（MCP・API）' },
   { href: '/changelog/', label: '更新履歴' },
 ] as const;
 
