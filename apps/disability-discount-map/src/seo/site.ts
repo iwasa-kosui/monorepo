@@ -4,6 +4,8 @@ import { Category } from '../domain/category.ts';
 import { Condition } from '../domain/condition.ts';
 import { Genre, type GenreId } from '../domain/genre.ts';
 import type { Rule } from '../domain/rule.ts';
+import { FAQ, type Faq } from './faq.ts';
+import type { HubLink, Hubs } from './hubs.ts';
 import {
   absolute,
   AI_LINKS_HTML,
@@ -16,6 +18,7 @@ import {
   pageHtml,
   SITE_NAME,
 } from './layout.ts';
+import { LIST_SEARCH_HTML, LIST_SEARCH_SCRIPT } from './list-search.ts';
 import { SITE_URL } from './url.ts';
 
 /**
@@ -28,7 +31,8 @@ export { jsonLdScript, SITE_NAME, SITE_URL };
 export const SITE_DESCRIPTION =
   '障害者手帳（身体・療育・精神）の提示で割引・無料になる博物館・美術館・動物園・水族館・公園・映画館・テーマパークなどを、地図とジャンル・地名で探せる無料のサイトです。介助者（付き添い）の料金や条件、公式ページへのリンクも載せています。';
 
-/** 静的な割引一覧のパス */
+/** 静的な割引一覧のパスと名前。「障害者割引 一覧」で探す人に見つけてもらえるよう、題・見出し・リンクの文言をこの名前にそろえる */
+export const DISCOUNTS_LABEL = '障害者割引一覧';
 export const DISCOUNTS_PATH = '/discounts/';
 
 /** 制度の確認日のうち最も新しいもの。sitemap の lastmod に使う（ビルドのたびに変わらないように） */
@@ -47,39 +51,7 @@ export const groupByGenre = (rules: readonly Rule[]): readonly GenreGroup[] =>
     }))
     .filter((g) => g.rules.length > 0);
 
-export type Faq = Readonly<{ question: string; answer: string }>;
-
-export const FAQ: readonly Faq[] = [
-  {
-    question: '障害者割引マップとは何ですか？',
-    answer:
-      '障害者手帳の提示で入場料・利用料が割引・無料になる施設を、地図で探せるサイトです。博物館・美術館、動物園・水族館、公園・庭園、寺社・史跡、映画館・劇場、テーマパーク、スポーツ施設・温浴施設、カラオケ、交通機関などを、ジャンルや地名、現在地から探せます。',
-  },
-  {
-    question: '情報はどこから集めていますか？',
-    answer:
-      '自治体や運営者の公式ページで確かめた割引制度（出典の URL と確認日つき）を中心に、施設の台帳（OpenStreetMap から移した障害者料金を含む）、Overture Maps の店舗の情報をまとめています。各施設の詳細には、利用者のコメントも載ります（未確認）。',
-  },
-  {
-    question: 'どの障害者手帳が使えますか？',
-    answer:
-      '多くの施設は身体障害者手帳・療育手帳（愛の手帳など）・精神障害者保健福祉手帳の3つを対象にしていますが、施設によって対象の手帳や等級、ミライロIDを使えるかが違います。各施設の「条件」と公式ページで確かめてください。',
-  },
-  {
-    question: '介助者（付き添いの人）も割引になりますか？',
-    answer:
-      '介助者1名まで無料・割引になる施設が多くあります。介助者の扱いと人数は施設ごとに載せています。等級によって介助者が対象になるかが変わる施設もあります。',
-  },
-  {
-    question: 'このサイトは無料で使えますか？',
-    answer: 'このサイトは無料で、登録も要りません。スマートフォンとパソコンのブラウザで使えます。',
-  },
-  {
-    question: '情報が古い・間違っているときは？',
-    answer:
-      '料金や制度は変わることがあります。お出かけ前に施設の公式ページで確かめてください。実際に使えた割引や変わっていた料金は、地図の施設の詳細からコメントで知らせてください。',
-  },
-];
+export { FAQ, type Faq };
 
 const ORGANIZATION = { '@type': 'Person', name: 'kosui', url: 'https://kosui.me/' } as const;
 
@@ -124,7 +96,7 @@ export const homeJsonLd = (rules: readonly Rule[]): unknown => ({
     {
       '@type': 'Dataset',
       '@id': `${absolute(DISCOUNTS_PATH)}#dataset`,
-      name: '障害者手帳で割引・無料になる施設と制度の一覧',
+      name: `${DISCOUNTS_LABEL}（障害者手帳で割引・無料になる施設と制度）`,
       description:
         `自治体や運営者の公式ページで確かめた障害者割引の制度 ${rules.length} 件と、施設の台帳（OpenStreetMap から移した障害者料金を含む）・Overture Maps の店舗の情報。`,
       url: absolute(DISCOUNTS_PATH),
@@ -164,7 +136,7 @@ export const homeJsonLd = (rules: readonly Rule[]): unknown => ({
 
 /**
  * トップページの #root に入れておく、JS を動かさない読み手向けの本文。
- * React が描き始めると置き換わる。
+ * React が描き始めると置き換わる。Google は描いた後の画面も見るので、リンクと質問は src/ui/SiteLinks.tsx にも出す。
  */
 export const homeFallbackHtml = (rules: readonly Rule[], hubs: Hubs = NO_HUBS): string => {
   const groups = groupByGenre(rules);
@@ -172,7 +144,7 @@ export const homeFallbackHtml = (rules: readonly Rule[], hubs: Hubs = NO_HUBS): 
     `<main class="seo-fallback">`,
     `<h1>${escapeHtml(SITE_NAME)}</h1>`,
     `<p>${escapeHtml(SITE_DESCRIPTION)}</p>`,
-    `<p>地図を使うには JavaScript を有効にしてください。<a href="${DISCOUNTS_PATH}">割引の制度の一覧（${rules.length} 件）</a>は JavaScript なしで読めます。</p>`,
+    `<p>地図を使うには JavaScript を有効にしてください。<a href="${DISCOUNTS_PATH}">${DISCOUNTS_LABEL}（${rules.length} 件）</a>は JavaScript なしで読めます。</p>`,
     `<h2>ジャンル</h2>`,
     `<ul>${
       groups
@@ -191,25 +163,36 @@ export const homeFallbackHtml = (rules: readonly Rule[], hubs: Hubs = NO_HUBS): 
   ].join('\n');
 };
 
-const ruleHtml = (r: Rule): string =>
+// URL の全文を文字でも書くとページが重くなる（Google は HTML の先頭 2MB しか読まない）ので、リンクの文字はドメインだけにする。
+// rel="noopener" は target="_blank" なら書かなくても効くので省く
+/** 制度の題 → その制度が使える場所の地域。src/seo/rule-areas.ts が作る */
+export type RuleAreas = ReadonlyMap<string, string>;
+
+const metaOf = (r: Rule, areas: RuleAreas): string => {
+  const category = Category.of({ category: r.category, name: r.title, genre: r.genre });
+  return [category === undefined ? undefined : Category.info(category).label, areas.get(r.title)]
+    .filter((s) => s !== undefined)
+    .join('・');
+};
+
+const ruleHtml = (r: Rule, areas: RuleAreas): string =>
   [
     `<li id="rule-${r.id}">`,
     `<h3>${escapeHtml(r.title)}</h3>`,
+    `<p class="meta">${escapeHtml(metaOf(r, areas))}</p>`,
     `<dl>`,
     `<dt>本人</dt><dd>${escapeHtml(r.disabled)}</dd>`,
     `<dt>介助者</dt><dd>${escapeHtml(r.assistant ?? '記載なし')}</dd>`,
     r.eligibility === 'residents' ? '<dt>対象</dt><dd>その自治体に住む人（住民限定）</dd>' : '',
     r.conditions ? `<dt>条件</dt><dd>${escapeHtml(r.conditions)}</dd>` : '',
-    `<dt>出典</dt><dd><a href="${escapeHtml(r.sourceUrl)}" target="_blank" rel="noopener noreferrer">${
-      escapeHtml(r.sourceUrl)
-    }</a>（${r.checkedAt} 確認）</dd>`,
+    `<dt>出典</dt><dd><a href="${escapeHtml(r.sourceUrl)}" target="_blank">${
+      escapeHtml(new URL(r.sourceUrl).hostname)
+    } の公式ページ</a>（${r.checkedAt} 確認）</dd>`,
     `</dl>`,
     `</li>`,
   ].join('');
 
-/** 都道府県別・種類別のページへのリンク（src/seo/pages.ts が作る） */
-export type HubLink = Readonly<{ path: string; label: string; count: number }>;
-export type Hubs = Readonly<{ prefectures: readonly HubLink[]; categories: readonly HubLink[] }>;
+export type { HubLink, Hubs };
 
 const NO_HUBS: Hubs = { prefectures: [], categories: [] };
 
@@ -220,14 +203,18 @@ export const hubLinksHtml = (heading: string, id: string, links: readonly HubLin
       links.map((l) => `<li><a href="${l.path}">${escapeHtml(l.label)}（${l.count}）</a></li>`).join('')
     }</ul></nav>`;
 
-/** 割引の制度の一覧ページ（/discounts/） */
-export const discountsHtml = (rules: readonly Rule[], hubs: Hubs = NO_HUBS): string => {
+/** 障害者割引一覧のページ（/discounts/） */
+export const discountsHtml = (
+  rules: readonly Rule[],
+  hubs: Hubs = NO_HUBS,
+  areas: RuleAreas = new Map(),
+): string => {
   const groups = groupByGenre(rules);
   const url = absolute(DISCOUNTS_PATH);
-  const title = `障害者手帳で割引・無料になる施設の一覧（${rules.length} 件）| ${SITE_NAME}`;
+  const title = `${DISCOUNTS_LABEL}: 障害者手帳で割引・無料になる施設 ${rules.length} 件 | ${SITE_NAME}`;
   const description =
-    `障害者手帳の提示で割引・無料になる博物館・動物園・水族館・公園・映画館・テーマパークなど ${rules.length} 件の料金・介助者の扱い・条件を、公式ページへのリンクつきでまとめた一覧です。`;
-  const crumbs = [{ name: '割引の制度の一覧', path: DISCOUNTS_PATH }];
+    `全国の障害者割引の一覧です。障害者手帳の提示で割引・無料になる博物館・動物園・水族館・公園・映画館・テーマパークなど ${rules.length} 件の料金・介助者の扱い・条件を、公式ページへのリンクつきでまとめました。`;
+  const crumbs = [{ name: DISCOUNTS_LABEL, path: DISCOUNTS_PATH }];
   return pageHtml({
     path: DISCOUNTS_PATH,
     title,
@@ -248,26 +235,30 @@ export const discountsHtml = (rules: readonly Rule[], hubs: Hubs = NO_HUBS): str
       breadcrumbJsonLd(crumbs),
     ],
     main: `${breadcrumbHtml(crumbs)}
-<h1>障害者手帳で割引・無料になる施設の一覧</h1>
-<p class="lead">自治体や運営者の公式ページで確かめた、障害者手帳（身体・療育・精神）の提示で割引・無料になる施設と制度 ${rules.length} 件です。料金・介助者の扱い・条件と、出典の公式ページを載せています。</p>
+<h1>${DISCOUNTS_LABEL}</h1>
+<p class="lead">全国の障害者割引の一覧です。自治体や運営者の公式ページで確かめた、障害者手帳（身体・療育・精神）の提示で割引・無料になる施設と制度 ${rules.length} 件です。料金・介助者の扱い・条件と、出典の公式ページを載せています。</p>
 <p>料金や制度は変わることがあります。お出かけ前に公式ページで確かめてください。最終確認日: ${latestCheckedAt(rules)}</p>
 <p><a class="cta" href="/">地図で近くの割引を探す</a></p>
+${LIST_SEARCH_HTML}
+<div data-hide-on-search>
 ${hubLinksHtml('都道府県から探す', 'prefectures', hubs.prefectures)}
 ${hubLinksHtml('施設の種類から探す', 'categories', hubs.categories)}
 <nav aria-labelledby="toc"><h2 id="toc">ジャンル</h2><ul>${
       groups.map((g) => `<li><a href="#${g.genre}">${escapeHtml(g.label)}（${g.rules.length} 件）</a></li>`).join('')
     }</ul></nav>
+</div>
 ${
       groups
         .map(
           (g) =>
             `<section aria-labelledby="${g.genre}"><h2 id="${g.genre}">${escapeHtml(g.label)}</h2><ul class="rules">${
-              g.rules.map(ruleHtml).join('\n')
+              g.rules.map((r) => ruleHtml(r, areas)).join('\n')
             }</ul></section>`,
         )
         .join('\n')
     }
-<footer><p><a href="${CHANGELOG_PATH}">更新履歴</a></p>${AI_LINKS_HTML}<p>このほか、施設の台帳の料金と利用者のコメントは<a href="/">地図</a>で見られます。地図データ © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>、店舗データ © <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></p></footer>`,
+<footer><p><a href="${CHANGELOG_PATH}">更新履歴</a></p>${AI_LINKS_HTML}<p>このほか、施設の台帳の料金と利用者のコメントは<a href="/">地図</a>で見られます。地図データ © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>、店舗データ © <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></p></footer>
+${LIST_SEARCH_SCRIPT}`,
   });
 };
 
@@ -344,8 +335,8 @@ export const llmsTxt = (rules: readonly Rule[], hubs: Hubs = NO_HUBS): string =>
 ## 主なページ
 
 - [地図](${absolute('/')}): ジャンル・地名・現在地で割引のある施設を探す（JavaScript が必要）
-- [割引の制度の一覧](${absolute(DISCOUNTS_PATH)}): 公式ページで確かめた制度 ${rules.length} 件の HTML
-- [割引の制度の一覧（Markdown）](${absolute('/llms-full.txt')}): 上と同じ内容の Markdown
+- [${DISCOUNTS_LABEL}](${absolute(DISCOUNTS_PATH)}): 公式ページで確かめた制度 ${rules.length} 件の HTML
+- [${DISCOUNTS_LABEL}（Markdown）](${absolute('/llms-full.txt')}): 上と同じ内容の Markdown
 - [API の定義（OpenAPI）](${absolute(API_PATHS.openapi)}): 場所を条件で探す API。使い方は下の「API」に書いています
 
 ## ジャンル
