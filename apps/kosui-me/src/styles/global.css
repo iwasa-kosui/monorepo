@@ -266,6 +266,48 @@ pre.mermaid {
   transform: rotate(90deg);
 }
 
+/* 本文の補足を畳むコラム。見出しと区別し、開けることが伝わるように囲む */
+.prose details.column {
+  @apply my-8 rounded-xl border border-border bg-white px-5
+    dark:border-[#343c57] dark:bg-[#26262e];
+}
+
+.prose details.column > summary {
+  @apply flex flex-wrap items-center gap-x-3 gap-y-2 py-4 text-base
+    leading-normal sm:flex-nowrap;
+}
+
+.prose details.column > summary::before {
+  content: none;
+}
+
+.prose details.column > summary::after {
+  content: "開く ▼";
+  @apply ml-auto shrink-0 text-sm text-accent dark:text-accent-light;
+}
+
+.prose details.column[open] > summary::after {
+  content: "閉じる ▲";
+}
+
+.prose details.column > summary:hover .column-title {
+  @apply underline underline-offset-4;
+}
+
+.prose details.column[open] > summary {
+  @apply mb-4 border-b border-border dark:border-[#343c57];
+}
+
+.prose details.column .column-label {
+  @apply shrink-0 rounded-md bg-accent px-2 py-0.5 text-xs text-white
+    dark:bg-accent-light dark:text-[#1f2435];
+}
+
+.prose details.column .column-title {
+  @apply order-last basis-full sm:order-none sm:basis-0 sm:grow;
+  word-break: auto-phrase;
+}
+
 /* Clay card hover lift */
 .clay-hover-lift {
   transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
