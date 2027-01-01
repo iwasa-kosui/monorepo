@@ -107,6 +107,23 @@ describe('ルールの位置（location）', () => {
   });
 });
 
+describe('Place.withFullAddresses', () => {
+  it('地域のある場所だけ、住所に抜けている市区町村を足す', () => {
+    const base = Place.schema.parse({
+      id: 'overture/81f2fe7d-2f66-44b3-bd70-3f4a9f6b00f2',
+      name: 'テスト国立駅前店',
+      hasName: true,
+      lat: 35.6971,
+      lon: 139.4483,
+      genre: 'transport',
+      discounts: [{ target: 'disabled', free: false, label: '10%引き', source: 'テスト', origin: 'rule' }],
+      address: '東京都東1-15-30',
+    });
+    const addresses = Place.withFullAddresses([base, { ...base, area: '東京都国立市 東一丁目' }]).map((p) => p.address);
+    expect(addresses).toEqual(['東京都東1-15-30', '東京都国立市東1-15-30']);
+  });
+});
+
 describe('Place.withAreas', () => {
   it('その場所の地域が無ければ、当たったルールの位置の地域を使う', () => {
     const rule = Rule.schema.parse({

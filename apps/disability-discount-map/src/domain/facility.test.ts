@@ -78,4 +78,9 @@ describe('FACILITIES', () => {
     expect(new Set(FACILITIES.map((f) => f.id)).size).toBe(FACILITIES.length);
     expect(Facility.toPlaces(FACILITIES, RULES)).toHaveLength(FACILITIES.length);
   });
+  it('国立科学博物館附属自然教育園は、植物園の 1 件だけにする', () => {
+    expect(FACILITIES.filter((f) => f.name.includes('自然教育園')).map((f) => [f.id, f.category])).toEqual([
+      ['way/81366899', 'botanical'],
+    ]);
+  });
 });
