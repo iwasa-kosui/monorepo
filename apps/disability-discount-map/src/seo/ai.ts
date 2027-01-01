@@ -39,7 +39,7 @@ export const aiHtml = (): string => {
   const mcp = absolute(API_PATHS.mcp);
   const title = `AIから使う（MCP・API） | ${SITE_NAME}`;
   const description =
-    `Claude や Muse などの AI アシスタントに${SITE_NAME}をつなぎ、障害者手帳で割引・無料になる施設を会話で探す方法です。無料で、登録は要りません。`;
+    `Claude・ChatGPT・Muse などの AI アシスタントに${SITE_NAME}をつなぎ、障害者手帳で割引・無料になる施設を会話で探す方法です。無料で、登録は要りません。`;
   const crumbs = [{ name: 'AIから使う', path: AI_PATH }];
   return pageHtml({
     path: AI_PATH,
@@ -70,6 +70,11 @@ export const aiHtml = (): string => {
 <ol><li>設定の「コネクタ」を開く</li><li>「カスタムコネクタを追加」を選ぶ</li><li>名前に「${SITE_NAME}」、URL に上の URL を入れて追加する</li></ol>
 <h3>Claude Code</h3>
 <p><code>claude mcp add --transport http disability-discount-map ${mcp}</code></p>
+<h3>ChatGPT</h3>
+<ol><li>「プラグイン（Plugins）」のページを開き、「＋」から「カスタム MCP サーバーを追加（Add custom MCP server）」を選ぶ</li><li>名前に「${SITE_NAME}」、URL に上の URL を入れる</li><li>認証（Authentication）で「認証なし（No authentication）」を選ぶ</li><li>注意書きを確認して追加する</li></ol>
+<p>項目が見つからないときは、設定で開発者モードを有効にする必要がある場合があります。使えるプランや、会社・学校のアカウントでの制限は、<a href="https://developers.openai.com/api/docs/guides/developer-mode">OpenAI の案内（英語）</a>を確認してください。</p>
+<h3>Codex</h3>
+<p><code>codex mcp add disability-discount-map --url ${mcp}</code></p>
 <h3>Muse（Meta）</h3>
 <p>Muse では、チャットで頼んでカスタムコネクタを作ります。次の文を送り、Muse の案内に従ってください。</p>
 <p class="summary">次の MCP サーバーにつなぐカスタムコネクタを作ってください。認証は不要です。名前は「${SITE_NAME}」にしてください。<br /><code>${mcp}</code></p>

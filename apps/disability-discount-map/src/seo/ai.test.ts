@@ -13,9 +13,11 @@ describe('aiHtml', () => {
     for (const t of MCP_TOOLS) expect(html).toContain(`<code>${t.name}</code>`);
   });
 
-  it('Claude と Muse のつなぎ方を載せる', () => {
+  it('Claude・ChatGPT・Muse のつなぎ方を載せる', () => {
     const html = aiHtml();
-    for (const name of ['Claude Code', 'Muse（Meta）', 'Muse Code']) expect(html).toContain(`<h3>${name}</h3>`);
+    for (const name of ['Claude Code', 'ChatGPT', 'Codex', 'Muse（Meta）', 'Muse Code']) {
+      expect(html).toContain(`<h3>${name}</h3>`);
+    }
     expect(html).toContain('&quot;transport&quot;: &quot;streamable_http&quot;');
   });
 
