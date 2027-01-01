@@ -101,6 +101,7 @@ const searchIndexOf = (index: PlaceIndex, row: PlaceIndexRow): SearchIndex => {
   if (cached) return cached;
   const search: SearchIndex = {
     ...row.search,
+    region: row.area,
     extra: kindSearchText(row.genre, row.category, row.conditions)
       + row.discounts.map((i) => index.discountSearch[i] ?? '').join(''),
   };

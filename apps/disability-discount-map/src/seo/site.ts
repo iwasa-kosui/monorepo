@@ -1,4 +1,4 @@
-import { API_PATHS } from '../api/paths.ts';
+import { API_PATHS, EXAMPLE_PLACE_ID } from '../api/paths.ts';
 import { CHANGELOG } from '../data/changelog.ts';
 import { Category } from '../domain/category.ts';
 import { Condition } from '../domain/condition.ts';
@@ -275,9 +275,9 @@ export const apiGuide = (): string => {
 
 ### GET ${API_PATHS.places}
 
-障害者割引のある場所を探します。キーワードがあれば当たりのよい順、次に中心から近い順に並べます。
+障害者割引のある場所を探します。位置（\`near\`）があれば近い順、無ければキーワードに当たりのよい順に並べます。
 
-- \`q\`: キーワード。空白で区切った語すべてに当たる場所を返す。施設名・地名（「上野」「京都市」）・種類（「水族館」「映画」）・条件（「無料」「ミライロ」）に当たる
+- \`q\`: キーワード。空白で区切った語すべてに当たる場所を返す。施設名・地名（「上野」「京都市」）・種類（「水族館」「映画」）・条件（「無料」「ミライロ」）に当たる。駅や現在地の周辺は、駅名ではなく \`near\` と \`radius_km\` で探す
 - \`near\`: 「緯度,経度」（または \`lat\` と \`lon\`）。近い順に並べ、結果に \`distance_km\` を付ける
 - \`radius_km\`: \`near\` からこの距離（km）以内だけにする（最大 200）
 - \`genre\`: ジャンル（カンマ区切り。いずれかに当たる）: ${
@@ -306,7 +306,7 @@ export const apiGuide = (): string => {
 
 ### GET ${API_PATHS.places}/{id}
 
-場所 1 件の詳細。\`id\` は検索結果の \`id\`（例: \`node/123\`）。\`format=markdown\` も使えます。
+場所 1 件の詳細。\`id\` は検索結果の \`id\`（例: \`${EXAMPLE_PLACE_ID}\`）。\`format=markdown\` も使えます。
 
 ### GET ${API_PATHS.filters}
 

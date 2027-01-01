@@ -11,3 +11,6 @@ export const API_PATHS = {
   /** ビルド時に作る、API が読む索引（src/api/place-index.ts） */
   placeIndex: '/data/place-index.json',
 } as const;
+
+/** 説明に載せる id の例。索引にある場所の id にする（mcp.test.ts で確かめる） */
+export const EXAMPLE_PLACE_ID = 'relation/21311152';

@@ -22,9 +22,11 @@ export const PlaceQuerySchema = z
       .max(100)
       .optional()
       .describe(
-        'キーワード。空白で区切った語すべてに当たる場所を返す。施設名・地名（「上野」「京都市」）・種類（「水族館」「映画」）・条件（「無料」「ミライロ」）に当たる',
+        'キーワード。空白で区切った語すべてに当たる場所を返す。施設名・地名（「上野」「京都市」）・種類（「水族館」「映画」）・条件（「無料」「ミライロ」）に当たる。駅や現在地の周辺を探すときは、駅名を入れず lat・lon と radius_km を使う',
       ),
-    lat: z.number().min(-90).max(90).optional().describe('中心の緯度（WGS84）。lon と一緒に指定すると近い順に並べる'),
+    lat: z.number().min(-90).max(90).optional().describe(
+      '中心の緯度（WGS84）。lon と一緒に指定すると、q があっても近い順に並べる',
+    ),
     lon: z.number().min(-180).max(180).optional().describe('中心の経度（WGS84）'),
     radius_km: z
       .number()
@@ -95,7 +97,8 @@ export type QueryHit = Readonly<{ row: PlaceIndexRow; distanceKm: number | undef
 export type QueryResult = Readonly<{ total: number; hits: readonly QueryHit[] }>;
 
 /**
- * 条件に当たる場所を探す。キーワードがあれば当たりのよい順、次に中心から近い順、どちらも無ければ名前の順
+ * 条件に当たる場所を探す。中心の位置があれば近い順（同じ距離なら当たりのよい順）。
+ * 無ければキーワードに当たりのよい順、次に名前の順
  */
 export const searchPlaces = (index: PlaceIndex, query: PlaceQuery): QueryResult => {
   const tokens = tokenize(query.q ?? '');
@@ -117,10 +120,9 @@ export const searchPlaces = (index: PlaceIndex, query: PlaceQuery): QueryResult 
     scored.push({ row, score, distanceKm: d });
   }
   scored.sort((a, b) =>
-    b.score - a.score
-    || (a.distanceKm !== undefined && b.distanceKm !== undefined
-      ? a.distanceKm - b.distanceKm
-      : a.row.name.localeCompare(b.row.name, 'ja'))
+    (a.distanceKm ?? 0) - (b.distanceKm ?? 0)
+    || b.score - a.score
+    || a.row.name.localeCompare(b.row.name, 'ja')
   );
   return {
     total: scored.length,

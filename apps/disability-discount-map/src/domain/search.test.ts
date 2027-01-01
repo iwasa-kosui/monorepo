@@ -61,8 +61,31 @@ describe('searchScore', () => {
     expect(searchScore(cinema, tokenize('立川シネマ'))).toBe(100);
     expect(searchScore(cinema, tokenize('立川'))).toBe(80);
     expect(searchScore(cinema, tokenize('シネマ'))).toBe(60);
-    expect(searchScore(cinema, tokenize('曙町'))).toBe(30);
+    expect(searchScore(cinema, tokenize('曙町'))).toBe(50);
     expect(searchScore(cinema, tokenize('映画館'))).toBe(20);
+  });
+  it.each([
+    // 市区町村・町名がそのまま同じ
+    ['東京都国立市 北一丁目', '国立', 50],
+    ['東京都国立市 北一丁目', '東京都国立市', 50],
+    ['神奈川県横浜市栄区 桂町', '横浜', 50],
+    ['神奈川県横浜市栄区 桂町', '栄区', 50],
+    ['東京都台東区 上野三丁目', '上野', 50],
+    ['東京都台東区 上野三丁目', '台東区上野', 50],
+    // 町名の先頭
+    ['東京都台東区 上野公園', '上野', 40],
+    ['東京都台東区 上野公園', '台東区上野', 40],
+    ['東京都中央区 日本橋室町二丁目', '日本橋', 40],
+    ['神奈川県川崎市幸区 大宮町', '大宮', 40],
+    // 別の土地の名前の途中
+    ['東京都世田谷区 上野毛三丁目', '上野', 30],
+    ['東京都台東区 浅草橋一丁目', '浅草', 30],
+    ['東京都中野区 東中野五丁目', '東中', 30],
+    ['東京都港区 芝公園四丁目', '京都', 30],
+    ['京都府京都市東山区 茶屋町', '京都', 50],
+    ['東京都港区 芝公園四丁目', '上野', 0],
+  ])('地名は、市区町村と町名に分けて当てる: %s を「%s」で探すと %i', (area, token, expected) => {
+    expect(searchScore(place('x', 'ある館', area, rule({})), tokenize(token))).toBe(expected);
   });
   it('すべての語に当たらなければ 0', () => {
     expect(searchScore(ueno, tokenize('上野 美術館'))).toBeGreaterThan(0);
