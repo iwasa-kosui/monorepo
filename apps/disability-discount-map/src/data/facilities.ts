@@ -926,14 +926,15 @@ export const FACILITIES: readonly Facility[] = [
     name: '大阪城天守閣',
     lat: 34.6874875,
     lon: 135.5258873,
-    genre: 'museum',
-    category: 'museum',
+    genre: 'worship',
+    category: 'castle',
     rules: [
       'osaka-castle-main-tower',
     ],
     website: 'https://www.osakacastle.net/',
     openingHours: 'Mo-Su 09:00-18:00',
-    address: '1',
+    wheelchair: 'yes',
+    address: '大阪府 大阪市 大阪城 1 1',
     wikidata: 'Q96338884',
   },
   {
@@ -1126,6 +1127,7 @@ export const FACILITIES: readonly Facility[] = [
       'mitaka-yamamoto-yuzo-memorial-museum',
     ],
     website: 'https://mitaka-sportsandculture.or.jp/yuzo/',
+    wikidata: 'Q21019634',
   },
   {
     id: 'node/13943006790',
@@ -2602,6 +2604,7 @@ export const FACILITIES: readonly Facility[] = [
     ],
     website: 'https://www.city.hiratsuka.kanagawa.jp/art-muse/',
     openingHours: 'Tu-Su 09:30-17:00',
+    address: '神奈川県 平塚市 西八幡一丁目 3 3',
     wikidata: 'Q24807748',
   },
   {
@@ -2764,17 +2767,6 @@ export const FACILITIES: readonly Facility[] = [
     ],
     website: 'http://www.kodomokan.fujisawa.kanagawa.jp/',
     openingHours: 'Tu-Su 09:00-17:00',
-  },
-  {
-    id: 'node/1420913141',
-    name: 'ほたるいかミュージアム',
-    lat: 36.7741,
-    lon: 137.3445571,
-    genre: 'leisure',
-    category: 'aquarium',
-    rules: [
-      'hotaruika-museum',
-    ],
   },
   {
     id: 'node/1420929245',
@@ -3033,17 +3025,6 @@ export const FACILITIES: readonly Facility[] = [
       'suzuka-archaeological-museum',
     ],
     wikidata: 'Q104720761',
-  },
-  {
-    id: 'node/1421002360',
-    name: '市立日本平動物園',
-    lat: 34.9802901,
-    lon: 138.4379943,
-    genre: 'leisure',
-    category: 'zoo',
-    rules: [
-      'nihondaira-zoo',
-    ],
   },
   {
     id: 'node/1421003343',
@@ -3357,17 +3338,6 @@ export const FACILITIES: readonly Facility[] = [
     wikidata: 'Q11476474',
   },
   {
-    id: 'node/1423611745',
-    name: '宍道湖自然館ゴビウス',
-    lat: 35.4475181,
-    lon: 132.8636988,
-    genre: 'leisure',
-    category: 'aquarium',
-    rules: [
-      'gobius',
-    ],
-  },
-  {
     id: 'node/1423616759',
     name: '津山洋学資料館',
     lat: 35.0637185,
@@ -3483,19 +3453,6 @@ export const FACILITIES: readonly Facility[] = [
       'telescope-museum-sanuki',
     ],
     openingHours: 'Sa-Su 10:00-16:00',
-  },
-  {
-    id: 'node/1423739161',
-    name: '松山城',
-    lat: 33.8455983,
-    lon: 132.7659376,
-    genre: 'museum',
-    category: 'museum',
-    rules: [
-      'matsuyama-castle',
-    ],
-    openingHours: '09:00-17:00',
-    wheelchair: 'no',
   },
   {
     id: 'node/1423739411',
@@ -3859,18 +3816,6 @@ export const FACILITIES: readonly Facility[] = [
     wikidata: 'Q11510586',
   },
   {
-    id: 'node/1745162765',
-    name: 'マクセル アクアパーク品川',
-    lat: 35.628389,
-    lon: 139.7357544,
-    genre: 'leisure',
-    category: 'aquarium',
-    rules: [
-      'maxell-aqua-park-shinagawa',
-    ],
-    website: 'https://www.aqua-park.jp/aqua/en/',
-  },
-  {
     id: 'node/1754034368',
     name: '東原公園水泳場',
     lat: 35.7942522,
@@ -3995,17 +3940,6 @@ export const FACILITIES: readonly Facility[] = [
     genre: 'transport',
     rules: [
       'chain-toyota-rent-a-car',
-    ],
-  },
-  {
-    id: 'node/1887857714',
-    name: '渋谷区 スポーツセンター',
-    lat: 35.6757716,
-    lon: 139.6808812,
-    genre: 'sports',
-    category: 'gym',
-    rules: [
-      'tokyo23-shibuya-sports-center',
     ],
   },
   {
@@ -4588,12 +4522,13 @@ export const FACILITIES: readonly Facility[] = [
     name: '白い恋人パーク',
     lat: 43.0886903,
     lon: 141.2716802,
-    genre: 'museum',
-    category: 'museum',
+    genre: 'leisure',
+    category: 'theme_park',
     rules: [
       'shiroi-koibito-park',
     ],
     website: 'https://www.shiroikoibitopark.jp/',
+    openingHours: 'Mo-Su 10:00-17:00',
     wheelchair: 'yes',
     address: '北海道 札幌市 宮の沢2条 2丁目 11 36',
     wikidata: 'Q56963453',
@@ -5305,17 +5240,6 @@ export const FACILITIES: readonly Facility[] = [
     ],
   },
   {
-    id: 'node/3751127125',
-    name: '東条湖 おもちゃ王国',
-    lat: 34.930933,
-    lon: 135.062806,
-    genre: 'leisure',
-    category: 'theme_park',
-    rules: [
-      'tojoko-omocha-oukoku',
-    ],
-  },
-  {
     id: 'node/3768397872',
     name: '白山恐竜パーク白峰',
     lat: 36.203605,
@@ -5473,17 +5397,6 @@ export const FACILITIES: readonly Facility[] = [
       'tochigi-shimotsuke-yuyukan',
     ],
     address: '栃木県下野市小金井789',
-  },
-  {
-    id: 'node/4149368916',
-    name: 'とちぎ花センター',
-    lat: 36.3157802,
-    lon: 139.6356679,
-    genre: 'garden',
-    category: 'botanical',
-    rules: [
-      'tochigi-tochigi-hana-center',
-    ],
   },
   {
     id: 'node/4150294419',
@@ -6842,17 +6755,6 @@ export const FACILITIES: readonly Facility[] = [
     ],
   },
   {
-    id: 'node/5800381615',
-    name: 'ロックハート城',
-    lat: 36.6306559,
-    lon: 138.9889655,
-    genre: 'worship',
-    category: 'theme_park',
-    rules: [
-      'gunma-lockheart-castle',
-    ],
-  },
-  {
     id: 'node/5811109635',
     name: 'ニッポンレンタカー',
     lat: 36.6416853,
@@ -7082,6 +6984,7 @@ export const FACILITIES: readonly Facility[] = [
     website: 'https://www.matsuyamajo.jp/',
     'openingHours':
       'Dec-Jan Mo-Su 09:00-16:30; Feb-Jul Mo-Su 09:00-17:00; Aug Mo-Su 09:00-17:30; Sep-Nov Mo-Su 09:00-17:00',
+    wheelchair: 'no',
     address: '愛媛県松山市大街道3丁目2-46',
     wikidata: 'Q981357',
   },
@@ -7260,17 +7163,6 @@ export const FACILITIES: readonly Facility[] = [
     category: 'gym',
     rules: [
       'tokyo23-nerima-oizumigakuencho-taiikukan',
-    ],
-  },
-  {
-    id: 'node/6320388246',
-    name: 'かわさき宙と緑の科学館',
-    lat: 35.608501,
-    lon: 139.5614498,
-    genre: 'leisure',
-    category: 'science',
-    rules: [
-      'kawasaki-sora-to-midori-science-museum',
     ],
   },
   {
@@ -7463,17 +7355,6 @@ export const FACILITIES: readonly Facility[] = [
     category: 'science',
     rules: [
       'galaxcity-planetarium',
-    ],
-  },
-  {
-    id: 'node/6548588040',
-    name: 'つくばウェルネスパーク',
-    lat: 36.1617451,
-    lon: 140.0712507,
-    genre: 'sports',
-    category: 'bath',
-    rules: [
-      'ibaraki-tsukuba-wellness-park',
     ],
   },
   {
@@ -8041,18 +7922,6 @@ export const FACILITIES: readonly Facility[] = [
     ],
   },
   {
-    id: 'node/8090874720',
-    name: '蓑虫庵',
-    lat: 34.7598474,
-    lon: 136.130151,
-    genre: 'leisure',
-    rules: [
-      'minomushian',
-    ],
-    website: 'http://bosho-bp.jp/?page_id=46',
-    openingHours: 'Mo-Su 08:30-17:00',
-  },
-  {
     id: 'node/8105340802',
     name: '日産レンタカー',
     lat: 35.2833837,
@@ -8409,17 +8278,6 @@ export const FACILITIES: readonly Facility[] = [
     address: '東京都 立川市 緑町 3 4 S1',
   },
   {
-    id: 'node/975680177',
-    name: 'なかがわ水遊園',
-    lat: 36.790729,
-    lon: 140.1290038,
-    genre: 'museum',
-    category: 'aquarium',
-    rules: [
-      'tochigi-ohtawara-nakagawa-suiyuen',
-    ],
-  },
-  {
     id: 'node/988763541',
     name: '昭和館',
     lat: 35.6951109,
@@ -8570,38 +8428,6 @@ export const FACILITIES: readonly Facility[] = [
     openingHours: 'Tu-Su 10:00-18:00; Mo off',
     address: '東京都 江東区 三好四丁目 1 1',
     wikidata: 'Q1649688',
-  },
-  {
-    id: 'relation/12247441',
-    name: '平塚市美術館',
-    lat: 35.3381177,
-    lon: 139.3476108,
-    genre: 'other',
-    category: 'art_museum',
-    osmDiscounts: [
-      {
-        target: 'disabled',
-        free: true,
-        label: '無料',
-        source: 'fee:disabled=no',
-        origin: 'osm',
-      },
-    ],
-    website: 'https://www.city.hiratsuka.kanagawa.jp/art-muse/',
-    address: '神奈川県 平塚市 西八幡一丁目 3 3',
-    wikidata: 'Q24807748',
-  },
-  {
-    id: 'relation/12698374',
-    name: '三橋総合公園',
-    lat: 35.9116892,
-    lon: 139.5963046,
-    genre: 'garden',
-    category: 'pool',
-    rules: [
-      'saitama-mihashi-sogo-park-pool',
-    ],
-    wikidata: 'Q30922294',
   },
   {
     id: 'relation/12717881',
@@ -10444,34 +10270,6 @@ export const FACILITIES: readonly Facility[] = [
     wikidata: 'Q11536832',
   },
   {
-    id: 'way/1065775337',
-    name: '恩賜上野動物園（東園）',
-    lat: 35.7163957,
-    lon: 139.7714921,
-    genre: 'leisure',
-    category: 'zoo',
-    rules: [
-      'tokyo-metropolitan-zoos',
-    ],
-    openingHours: '09:30-17:00',
-    wheelchair: 'yes',
-    address: '東京都 台東区 上野公園 9 83',
-  },
-  {
-    id: 'way/1065775338',
-    name: '恩賜上野動物園（西園）',
-    lat: 35.7139631,
-    lon: 139.7702342,
-    genre: 'leisure',
-    category: 'zoo',
-    rules: [
-      'tokyo-metropolitan-zoos',
-    ],
-    openingHours: 'Mo-Su 09:30-17:00',
-    wheelchair: 'yes',
-    address: '東京都 台東区 上野公園 9 83',
-  },
-  {
     id: 'way/1075846574',
     name: '石川県七尾美術館',
     lat: 37.0448885,
@@ -10838,6 +10636,8 @@ export const FACILITIES: readonly Facility[] = [
     rules: [
       'minomushian',
     ],
+    website: 'http://bosho-bp.jp/?page_id=46',
+    openingHours: 'Mo-Su 08:30-17:00',
   },
   {
     id: 'way/1191527274',
@@ -10947,20 +10747,6 @@ export const FACILITIES: readonly Facility[] = [
       'tokyo23-hasegawa-machiko-museum',
     ],
     website: 'https://www.hasegawamachiko.jp/',
-  },
-  {
-    id: 'way/1227702384',
-    name: '白い恋人パーク',
-    lat: 43.0883462,
-    lon: 141.2706802,
-    genre: 'leisure',
-    category: 'theme_park',
-    rules: [
-      'shiroi-koibito-park',
-    ],
-    website: 'https://www.shiroikoibitopark.jp/',
-    openingHours: 'Mo-Su 10:00-17:00',
-    address: '北海道 札幌市 宮の沢2-2-11-36',
   },
   {
     id: 'way/1231872575',
@@ -11181,17 +10967,6 @@ export const FACILITIES: readonly Facility[] = [
       'chain-toyota-rent-a-car',
     ],
     address: '長野県 佐久市 佐久平駅東 2 2',
-  },
-  {
-    id: 'way/1307899406',
-    name: '上高津貝塚',
-    lat: 36.0769502,
-    lon: 140.1662803,
-    genre: 'worship',
-    category: 'museum',
-    rules: [
-      'ibaraki-kamitakatsu-kaizuka',
-    ],
   },
   {
     id: 'way/130886674',
@@ -12446,7 +12221,7 @@ export const FACILITIES: readonly Facility[] = [
     name: '栃木県なかがわ水遊園',
     lat: 36.7886078,
     lon: 140.1289467,
-    genre: 'garden',
+    genre: 'leisure',
     category: 'aquarium',
     rules: [
       'tochigi-ohtawara-nakagawa-suiyuen',
@@ -13492,7 +13267,7 @@ export const FACILITIES: readonly Facility[] = [
     name: 'とちぎ花センター',
     lat: 36.3104263,
     lon: 139.6333378,
-    genre: 'leisure',
+    genre: 'garden',
     category: 'botanical',
     rules: [
       'tochigi-tochigi-hana-center',
@@ -15385,23 +15160,6 @@ export const FACILITIES: readonly Facility[] = [
     wikidata: 'Q11391333',
   },
   {
-    id: 'way/34619038',
-    name: '大阪城',
-    lat: 34.6873727,
-    lon: 135.5258547,
-    genre: 'worship',
-    category: 'castle',
-    rules: [
-      'osaka-castle-main-tower',
-    ],
-    regularCharge: '700円',
-    website: 'https://www.museum.or.jp/osakajo/;https://osakacastle.net/',
-    openingHours: 'Mo-Su 09:00-17:00',
-    wheelchair: 'yes',
-    address: '大阪府 大阪市 大阪城 1 1',
-    wikidata: 'Q321242',
-  },
-  {
     id: 'way/351038885',
     name: '旧齋藤家別邸',
     lat: 37.9261748,
@@ -16900,7 +16658,7 @@ export const FACILITIES: readonly Facility[] = [
     name: '上高津貝塚ふるさと歴史の広場',
     lat: 36.0769084,
     lon: 140.166274,
-    genre: 'garden',
+    genre: 'museum',
     category: 'museum',
     rules: [
       'ibaraki-kamitakatsu-kaizuka',
@@ -16937,23 +16695,12 @@ export const FACILITIES: readonly Facility[] = [
     name: 'つくばウェルネスパーク',
     lat: 36.161265,
     lon: 140.0702641,
-    genre: 'garden',
+    genre: 'sports',
     category: 'bath',
     rules: [
       'ibaraki-tsukuba-wellness-park',
     ],
     wikidata: 'Q11272215',
-  },
-  {
-    id: 'way/472718623',
-    name: 'かすみがうら市水族館',
-    lat: 36.071666,
-    lon: 140.3761822,
-    genre: 'garden',
-    category: 'aquarium',
-    rules: [
-      'ibaraki-kasumigaura-aquarium',
-    ],
   },
   {
     id: 'way/47403138',
@@ -17610,7 +17357,7 @@ export const FACILITIES: readonly Facility[] = [
   },
   {
     id: 'way/539538016',
-    name: 'アクアパーク品川',
+    name: 'マクセル アクアパーク品川',
     lat: 35.6278836,
     lon: 139.7352723,
     genre: 'leisure',
@@ -18031,17 +17778,6 @@ export const FACILITIES: readonly Facility[] = [
     wheelchair: 'yes',
     address: '愛知県 名古屋市 則武新町 4 1 35',
     wikidata: 'Q7830774',
-  },
-  {
-    id: 'way/582760077',
-    name: '岩手サファリパーク',
-    lat: 38.8101253,
-    lon: 141.2593252,
-    genre: 'garden',
-    category: 'park',
-    rules: [
-      'iwate-safari-park',
-    ],
   },
   {
     id: 'way/582873410',
@@ -19123,18 +18859,6 @@ export const FACILITIES: readonly Facility[] = [
     rules: [
       'gunma-maebashi-shimin-pool',
     ],
-  },
-  {
-    id: 'way/735010164',
-    name: '山本有三記念館',
-    lat: 35.6996248,
-    lon: 139.5676494,
-    genre: 'worship',
-    category: 'historic',
-    rules: [
-      'mitaka-yamamoto-yuzo-memorial-museum',
-    ],
-    wikidata: 'Q21019634',
   },
   {
     id: 'way/736838379',
