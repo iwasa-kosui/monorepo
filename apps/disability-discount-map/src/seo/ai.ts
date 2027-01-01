@@ -1,0 +1,78 @@
+import { API_PATHS } from '../api/paths.ts';
+import {
+  absolute,
+  AI_PATH,
+  breadcrumbHtml,
+  breadcrumbJsonLd,
+  escapeHtml,
+  FOOTER_HTML,
+  pageHtml,
+  SITE_NAME,
+} from './layout.ts';
+
+/** このページを最後に書き換えた日（sitemap に載せる） */
+export const AI_UPDATED_AT = '2027-01-01';
+
+const EXAMPLES = [
+  '上野で、本人が無料になる美術館を教えて',
+  '東京駅から 3km 以内で、介助者も無料になる施設を探して',
+  '北海道で、ミライロIDが使える動物園はある？',
+] as const;
+
+const TOOLS = [
+  ['search_places', '地名・施設名・種類・位置・条件から施設を探す'],
+  ['get_place', '施設 1 件の料金・条件・出典・連絡先を見る'],
+  ['list_filters', '絞り込みに使えるジャンル・種類・条件と件数を見る'],
+] as const;
+
+/** AI から使う方法のページ（/ai/）。MCP サーバーのつなぎ方と API の入口を、人が読む形で案内する */
+export const aiHtml = (): string => {
+  const url = absolute(AI_PATH);
+  const mcp = absolute(API_PATHS.mcp);
+  const title = `AIから使う（MCP・API） | ${SITE_NAME}`;
+  const description =
+    `Claude などの AI アシスタントに${SITE_NAME}をつなぎ、障害者手帳で割引・無料になる施設を会話で探す方法です。無料で、登録は要りません。`;
+  const crumbs = [{ name: 'AIから使う', path: AI_PATH }];
+  return pageHtml({
+    path: AI_PATH,
+    title,
+    description,
+    markdownPath: '/llms.txt',
+    jsonLd: [
+      {
+        '@type': 'WebPage',
+        '@id': url,
+        url,
+        name: title,
+        description,
+        inLanguage: 'ja',
+        dateModified: AI_UPDATED_AT,
+        isPartOf: { '@id': `${absolute('/')}#website` },
+      },
+      breadcrumbJsonLd(crumbs),
+    ],
+    main: `${breadcrumbHtml(crumbs)}
+<h1>AIから使う（MCP・API）</h1>
+<p class="lead">${escapeHtml(description)}</p>
+<h2 id="mcp">MCP サーバーをつなぐ</h2>
+<p>MCP は、AI アシスタントに外部のサービスをつなぐための共通の方式です。リモートの MCP サーバーに対応したアプリに、次の URL を登録してください。</p>
+<p class="summary"><code>${mcp}</code></p>
+<p>通信の方式は Streamable HTTP です。認証は「なし」を選びます。</p>
+<h3>Claude（Web・デスクトップ）</h3>
+<ol><li>設定の「コネクタ」を開く</li><li>「カスタムコネクタを追加」を選ぶ</li><li>名前に「${SITE_NAME}」、URL に上の URL を入れて追加する</li></ol>
+<h3>Claude Code</h3>
+<p><code>claude mcp add --transport http disability-discount-map ${mcp}</code></p>
+<h3>そのほかのアプリ</h3>
+<p>MCP サーバーやカスタムコネクタを追加する設定に、上の URL を入れます。対応しているかと手順は、各アプリの案内を確認してください。</p>
+<h2 id="examples">質問の例</h2>
+<ul>${EXAMPLES.map((e) => `<li>${escapeHtml(e)}</li>`).join('')}</ul>
+<p>AI の回答には誤りが含まれることがあります。お出かけ前に、回答に示された公式ページで料金と条件を確認してください。</p>
+<h2 id="tools">使えるツール</h2>
+<ul>${TOOLS.map(([name, text]) => `<li><code>${name}</code>: ${escapeHtml(text)}</li>`).join('')}</ul>
+<p>いずれも読み取り専用です。利用者のコメント（未確認）は返しません。</p>
+<h2 id="api">開発者向けの API</h2>
+<ul><li><a href="/llms.txt">llms.txt</a>: API の使い方と、AI 向けのサイトの案内</li><li><a href="${API_PATHS.openapi}">OpenAPI の定義</a></li><li><a href="${API_PATHS.places}?format=markdown">施設検索 API の応答の例</a></li></ul>
+<p><a class="cta" href="/">地図で近くの割引を探す</a></p>
+${FOOTER_HTML}`,
+  });
+};
