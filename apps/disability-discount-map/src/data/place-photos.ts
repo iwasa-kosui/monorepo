@@ -984,15 +984,6 @@ export const PLACE_PHOTOS: Readonly<Record<string, Photo>> = {
     "author": "Suikotei",
     "license": "CC BY-SA 4.0"
   },
-  "node/1420913141": {
-    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/Hotaruika_Museum%2C_Toyama%2C_Japan.jpg/960px-Hotaruika_Museum%2C_Toyama%2C_Japan.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/Hotaruika_Museum%2C_Toyama%2C_Japan.jpg/250px-Hotaruika_Museum%2C_Toyama%2C_Japan.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "width": 640,
-    "height": 480,
-    "page": "https://commons.wikimedia.org/wiki/File:Hotaruika_Museum,_Toyama,_Japan.jpg",
-    "author": "tail_furry",
-    "license": "CC BY-SA 3.0"
-  },
   "node/1420929245": {
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/Muro_Saisei_Kinenkan_Museum001.jpg/960px-Muro_Saisei_Kinenkan_Museum001.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
     "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/Muro_Saisei_Kinenkan_Museum001.jpg/250px-Muro_Saisei_Kinenkan_Museum001.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
@@ -1389,15 +1380,6 @@ export const PLACE_PHOTOS: Readonly<Record<string, Photo>> = {
     "author": "さかおり",
     "license": "CC BY-SA 4.0"
   },
-  "node/1423611745": {
-    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Gobius%2C_Izumo.jpg/960px-Gobius%2C_Izumo.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Gobius%2C_Izumo.jpg/250px-Gobius%2C_Izumo.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "width": 640,
-    "height": 480,
-    "page": "https://commons.wikimedia.org/wiki/File:Gobius,_Izumo.jpg",
-    "author": "運動会プロテインパワー",
-    "license": "CC BY-SA 4.0"
-  },
   "node/1423616327": {
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/View_of_Mori_Ogai_Memorial_Museum.jpg/960px-View_of_Mori_Ogai_Memorial_Museum.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
     "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/View_of_Mori_Ogai_Memorial_Museum.jpg/250px-View_of_Mori_Ogai_Memorial_Museum.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
@@ -1487,15 +1469,6 @@ export const PLACE_PHOTOS: Readonly<Record<string, Photo>> = {
     "page": "https://commons.wikimedia.org/wiki/File:Marugame_Genichiro-Inokuma_Museum_of_Contemporary_Art_exterior_ac.jpg",
     "author": "Asturio Cantabrio",
     "license": "CC BY-SA 4.0"
-  },
-  "node/1423739161": {
-    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Marunouchi%2C_Matsuyama%2C_Ehime_Prefecture_790-0008%2C_Japan_-_panoramio_%2880%29.jpg/960px-Marunouchi%2C_Matsuyama%2C_Ehime_Prefecture_790-0008%2C_Japan_-_panoramio_%2880%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/65/Marunouchi%2C_Matsuyama%2C_Ehime_Prefecture_790-0008%2C_Japan_-_panoramio_%2880%29.jpg/250px-Marunouchi%2C_Matsuyama%2C_Ehime_Prefecture_790-0008%2C_Japan_-_panoramio_%2880%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "width": 640,
-    "height": 480,
-    "page": "https://commons.wikimedia.org/wiki/File:Marunouchi,_Matsuyama,_Ehime_Prefecture_790-0008,_Japan_-_panoramio_(80).jpg",
-    "author": "Masoud Akbari",
-    "license": "CC BY-SA 3.0"
   },
   "node/1423739411": {
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Masaoka_Shiki_Museum_front.jpg/960px-Masaoka_Shiki_Museum_front.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
@@ -2388,15 +2361,6 @@ export const PLACE_PHOTOS: Readonly<Record<string, Photo>> = {
     "author": "Wikimedia Commons",
     "license": "CC BY-SA 3.0"
   },
-  "node/5800381615": {
-    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/Marble_Village_Lockheart_Castle%2C_Lockheart_Castle_front_exterior.jpg/960px-Marble_Village_Lockheart_Castle%2C_Lockheart_Castle_front_exterior.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/Marble_Village_Lockheart_Castle%2C_Lockheart_Castle_front_exterior.jpg/250px-Marble_Village_Lockheart_Castle%2C_Lockheart_Castle_front_exterior.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "width": 640,
-    "height": 427,
-    "page": "https://commons.wikimedia.org/wiki/File:Marble_Village_Lockheart_Castle,_Lockheart_Castle_front_exterior.jpg",
-    "author": "Mukasora ( talk )",
-    "license": "CC BY-SA 3.0"
-  },
   "node/5895967100": {
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e2/Shinjuku_piccadilly_2009.JPG/960px-Shinjuku_piccadilly_2009.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
     "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e2/Shinjuku_piccadilly_2009.JPG/250px-Shinjuku_piccadilly_2009.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
@@ -2694,15 +2658,6 @@ export const PLACE_PHOTOS: Readonly<Record<string, Photo>> = {
     "author": "NEO-NEED",
     "license": "CC BY-SA 4.0"
   },
-  "node/975680177": {
-    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/Nakagawa_Aquatic_Park.jpg/960px-Nakagawa_Aquatic_Park.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/Nakagawa_Aquatic_Park.jpg/250px-Nakagawa_Aquatic_Park.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "width": 640,
-    "height": 480,
-    "page": "https://commons.wikimedia.org/wiki/File:Nakagawa_Aquatic_Park.jpg",
-    "author": "Totti",
-    "license": "CC BY-SA 4.0"
-  },
   "node/988763541": {
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Showa_kan.jpg/960px-Showa_kan.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
     "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Showa_kan.jpg/250px-Showa_kan.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
@@ -2801,15 +2756,6 @@ export const PLACE_PHOTOS: Readonly<Record<string, Photo>> = {
     "page": "https://commons.wikimedia.org/wiki/File:Museum_of_Contemporary_Art_Tokyo_2009.jpg",
     "author": "Wiiii",
     "license": "CC BY-SA 3.0"
-  },
-  "relation/12247441": {
-    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/Hiratsuka_MOA.JPG/960px-Hiratsuka_MOA.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/Hiratsuka_MOA.JPG/250px-Hiratsuka_MOA.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "width": 640,
-    "height": 480,
-    "page": "https://commons.wikimedia.org/wiki/File:Hiratsuka_MOA.JPG",
-    "author": "Dddeco",
-    "license": "CC BY 2.5"
   },
   "relation/12717881": {
     "url": "https://upload.wikimedia.org/wikipedia/commons/4/48/Mibu-toysmuseum.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
@@ -3909,15 +3855,6 @@ export const PLACE_PHOTOS: Readonly<Record<string, Photo>> = {
     "author": "しんぎんぐきゃっと",
     "license": "CC BY-SA 4.0"
   },
-  "way/1227702384": {
-    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Shiroi_Koibito_Park_20260703o.jpg/960px-Shiroi_Koibito_Park_20260703o.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/Shiroi_Koibito_Park_20260703o.jpg/250px-Shiroi_Koibito_Park_20260703o.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "width": 640,
-    "height": 360,
-    "page": "https://commons.wikimedia.org/wiki/File:Shiroi_Koibito_Park_20260703o.jpg",
-    "author": "掬茶",
-    "license": "CC BY-SA 4.0"
-  },
   "way/1237474532": {
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Kashihara_city_museum.jpg/960px-Kashihara_city_museum.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
     "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Kashihara_city_museum.jpg/250px-Kashihara_city_museum.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
@@ -3988,15 +3925,6 @@ export const PLACE_PHOTOS: Readonly<Record<string, Photo>> = {
     "height": 480,
     "page": "https://commons.wikimedia.org/wiki/File:Kobe-kacyoen4333.JPG",
     "author": "ja:User:Nnn",
-    "license": "CC BY-SA 3.0"
-  },
-  "way/1307899406": {
-    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/34/%E4%B8%8A%E9%AB%98%E6%B4%A5%E8%B2%9D%E5%A1%9A%E9%81%BA%E8%B7%A1-%E8%B2%9D%E5%A1%9A%E8%B7%A1_-_panoramio.jpg/960px-%E4%B8%8A%E9%AB%98%E6%B4%A5%E8%B2%9D%E5%A1%9A%E9%81%BA%E8%B7%A1-%E8%B2%9D%E5%A1%9A%E8%B7%A1_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/34/%E4%B8%8A%E9%AB%98%E6%B4%A5%E8%B2%9D%E5%A1%9A%E9%81%BA%E8%B7%A1-%E8%B2%9D%E5%A1%9A%E8%B7%A1_-_panoramio.jpg/250px-%E4%B8%8A%E9%AB%98%E6%B4%A5%E8%B2%9D%E5%A1%9A%E9%81%BA%E8%B7%A1-%E8%B2%9D%E5%A1%9A%E8%B7%A1_-_panoramio.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "width": 640,
-    "height": 427,
-    "page": "https://commons.wikimedia.org/wiki/File:%E4%B8%8A%E9%AB%98%E6%B4%A5%E8%B2%9D%E5%A1%9A%E9%81%BA%E8%B7%A1-%E8%B2%9D%E5%A1%9A%E8%B7%A1_-_panoramio.jpg",
-    "author": "Toshihiro Matsui",
     "license": "CC BY-SA 3.0"
   },
   "way/130886674": {
@@ -5970,15 +5898,6 @@ export const PLACE_PHOTOS: Readonly<Record<string, Photo>> = {
     "author": "掬茶",
     "license": "CC BY-SA 4.0"
   },
-  "way/34619038": {
-    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/Osaka_Castle_02bs3200.jpg/960px-Osaka_Castle_02bs3200.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e4/Osaka_Castle_02bs3200.jpg/250px-Osaka_Castle_02bs3200.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "width": 640,
-    "height": 419,
-    "page": "https://commons.wikimedia.org/wiki/File:Osaka_Castle_02bs3200.jpg",
-    "author": "663highland",
-    "license": "CC BY 2.5"
-  },
   "way/351038885": {
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Saito_Family_Summer_Villa_20131021-01.JPG/960px-Saito_Family_Summer_Villa_20131021-01.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
     "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Saito_Family_Summer_Villa_20131021-01.JPG/250px-Saito_Family_Summer_Villa_20131021-01.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
@@ -6581,15 +6500,6 @@ export const PLACE_PHOTOS: Readonly<Record<string, Photo>> = {
     "page": "https://commons.wikimedia.org/wiki/File:Echigo_Hillside_Park_08.jpg",
     "author": "uka0310",
     "license": "CC BY 2.0"
-  },
-  "way/472718623": {
-    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Kasumigaura-shi_Aquarium.JPG/960px-Kasumigaura-shi_Aquarium.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0b/Kasumigaura-shi_Aquarium.JPG/250px-Kasumigaura-shi_Aquarium.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "width": 640,
-    "height": 480,
-    "page": "https://commons.wikimedia.org/wiki/File:Kasumigaura-shi_Aquarium.JPG",
-    "author": "Strangesnow",
-    "license": "CC BY-SA 4.0"
   },
   "way/47403138": {
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cd/The_Osaragi_Jiro_Memorial_musieum_Out.jpg/960px-The_Osaragi_Jiro_Memorial_musieum_Out.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
@@ -7454,15 +7364,6 @@ export const PLACE_PHOTOS: Readonly<Record<string, Photo>> = {
     "page": "https://commons.wikimedia.org/wiki/File:Cupnoodles_museum_yokohama.jpg",
     "author": "Keeezawa",
     "license": "CC0"
-  },
-  "way/735010164": {
-    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Yuzo_Yamamoto2.JPG/960px-Yuzo_Yamamoto2.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "thumb": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/Yuzo_Yamamoto2.JPG/250px-Yuzo_Yamamoto2.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
-    "width": 640,
-    "height": 478,
-    "page": "https://commons.wikimedia.org/wiki/File:Yuzo_Yamamoto2.JPG",
-    "author": "江戸村のとくぞう (Edomura no Tokuzo)",
-    "license": "CC BY-SA 4.0"
   },
   "way/741668470": {
     "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/Museum_Of_Earrings.jpg/960px-Museum_Of_Earrings.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",

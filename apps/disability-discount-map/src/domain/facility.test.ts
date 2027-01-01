@@ -83,4 +83,26 @@ describe('FACILITIES', () => {
       ['way/81366899', 'botanical'],
     ]);
   });
+  it('同じ施設が重ならない（1km 以内に、同じ制度で名前が一方に含まれる施設が無い）', () => {
+    // 名前は含まれるが、別の建物・別の路線のもの
+    const separate = new Set([
+      'node/1420831634 way/772690985', // 箱根関所資料館と箱根関所
+      'relation/20294542 relation/20294543', // 本地線の行き先違い
+      'relation/21012722 relation/21012724', // 東ルートの経由違い
+    ]);
+    const chains = new Set(RULES.filter(Rule.isChain).map((r) => r.id));
+    const list = FACILITIES.filter((f) => !f.rules?.some((id) => chains.has(id)))
+      .map((f) => ({ ...f, key: f.name.normalize('NFKC').replace(/[\s・()]/g, '') }));
+    const duplicates = list.flatMap((a, i) =>
+      list.slice(i + 1).flatMap((b) =>
+        (a.key.includes(b.key) || b.key.includes(a.key))
+          && (a.key === b.key || a.rules?.some((id) => b.rules?.includes(id)) === true)
+          && Place.distanceKm(a, b) <= 1
+          && !separate.has([a.id, b.id].sort().join(' '))
+          ? [`${a.id} ${a.name} / ${b.id} ${b.name}`]
+          : []
+      )
+    );
+    expect(duplicates).toEqual([]);
+  });
 });
