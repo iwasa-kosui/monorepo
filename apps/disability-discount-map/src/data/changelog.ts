@@ -24,6 +24,11 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
       {
         kind: 'fix',
         text:
+          'スマホで、障害者割引一覧や更新履歴へのリンクに届きにくかった問題を修正し、検索欄の右にメニューを追加しました。',
+      },
+      {
+        kind: 'fix',
+        text:
           'ミライロIDが使えない鶴岡市立加茂水族館が、「ミライロID可」の絞り込みに表示されていた問題を修正しました。',
       },
       {

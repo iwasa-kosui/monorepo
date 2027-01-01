@@ -24,6 +24,7 @@ import { GenreChips } from './ui/GenreChips.tsx';
 import { GenreIcon } from './ui/GenreIcon.tsx';
 import { InstallBanner } from './ui/InstallBanner.tsx';
 import { type Bounds, type LatLon, MapView } from './ui/MapView.tsx';
+import { MenuDialog } from './ui/MenuDialog.tsx';
 import { PlaceSheet } from './ui/PlaceSheet.tsx';
 import type { PopupActions } from './ui/popup.ts';
 import { SearchBar } from './ui/SearchBar.tsx';
@@ -75,6 +76,7 @@ const toggled = <T,>(set: ReadonlySet<T>, id: T): Set<T> => {
 export const App = () => {
   const ids = { keyword: useId(), list: useId(), map: useId() };
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const state = usePlaces();
   // 条件を付けた URL（?q=…&genre=…）で開いたら、その条件から始める
   const [initial] = useState(() => searchFromUrl(window.location.href));
@@ -337,30 +339,36 @@ export const App = () => {
     />
   );
 
+  const about = (
+    <>
+      <p>
+        公式に案内されている割引をまとめています。
+        情報は古い・不足している場合があります。お出かけ前に施設へご確認ください。
+      </p>
+      <p>実際に使えた割引や、変わっていた料金は、場所の詳細からコメントで知らせてください。</p>
+      <p className='text-dns-14N-130 text-solid-gray-700'>
+        店舗データは{' '}
+        <a className={link} href='https://cdla.dev/permissive-2-0/' target='_blank' rel='noopener noreferrer'>
+          CDLA Permissive 2.0
+        </a>{' '}
+        ほかのライセンスで提供されています。
+        {state.status === 'ready' && (
+          <>
+            データ取得日: {formatDate(state.data.fetchedAt)}
+            {state.fromSnapshot && '（保存データ）'}
+          </>
+        )}
+      </p>
+    </>
+  );
+
   // 一覧の場所を取らないよう、ふだんは 1〜2 行にする。説明とライセンスの詳細は「このサイトについて」を開いたときに出す
   const footer = (
     <footer className='flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-solid-gray-420 px-4 py-2 text-dns-14N-130 text-solid-gray-700 md:px-6'>
       <details className='open:basis-full'>
         <summary className={`cursor-pointer ${link}`}>このサイトについて</summary>
         <div className='mt-2 space-y-2 text-std-16N-170 text-solid-gray-800'>
-          <p>
-            公式に案内されている割引をまとめています。
-            情報は古い・不足している場合があります。お出かけ前に施設へご確認ください。
-          </p>
-          <p>実際に使えた割引や、変わっていた料金は、場所の詳細からコメントで知らせてください。</p>
-          <p className='text-dns-14N-130 text-solid-gray-700'>
-            店舗データは{' '}
-            <a className={link} href='https://cdla.dev/permissive-2-0/' target='_blank' rel='noopener noreferrer'>
-              CDLA Permissive 2.0
-            </a>{' '}
-            ほかのライセンスで提供されています。
-            {state.status === 'ready' && (
-              <>
-                データ取得日: {formatDate(state.data.fetchedAt)}
-                {state.fromSnapshot && '（保存データ）'}
-              </>
-            )}
-          </p>
+          {about}
         </div>
       </details>
       <SiteLinks />
@@ -447,6 +455,7 @@ export const App = () => {
             onSearch={submitSearch}
             narrow={narrow}
             onFocus={showList}
+            onMenu={() => setMenuOpen(true)}
             onBack={narrow && sheet.snap === 'full'
               ? () => {
                 if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -705,6 +714,7 @@ export const App = () => {
         )}
       </div>
 
+      {menuOpen && <MenuDialog about={about} onClose={() => setMenuOpen(false)} />}
       {filtersOpen && (
         <FilterDialog
           onClose={() => setFiltersOpen(false)}
