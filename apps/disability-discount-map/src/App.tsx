@@ -374,6 +374,8 @@ export const App = () => {
       <SiteLinks />
       <a className={link} href='/discounts/'>障害者割引一覧</a>
       <a className={link} href='/changelog/'>更新履歴</a>
+      <a className={link} href='/contact/'>お問い合わせ</a>
+      <a className={link} href='/privacy/'>プライバシーポリシー</a>
       {/* AI・開発者向けの入口。本文だけを読む AI にも見つけられるよう、普通のリンクで置く */}
       <a className={link} href='/llms.txt'>AI・開発者向け（API）</a>
       {install.method !== 'none' && !install.visible && (

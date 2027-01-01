@@ -28,6 +28,8 @@
     // 利用者の投稿をやめ、場所ごとのコメントにした。保存済みのデータを消さないよう、投稿の置き場の名前を変えて使う
     { "tag": "v4", "renamed_classes": [{ "from": "SubmissionStore", "to": "CommentStore" }] },
   ],
+  // コメントとお問い合わせを管理者に知らせるメール。宛先は secret の NOTIFY_TO（worker/notify.ts）
+  "send_email": [{ "name": "EMAIL", "allowed_sender_addresses": ["notify@disability.kosui.me"] }],
   "ratelimits": [
     {
       "name": "COMMENT_RATE_LIMIT",

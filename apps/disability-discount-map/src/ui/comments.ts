@@ -108,6 +108,9 @@ export const commentSection = (place: Place, api: CommentApi): HTMLElement => {
     className: 'popup-comment-hint',
     text: '個人名や連絡先、URL は書けません。コメントは誰でも見られ、通報が重なると表示されなくなります。',
   });
+  const privacy = el('a', { text: 'プライバシーポリシー' });
+  privacy.href = '/privacy/';
+  hint.append(' ', privacy);
   hint.id = `${id}-hint`;
   const submit = el('button', { className: 'popup-button', text: 'コメントする' });
   submit.type = 'submit';

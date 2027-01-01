@@ -8,6 +8,8 @@ const LINKS = [
   { href: '/discounts/#prefectures', label: '都道府県から探す' },
   { href: '/discounts/#categories', label: '施設の種類から探す' },
   { href: '/changelog/', label: '更新履歴' },
+  { href: '/contact/', label: 'お問い合わせ' },
+  { href: '/privacy/', label: 'プライバシーポリシー' },
 ] as const;
 
 const row =

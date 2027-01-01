@@ -2,6 +2,7 @@ import { API_PATHS } from '../src/api/paths.ts';
 import { markdownPathFor, prefersMarkdown } from '../src/seo/negotiation.ts';
 import { redirectToCanonical } from '../src/seo/url.ts';
 import { type CommentsEnv, handleComments } from './comments.ts';
+import { type ContactEnv, handleContact } from './contact.ts';
 import { handleLlmApi } from './llm-api.ts';
 import { handlePlaces, type PlacesEnv } from './places.ts';
 
@@ -9,6 +10,7 @@ export { CommentStore } from './comment-store.ts';
 
 type Env =
   & CommentsEnv
+  & ContactEnv
   & PlacesEnv
   & Readonly<{
     ASSETS: Readonly<{ fetch: (request: Request) => Promise<Response> }>;
@@ -47,7 +49,11 @@ const withDiscoveryLinks = (res: Response): Response => {
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 };
 
-export const handleRequest = async (request: Request, env: Env): Promise<Response> => {
+export const handleRequest = async (
+  request: Request,
+  env: Env,
+  ctx?: Readonly<{ waitUntil: (task: Promise<unknown>) => void }>,
+): Promise<Response> => {
   const redirect = redirectToCanonical(request);
   if (redirect) return redirect;
   const { pathname } = new URL(request.url);
@@ -58,8 +64,9 @@ export const handleRequest = async (request: Request, env: Env): Promise<Respons
     return handlePlaces(request, env);
   }
   if (pathname === '/api/comments' || pathname.startsWith('/api/comments/')) {
-    return handleComments(request, env);
+    return handleComments(request, env, (task) => ctx?.waitUntil(task));
   }
+  if (pathname === '/api/contact') return handleContact(request, env);
   const llm = await handleLlmApi(request, env);
   if (llm) return llm;
   if (pathname.startsWith('/api/')) {

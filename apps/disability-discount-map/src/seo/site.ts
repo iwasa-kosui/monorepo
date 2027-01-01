@@ -12,13 +12,17 @@ import {
   breadcrumbHtml,
   breadcrumbJsonLd,
   CHANGELOG_PATH,
+  CONTACT_PATH,
   escapeHtml,
   escapeMarkdown,
   jsonLdScript,
   pageHtml,
+  PRIVACY_PATH,
+  SITE_LINKS_HTML,
   SITE_NAME,
 } from './layout.ts';
 import { LIST_SEARCH_HTML, LIST_SEARCH_SCRIPT } from './list-search.ts';
+import { PRIVACY_UPDATED_AT } from './privacy.ts';
 import { SITE_URL } from './url.ts';
 
 /**
@@ -157,7 +161,7 @@ export const homeFallbackHtml = (rules: readonly Rule[], hubs: Hubs = NO_HUBS): 
     hubLinksHtml('施設の種類から探す', 'categories', hubs.categories),
     `<h2>よくある質問</h2>`,
     FAQ.map((f) => `<h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p>`).join(''),
-    `<p><a href="${CHANGELOG_PATH}">更新履歴</a></p>`,
+    `${SITE_LINKS_HTML}`,
     AI_LINKS_HTML,
     `</main>`,
   ].join('\n');
@@ -257,7 +261,7 @@ ${
         )
         .join('\n')
     }
-<footer><p><a href="${CHANGELOG_PATH}">更新履歴</a></p>${AI_LINKS_HTML}<p>このほか、施設の台帳の料金と利用者のコメントは<a href="/">地図</a>で見られます。地図データ © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>、店舗データ © <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></p></footer>
+<footer>${SITE_LINKS_HTML}${AI_LINKS_HTML}<p>このほか、施設の台帳の料金と利用者のコメントは<a href="/">地図</a>で見られます。地図データ © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>、店舗データ © <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a></p></footer>
 ${LIST_SEARCH_SCRIPT}`,
   });
 };
@@ -422,6 +426,8 @@ export const sitemapXml = (rules: readonly Rule[], paths: readonly string[] = []
   ].map((loc) => ({ loc, lastmod }));
   // 更新履歴は、制度の確認日ではなく最後に書いた日を載せる
   urls.push({ loc: absolute(CHANGELOG_PATH), lastmod: CHANGELOG[0]?.date ?? lastmod });
+  urls.push({ loc: absolute(PRIVACY_PATH), lastmod: PRIVACY_UPDATED_AT });
+  urls.push({ loc: absolute(CONTACT_PATH), lastmod: PRIVACY_UPDATED_AT });
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((u) => `  <url><loc>${u.loc}</loc><lastmod>${u.lastmod}</lastmod></url>`).join('\n')}

@@ -57,6 +57,34 @@ describe('handleComments', () => {
     expect(calls[0]?.headers.get('x-ip-hash')).toMatch(/^[0-9a-f]{32}$/);
   });
 
+  it('コメントできたら管理者にメールで知らせ、通知に失敗しても成功を返す', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const comment = {
+      id: '11111111-1111-4111-8111-111111111111',
+      placeId: 'node/1',
+      body: '無料でした',
+      createdAt: '2027-01-01T00:00:00.000Z',
+    };
+    const send = vi.fn(async (_: unknown) => Promise.reject(new Error('x')));
+    const { env } = fakeEnv({ comment }, 201);
+    const tasks: Promise<unknown>[] = [];
+    const res = await handleComments(
+      new Request('https://example.com/api/comments', {
+        method: 'POST',
+        body: JSON.stringify({ placeId: 'node/1', body: '無料でした' }),
+      }),
+      { ...env, EMAIL: { send }, NOTIFY_TO: 'admin@example.com' },
+      (t) => tasks.push(t),
+    );
+    expect(res.status).toBe(201);
+    await Promise.all(tasks);
+    const mail = send.mock.calls[0]?.[0] as { to: string; text: string };
+    expect(mail.to).toBe('admin@example.com');
+    expect(mail.text).toContain('無料でした');
+    expect(mail.text).toContain('https://disability.kosui.me/?place=node%2F1');
+    log.mockRestore();
+  });
+
   it('POST で URL を書いたり、ほかのサイトから送ったりしたら弾く', async () => {
     const { env, calls } = fakeEnv();
     const bad = await handleComments(

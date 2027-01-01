@@ -24,6 +24,9 @@
   - チェーン以外のルールは、`location` を書くか、台帳の施設に当てる（どちらも無いと地図に出ないので、テストで止める）
 - **台帳の施設**: 2026-12 に OSM から移した（© OpenStreetMap contributors, ODbL 1.0）。施設の id は移す前の OSM の要素の id のまま。OSM のタグにしかなかった料金（`charge:disabled` など）も `osmDiscounts` に残した。新しく足す施設の id は `facility/<名前>` にする
 - **Overture Maps**: 施設の位置・公式サイト・電話・住所と、チェーンの店。許諾は提供元ごとに CDLA Permissive 2.0・Apache 2.0・CC0（https://docs.overturemaps.org/attribution/#places）。画面と `places.json` の `attribution` に出典を書く
+- **お問い合わせ**（`/contact/`、`worker/contact.ts`）: 内容を管理者にメールで送る。サイトには保存しないので、送れなければ画面にそう出す
+- **メールの通知**（`worker/notify.ts`）: コメントとお問い合わせを Cloudflare Email Service で送る。送信元のドメイン `disability.kosui.me` を Email Sending に登録し、宛先を Cloudflare で確認済みにしたうえで `wrangler secret put NOTIFY_TO` で設定する
+- **プライバシーポリシー**（`/privacy/`、`src/seo/privacy.ts`）: 保存する情報・外への通信・ログの設定を変えたら、ここも直す
 - **コメント**: 地図の場所ごとに、利用者が書けるコメント（`src/domain/comment.ts`、`worker/comments.ts`）。割引の情報そのものにはせず、場所の詳細の下に「利用者のコメント（未確認）」として出す
   - Durable Object（SQLite）に保存する。URL は書けない。500 文字まで。同じ人は 1 日 20 件まで、1 分 5 件まで。別々の 3 人に通報されたら非表示。管理者は `wrangler secret put ADMIN_TOKEN` で設定したトークンで `DELETE /api/comments/:id` できる
   - 2026-12 に、場所と割引を足せる利用者の投稿をやめ、コメントに置き換えた。投稿の Durable Object（`SubmissionStore`）は名前を変えて（`CommentStore`）使っている。投稿の表（`submissions`・`reports`）は消さずに残してあるが、もう読み書きしない

@@ -16,6 +16,7 @@ export const CHANGELOG: readonly ChangelogEntry[] = [
     changes: [
       { kind: 'feature', text: 'バスの路線を、点ではなく線で地図に表示するようにしました（47 路線）。' },
       { kind: 'feature', text: 'この更新履歴のページを追加しました。' },
+      { kind: 'feature', text: 'お問い合わせのフォームと、プライバシーポリシーのページを追加しました。' },
       { kind: 'feature', text: '障害者割引一覧と、都道府県別・種類別のページで、施設を検索できるようにしました。' },
       {
         kind: 'feature',
