@@ -1,0 +1,290 @@
+---
+type Panel = Readonly<{
+  title: string;
+  ca: string;
+  scope: 'one' | 'all';
+  organizations: readonly Readonly<{ name: string; affected: boolean }>[];
+}>;
+
+const panels: readonly Panel[] = [
+  {
+    title: '組織が自ら運用する場合',
+    ca: '自組織の認証局',
+    scope: 'one',
+    organizations: [
+      { name: '自組織', affected: true },
+      { name: '他の組織', affected: false },
+      { name: '他の組織', affected: false },
+    ],
+  },
+  {
+    title: '事業者のサービスを利用する場合',
+    ca: '事業者の基盤',
+    scope: 'all',
+    organizations: [
+      { name: '顧客 A', affected: true },
+      { name: '顧客 B', affected: true },
+      { name: '顧客 C', affected: true },
+    ],
+  },
+];
+---
+
+<figure class="fig">
+  <div class="fig-headline">
+    プライベート CA の欠陥が影響する範囲
+  </div>
+  <div class="is">
+    <span class="fig-sr-only"
+    >組織が自らプライベート CA
+      を運用する場合、認証局に欠陥があっても、影響は自組織に限られ、他の組織には及ばない。事業者のサービスを利用する場合、顧客
+      A、B、C
+      が同じ事業者の基盤に依存するため、基盤に欠陥があれば影響は全ての顧客に及ぶ。どちらの場合も、第三者は欠陥を外部から発見できない。</span>
+    <div class="is-panels" aria-hidden="true">
+      {
+        panels.map((
+          { title, ca, scope, organizations },
+        ) => (
+          <div class="is-panel">
+            <div class="is-title">{title}</div>
+            <div class="is-diagram">
+              <span class:list={['is-zone', `covers-${scope}`]} />
+              <div class:list={['is-ca', `covers-${scope}`]}>
+                <span class="is-name">{ca}</span>
+                <span class="is-defect">欠陥</span>
+              </div>
+              {
+                organizations.map((
+              { name, affected },
+              index,
+            ) => (
+                  <>
+                    {
+                      affected && (
+                        <span
+                          class="is-wire"
+                          style={`grid-column: ${index + 1}`}
+                        />
+                      )
+                    }
+                    <span
+                      class:list={['is-org', { 'is-affected': affected }]}
+                      style={`grid-column: ${index + 1}`}
+                    >
+                      {name}
+                    </span>
+                  </>
+                ))
+              }
+            </div>
+          </div>
+        ))
+      }
+    </div>
+    <div class="is-outside" aria-hidden="true">
+      <span class="is-blocked"></span>
+      <span class="is-blocked"></span>
+      <span class="is-third">
+        <span class="is-name">第三者</span>
+        どちらの欠陥も、外部からは発見できない
+      </span>
+    </div>
+  </div>
+</figure>
+
+<style>
+.fig-headline {
+  word-break: auto-phrase;
+}
+
+.is {
+  position: relative;
+  color: var(--fig-ink);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  overflow-wrap: normal;
+  word-break: auto-phrase;
+}
+
+.is-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.is-panel {
+  padding: 0.75rem 0.625rem;
+  border-radius: 12px;
+  background: var(--fig-soft);
+}
+
+.is-title {
+  margin-bottom: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.is-diagram {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: 4.5rem 2rem 3rem;
+}
+
+.is-zone {
+  grid-row: 1 / -1;
+  border: 2px dashed var(--fig-human-strong);
+  border-radius: 12px;
+  background: var(--fig-human-soft);
+}
+
+.is-zone.covers-one,
+.is-ca.covers-one {
+  grid-column: 1;
+}
+
+.is-zone.covers-all,
+.is-ca.covers-all {
+  grid-column: 1 / -1;
+}
+
+.is-ca {
+  display: flex;
+  flex-direction: column;
+  grid-row: 1;
+  gap: 0.125rem;
+  align-items: center;
+  justify-content: center;
+  margin: 0.5rem 0.5rem 0;
+  border: 1px solid var(--fig-line);
+  border-radius: 8px;
+  background: var(--fig-surface);
+  line-height: 1.3;
+  text-align: center;
+}
+
+.is-name {
+  font-weight: 700;
+}
+
+.is-defect {
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: var(--fig-human-strong);
+  color: var(--fig-on-human);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.is-wire {
+  position: relative;
+  grid-row: 2;
+  color: var(--fig-human-strong);
+}
+
+.is-wire::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 2px;
+  left: calc(50% - 1px);
+  width: 2px;
+  background: currentColor;
+}
+
+.is-wire::after {
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  box-sizing: border-box;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.is-org {
+  display: flex;
+  grid-row: 3;
+  align-items: center;
+  justify-content: center;
+  margin: 0 0.5rem 0.5rem;
+  border: 1px solid var(--fig-rule);
+  border-radius: 8px;
+  background: var(--fig-surface);
+  color: var(--fig-muted);
+  text-align: center;
+}
+
+.is-org.is-affected {
+  border-color: var(--fig-human-strong);
+  color: var(--fig-ink);
+  font-weight: 700;
+}
+
+.is-outside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: 2.75rem auto;
+  column-gap: 0.75rem;
+}
+
+.is-blocked {
+  position: relative;
+}
+
+.is-blocked::before {
+  content: "";
+  position: absolute;
+  top: 0.25rem;
+  bottom: 0;
+  left: calc(50% - 1px);
+  border-left: 2px dashed var(--fig-line);
+}
+
+.is-blocked::after {
+  content: "×";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--fig-ink);
+  color: var(--fig-surface);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.5rem;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+
+.is-third {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 0 0.75rem;
+  justify-content: center;
+  padding: 0.625rem;
+  border: 1px solid var(--fig-line);
+  border-radius: 8px;
+  background: var(--fig-surface);
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .is-panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .is-outside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .is-blocked + .is-blocked {
+    display: none;
+  }
+}
+</style>

@@ -15,7 +15,8 @@ import {
   pageHtml,
   SITE_NAME,
 } from './layout.ts';
-import { DISCOUNTS_PATH, type HubLink, hubLinksHtml, type Hubs } from './site.ts';
+import { LIST_SEARCH_HTML, LIST_SEARCH_SCRIPT } from './list-search.ts';
+import { DISCOUNTS_LABEL, DISCOUNTS_PATH, type HubLink, hubLinksHtml, type Hubs } from './site.ts';
 
 /**
  * 都道府県別・種類別の静的なページ。「東京都 障害者手帳 割引」「水族館 障害者割引」のような検索の入口にする。
@@ -203,6 +204,8 @@ const renderPage = (spec: PageSpec): SeoPage => {
   const url = absolute(spec.path);
   const all = spec.sections.flatMap((s) => s.places);
   const markdownPath = `${spec.path}index.md`;
+  // 短い一覧は見渡せるので、検索欄を出さない
+  const searchable = spec.sections.reduce((n, x) => n + x.places.length, 0) + spec.chains.length >= 20;
   const html = pageHtml({
     path: spec.path,
     title: spec.title,
@@ -232,8 +235,9 @@ const renderPage = (spec: PageSpec): SeoPage => {
         spec.fetchedAt.slice(0, 10)
       }</p>`,
       `<p><a class="cta" href="/">地図で近くの割引を探す</a></p>`,
+      searchable ? LIST_SEARCH_HTML : '',
       spec.sections.length > 1
-        ? `<nav aria-labelledby="toc"><h2 id="toc">目次</h2><ul class="links">${
+        ? `<nav aria-labelledby="toc" data-hide-on-search><h2 id="toc">目次</h2><ul class="links">${
           spec.sections.map((s) => `<li><a href="#${s.id}">${escapeHtml(s.heading)}（${s.places.length}）</a></li>`)
             .join('')
         }${spec.chains.length > 0 ? '<li><a href="#chains">チェーン店</a></li>' : ''}</ul></nav>`
@@ -254,8 +258,9 @@ const renderPage = (spec: PageSpec): SeoPage => {
         spec.faqs.map((f) => `<h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p>`).join('')
       }</section>`,
       ...spec.related.map((r) => hubLinksHtml(r.heading, r.id, r.links)),
-      `<p><a href="${DISCOUNTS_PATH}">公式ページで確かめた割引の制度の一覧</a></p>`,
+      `<p><a href="${DISCOUNTS_PATH}">${DISCOUNTS_LABEL}（公式ページで確認した全国の制度）</a></p>`,
       FOOTER_HTML,
+      searchable ? LIST_SEARCH_SCRIPT : '',
     ].filter((s) => s !== '').join('\n'),
   });
   const markdown = [
@@ -379,7 +384,7 @@ export const buildSeoPages = ({ index, lastmod }: SeoPagesInput): Readonly<{ pag
     const inPref = new Set(rows.flatMap((r) => (r.category === undefined ? [] : [r.category])));
     return renderPage({
       path: prefecturePath(pref),
-      crumbs: [{ name: '割引の制度の一覧', path: DISCOUNTS_PATH }, { name: pref, path: prefecturePath(pref) }],
+      crumbs: [{ name: DISCOUNTS_LABEL, path: DISCOUNTS_PATH }, { name: pref, path: prefecturePath(pref) }],
       subject: pref,
       title: `${pref}の障害者割引・無料の施設 ${places.length} 件（博物館・動物園・水族館など）| ${SITE_NAME}`,
       h1: `${pref}で障害者手帳の割引・無料が使える施設`,
@@ -416,7 +421,7 @@ export const buildSeoPages = ({ index, lastmod }: SeoPagesInput): Readonly<{ pag
     const subject = `全国の${info.label}`;
     return renderPage({
       path: categoryPath(cat),
-      crumbs: [{ name: '割引の制度の一覧', path: DISCOUNTS_PATH }, { name: info.label, path: categoryPath(cat) }],
+      crumbs: [{ name: DISCOUNTS_LABEL, path: DISCOUNTS_PATH }, { name: info.label, path: categoryPath(cat) }],
       subject,
       title: `障害者割引・無料の${info.label} ${
         places.length + chains.reduce((n, c) => n + c.stores, 0)
